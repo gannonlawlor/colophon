@@ -1,0 +1,17 @@
+{
+  "cached": true,
+  "count": 1,
+  "enabled": true,
+  "needs_full_scan": false,
+  "needs_scan": false,
+  "preview": [
+    {
+      "author": "Colophon Tester",
+      "count": 2,
+      "hash": "be268bba0ee7517e32f83ee7508423af",
+      "title": "Colophon Duplicate Throwaway"
+    }
+  ],
+  "stale": false,
+  "success": true
+}

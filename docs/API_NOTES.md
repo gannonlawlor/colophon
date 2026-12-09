@@ -334,7 +334,7 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 
 ## 10. Task status
 
-`GET /ajax/emailstat` → JSON list of tasks `{"task_id", "user", "taskMessage" (HTML), "status", "stat" (1 = failed, 3 = finished; other values running/queued **(source)**), "progress" ("100 %"), "runtime", "starttime", "error", "is_cancellable"}`. `stat`: 0 waiting, 1 failed, 2 started, 3 finished, 4 ending, 5 cancelled **(source)**. An e-mail task's `taskMessage` is `E-mail: <a href="/book/<id>">Title</a> send to eReader`; the app matches tasks to sends by that book id and `user`. Kobo sync: `/me` has `input[name=kobo_only_shelves_sync]` only when the server's Kobo sync is on (checked = selected shelves only) **(source; unverified)**.
+`GET /ajax/emailstat` → JSON list of tasks `{"task_id", "user", "taskMessage" (HTML), "status", "stat" (1 = failed, 3 = finished; other values running/queued **(source)**), "progress" ("100 %"; the app reads it as a fraction), "runtime" ("0s"), "starttime", "error", "is_cancellable"}`. `stat`: 0 waiting, 1 failed, 2 started, 3 finished, 4 ending, 5 cancelled **(source)**. An e-mail task's `taskMessage` is `E-mail: <a href="/book/<id>">Title</a> send to eReader`; the app matches tasks to sends by that book id and `user`. Kobo sync: `/me` has `input[name=kobo_only_shelves_sync]` only when the server's Kobo sync is on (checked = selected shelves only) **(source; unverified)**.
 
 ## 11. Roles and permissions
 
@@ -354,8 +354,12 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 
 | Route | Response |
 |---|---|
-| `GET /duplicates/status` | `{"success", "enabled", "count", "cached", "stale", "needs_scan", "needs_full_scan", "preview"}` |
-| `GET /duplicates` | HTML only |
+| `GET /duplicates/status` | `{"success", "enabled", "count", "cached", "stale", "needs_scan", "needs_full_scan", "preview": [{"hash", "title", "author", "count"}]}` (up to three groups) |
+| `GET /duplicates` | HTML only: `div.duplicate-group[data-group-hash]` with `div.book-item[data-book-id]` cards (title, authors, added date, format badges). **Dismissed groups are left out.** |
+| `POST /duplicates/trigger-scan` | CSRF-exempt; queues a full scan as a server task ("Duplicate scan" in `/ajax/emailstat`). **409** while an ingest is running: retry later. |
+| `POST /duplicates/dismiss/<hash>`, `/undismiss/<hash>` | `{"success", "count"}`. **Dismissals are per user**, and the page offers no list of them; the app remembers what it dismissed so it can restore. |
+| `POST /duplicates/preview-resolution` | JSON `{"strategy": "newest"|"oldest"|"merge"|"highest_quality_format"|"most_metadata"|"largest_file_size"}` → `{"success", "preview": [{"group_hash", "title", "author", "kept_book_id", "kept_book_formats", "kept_book_timestamp", "deleted_book_ids", "deleted_books_info": [{"id", "formats", "timestamp"}]}], "kept_count", "deleted_count", "resolved_count", "errors"}`. A dry run; nothing changes. Editor gets 403. |
+| `POST /duplicates/execute-resolution` | **Resolves every group the admin has not dismissed, in one call** (no group parameter). Deletes books. Not used by the app (see STATUS.md). |
 | `GET /convert-library-status`, `/epub-fixer-status` | `{"status": "", "progress": {"current", "total"}}` served as `text/html`; editor gets 403 |
 | `POST /cwa-library-refresh` | CSRF-exempt; `{"message": "…"}`. **The editor can call it too.** |
 | `GET /cwa-library-refresh/messages` | `{"messages": [...]}` |
@@ -371,5 +375,5 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 - Kobo shelf flag when the user's "sync only selected shelves" is on; Kobo sync itself.
 - Real e-mail delivery.
 - Behaviour behind a reverse proxy, SSO/header auth, LDAP or OAuth logins.
-- Book conversion (`/admin/book/convert/<id>`) and the duplicate-resolution routes.
+- Book conversion (`/admin/book/convert/<id>`) and `POST /duplicates/execute-resolution` (read from source and from the preview it mirrors; never called).
 - Behaviour with thousands of shelves or very long descriptions; listbooks was timed only up to 3,034 books.

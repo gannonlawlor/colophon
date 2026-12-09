@@ -44,6 +44,18 @@ struct SettingsView: View {
                 } footer: {
                     Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
                 }
+                if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
+                    Section {
+                        NavigationLink {
+                            AdminView(model: admin)
+                        } label: {
+                            Label("Server Administration", systemImage: "server.rack")
+                        }
+                        .accessibilityIdentifier("settings.admin")
+                    } footer: {
+                        Text("Library refresh, server tasks, background jobs and duplicates. Shown to admin accounts only.")
+                    }
+                }
                 OfflineSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))

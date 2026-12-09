@@ -80,8 +80,13 @@ public struct ServerTask: Sendable, Equatable, Identifiable {
     public var error: String?
     /// As the server prints it, minute precision ("2026-12-09 02:04").
     public var startTime: String?
+    /// 0…1, from "45 %".
+    public var progress: Double?
+    /// As the server prints it ("1:02s").
+    public var runtime: String?
 
-    public init(id: String, user: String, message: String, bookID: Int?, state: State, error: String?, startTime: String?) {
+    public init(id: String, user: String, message: String, bookID: Int?, state: State, error: String?, startTime: String?,
+                progress: Double? = nil, runtime: String? = nil) {
         self.id = id
         self.user = user
         self.message = message
@@ -89,6 +94,8 @@ public struct ServerTask: Sendable, Equatable, Identifiable {
         self.state = state
         self.error = error
         self.startTime = startTime
+        self.progress = progress
+        self.runtime = runtime
     }
 
     /// An e-mail task (send to e-reader), as opposed to uploads and conversions.
@@ -215,9 +222,16 @@ public struct EReaderSendParser: Sendable {
             let error = (entry["error"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             return ServerTask(
                 id: id, user: entry["user"] as? String ?? "", message: message, bookID: bookID,
-                state: Self.state(stat), error: error, startTime: entry["starttime"] as? String
+                state: Self.state(stat), error: error, startTime: entry["starttime"] as? String,
+                progress: (entry["progress"] as? String).flatMap(Self.percent),
+                runtime: (entry["runtime"] as? String).map { $0.trimmingCharacters(in: .whitespaces) }
             )
         }
+    }
+
+    /// "45 %" → 0.45.
+    static func percent(_ text: String) -> Double? {
+        Double(text.replacingOccurrences(of: "%", with: "").trimmingCharacters(in: .whitespaces)).map { min(max($0 / 100, 0), 1) }
     }
 
     /// Calibre-Web's task states: 0 waiting, 1 failed, 2 started, 3 finished, 4 ending, 5 cancelled.

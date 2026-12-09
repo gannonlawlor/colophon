@@ -358,6 +358,12 @@ final class AppModel {
         discoverCustomColumnsIfNeeded()
     }
 
+    /// The admin panel's model (admin accounts; `nil` when signed out).
+    func makeAdminModel() -> AdminModel? {
+        guard let session else { return nil }
+        return AdminModel(service: .live(client: session.client), store: store, defaults: dependencies.preferences)
+    }
+
     /// Custom column definitions come from a book's edit form (edit role only). Reads one form
     /// when some book has a value in a column the stored definitions do not know.
     private func discoverCustomColumnsIfNeeded() {
@@ -429,6 +435,7 @@ final class AppModel {
         offlineCovers.store.removeAll()
         offlineCovers.turnOff()
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
+        dependencies.preferences.removeObject(forKey: DismissedDuplicates.key)
     }
 
     // MARK: - Messages

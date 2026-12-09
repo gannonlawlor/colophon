@@ -1,0 +1,110 @@
+[
+    {
+        "error": null,
+        "is_cancellable": true,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 07:48",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Duplicate scan: Duplicate scan pending: manual scan required",
+        "task_id": "3d151e45-faa6-4771-96b6-0480f484d8f4",
+        "user": "System"
+    },
+    {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:27",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "510dcd81-1b16-406d-bb4a-b1fa5af37629",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:27",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "82e3030e-14c6-4264-8ca6-e98711be97e4",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": true,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Duplicate scan: Duplicate scan pending: manual scan required",
+        "task_id": "85520b35-4825-4b82-8c72-1a8fca87b6d4",
+        "user": "System"
+    },
+    {
+        "error": null,
+        "is_cancellable": true,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Duplicate scan: Duplicate scan completed: 1 groups",
+        "task_id": "b06511f7-1a7d-4a90-ac94-1169c4354f65",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": true,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Duplicate scan: Duplicate scan completed: 0 groups",
+        "task_id": "ff72fe45-49a6-46aa-aa84-8b5f0375e730",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "f75aaee8-9255-45db-b788-e73d632adc85",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "6a3a15fc-2684-43a0-9250-3f0db1574be7",
+        "user": "admin"
+    },
+    {
+        "error": null,
+        "is_cancellable": true,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 08:29",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Duplicate scan: Duplicate scan completed: 1 groups",
+        "task_id": "f109c39f-bdeb-451b-83a9-db1e14a12760",
+        "user": "admin"
+    }
+]

@@ -1,0 +1,31 @@
+{
+    "deleted_count": 1,
+    "errors": [],
+    "kept_count": 1,
+    "preview": [
+        {
+            "author": "Colophon Tester",
+            "deleted_book_ids": [
+                6063
+            ],
+            "deleted_books_info": [
+                {
+                    "formats": [
+                        "EPUB"
+                    ],
+                    "id": 6063,
+                    "timestamp": "2026-12-09 08:29"
+                }
+            ],
+            "group_hash": "be268bba0ee7517e32f83ee7508423af",
+            "kept_book_formats": [
+                "EPUB"
+            ],
+            "kept_book_id": 6064,
+            "kept_book_timestamp": "2026-12-09 08:29",
+            "title": "Colophon Duplicate Throwaway"
+        }
+    ],
+    "resolved_count": 1,
+    "success": true
+}
