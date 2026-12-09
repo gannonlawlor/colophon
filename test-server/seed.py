@@ -100,6 +100,7 @@ PUBLISHERS = {
     "pride": "T. Egerton, Whitehall", "emma": "John Murray", "dracula": "Archibald Constable and Company",
     "hound": "George Newnes", "gatsby": "Charles Scribner's Sons", "alice": "Macmillan",
 }
+NO_COVER = ["modest", "yellow"]
 LANGUAGES = {"candide": "French, English"}  # multi-language book
 READ_ADMIN = ["pride", "hound", "study", "alice", "gatsby"]
 READ_EDITOR = ["dracula", "frankenstein"]
@@ -204,6 +205,10 @@ def wait_ready(c: CWA, timeout: float = 600) -> None:
 def all_rows(c: CWA) -> list[dict]:
     r = c.get("/ajax/listbooks", params={"offset": 0, "limit": 1000, "sort": "id", "order": "asc"}, csrf=None)
     return r.json()["rows"]
+
+
+def row_of(c: CWA, book_id: int) -> dict:
+    return next(r for r in all_rows(c) if r["id"] == book_id)
 
 
 def find(rows: list[dict], prefix: str) -> dict | None:
@@ -466,8 +471,6 @@ def main() -> None:
     for k, (series, idx) in SERIES.items():
         edit(admin, "series", key_to_id[k], series)
         edit(admin, "series_index", key_to_id[k], idx)
-    for k, v in RATINGS.items():
-        edit(admin, "rating", key_to_id[k], v)
     for k, v in TAGS.items():
         edit(admin, "tags", key_to_id[k], v)
     for k, v in PUBLISHERS.items():
@@ -482,6 +485,17 @@ def main() -> None:
         if k in DESCRIPTIONS:
             changes["comments"] = DESCRIPTIONS[k]
         full_form_edit(admin, key_to_id[k], changes, IDENTIFIERS.get(k))
+
+    # Ratings after the full form: the form renders whole stars only, so a form round trip
+    # truncates 3.5 to 3.
+    for k, v in RATINGS.items():
+        edit(admin, "rating", key_to_id[k], v)
+
+    # Books without covers. Gutenberg "noimages" EPUBs still carry a generated cover, so clear
+    # has_cover the way the web UI does: cover_url ending in /static/generic_cover.svg.
+    for k in NO_COVER:
+        if row_of(admin, key_to_id[k])["has_cover"]:
+            full_form_edit(admin, key_to_id[k], {"cover_url": admin.base + "/static/generic_cover.svg"})
 
     # 5. custom column values
     cc = {label: cid for cid, label in library_sql("select id, label from custom_columns")}

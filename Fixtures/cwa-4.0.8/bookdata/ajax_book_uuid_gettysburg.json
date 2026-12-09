@@ -1,0 +1,47 @@
+{
+  "status": 200,
+  "url": "/ajax/book/cf8300a4-cdb1-494c-89f0-f02bbc927367",
+  "content_type": "application/json; charset=utf-8",
+  "location": null,
+  "set_cookie": [],
+  "elapsed_s": 0.047,
+  "length": 873,
+  "json": {
+    "pubdate": "0101-01-01 00:00:00+00:00",
+    "title": "The Gettysburg Address",
+    "format_metadata": {
+      "PDF": {
+        "mtime": "2026-12-09 01:51:49.997675+00:00",
+        "size": 2372,
+        "path": ""
+      }
+    },
+    "formats": [
+      "PDF"
+    ],
+    "series": null,
+    "cover": "/opds/cover/34",
+    "languages": [
+      "eng"
+    ],
+    "comments": null,
+    "tags": [],
+    "application_id": 34,
+    "series_index": null,
+    "last_modified": "2026-12-09 01:51:49.997675+00:00",
+    "author_sort": "Lincoln, Abraham",
+    "uuid": "cf8300a4-cdb1-494c-89f0-f02bbc927367",
+    "timestamp": "2026-12-09 01:51:40+00:00",
+    "thumbnail": "/opds/cover/34",
+    "main_format": {
+      "pdf": "/opds/download/34/pdf/"
+    },
+    "rating": 0.0,
+    "authors": [
+      "Abraham Lincoln"
+    ],
+    "publishers": [],
+    "other_formats": {},
+    "title_sort": "Gettysburg Address, The"
+  }
+}

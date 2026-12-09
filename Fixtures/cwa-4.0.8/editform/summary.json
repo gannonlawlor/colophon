@@ -1,0 +1,709 @@
+{
+  "forms_on_page": [
+    "<form class=\"navbar-form navbar-left\" role=\"search\" action=\"/search\" method=\"GET\">",
+    "<form id=\"form-upload\" class=\"navbar-form\" action=\"/upload\" data-title=\"Uploading...\" data-footer=\"Close\" data-failed=\"Error\" data-message=\"Upload done, processing, please wait...\" method=\"post\" enctype=\"multipart/form-data\">",
+    "<form class=\"padded-bottom\" action=\"/admin/book/convert/2\" method=\"post\" id=\"book_convert_frm\">",
+    "<form id=\"form-upload-format\" action=\"/upload\" data-title=\"Uploading...\" data-footer=\"Close\" data-failed=\"Error\" data-message=\"Upload done, processing, please wait...\" method=\"post\" enctype=\"multipart/form-data\">",
+    "<form role=\"form\" action=\"/admin/book/2\" method=\"post\" enctype=\"multipart/form-data\" id=\"book_edit_frm\">",
+    "<form class=\"padded-bottom\" id=\"meta-search\">"
+  ],
+  "book_edit_frm_fields": [
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "title",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "authors",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "tags",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "series",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "series_index",
+      "control": "input",
+      "type": "number"
+    },
+    {
+      "name": "pubdate",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "publisher",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "languages",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "rating",
+      "control": "input",
+      "type": "number"
+    },
+    {
+      "name": "comments",
+      "control": "textarea",
+      "type": "textarea"
+    },
+    {
+      "name": "identifier-type-39",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "identifier-val-39",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "identifier-type-38",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "identifier-val-38",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "identifier-type-1",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "identifier-val-1",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "cover_url",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "btn-upload-cover",
+      "control": "input",
+      "type": "file"
+    },
+    {
+      "name": "custom_column_1",
+      "control": "select",
+      "type": "select",
+      "options": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "custom_column_2",
+      "control": "input",
+      "type": "number"
+    },
+    {
+      "name": "custom_column_3",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "detail_view",
+      "control": "input",
+      "type": "checkbox"
+    }
+  ],
+  "upload_format_form_fields": [
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "book_id",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "btn-upload-format",
+      "control": "input",
+      "type": "file"
+    }
+  ],
+  "convert_form_fields": [
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "book_format_from",
+      "control": "select",
+      "type": "select",
+      "options": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "book_format_to",
+      "control": "select",
+      "type": "select",
+      "options": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "custom_column_labels": [
+    [
+      "custom_column_1",
+      "Mood"
+    ],
+    [
+      "custom_column_2",
+      "Times Read"
+    ],
+    [
+      "custom_column_3",
+      "Genre"
+    ]
+  ],
+  "noop_roundtrip": {
+    "pride": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-1",
+        "identifier-type-38",
+        "identifier-type-39",
+        "identifier-val-1",
+        "identifier-val-38",
+        "identifier-val-39",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": []
+    },
+    "hound": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-36",
+        "identifier-type-37",
+        "identifier-type-9",
+        "identifier-val-36",
+        "identifier-val-37",
+        "identifier-val-9",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": [
+        {
+          "field": "companion.tags",
+          "before": [
+            "Classics",
+            "Detective",
+            "Holmes, Sherlock",
+            "Holmes; Sherlock (Fictitious character)",
+            "Mystery"
+          ],
+          "after": [
+            "Classics",
+            "Detective",
+            "Holmes",
+            "Holmes; Sherlock (Fictitious character)",
+            "Mystery",
+            "Sherlock"
+          ]
+        },
+        {
+          "field": "form.tags",
+          "before": "Classics, Detective, Holmes, Sherlock, Holmes; Sherlock (Fictitious character), Mystery",
+          "after": "Classics, Detective, Holmes, Holmes; Sherlock (Fictitious character), Mystery, Sherlock"
+        },
+        {
+          "field": "listbooks.tags",
+          "before": "Classics,Detective,Holmes, Sherlock,Holmes; Sherlock (Fictitious character),Mystery",
+          "after": "Classics,Detective,Holmes,Holmes; Sherlock (Fictitious character),Mystery,Sherlock"
+        }
+      ]
+    },
+    "gatsby": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-24",
+        "identifier-type-34",
+        "identifier-type-35",
+        "identifier-val-24",
+        "identifier-val-34",
+        "identifier-val-35",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": []
+    },
+    "federalist": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-11",
+        "identifier-val-11",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": [
+        {
+          "field": "companion.pubdate",
+          "before": "1998-07-02 00:00:00+00:00",
+          "after": "1998-07-02 00:00:00"
+        }
+      ]
+    },
+    "candide": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-22",
+        "identifier-val-22",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": []
+    },
+    "worlds": {
+      "status": 200,
+      "location": null,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "posted_fields": [
+        "authors",
+        "comments",
+        "cover_url",
+        "csrf_token",
+        "custom_column_1",
+        "custom_column_2",
+        "custom_column_3",
+        "identifier-type-31",
+        "identifier-val-31",
+        "languages",
+        "pubdate",
+        "publisher",
+        "rating",
+        "series",
+        "series_index",
+        "tags",
+        "title"
+      ],
+      "changes": [
+        {
+          "field": "companion.author_sort",
+          "before": "Wells, H. G. (Herbert George)",
+          "after": "Wells, H. G."
+        },
+        {
+          "field": "companion.pubdate",
+          "before": "2004-10-02 00:00:00+00:00",
+          "after": "2004-10-02 00:00:00"
+        },
+        {
+          "field": "listbooks.author_sort",
+          "before": "Wells, H. G. (Herbert George)",
+          "after": "Wells, H. G."
+        }
+      ]
+    }
+  },
+  "after_noop_hound_tags": {
+    "hound": [
+      "Classics",
+      "Detective",
+      "Holmes",
+      "Holmes; Sherlock (Fictitious character)",
+      "Mystery",
+      "Sherlock"
+    ]
+  },
+  "throwaway_id": 35,
+  "changes": {
+    "pubdate": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": [
+        {
+          "field": "companion.pubdate",
+          "before": "0101-01-01 00:00:00+00:00",
+          "after": "1901-02-03 00:00:00"
+        },
+        {
+          "field": "form.pubdate",
+          "before": "",
+          "after": "1901-02-03"
+        }
+      ]
+    },
+    "add_two_identifiers": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": [
+        {
+          "field": "form.identifier-type-40",
+          "before": null,
+          "after": "isbn"
+        },
+        {
+          "field": "form.identifier-type-41",
+          "before": null,
+          "after": "goodreads"
+        },
+        {
+          "field": "form.identifier-val-40",
+          "before": null,
+          "after": "9780000000002"
+        },
+        {
+          "field": "form.identifier-val-41",
+          "before": null,
+          "after": "12345"
+        },
+        {
+          "field": "listbooks.isbn",
+          "before": "",
+          "after": "9780000000002"
+        }
+      ]
+    },
+    "change_isbn_remove_goodreads": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": [
+        {
+          "field": "form.identifier-type-41",
+          "before": "goodreads",
+          "after": null
+        },
+        {
+          "field": "form.identifier-val-40",
+          "before": "9780000000002",
+          "after": "9781111111113"
+        },
+        {
+          "field": "form.identifier-val-41",
+          "before": "12345",
+          "after": null
+        },
+        {
+          "field": "listbooks.isbn",
+          "before": "9780000000002",
+          "after": "9781111111113"
+        }
+      ]
+    },
+    "add_identifier_same_type_different_case": {
+      "status": 200,
+      "flash": [
+        "warning: Identifiers are not Case Sensitive, Overwriting Old Identifier",
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": [
+        {
+          "field": "form.identifier-type-40",
+          "before": "isbn",
+          "after": "ISBN"
+        },
+        {
+          "field": "form.identifier-val-40",
+          "before": "9781111111113",
+          "after": "9782222222224"
+        },
+        {
+          "field": "listbooks.isbn",
+          "before": "9781111111113",
+          "after": "9782222222224"
+        }
+      ]
+    },
+    "omit_pubdate_rating_comments": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": [
+        {
+          "field": "companion.comments",
+          "before": null,
+          "after": "None"
+        },
+        {
+          "field": "companion.pubdate",
+          "before": "1901-02-03 00:00:00",
+          "after": "0101-01-01 00:00:00"
+        },
+        {
+          "field": "form.comments",
+          "before": "",
+          "after": "None"
+        },
+        {
+          "field": "form.pubdate",
+          "before": "1901-02-03",
+          "after": ""
+        },
+        {
+          "field": "listbooks.comments",
+          "before": "",
+          "after": "None"
+        }
+      ]
+    },
+    "omit_tags_series_publisher_languages_index": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": []
+    },
+    "omit_authors": {
+      "status": 302,
+      "flash": [],
+      "diff": []
+    },
+    "bad_pubdate_format": {
+      "status": 200,
+      "flash": [
+        "danger: time data '03/02/1901' does not match format '%Y-%m-%d'",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "diff": []
+    },
+    "detail_view_on": {
+      "status": 302,
+      "location": "/book/35",
+      "diff": [
+        {
+          "field": "companion.rating",
+          "before": "7.0",
+          "after": "6.0"
+        }
+      ]
+    },
+    "post_with_only_csrf_token": {
+      "status": 302,
+      "body": null
+    },
+    "description_sanitising": {
+      "in": "<p onclick=\"x()\">Hi <script>alert(1)</script><b>bold</b> <i>it</i> <u>u</u> <h2>h2</h2> <ul><li>li</li></ul> <blockquote>q</blockquote> <a href=\"javascript:alert(1)\">js</a> <a href=\"https://e.org\" target=\"_blank\">ok</a> <img src=\"x\" onerror=\"y()\"> <span style=\"color:red\">red</span> <table><tr><td>td</td></tr></table> &amp; &lt;x&gt;</p>",
+      "stored": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <i>it</i> &lt;u&gt;u&lt;/u&gt; </p><h2>h2</h2> <ul><li>li</li></ul> <blockquote>q</blockquote> <a>js</a> <a href=\"https://e.org\">ok</a> &lt;img src=\"x\" onerror=\"y()\"&gt; <span>red</span> &lt;table&gt;&lt;tr&gt;&lt;td&gt;td&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt; &amp; &lt;x&gt;<p></p>"
+    }
+  },
+  "covers": {
+    "file_upload": {
+      "status": 302,
+      "flash": [],
+      "has_cover": 1,
+      "cover_bytes_before": 50065,
+      "cover_bytes_after": 3099,
+      "content_type_after": "image/jpeg"
+    },
+    "file_upload_not_an_image": {
+      "status": 200,
+      "flash": [
+        "danger: Only jpg/jpeg/png/webp/bmp files are supported as coverfile",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ]
+    },
+    "cover_url_public": {
+      "url": "https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg",
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "cover_bytes_after": 42234
+    },
+    "cover_url_localhost": {
+      "status": 200,
+      "flash": [
+        "danger: You are not allowed to access localhost or the local network for cover uploads",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ]
+    },
+    "cover_url_unresolvable": {
+      "status": 200,
+      "flash": [
+        "danger: Error Downloading Cover",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ]
+    },
+    "cover_url_generic_cover_svg": {
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
+      "has_cover_after": 0,
+      "cover_route_after": {
+        "status": 200,
+        "url": "/cover/35",
+        "content_type": "image/svg+xml; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 8595
+      }
+    }
+  },
+  "editor_get_form": {
+    "status": 200,
+    "url": "/admin/book/2",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.007,
+    "length": 37099
+  },
+  "probe_get_form": {
+    "status": 403,
+    "url": "/admin/book/2",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 1313
+  }
+}

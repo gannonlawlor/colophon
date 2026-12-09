@@ -1,0 +1,1833 @@
+{
+  "keys": [
+    "rows",
+    "total",
+    "totalNotFiltered"
+  ],
+  "row_keys": [
+    "DEFAULT_PUBDATE",
+    "atom_timestamp",
+    "author_sort",
+    "authors",
+    "comments",
+    "custom_column_1",
+    "custom_column_2",
+    "custom_column_3",
+    "custom_extra_fill",
+    "data",
+    "has_cover",
+    "id",
+    "identifiers",
+    "is_archived",
+    "isbn",
+    "languages",
+    "last_modified",
+    "path",
+    "pubdate",
+    "publishers",
+    "ratings",
+    "read_status",
+    "registry",
+    "series",
+    "series_index",
+    "sort",
+    "tags",
+    "timestamp",
+    "title",
+    "uuid"
+  ],
+  "types": {
+    "DEFAULT_PUBDATE": "str",
+    "atom_timestamp": "str",
+    "author_sort": "str",
+    "authors": "str",
+    "comments": "str",
+    "custom_column_1": "str",
+    "custom_column_2": "str",
+    "custom_column_3": "str",
+    "custom_extra_fill": "list",
+    "data": "str",
+    "has_cover": "int",
+    "id": "int",
+    "identifiers": "str",
+    "is_archived": "bool",
+    "isbn": "str",
+    "languages": "str",
+    "last_modified": "str",
+    "path": "str",
+    "pubdate": "str",
+    "publishers": "str",
+    "ratings": "str",
+    "read_status": "bool",
+    "registry": "str",
+    "series": "str",
+    "series_index": "float",
+    "sort": "str",
+    "tags": "str",
+    "timestamp": "str",
+    "title": "str",
+    "uuid": "str"
+  },
+  "limits": {
+    "1": {
+      "status": 200,
+      "rows": 1,
+      "elapsed_s": 0.004,
+      "bytes": 793
+    },
+    "10": {
+      "status": 200,
+      "rows": 10,
+      "elapsed_s": 0.01,
+      "bytes": 9216
+    },
+    "100": {
+      "status": 200,
+      "rows": 33,
+      "elapsed_s": 0.023,
+      "bytes": 31161
+    },
+    "500": {
+      "status": 200,
+      "rows": 33,
+      "elapsed_s": 0.023,
+      "bytes": 31161
+    },
+    "1000": {
+      "status": 200,
+      "rows": 33,
+      "elapsed_s": 0.023,
+      "bytes": 31161
+    },
+    "5000": {
+      "status": 200,
+      "rows": 33,
+      "elapsed_s": 0.022,
+      "bytes": 31161
+    },
+    "100000": {
+      "status": 200,
+      "rows": 33,
+      "elapsed_s": 0.022,
+      "bytes": 31161
+    }
+  },
+  "paging": {
+    "offset=5&limit=10": {
+      "status": 200,
+      "total": 33,
+      "ids": [
+        29,
+        28,
+        27,
+        25,
+        26,
+        24,
+        23,
+        22,
+        21,
+        20
+      ]
+    },
+    "offset=7&limit=3": {
+      "status": 200,
+      "total": 33,
+      "ids": [
+        27,
+        25,
+        26
+      ]
+    },
+    "offset=30&limit=10": {
+      "status": 200,
+      "total": 33,
+      "ids": [
+        4,
+        3,
+        2
+      ]
+    },
+    "offset=1000&limit=10": {
+      "status": 200,
+      "total": 33,
+      "ids": []
+    },
+    "limit=0": {
+      "status": 500,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width"
+    },
+    "(no params)": {
+      "status": 200,
+      "total": 33,
+      "ids": [
+        34,
+        32,
+        33,
+        31,
+        30,
+        29,
+        28,
+        27,
+        25,
+        26,
+        24,
+        23,
+        22,
+        21,
+        20,
+        19,
+        18,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12,
+        11,
+        9,
+        10,
+        8,
+        7,
+        5,
+        6,
+        4,
+        3,
+        2
+      ]
+    },
+    "offset=-1&limit=5": {
+      "status": 200,
+      "total": 33,
+      "ids": [
+        34,
+        32,
+        33,
+        31,
+        30
+      ]
+    }
+  },
+  "default_order_first5": [
+    [
+      34,
+      ""
+    ],
+    [
+      32,
+      ""
+    ],
+    [
+      33,
+      ""
+    ],
+    [
+      31,
+      ""
+    ],
+    [
+      30,
+      ""
+    ]
+  ],
+  "sorts": {
+    "id/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "id/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "id/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "timestamp/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "timestamp/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "timestamp/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "title/asc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "title/desc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "title/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "sort/asc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "sort/desc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "sort/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "authors/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          12,
+          "The Federalist Papers"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ],
+        [
+          8,
+          "The Adventures of Sherlock H"
+        ],
+        [
+          9,
+          "The Memoirs of Sherlock Holm"
+        ]
+      ],
+      "returned": 6
+    },
+    "authors/desc": {
+      "status": 200,
+      "first": [
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          21,
+          "Don Quijote"
+        ],
+        [
+          18,
+          "Frankenstein; or, The modern"
+        ],
+        [
+          13,
+          "The Gilded Age: A Tale of To"
+        ],
+        [
+          14,
+          "Adventures of Huckleberry Fi"
+        ],
+        [
+          15,
+          "The Adventures of Tom Sawyer"
+        ]
+      ],
+      "returned": 6
+    },
+    "authors/-": {
+      "status": 200,
+      "first": [
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          21,
+          "Don Quijote"
+        ],
+        [
+          18,
+          "Frankenstein; or, The modern"
+        ],
+        [
+          13,
+          "The Gilded Age: A Tale of To"
+        ],
+        [
+          14,
+          "Adventures of Huckleberry Fi"
+        ],
+        [
+          15,
+          "The Adventures of Tom Sawyer"
+        ]
+      ],
+      "returned": 6
+    },
+    "author_sort/asc": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          16,
+          "Alice's Adventures in Wonder"
+        ],
+        [
+          17,
+          "Through the Looking-Glass"
+        ]
+      ],
+      "returned": 6
+    },
+    "author_sort/desc": {
+      "status": 200,
+      "first": [
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          13,
+          "The Gilded Age: A Tale of To"
+        ],
+        [
+          15,
+          "The Adventures of Tom Sawyer"
+        ],
+        [
+          14,
+          "Adventures of Huckleberry Fi"
+        ]
+      ],
+      "returned": 6
+    },
+    "author_sort/-": {
+      "status": 200,
+      "first": [
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          13,
+          "The Gilded Age: A Tale of To"
+        ],
+        [
+          15,
+          "The Adventures of Tom Sawyer"
+        ],
+        [
+          14,
+          "Adventures of Huckleberry Fi"
+        ]
+      ],
+      "returned": 6
+    },
+    "authors_sort/asc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "authors_sort/desc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "authors_sort/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "series/asc": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          12,
+          "The Federalist Papers"
+        ],
+        [
+          13,
+          "The Gilded Age: A Tale of To"
+        ]
+      ],
+      "returned": 6
+    },
+    "series/desc": {
+      "status": 200,
+      "first": [
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ],
+        [
+          8,
+          "The Adventures of Sherlock H"
+        ],
+        [
+          9,
+          "The Memoirs of Sherlock Holm"
+        ]
+      ],
+      "returned": 6
+    },
+    "series/-": {
+      "status": 200,
+      "first": [
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ],
+        [
+          8,
+          "The Adventures of Sherlock H"
+        ],
+        [
+          9,
+          "The Memoirs of Sherlock Holm"
+        ]
+      ],
+      "returned": 6
+    },
+    "series_index/asc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "series_index/desc": {
+      "status": 200,
+      "first": [],
+      "returned": 0
+    },
+    "series_index/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "tags/asc": {
+      "status": 200,
+      "first": [
+        [
+          26,
+          "A Modest Proposal / For prev"
+        ],
+        [
+          27,
+          "The Yellow Wallpaper"
+        ],
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ],
+        [
+          14,
+          "Adventures of Huckleberry Fi"
+        ],
+        [
+          15,
+          "The Adventures of Tom Sawyer"
+        ]
+      ],
+      "returned": 6
+    },
+    "tags/desc": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          20,
+          "Moby Dick; Or, The Whale"
+        ]
+      ],
+      "returned": 6
+    },
+    "tags/-": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          20,
+          "Moby Dick; Or, The Whale"
+        ]
+      ],
+      "returned": 6
+    },
+    "publishers/asc": {
+      "status": 200,
+      "first": [
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ],
+        [
+          8,
+          "The Adventures of Sherlock H"
+        ],
+        [
+          9,
+          "The Memoirs of Sherlock Holm"
+        ]
+      ],
+      "returned": 6
+    },
+    "publishers/desc": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          16,
+          "Alice's Adventures in Wonder"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          10,
+          "The Hound of the Baskerville"
+        ],
+        [
+          25,
+          "The Great Gatsby"
+        ],
+        [
+          19,
+          "Dracula"
+        ]
+      ],
+      "returned": 6
+    },
+    "publishers/-": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          16,
+          "Alice's Adventures in Wonder"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          10,
+          "The Hound of the Baskerville"
+        ],
+        [
+          25,
+          "The Great Gatsby"
+        ],
+        [
+          19,
+          "Dracula"
+        ]
+      ],
+      "returned": 6
+    },
+    "languages/asc": {
+      "status": 200,
+      "first": [
+        [
+          22,
+          "Die Verwandlung"
+        ],
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ]
+      ],
+      "returned": 6
+    },
+    "languages/desc": {
+      "status": 200,
+      "first": [
+        [
+          21,
+          "Don Quijote"
+        ],
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ]
+      ],
+      "returned": 6
+    },
+    "languages/-": {
+      "status": 200,
+      "first": [
+        [
+          21,
+          "Don Quijote"
+        ],
+        [
+          23,
+          "Candide, ou l'optimisme"
+        ],
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ]
+      ],
+      "returned": 6
+    },
+    "pubdate/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "pubdate/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "pubdate/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "last_modified/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "last_modified/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "last_modified/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "rating/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "rating/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "rating/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "has_cover/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "has_cover/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "has_cover/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "state/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "state/desc": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ]
+      ],
+      "returned": 6
+    },
+    "state/-": {
+      "status": 200,
+      "first": [
+        [
+          2,
+          "Pride and Prejudice"
+        ],
+        [
+          3,
+          "Emma"
+        ],
+        [
+          4,
+          "Sense and Sensibility"
+        ],
+        [
+          5,
+          "Persuasion"
+        ],
+        [
+          6,
+          "A Study in Scarlet"
+        ],
+        [
+          7,
+          "The Sign of the Four"
+        ]
+      ],
+      "returned": 6
+    },
+    "bogus/asc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "bogus/desc": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    },
+    "bogus/-": {
+      "status": 200,
+      "first": [
+        [
+          34,
+          "The Gettysburg Address"
+        ],
+        [
+          32,
+          "The war of the worlds"
+        ],
+        [
+          33,
+          "The Time Machine"
+        ],
+        [
+          31,
+          "A Christmas Carol in Prose; "
+        ],
+        [
+          30,
+          "Great Expectations"
+        ],
+        [
+          29,
+          "A Tale of Two Cities"
+        ]
+      ],
+      "returned": 6
+    }
+  },
+  "join_sort_duplicates": {
+    "authors": {
+      "rows": 33,
+      "unique": 33,
+      "total": 33
+    },
+    "tags": {
+      "rows": 33,
+      "unique": 33,
+      "total": 33
+    },
+    "series": {
+      "rows": 33,
+      "unique": 33,
+      "total": 33
+    },
+    "languages": {
+      "rows": 33,
+      "unique": 33,
+      "total": 33
+    },
+    "publishers": {
+      "rows": 33,
+      "unique": 33,
+      "total": 33
+    }
+  },
+  "search": {
+    "holmes": {
+      "total": 6,
+      "totalNotFiltered": 33,
+      "ids": [
+        11,
+        9,
+        10,
+        8,
+        7,
+        6
+      ]
+    },
+    "Doyle": {
+      "total": 6,
+      "totalNotFiltered": 33,
+      "ids": [
+        11,
+        9,
+        10,
+        8,
+        7,
+        6
+      ]
+    },
+    "Sherlock Holmes": {
+      "total": 6,
+      "totalNotFiltered": 33,
+      "ids": [
+        11,
+        9,
+        10,
+        8,
+        7,
+        6
+      ]
+    },
+    "Mystery": {
+      "total": 6,
+      "totalNotFiltered": 33,
+      "ids": [
+        11,
+        9,
+        10,
+        8,
+        7,
+        6
+      ]
+    },
+    "Holmes, Sherlock": {
+      "total": 1,
+      "totalNotFiltered": 33,
+      "ids": [
+        10
+      ]
+    },
+    "quijote": {
+      "total": 1,
+      "totalNotFiltered": 33,
+      "ids": [
+        21
+      ]
+    },
+    "ñ": {
+      "total": 33,
+      "totalNotFiltered": 33,
+      "ids": [
+        34,
+        32,
+        33,
+        31,
+        30,
+        29,
+        28,
+        27,
+        25,
+        26,
+        24,
+        23,
+        22,
+        21,
+        20,
+        19,
+        18,
+        17,
+        16,
+        15,
+        14,
+        13,
+        12,
+        11,
+        9,
+        10,
+        8,
+        7,
+        5,
+        6,
+        4,
+        3,
+        2
+      ]
+    },
+    "Gatsby": {
+      "total": 1,
+      "totalNotFiltered": 33,
+      "ids": [
+        25
+      ]
+    },
+    "zzzz-none": {
+      "total": 0,
+      "totalNotFiltered": 33,
+      "ids": []
+    },
+    "9780141439518": {
+      "total": 0,
+      "totalNotFiltered": 33,
+      "ids": []
+    },
+    "Smith": {
+      "total": 0,
+      "totalNotFiltered": 33,
+      "ids": []
+    },
+    "holmes offset=2 limit=2": {
+      "total": 6,
+      "ids": [
+        10,
+        8
+      ]
+    }
+  },
+  "read_status_admin_vs_editor": {
+    "pride": {
+      "admin": true,
+      "editor": false
+    },
+    "dracula": {
+      "admin": false,
+      "editor": true
+    },
+    "frankenstein": {
+      "admin": false,
+      "editor": true
+    }
+  },
+  "archived_admin_vs_editor": {
+    "moby": {
+      "admin": true,
+      "editor": false
+    }
+  }
+}

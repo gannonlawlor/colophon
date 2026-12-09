@@ -1,0 +1,64 @@
+{
+  "status": 200,
+  "url": "/ajax/book/8a8b1632-9961-4b85-a35a-6033471e44bd",
+  "content_type": "application/json; charset=utf-8",
+  "location": null,
+  "set_cookie": [],
+  "elapsed_s": 0.047,
+  "length": 1441,
+  "json": {
+    "pubdate": "1993-10-02 00:00:00",
+    "title": "Frankenstein; or, The modern Prometheus",
+    "format_metadata": {
+      "EPUB": {
+        "mtime": "2026-12-09 01:52:48.834014",
+        "size": 410799,
+        "path": ""
+      },
+      "PDF": {
+        "mtime": "2026-12-09 01:52:48.834014",
+        "size": 1021,
+        "path": ""
+      }
+    },
+    "formats": [
+      "EPUB",
+      "PDF"
+    ],
+    "series": null,
+    "cover": "/opds/cover/18",
+    "languages": [
+      "eng"
+    ],
+    "comments": "<p>A scientist builds a creature and then abandons it.</p>",
+    "tags": [
+      "Frankenstein",
+      "Frankenstein's monster (Fictitious character) -- Fiction",
+      "Gothic fiction",
+      "Horror tales",
+      "Monsters -- Fiction",
+      "Science fiction",
+      "Scientists -- Fiction",
+      "Victor (Fictitious character) -- Fiction"
+    ],
+    "application_id": 18,
+    "series_index": null,
+    "last_modified": "2026-12-09 01:52:48.834014",
+    "author_sort": "Shelley, Mary Wollstonecraft",
+    "uuid": "8a8b1632-9961-4b85-a35a-6033471e44bd",
+    "timestamp": "2026-12-09 01:51:26+00:00",
+    "thumbnail": "/opds/cover/18",
+    "main_format": {
+      "epub": "/opds/download/18/epub/"
+    },
+    "rating": 0.0,
+    "authors": [
+      "Mary Wollstonecraft Shelley"
+    ],
+    "publishers": [],
+    "other_formats": {
+      "pdf": "/opds/download/18/pdf/"
+    },
+    "title_sort": "Frankenstein; or, The modern Prometheus"
+  }
+}

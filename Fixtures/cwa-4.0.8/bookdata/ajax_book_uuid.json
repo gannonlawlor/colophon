@@ -1,0 +1,65 @@
+{
+  "status": 200,
+  "url": "/ajax/book/126d40a1-acac-4e85-b6b5-5e046f89c9a4",
+  "content_type": "application/json; charset=utf-8",
+  "location": null,
+  "set_cookie": [],
+  "elapsed_s": 0.05,
+  "length": 1486,
+  "json": {
+    "pubdate": "1813-01-28 00:00:00",
+    "title": "Pride and Prejudice",
+    "format_metadata": {
+      "EPUB": {
+        "mtime": "2026-12-09 01:52:48.684436",
+        "size": 608641,
+        "path": ""
+      },
+      "TXT": {
+        "mtime": "2026-12-09 01:52:48.684436",
+        "size": 772386,
+        "path": ""
+      }
+    },
+    "formats": [
+      "EPUB",
+      "TXT"
+    ],
+    "series": null,
+    "cover": "/opds/cover/2",
+    "languages": [
+      "eng"
+    ],
+    "comments": "<p>Elizabeth Bennet and Mr Darcy misjudge each other, at length.</p><p><b>Test note:</b> this description has <i>inline</i> formatting and two paragraphs.</p>",
+    "tags": [
+      "Courtship -- Fiction",
+      "Domestic fiction",
+      "England -- Fiction",
+      "Love stories",
+      "Sisters -- Fiction",
+      "Social classes -- Fiction",
+      "Young women -- Fiction"
+    ],
+    "application_id": 2,
+    "series_index": null,
+    "last_modified": "2026-12-09 01:52:48.684436",
+    "author_sort": "Austen, Jane",
+    "uuid": "126d40a1-acac-4e85-b6b5-5e046f89c9a4",
+    "timestamp": "2026-12-09 01:51:12+00:00",
+    "thumbnail": "/opds/cover/2",
+    "main_format": {
+      "epub": "/opds/download/2/epub/"
+    },
+    "rating": "10.0",
+    "authors": [
+      "Jane Austen"
+    ],
+    "publishers": [
+      "T. Egerton, Whitehall"
+    ],
+    "other_formats": {
+      "txt": "/opds/download/2/txt/"
+    },
+    "title_sort": "Pride and Prejudice"
+  }
+}

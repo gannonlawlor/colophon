@@ -1,0 +1,1054 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Calibre-Web Automated | edit metadata</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Bootstrap -->
+    <link rel="apple-touch-icon" sizes="140x140" href="/static/favicon.ico">
+    <link rel="shortcut icon" href="/static/favicon.ico">
+    <link href="/static/css/libs/bootstrap.min.css" rel="stylesheet" media="screen">
+    
+<meta name="referrer" content="never">
+<link href="/static/css/libs/typeahead.css" rel="stylesheet" media="screen">
+<link href="/static/css/libs/bootstrap-datepicker3.min.css" rel="stylesheet" media="screen">
+
+    <link href="/static/css/style.css" rel="stylesheet" media="screen">
+    <link href="/static/css/upload.css" rel="stylesheet" media="screen">
+    
+      <link href="/static/css/caliBlur.css" rel="stylesheet" media="screen">
+      <link href="/static/css/caliBlur_override.css" rel="stylesheet" media="screen">
+      <link href="/static/css/layout-refresh.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/cwa.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/duplicates-notifications.css" rel="stylesheet" media="screen">
+    
+    <script>
+      let checkMessagesInterval = null; // Store interval ID
+
+      function refreshLibrary() {
+          fetch("/cwa-library-refresh", {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json"
+              }
+          })
+          .then(response => response.json())
+          .then(data => {
+            updateLibraryRefreshMessage(data.message);  // Show immediate confirmation
+            startCheckingMessages(); // Start checking for messages
+          })
+          .catch(error => console.error("Error:", error));
+      }
+
+      function checkLibraryMessages() {
+          fetch("/cwa-library-refresh/messages")
+              .then(response => response.json())
+              .then(data => {
+                  if (data.messages.length > 0) {
+                    updateLibraryRefreshMessage(data.messages.join("<br>")); // Show messages
+                      stopCheckingMessages(); // Stop checking once we get a message
+                  }
+              })
+              .catch(error => console.error("Error fetching messages:", error));
+      }
+
+      function startCheckingMessages() {
+          if (!checkMessagesInterval) { // Prevent multiple intervals
+              checkMessagesInterval = setInterval(checkLibraryMessages, 500);
+          }
+      }
+
+      function stopCheckingMessages() {
+          if (checkMessagesInterval) {
+              clearInterval(checkMessagesInterval);
+              checkMessagesInterval = null;
+          }
+      }
+
+      function updateLibraryRefreshMessage(message) {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = message; // Set the message inside the div
+            messageDiv.style.display = "inline-flex"; // Make sure it's visible
+        }
+      }
+
+    function dismissLibraryRefreshMessage() {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = ""; // Set the message inside the div
+            messageDiv.style.display = "none"; // Make sure it's visible
+        }
+      }
+
+    </script>
+  </head>
+  <body class="editbook  blur" data-text="Home" data-textback="Back">
+    <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+    <!-- Static navbar -->
+    <div class="navbar navbar-default navbar-static-top" role="navigation">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+            <span class="sr-only">Toggle Navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="/">Calibre-Web Automated</a>
+        </div>
+        
+            <div class="home-btn"><a class="home-btn-tooltip" href="/" data-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
+            <div class="plexBack"><a href="/"></a></div>
+        
+        
+          <form class="navbar-form navbar-left" role="search" action="/search" method="GET">
+            <div class="form-group input-group input-group-sm">
+              <label for="query" class="sr-only">Search</label>
+              <input type="text" class="form-control" id="query" name="query" placeholder="Search Library" value="">
+              <span class="input-group-btn">
+                <button type="submit" id="query_submit" class="btn btn-default">Search</button>
+              </span>
+            </div>
+          </form>
+        
+        <div class="navbar-collapse collapse">
+          
+          <ul class="nav navbar-nav ">
+            <li><a href="/advsearch" id="advanced_search"><span class="glyphicon glyphicon-search" style="padding-left: 10px; padding-right: 6px;"></span><span class="hidden-sm"> Advanced Search</span></a></li>
+          </ul>
+          
+          <ul class="nav navbar-nav navbar-right" id="main-nav">
+            
+              
+              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span class="glyphicon glyphicon-user"></span></a>
+                <ul class="dropdown-menu profileDropli">
+                    <li><a id="top_user" data-text="Account" href="/me"><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">admin</span></a></li>
+                    
+                    
+                    <li><a id="logout" href="/logout?next=/admin/book/2"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">Logout</span></a></li>
+                    
+                </ul>
+              </li>
+              
+              <li class="cwa-switch-theme">
+                <a id="cwa-switch-theme" href="#" class="disabled" style="opacity: 0.5; cursor: not-allowed;" title="Temporarily disabled until v5.0.0" data-toggle="tooltip" data-placement="bottom" onclick="return false;">
+                  <span class="glyphicon glyphicon-sunglasses"></span>
+                  <span class="hidden-sm">Switch Theme</span>
+                </a>
+              </li>
+              
+                  <li>
+                    <form id="form-upload" class="navbar-form" action="/upload" data-title="Uploading..." data-footer="Close" data-failed="Error" data-message="Upload done, processing, please wait..." method="post" enctype="multipart/form-data">
+                      <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+                      <div class="form-group">
+                        <span class="btn btn-default btn-file">Upload<input id="btn-upload" name="btn-upload"
+                        type="file" accept=".cbr,.djv,.ogg,.djvu,.prc,.kfx-zip,.m4b,.docx,.opus,.html,.mp3,.m4a,.kepub,.lit,.rtf,.epub,.mobi,.kfx,.acsm,.azw,.cbt,.txt,.doc,.odt,.cb7,.fb2,.azw3,.wav,.pdf,.flac,.mp4,.cbz" multiple></span>
+                        <input class="hide" id="btn-upload2" name="btn-upload2" type="file" accept=".cbr,.djv,.ogg,.djvu,.prc,.kfx-zip,.m4b,.docx,.opus,.html,.mp3,.m4a,.kepub,.lit,.rtf,.epub,.mobi,.kfx,.acsm,.azw,.cbt,.txt,.doc,.odt,.cb7,.fb2,.azw3,.wav,.pdf,.flac,.mp4,.cbz">
+                      </div>
+                    </form>
+                  </li>
+              
+              
+                <li class="top_tasks"><a id="top_tasks" href="/tasks"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">Tasks</span></a></li>
+              
+              
+                <li><a id="top_admin" data-text="Settings" href="/admin/view"><span class="glyphicon glyphicon-dashboard"></span> <span class="hidden-sm">Admin</span></a></li>
+              
+              <li><a id="refresh-library" style="cursor: pointer;" data-text="Refresh Library" onclick="refreshLibrary()"><span class="glyphicon glyphicon-refresh"></span> <span class="hidden-sm">Refresh Library</span></a></li>
+              
+            
+            
+          </ul>
+        </div><!--/.nav-collapse -->
+      </div>
+    </div>
+    
+    <div class="row-fluid text-center">
+      <div id="message_library_refresh" style="display: none;" class="alert alert-info refresh-cwa">
+        <p id="library_refresh_message"></p>
+        <button id="refresh_message_dismiss_btn" type="button" class="close" onclick="dismissLibraryRefreshMessage()" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+    </div>
+
+    
+      
+      
+      <div id="messageContainer"></div>
+      
+      
+      
+      
+      
+      
+      
+      <div class="row-fluid text-center">
+        <div id="flash_warning" class="alert alert-warning">Seriesindex: abc is not a valid number, skipping</div>
+      </div>
+      
+      
+    
+      
+      
+      <div id="messageContainer"></div>
+      
+      
+      
+      
+      
+      
+      
+      <div class="row-fluid text-center">
+        <div id="flash_warning" class="alert alert-warning">Seriesindex: -1 is not a valid number, skipping</div>
+      </div>
+      
+      
+    
+      
+      
+      <div id="messageContainer"></div>
+      
+      
+      <div class="row-fluid text-center">
+        <div id="flash_info" class="alert alert-info alert-cwa">
+          Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes.  <a href="/duplicates">Open Duplicates</a>
+          <button type="button" class="close duplicate-scan-setup-dismiss"
+                  data-dismiss-url="/duplicates/dismiss-setup-notice"
+                  data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+      
+      
+      
+      
+      
+      
+      
+    
+    
+    
+      <div id="loader" hidden="true">
+        <center>
+          <h3>Uploading...</h3>
+          <span>Please do not refresh the page</span>.
+        </center>
+      </div>
+    
+    <div class="container-fluid">
+      <div class="row-fluid">
+        
+        <div class="col-sm-2">
+          <nav class="navigation">
+            <ul class="list-unstyled" id="scnd-nav" intent in-standard-append="nav.navigation" in-mobile-after="#main-nav" in-mobile-class="nav navbar-nav">
+              <li class="nav-head hidden-xs">Browse</li>
+              
+                
+                    <li id="nav_new"  style="">
+                      <a href="/?data=root&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-book"></span> Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_hot"  style="">
+                      <a href="/hot/stored/">
+                        <span class="glyphicon glyphicon-fire"></span> Hot Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_download"  style="">
+                      <a href="/downloadlist?data=download&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-download"></span> Downloaded Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rated"  style="">
+                      <a href="/rated/stored/">
+                        <span class="glyphicon glyphicon-star"></span> Top Rated Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_read"  style="">
+                      <a href="/read/stored/">
+                        <span class="glyphicon glyphicon-eye-open"></span> Read Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_unread"  style="">
+                      <a href="/unread/stored/">
+                        <span class="glyphicon glyphicon-eye-close"></span> Unread Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rand"  style="">
+                      <a href="/discover/stored/">
+                        <span class="glyphicon glyphicon-random"></span> Discover
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_cat"  style="">
+                      <a href="/category?data=category&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-inbox"></span> Categories
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_serie"  style="">
+                      <a href="/series?data=series&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-bookmark"></span> Series
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_author"  style="">
+                      <a href="/author?data=author&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-user"></span> Authors
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_publisher"  style="">
+                      <a href="/publisher?data=publisher&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-text-size"></span> Publishers
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_lang"  style="">
+                      <a href="/language?data=language&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-flag"></span> Languages
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rate"  style="">
+                      <a href="/ratings?data=rating&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-star-empty"></span> Ratings
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_format"  style="">
+                      <a href="/formats?data=format&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-file"></span> File formats
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_archived"  style="">
+                      <a href="/archived/stored/">
+                        <span class="glyphicon glyphicon-trash"></span> Archived Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_list"  style="">
+                      <a href="/table?data=list&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-th-list"></span> Books List
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_duplicates"  style="position: relative;">
+                      <a href="/duplicates?data=duplicates&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-copy"></span> Duplicates
+                        
+                          
+                          <span id="duplicate-count-badge" class="duplicate-badge" style="display: none;">
+                            0
+                          </span>
+                        
+                      </a>
+                    </li>
+                
+              
+              
+                <li class="nav-head hidden-xs public-shelves">Shelves</li>
+                
+                  
+                  <li><a href="/shelf/1" title="Detective Fiction (6)"><span class="glyphicon glyphicon-list shelf"></span> Detective Fiction (Public) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/3" title="Favourites (3)"><span class="glyphicon glyphicon-list shelf"></span> Favourites <span style="font-size: 80%; color: #888;">(3)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/2" title="To Read (3)"><span class="glyphicon glyphicon-list shelf"></span> To Read <span style="font-size: 80%; color: #888;">(3)</span></a></li>
+                
+              
+                <li id="nav_createshelf" class="create-shelf"><a href="/shelf/create">Create Shelf</a></li>
+              
+              
+              
+                <li class="nav-head hidden-xs" style="margin-top: 1rem;">Magic Shelves ✨</li>
+                  
+                    <li><a href="/magicshelf/3" title="Currently Reading (0)"><span style="font-size: 14px;">📖</span> Currently Reading <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/6" title="Doyle (magic) (6)"><span style="font-size: 14px;">🔮</span> Doyle (magic) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                  
+                    <li><a href="/magicshelf/2" title="Highly Rated (4)"><span style="font-size: 14px;">⭐</span> Highly Rated <span style="font-size: 80%; color: #888;">(4)</span></a></li>
+                  
+                    <li><a href="/magicshelf/5" title="Recent Publications (0)"><span style="font-size: 14px;">🌱</span> Recent Publications <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/1" title="Recently Added (32)"><span style="font-size: 14px;">⏰</span> Recently Added <span style="font-size: 80%; color: #888;">(32)</span></a></li>
+                  
+                    <li><a href="/magicshelf/4" title="Yet to Read (27)"><span style="font-size: 14px;">📚</span> Yet to Read <span style="font-size: 80%; color: #888;">(27)</span></a></li>
+                  
+                
+                  <li id="nav_createmagicshelf" class="create-shelf"><a href="/magicshelf" style="display: flex; align-items: center;">Create Magic Shelf</a></li>
+                
+              
+              <!-- 
+                <li id="nav_about" ><a href="/package-versions"><span class="glyphicon glyphicon-info-sign"></span> About</a></li>
+               -->
+            </ul>
+          </nav>
+        </div>
+        
+        <div class="col-sm-10">
+          
+
+  <div class="editbook-cover-section col-sm-3 col-lg-3 col-xs-12">
+    <div class="cover">
+        <!-- Always use full-sized image for the book edit page -->
+        <img id="detailcover" title="Pride and Prejudice" src="/cover/2/og?c=1796781168" />
+    </div>
+
+    <div class="text-center">
+      <button type="button" class="btn btn-danger" id="delete" data-toggle="modal" data-delete-id="2" data-target="#deleteModal">Delete Book</button>
+    </div>
+    
+      <div class="text-center more-stuff"><h4>Delete formats:</h4>
+      
+        <div class="form-group">
+          <button type="button" class="btn btn-danger" id="delete_format" data-toggle="modal" data-delete-id="2" data-delete-format="EPUB" data-target="#deleteModal">Delete - EPUB</button>
+        </div>
+      
+        <div class="form-group">
+          <button type="button" class="btn btn-danger" id="delete_format" data-toggle="modal" data-delete-id="2" data-delete-format="TXT" data-target="#deleteModal">Delete - TXT</button>
+        </div>
+      
+      </div>
+    
+
+
+
+  <div class="text-center more-stuff"><h4>Convert book format:</h4>
+      <form class="padded-bottom" action="/admin/book/convert/2" method="post" id="book_convert_frm">
+          <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+          <div class="form-group">
+              <div class="text-left">
+                  <label class="control-label" for="book_format_from">Convert from:</label>
+                  <select class="form-control" name="book_format_from" id="book_format_from">
+                    <option disabled selected value>-- select an option --</option>
+                    
+                    <option>EPUB</option>
+                    
+                    <option>TXT</option>
+                    
+                  </select>
+                  <label class="control-label" for="book_format_to">Convert to:</label>
+                  <select class="form-control" name="book_format_to" id="book_format_to">
+                    <option disabled selected value>-- select an option --</option>
+                    
+                    <option>PDF</option>
+                    
+                    <option>MOBI</option>
+                    
+                    <option>AZW3</option>
+                    
+                    <option>DOCX</option>
+                    
+                    <option>RTF</option>
+                    
+                    <option>FB2</option>
+                    
+                    <option>LIT</option>
+                    
+                    <option>LRF</option>
+                    
+                    <option>HTMLZ</option>
+                    
+                    <option>RTF</option>
+                    
+                    <option>ODT</option>
+                    
+                    <option>KEPUB</option>
+                    
+                  </select>
+              </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-book-convert" name="btn-book-convert"><span class="glyphicon glyphicon-duplicate"></span> Convert book</button>
+      </form>
+  </div>
+
+
+
+      <form id="form-upload-format" action="/upload" data-title="Uploading..." data-footer="Close" data-failed="Error" data-message="Upload done, processing, please wait..." method="post" enctype="multipart/form-data">
+        <div class="text-center">
+          <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+          <input type="hidden" name="book_id" value="2">
+          <div role="group" aria-label="Upload new book format">
+            <label style="padding: 1.3rem; padding-inline: 2rem;" class="btn btn-primary btn-file" for="btn-upload-format"><span style="margin-right: 1rem;" class="glyphicon glyphicon-arrow-up"></span>Upload Format</label>
+            <div class="upload-format-input-text" id="upload-format"></div>
+            <input id="btn-upload-format" name="btn-upload-format" type="file" accept=".cbr,.djv,.ogg,.djvu,.prc,.kfx-zip,.m4b,.docx,.opus,.html,.mp3,.m4a,.kepub,.lit,.rtf,.epub,.mobi,.kfx,.acsm,.azw,.cbt,.txt,.doc,.odt,.cb7,.fb2,.azw3,.wav,.pdf,.flac,.mp4,.cbz" multiple>
+          </div>
+        </div>
+      </form>
+
+</div>
+<div class="modal fade" id="progress" data-backdrop="static" data-keyboard="false">
+  <div class="modal-dialog upload-modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1>Uploading...</h1>
+      </div>
+      <div class="modal-body">
+        <div class="progress">
+          <div class="progress-bar" role="progressbar" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<form role="form" action="/admin/book/2" method="post" enctype="multipart/form-data" id="book_edit_frm">
+  <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+  <div style="background-color: #212c3973; padding: 4rem; margin-left: 40rem; margin-top: 2rem; width: -webkit-fill-available; margin-right: 4rem;" class="col-sm-9 col-xs-12">
+    <div class="form-group">
+      <label for="title">Book Title</label>
+      <input type="text" class="form-control" name="title" id="title" value="Pride and Prejudice">
+    </div>
+    <div class="text-center">
+        <button type="button" class="btn btn-default" id="xchange" ><span class="glyphicon glyphicon-arrow-up"></span><span class="glyphicon glyphicon-arrow-down"></span></button>
+    </div>
+    <div id="author_div" class="form-group">
+      <label for="bookAuthor">Author</label>
+      <input type="text" class="form-control typeahead" autocomplete="off" name="authors" id="authors" value="Jane Austen">
+    </div>
+    <div class="form-group">
+      <label for="tags">Tags</label>
+      <input type="text" class="form-control typeahead" autocomplete="off"  name="tags" id="tags" value="Courtship -- Fiction, Domestic fiction, England -- Fiction, Love stories, Sisters -- Fiction, Social classes -- Fiction, Young women -- Fiction">
+    </div>
+    <div class="form-group">
+      <label for="series">Series</label>
+      <input type="text" class="form-control typeahead" autocomplete="off" name="series" id="series" value="">
+    </div>
+    <div class="form-group">
+      <label for="series_index">Series ID</label>
+      <input type="number" step="0.01" min="0" placeholder="1" class="form-control" name="series_index" id="series_index" value="1">
+    </div>
+    <label for="pubdate">Published Date</label>
+    <div class="form-group input-group">
+       <input type="text" class="datepicker form-control" name="pubdate" id="pubdate" value="1813-01-28">
+       <input type="text" class="form-control fake-input hidden" id="fake_pubdate" value="Jan 28, 1813">
+      <span class="input-group-btn">
+        <button type="button" id="pubdate_delete" class="datepicker_delete btn btn-default"><span class="glyphicon glyphicon-remove-circle"></span></button>
+      </span>
+    </div>
+    <div class="form-group">
+      <label for="publisher">Publisher</label>
+      <input type="text" class="form-control typeahead" autocomplete="off" name="publisher" id="publisher" value="T. Egerton, Whitehall">
+    </div>
+    <div class="form-group">
+      <label for="languages">Language</label>
+      <input type="text" class="form-control typeahead" autocomplete="off" name="languages" id="languages" value="English">
+    </div>
+    <div class="form-group">
+      <label for="rating">Rating</label>
+      <input type="number"  name="rating" id="rating" class="rating input-lg" data-clearable="" value="5"/>
+    </div>
+      <div class="form-group">
+      <label for="comments">Description</label>
+      <textarea class="form-control" name="comments" id="comments" rows="7">&lt;p&gt;Elizabeth Bennet and Mr Darcy misjudge each other, at length.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Test note:&lt;/b&gt; this description has &lt;i&gt;inline&lt;/i&gt; formatting and two paragraphs.&lt;/p&gt;</textarea>
+    </div>
+    <div class="form-group">
+      <label>Identifiers</label>
+      <table class="table" id="identifier-table"><tbody>
+  
+  <tr>
+      <td><input type="text" class="form-control identifier-type" name="identifier-type-39" value="goodreads" required="required" placeholder="Identifier Type"></td>
+    <td><input type="text" class="form-control identifier-val" name="identifier-val-39" value="1885" required="required" placeholder="Identifier Value"></td>
+    <td><button type="button" class="btn btn-default identifier-remove">Remove</button></td>
+  </tr>
+  
+  <tr>
+      <td><input type="text" class="form-control identifier-type" name="identifier-type-38" value="isbn" required="required" placeholder="Identifier Type"></td>
+    <td><input type="text" class="form-control identifier-val" name="identifier-val-38" value="9780141439518" required="required" placeholder="Identifier Value"></td>
+    <td><button type="button" class="btn btn-default identifier-remove">Remove</button></td>
+  </tr>
+  
+  <tr>
+      <td><input type="text" class="form-control identifier-type" name="identifier-type-1" value="uri" required="required" placeholder="Identifier Type"></td>
+    <td><input type="text" class="form-control identifier-val" name="identifier-val-1" value="http://www.gutenberg.org/1342" required="required" placeholder="Identifier Value"></td>
+    <td><button type="button" class="btn btn-default identifier-remove">Remove</button></td>
+  </tr>
+  
+      </tbody>
+      </table>
+      <a id="add-identifier-line" class="btn btn-default">Add Identifier</a>
+    </div>
+    
+    
+    <div class="form-group">
+      <label for="cover_url">Fetch Cover from URL (JPEG - Image will be downloaded and stored in database)</label>
+      <input type="text" class="form-control" name="cover_url" id="cover_url" value="">
+    </div>
+      <div class="form-group" aria-label="Upload cover from local drive">
+        <label class="btn btn-primary btn-file" for="btn-upload-cover">Upload Cover from Local Disk</label>
+        <div class="upload-cover-input-text" id="upload-cover"></div>
+        <input id="btn-upload-cover" name="btn-upload-cover" type="file" accept=".jpg, .jpeg, .png, .webp">
+      </div>
+    
+      
+        
+          <div class="form-group">
+            <label for="custom_column_1">Mood</label>
+            
+
+            
+
+            
+
+            
+
+            
+
+            
+            
+              <select class="form-control" name="custom_column_1" id="custom_column_1">
+                  <option></option>
+                  
+                    <option
+                      
+                        selected="selected"
+                      
+                      >Happy</option>
+                  
+                    <option
+                      
+                        
+                      
+                      >Sad</option>
+                  
+                    <option
+                      
+                        
+                      
+                      >Tense</option>
+                  
+              </select>
+            
+
+            
+          </div>
+        
+          <div class="form-group">
+            <label for="custom_column_2">Times Read</label>
+            
+
+            
+	    <input type="number" step="1" class="form-control" name="custom_column_2" id="custom_column_2" value="5">
+            
+
+            
+
+            
+
+            
+
+            
+            
+
+            
+          </div>
+        
+          <div class="form-group">
+            <label for="custom_column_3">Genre</label>
+            
+
+            
+
+            
+              <input type="text" class="form-control" name="custom_column_3" id="custom_column_3"
+              
+              value="Romance">
+            
+
+            
+
+            
+
+            
+            
+
+            
+          </div>
+        
+      
+
+      
+
+    <div class="checkbox">
+      <label>
+        <input name="detail_view" type="checkbox" checked> View Book on Save
+      </label>
+    </div>
+    <a href="#" id="get_meta" class="btn btn-default" data-toggle="modal" data-target="#metaModal">Fetch Metadata</a>
+    <button type="submit" id="submit" class="btn btn-default">Save</button>
+    <a href="/book/2" id="edit_cancel" class="btn btn-default">Cancel</a>
+  </div>
+</form>
+
+
+
+          
+      </div>
+    </div>
+  </div>
+    <div class="modal fade" id="bookDetailsModal" tabindex="-1" role="dialog" aria-labelledby="bookDetailsModalLabel">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="bookDetailsModalLabel">Book Details</h4>
+          </div>
+          <div class="modal-body">...</div>
+          <div class="modal-footer">
+            <button type="button" id="details_close" class="btn btn-default" data-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+
+
+<div class="modal fade" id="deleteModal" role="dialog" aria-labelledby="metaDeleteLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-center">
+          <span>Are you really sure?</span>
+      </div>
+        <div class="modal-body text-center">
+          <p>
+          <span class="hidden" id="book_format">This book format will be permanently erased from database</span>
+          <span class="hidden" id="book_complete">This book will be permanently erased from database</span>
+          <span>and hard disk</span>
+		  </p>
+          
+        </div>
+
+      <div class="modal-footer">
+        <input type="button" class="btn btn-danger" value="Delete" name="delete_confirm" id="delete_confirm" data-dismiss="modal">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+<div id="GeneralDeleteModal" class="modal fade" role="Dialog">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-center">
+      <span id="header-GeneralDeleteModal"></span>
+      </div>
+      <div class="modal-body text-center">
+        <span id="text-GeneralDeleteModal"></span>
+          <p></p>
+        <button id="btnConfirmYes-GeneralDeleteModal" type="button" class="btn btn btn-danger">Delete</button>
+        <button id="btnConfirmNo-GeneralDeleteModal" type="button" class="btn btn-default">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal fade" id="metaModal" tabindex="-1" role="dialog" aria-labelledby="metaModalLabel">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title text-center" id="metaModalLabel">Fetch Metadata</h4>
+        <form class="padded-bottom" id="meta-search">
+          <div class="input-group">
+            <label class="sr-only" for="keyword">Keyword</label>
+            <input type="text" class="form-control" id="keyword" name="keyword" placeholder="Search keyword">
+            <span class="input-group-btn">
+              <button type="submit" class="btn btn-primary" id="do-search">Search</button>
+            </span>
+          </div>
+        </form>
+      </div>
+      <div class="modal-body">
+        <div id="meta-import-alert" class="alert alert-success meta-import-alert" role="alert" aria-live="polite" style="display:none;">
+          Selected metadata fields were applied to the edit form.
+        </div>
+        <div class="text-center padded-bottom" id="metadata_provider">
+        </div>
+
+        <div id="meta-info">
+          Loading...
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="meta_close" type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <script src="/static/js/libs/jquery.min.js"></script>
+    <script src="/static/js/libs/bootstrap.min.js"></script>
+
+  <!-- Patch: Define global bootstrap object for plugins expecting Bootstrap 5+ -->
+  <script>window.bootstrap = window.bootstrap || {};</script>
+    <!-- Include all compiled plugins (below), or include individual files as needed -->
+    <script src="/static/js/libs/underscore-umd-min.js"></script>
+    <script src="/static/js/libs/intention.min.js"></script>
+    <script src="/static/js/libs/context.min.js"></script>
+    <script src="/static/js/libs/plugins.js"></script>
+    <script src="/static/js/libs/jquery.form.min.js"></script>
+    <script src="/static/js/uploadprogress.js"> </script>
+    <script src="/static/js/main.js"></script>
+    
+      <script src="/static/js/libs/jquery.visible.min.js"></script>
+      <script src="/static/js/libs/compromise.min.js"></script>
+      <script src="/static/js/libs/readmore.min.js"></script>
+      <script>
+        // Make script root available for JS
+        window.scriptRoot = "";
+        // Make user email data available for quick actions
+        window.cwaUserData = {};
+        
+        window.cwaUserData.primaryEmail = null;
+        
+        // Add user permissions
+        window.cwaUserData.canEditBooks = true;
+      </script>
+      <script src="/static/js/caliBlur.js"></script>
+    
+    
+<script type="text/template" id="template-book-result">
+  <li class="media" data-related="<%= book.source.id %>">
+    <div class="media-image">
+      <div class="media-image-wrapper">
+        <img
+          onload="coverDimensions(this)"
+          src="<%= book.cover || "/static/img/academicpaper.svg" %>"
+          alt="Cover"
+        >
+        <div class="image-dimensions"></div>
+        <input type="checkbox" data-meta-index="<%= index %>" data-meta-value="cover" checked>
+      </div>
+      <button class="btn btn-default">Apply</button>
+      <div><a class="meta_source" href="<%= book.source.link %>" target="_blank" rel="noopener"><%= book.source.description %></a></div>
+      <% if(book.format) { %>
+      <div>Format: <%= book.format %></div>
+      <% } %>
+    </div>
+    <dl class="media-body">
+      <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="title" checked>Title:</dt>
+      <dd><a class="meta_title" href="<%= book.url %>" target="_blank" rel="noopener"><%= book.title %></a></dd>
+      <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="authors" checked>Author:</dt>
+      <dd class="meta_author"><%= (book.authors || []).join(" & ") %></dd>
+      <% if (book.publisher) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="publisher" checked>Publisher:</dt>
+        <dd class="meta_publisher"><%= book.publisher %></dd>
+      <% } %>
+      <% if (book.publishedDate) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="pubDate" checked>Published Date:</dt>
+        <dd class="meta_publishedDate"><%= book.publishedDate %></dd>
+      <% } %>
+      <% if (book.series) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="series" checked>Series:</dt>
+        <dd class="meta_publishedDate"><%= book.series %></dd>
+      <% } %>
+      <% if (book.series_index) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="seriesIndex" checked>Series Index:</dt>
+        <dd class="meta_publishedDate"><%= book.series_index %></dd>
+      <% } %>
+			<% if (book.rating) { %>
+				<dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="rating" checked>Rating:</dt>
+				<dd class="meta_rating"><%= book.rating %> / 5</dd>
+			<% } %>
+      <% if (book.description) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="description" checked>Description:</dt>
+        <dd class="meta_description"><%= book.description %></dd>
+      <% } %>
+      <% if (book.tags && book.tags.length !== 0) { %>
+        <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="tags" checked>Tags:</dt>
+        <dd class="meta_author"><%= book.tags.join(", ") %></dd>
+      <% } %>
+      <% if (book.identifiers && Object.keys(book.identifiers).length !== 0 ) { %>
+        <% for (const key in book.identifiers) { %>
+          <% if (book.identifiers[key] !== "") { %>
+            <dt><input type="checkbox" data-meta-index="<%= index %>" data-meta-value="<%= key %>" checked>Identifier</dt>
+            <dd class="meta_identifier"><%= key %>:<%= book.identifiers[key] %>
+              <% if (key === "hardcover-id" && !document.getElementById("keyword").value.includes("hardcover-id")) { %>
+                <a href="#" data-hardcover-id="<%= book.identifiers[key] %>" ><span class="glyphicon glyphicon-search" style="padding-left: 10px; padding-right: 6px;"></span>Editions</a>
+              <% } %>
+            </dd>
+          <% } %>
+        <% } %>
+      <% } %>
+    </dl>
+  </li>
+</script>
+<script>
+  var i18nMsg = {
+    'loading': "Loading...",
+    'search_error': "Search error!",
+    'no_result': "No Result(s) found! Please try another keyword.",
+    'author': "Author",
+    'publisher': "Publisher",
+    'comments': "Description",
+    'source': "Source",
+  };
+  var language = 'en';
+
+  $("#add-identifier-line").click(function() {
+    // create a random identifier type to have a valid name in form. This will not be used when dealing with the form
+    var rand_id = Math.floor(Math.random() * 1000000).toString();
+    var line = '<tr>';
+    line += '<td><input type="text" class="form-control identifier-type" name="identifier-type-'+ rand_id +'" required="required" placeholder="Identifier Type"></td>';
+    line += '<td><input type="text" class="form-control identifier-val" name="identifier-val-'+ rand_id +'" required="required" placeholder="Identifier Value"></td>';
+    line += '<td><button type="button" class="btn btn-default identifier-remove">Remove</button></td>';
+    line += '</tr>';
+    $("#identifier-table").append(line);
+  });
+  $(document).on("click", ".identifier-remove", function(event) {
+    event.preventDefault();
+    $(this).closest("tr").remove();
+  });
+  function coverDimensions(el) {
+    var existing_cover = document.querySelector("#detailcover")
+    el.nextElementSibling.innerText = el.naturalWidth + 'x' + el.naturalHeight
+    if (existing_cover.naturalHeight*existing_cover.naturalWidth >  el.naturalWidth * el.naturalHeight){
+      el.nextElementSibling.classList.add("smaller")
+    } else if (existing_cover.naturalHeight*existing_cover.naturalWidth < el.naturalWidth * el.naturalHeight){
+      el.nextElementSibling.classList.add("larger")
+    }
+  }
+  $(document).on('click','.meta_identifier a',
+    function (e) {
+      e.preventDefault()
+      document.getElementById("keyword").value = `hardcover-id:${e.target.dataset.hardcoverId}`
+      document.getElementById("do-search").click()
+    })
+</script>
+<script src="/static/js/libs/typeahead.bundle.js"></script>
+<script src="/static/js/libs/bootstrap-rating-input.min.js"></script>
+<script src="/static/js/get_meta.js"></script>
+<script src="/static/js/libs/tinymce/tinymce.min.js"></script>
+<script src="/static/js/libs/bootstrap-datepicker/bootstrap-datepicker.min.js"></script>
+
+<script src="/static/js/edit_books.js"></script>
+<script src="/static/js/fullscreen.js"></script>
+
+    
+    <script src="/static/user-profile-data/CWA-profile-updater.js"></script>
+    
+    <!-- Makes sure filter buttons are only on the title bar of the page when there is no pagination -->
+    <script>
+      function updateFilterHeaderFixed() {
+        document.querySelectorAll('.row-fluid').forEach(function(row) {
+          var filterheader = row.querySelector('.filterheader');
+          if (!filterheader) return;
+          var hasPagination = !!row.querySelector('.pagination');
+          if (window.innerWidth >= 915 && !hasPagination) {
+            filterheader.classList.add('filterheader-fixed');
+          } else {
+            filterheader.classList.remove('filterheader-fixed');
+          }
+        });
+      }
+      window.addEventListener('DOMContentLoaded', updateFilterHeaderFixed);
+      window.addEventListener('resize', updateFilterHeaderFixed);
+      </script>
+    
+    <!-- Duplicate Notification Modal -->
+    <div id="duplicate-notification-backdrop" class="duplicate-notification-backdrop"></div>
+    <div id="duplicate-notification-modal" class="duplicate-notification-modal" tabindex="-1" role="dialog" aria-labelledby="duplicate-notification-title">
+      <div class="duplicate-notification-header">
+        <button id="duplicate-notification-close" class="duplicate-notification-close" aria-label="Close">&times;</button>
+        <h2 id="duplicate-notification-title">Duplicate Books Detected</h2>
+        <p>You have unresolved duplicate books in your library</p>
+      </div>
+      <div class="duplicate-notification-body">
+        <div class="duplicate-count-section">
+          <div class="duplicate-count-badge" id="duplicate-notification-count">0</div>
+          <h3>Duplicate Groups Found</h3>
+        </div>
+        <ul id="duplicate-notification-preview" class="duplicate-preview-list">
+          <!-- Preview items will be inserted here by JavaScript -->
+        </ul>
+      </div>
+      <div class="duplicate-notification-footer">
+        <button id="duplicate-notification-remind" class="duplicate-notification-btn duplicate-notification-btn-secondary">
+          Remind Me Later
+        </button>
+        <a href="/duplicates" class="duplicate-notification-btn duplicate-notification-btn-primary">
+          View & Resolve Duplicates
+        </a>
+      </div>
+    </div>
+    <script>
+      window.cwaDuplicateBootstrap = {"cached": false, "count": 0, "enabled": true, "preview": [], "stale": true};
+    </script>
+    <script src="/static/js/duplicate-notifier.js"></script>
+    
+  </body>
+</html>

@@ -1,0 +1,118 @@
+{
+  "toggleread": {
+    "initial": false,
+    "first": {
+      "status": 200,
+      "url": "/ajax/toggleread/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 0,
+      "body": ""
+    },
+    "after_first": true,
+    "second": {
+      "status": 200,
+      "url": "/ajax/toggleread/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.006,
+      "length": 0,
+      "body": ""
+    },
+    "after_second": false
+  },
+  "togglearchived": {
+    "initial": false,
+    "first": {
+      "status": 200,
+      "url": "/ajax/togglearchived/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 0,
+      "body": ""
+    },
+    "after_first": true,
+    "second": {
+      "status": 200,
+      "url": "/ajax/togglearchived/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 0,
+      "body": ""
+    },
+    "after_second": false
+  },
+  "toggleread_nonexistent_book": {
+    "status": 200,
+    "url": "/ajax/toggleread/999999",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 0,
+    "body": ""
+  },
+  "togglearchived_nonexistent_book": {
+    "status": 200,
+    "url": "/ajax/togglearchived/999999",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 0,
+    "body": ""
+  },
+  "editbooks_is_archived_False_on_unarchived_book": {
+    "response": {
+      "status": 200,
+      "url": "/ajax/editbooks/is_archived",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 0,
+      "body": ""
+    },
+    "after": true
+  },
+  "editbooks_is_archived_True_twice": {
+    "after": true,
+    "second": {
+      "status": 200,
+      "url": "/ajax/editbooks/is_archived",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 0,
+      "body": ""
+    }
+  },
+  "final_state": {
+    "read_status": false,
+    "is_archived": false
+  }
+}

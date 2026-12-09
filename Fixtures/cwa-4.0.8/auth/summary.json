@@ -1,0 +1,349 @@
+{
+  "login_get": {
+    "status": 200,
+    "url": "/login",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 10759,
+    "csrf_inputs_in_page": 2,
+    "login_form_fields": [
+      [
+        "next",
+        "hidden",
+        "/"
+      ],
+      [
+        "csrf_token",
+        "hidden",
+        "<token>"
+      ],
+      [
+        "username",
+        "text",
+        ""
+      ],
+      [
+        "password",
+        "password",
+        ""
+      ],
+      [
+        "remember_me",
+        "checkbox",
+        ""
+      ]
+    ],
+    "all_form_fields": [
+      "csrf_token",
+      "next",
+      "password",
+      "remember_me",
+      "username"
+    ]
+  },
+  "login_post_wrong_password": {
+    "status": 200,
+    "url": "/login",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.049,
+    "length": 11047,
+    "flash": [
+      "danger: Wrong Username or Password"
+    ]
+  },
+  "login_post_no_csrf": {
+    "status": 400,
+    "url": "/login",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [],
+    "elapsed_s": 0.001,
+    "length": 1232,
+    "body_excerpt": " Calibre-Web Automated | HTTP Error (Error 400) Calibre-Web Automated Error 400 Bad Request Return to Home "
+  },
+  "login_post_success": {
+    "status": 302,
+    "url": "/login",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/",
+    "set_cookie": [
+      "remember_token=<REDACTED>; Expires=Thu, 09 Dec 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Strict",
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.049,
+    "length": 189,
+    "cookies_in_jar": {
+      "session": {
+        "expires": 1799459689,
+        "lifetime_days": 31.0,
+        "httponly": true,
+        "path": "/"
+      },
+      "remember_token": {
+        "expires": 1828317289,
+        "lifetime_days": 365.0,
+        "httponly": true,
+        "path": "/"
+      }
+    }
+  },
+  "session_cookie_keys": [
+    "_flashes",
+    "_fresh",
+    "_id",
+    "_permanent",
+    "_random",
+    "_user_id",
+    "csrf_token"
+  ],
+  "after_login_listbooks": {
+    "status": 200,
+    "url": "/ajax/listbooks?limit=1",
+    "content_type": "application/json; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.005,
+    "length": 793
+  },
+  "remember_token_only": {
+    "status": 200,
+    "url": "/ajax/listbooks?limit=1",
+    "content_type": "application/json; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 793,
+    "note": "session cookie removed, remember_token kept"
+  },
+  "different_user_agent": {
+    "status": 302,
+    "url": "/ajax/listbooks?limit=1",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/login?next=%2Fajax%2Flistbooks%3Flimit%3D1",
+    "set_cookie": [
+      "remember_token=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/",
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 273,
+    "cookies_after": [
+      "session"
+    ]
+  },
+  "back_to_original_user_agent": {
+    "status": 302,
+    "url": "/ajax/listbooks?limit=1",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/login?next=%2Fajax%2Flistbooks%3Flimit%3D1",
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 273,
+    "cookies_after": [
+      "session"
+    ]
+  },
+  "no_session": {
+    "GET /ajax/listbooks": {
+      "status": 302,
+      "url": "/ajax/listbooks?limit=1",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fajax%2Flistbooks%3Flimit%3D1",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 273
+    },
+    "GET /ajax/listbooks (X-Requested-With)": {
+      "status": 302,
+      "url": "/ajax/listbooks?limit=1",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fajax%2Flistbooks%3Flimit%3D1",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 273
+    },
+    "GET /admin/book/<id>": {
+      "status": 302,
+      "url": "/admin/book/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fadmin%2Fbook%2F3",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 249
+    },
+    "GET /book/<id>": {
+      "status": 302,
+      "url": "/book/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fbook%2F3",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 233
+    },
+    "GET /ajax/emailstat": {
+      "status": 302,
+      "url": "/ajax/emailstat",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fajax%2Femailstat",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 249
+    },
+    "POST /ajax/editbooks/title (no csrf)": {
+      "status": 400,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [],
+      "elapsed_s": 0.001,
+      "length": 1232,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 400)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\">\n    <meta name=\"mobile-web-app-capable\" content=\"yes\">\n        \n\n    <!-- Bootstrap -->\n    <link rel=\"apple-touch-icon\" sizes=\"140x140\" href=\"/static/favicon.ico\">\n    <link rel=\"shortcut icon\" href=\"/static/favicon.ico\">\n    <link href=\"/static/css/libs/bootstrap.min.css\" rel=\"stylesheet\" media=\"screen\">\n    <link href=\"/static/css/style.css\" rel=\"stylesheet\" media=\"screen\">\n    \n  </head>\n  <body>\n  <div class=\"container-fluid\" style=\"overflow-y: auto\">\n  <div class=\"row\">\n    <div class=\"col\">\n        <h1  class=\"text-center\">Calibre-Web Automated</h1>\n        <h1  class=\"text-center\">Error 400</h1>\n        <h3>Bad Request</h3>\n    </div>\n  </div>\n  <div class=\"row\">\n    <div class=\"col-md-offset-4 text-left\">\n        \n      \n    </div>\n   </div>\n  \n    <div class=\"row\">\n      <div class=\"col errorlink\">\n      \n        <a href=\"/\" title=\"Return to Home\">Return to Home</a>\n      \n      </div>\n    </div>\n  </div>\n  </body>\n</html>"
+    },
+    "GET /opds (no basic auth)": {
+      "status": 401,
+      "url": "/opds",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [],
+      "elapsed_s": 0.001,
+      "length": 19
+    },
+    "GET /cover/<id>": {
+      "status": 302,
+      "url": "/cover/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fcover%2F3",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 235
+    },
+    "POST /ajax/editbooks/title (anon csrf)": {
+      "status": 302,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fajax%2Feditbooks%2Ftitle",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 265,
+      "body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/login?next=%2Fajax%2Feditbooks%2Ftitle\">/login?next=%2Fajax%2Feditbooks%2Ftitle</a>. If not, click the link.\n"
+    },
+    "POST /ajax/editselectedbooks JSON (anon csrf)": {
+      "status": 302,
+      "url": "/ajax/editselectedbooks",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/login?next=%2Fajax%2Feditselectedbooks",
+      "set_cookie": [
+        "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 265,
+      "body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/login?next=%2Fajax%2Feditselectedbooks\">/login?next=%2Fajax%2Feditselectedbooks</a>. If not, click the link.\n"
+    }
+  },
+  "logout": {
+    "status": 302,
+    "url": "/logout",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/login?next=%2Flogout",
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 229,
+    "cookies_after": [
+      "session"
+    ]
+  },
+  "after_logout_listbooks": {
+    "status": 302,
+    "url": "/ajax/listbooks?limit=1",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/login?next=%2Fajax%2Flistbooks%3Flimit%3D1",
+    "set_cookie": [
+      "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 273
+  },
+  "rate_limit_failed_logins": [
+    {
+      "attempt": 1,
+      "status": 200,
+      "flash": [
+        "danger: Wrong Username or Password"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "2",
+        "x-ratelimit-reset": "1796781350",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 2,
+      "status": 200,
+      "flash": [
+        "danger: Wrong Username or Password"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "1",
+        "x-ratelimit-reset": "1796781350",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 3,
+      "status": 200,
+      "flash": [
+        "danger: Wrong Username or Password"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1796781350",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 4,
+      "status": 200,
+      "flash": [
+        "danger: Please wait one minute before next login"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1796781350",
+        "retry-after": "60"
+      }
+    }
+  ]
+}

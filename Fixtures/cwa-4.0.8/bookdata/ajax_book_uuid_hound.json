@@ -1,0 +1,55 @@
+{
+  "status": 200,
+  "url": "/ajax/book/2190eb67-d998-4d44-b73d-0363cc1079f8",
+  "content_type": "application/json; charset=utf-8",
+  "location": null,
+  "set_cookie": [],
+  "elapsed_s": 0.047,
+  "length": 1137,
+  "json": {
+    "pubdate": "1902-04-01 00:00:00",
+    "title": "The Hound of the Baskervilles",
+    "format_metadata": {
+      "EPUB": {
+        "mtime": "2026-12-09 01:52:48.689070",
+        "size": 318238,
+        "path": ""
+      }
+    },
+    "formats": [
+      "EPUB"
+    ],
+    "series": null,
+    "cover": "/opds/cover/10",
+    "languages": [
+      "eng"
+    ],
+    "comments": "<p>A spectral hound, a moor, and a detective who is not where he seems to be.</p>",
+    "tags": [
+      "Classics",
+      "Detective",
+      "Holmes, Sherlock",
+      "Holmes; Sherlock (Fictitious character)",
+      "Mystery"
+    ],
+    "application_id": 10,
+    "series_index": 5.0,
+    "last_modified": "2026-12-09 01:52:48.689070",
+    "author_sort": "Doyle, Arthur Conan",
+    "uuid": "2190eb67-d998-4d44-b73d-0363cc1079f8",
+    "timestamp": "2026-12-09 01:51:18+00:00",
+    "thumbnail": "/opds/cover/10",
+    "main_format": {
+      "epub": "/opds/download/10/epub/"
+    },
+    "rating": "8.0",
+    "authors": [
+      "Arthur Conan Doyle"
+    ],
+    "publishers": [
+      "George Newnes"
+    ],
+    "other_formats": {},
+    "title_sort": "Hound of the Baskervilles, The"
+  }
+}

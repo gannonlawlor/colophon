@@ -1,0 +1,666 @@
+{
+  "editselectedbooks": {
+    "categories": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "categories": "Bulk Tag"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.019,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag",
+          "series": "",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag",
+          "series": "",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        }
+      }
+    },
+    "categories_two": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "categories": "Bulk Tag, Second Bulk Tag"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.007,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        }
+      }
+    },
+    "series": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "series": "Bulk Series"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.008,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "",
+          "languages": "English",
+          "comments": ""
+        }
+      }
+    },
+    "publishers": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "publishers": "Bulk Publisher"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.007,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "English",
+          "comments": ""
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "English",
+          "comments": ""
+        }
+      }
+    },
+    "languages": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "languages": "German"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.015,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": ""
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": ""
+        }
+      }
+    },
+    "comments": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "comments": "<p>Bulk description</p>"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.008,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Mark",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        }
+      }
+    },
+    "author_sort": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "author_sort": "Twain, Bulk"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Adventures of Tom Sawyer, Complete, The",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Adventures of Huckleberry Finn",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        }
+      }
+    },
+    "title_sort": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "title_sort": "Bulk title sort"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Bulk title sort",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Bulk title sort",
+          "authors": "Mark Twain",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        }
+      }
+    },
+    "authors": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "authors": "Mark Twain & Bulk Coauthor"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:33 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.011,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "The Adventures of Tom Sawyer, Complete",
+          "sort": "Bulk title sort",
+          "authors": "Mark Twain & Bulk Coauthor",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        },
+        "14": {
+          "title": "Adventures of Huckleberry Finn",
+          "sort": "Bulk title sort",
+          "authors": "Mark Twain & Bulk Coauthor",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        }
+      }
+    },
+    "title": {
+      "request": {
+        "selections": [
+          15,
+          14
+        ],
+        "title": "Bulk Title"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:33 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.01,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": {
+        "15": {
+          "title": "Bulk Title",
+          "sort": "Bulk Title",
+          "authors": "Mark Twain & Bulk Coauthor",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        },
+        "14": {
+          "title": "Bulk Title",
+          "sort": "Bulk Title",
+          "authors": "Mark Twain & Bulk Coauthor",
+          "author_sort": "Twain, Bulk",
+          "tags": "Bulk Tag,Second Bulk Tag",
+          "series": "Bulk Series",
+          "publishers": "Bulk Publisher",
+          "languages": "German",
+          "comments": "<p>Bulk description</p>"
+        }
+      }
+    },
+    "categories_empty_string": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "tags_after": [
+        "Bulk Tag,Second Bulk Tag",
+        "Bulk Tag,Second Bulk Tag"
+      ]
+    },
+    "unknown_book_id": {
+      "status": 200,
+      "url": "/ajax/editselectedbooks",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 17,
+      "body": "{\"success\": true}"
+    },
+    "empty_selection": {
+      "status": 200,
+      "url": "/ajax/editselectedbooks",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 0,
+      "body": ""
+    },
+    "form_encoded_instead_of_json": {
+      "status": 415,
+      "url": "/ajax/editselectedbooks",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 1326,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 415)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, i",
+      "body_truncated": true
+    }
+  },
+  "restored_diff": {
+    "15": [],
+    "14": []
+  },
+  "state_routes": {
+    "readselectedbooks {\"markAsRead\": true}": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/readselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": [
+        true,
+        true
+      ]
+    },
+    "readselectedbooks {\"markAsRead\": false}": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/readselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": [
+        false,
+        false
+      ]
+    },
+    "archiveselectedbooks {\"archive\": true}": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/archiveselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": [
+        true,
+        true
+      ]
+    },
+    "archiveselectedbooks {\"archive\": false}": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/archiveselectedbooks",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.003,
+        "length": 17,
+        "body": "{\"success\": true}"
+      },
+      "after": [
+        false,
+        false
+      ]
+    }
+  },
+  "ajax_delete": {
+    "book_id": 36,
+    "response": {
+      "status": 200,
+      "url": "/ajax/delete/36",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.016,
+      "length": 96,
+      "json": [
+        {},
+        {
+          "location": "/",
+          "type": "success",
+          "format": "",
+          "message": "Book Successfully Deleted"
+        }
+      ]
+    },
+    "gone_from_listbooks": true
+  },
+  "ajax_delete_nonexistent": {
+    "status": 200,
+    "url": "/ajax/delete/999999",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 96,
+    "json": [
+      {},
+      {
+        "location": "/",
+        "type": "success",
+        "format": "",
+        "message": "Book Successfully Deleted"
+      }
+    ]
+  },
+  "ajax_delete_by_editor_without_delete_role": {
+    "response": {
+      "status": 200,
+      "url": "/ajax/delete/3",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 119,
+      "json": {
+        "location": "/admin/book/3",
+        "type": "danger",
+        "format": "",
+        "message": "You are missing permissions to delete books"
+      }
+    },
+    "emma_still_there": true
+  },
+  "deleteselectedbooks": {
+    "book_id": 37,
+    "response": {
+      "status": 200,
+      "url": "/ajax/deleteselectedbooks",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:38 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.017,
+      "length": 17,
+      "body": "{\"success\": true}"
+    }
+  }
+}

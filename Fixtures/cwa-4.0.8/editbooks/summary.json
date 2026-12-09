@@ -1,0 +1,938 @@
+{
+  "book": "Emma",
+  "id": 3,
+  "fields": {
+    "title": {
+      "request": {
+        "pk": 3,
+        "value": "Emma (spike edit)"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/title",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.007,
+        "length": 50,
+        "json": {
+          "success": true,
+          "newValue": "Emma (spike edit)"
+        }
+      },
+      "listbooks_value_after": "Emma (spike edit)",
+      "restore": {
+        "value": "Emma",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"Emma\"}"
+      },
+      "listbooks_value_restored": "Emma"
+    },
+    "sort": {
+      "request": {
+        "pk": 3,
+        "value": "Emma, spike sort"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/sort",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.003,
+        "length": 49,
+        "json": {
+          "success": true,
+          "newValue": "Emma, spike sort"
+        }
+      },
+      "listbooks_value_after": "Emma, spike sort",
+      "restore": {
+        "value": "Emma",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"Emma\"}"
+      },
+      "listbooks_value_restored": "Emma"
+    },
+    "authors": {
+      "request": {
+        "pk": 3,
+        "value": "Jane Austen & Spike Coauthor"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/authors",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.006,
+        "length": 61,
+        "json": {
+          "success": true,
+          "newValue": "Jane Austen & Spike Coauthor"
+        }
+      },
+      "listbooks_value_after": "Jane Austen & Spike Coauthor",
+      "restore": {
+        "value": "Jane Austen",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"Jane Austen\"}"
+      },
+      "listbooks_value_restored": "Jane Austen"
+    },
+    "author_sort": {
+      "request": {
+        "pk": 3,
+        "value": "Austen, Jane & Coauthor, Spike"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/author_sort",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.003,
+        "length": 63,
+        "json": {
+          "success": true,
+          "newValue": "Austen, Jane & Coauthor, Spike"
+        }
+      },
+      "listbooks_value_after": "Austen, Jane & Coauthor, Spike",
+      "restore": {
+        "value": "Austen, Jane",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"Austen, Jane\"}"
+      },
+      "listbooks_value_restored": "Austen, Jane"
+    },
+    "series": {
+      "request": {
+        "pk": 3,
+        "value": "Spike Series"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/series",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 45,
+        "json": {
+          "success": true,
+          "newValue": "Spike Series"
+        }
+      },
+      "listbooks_value_after": "Spike Series",
+      "restore": {
+        "value": "",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"\"}"
+      },
+      "listbooks_value_restored": ""
+    },
+    "series_index": {
+      "request": {
+        "pk": 3,
+        "value": "2.5"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/series_index",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 36,
+        "json": {
+          "success": true,
+          "newValue": "2.5"
+        }
+      },
+      "listbooks_value_after": 2.5,
+      "restore": {
+        "value": "1.0",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"1.0\"}"
+      },
+      "listbooks_value_restored": 1.0
+    },
+    "tags": {
+      "request": {
+        "pk": 3,
+        "value": "Spike Tag A, Spike Tag B"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/tags",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.01,
+        "length": 57,
+        "json": {
+          "success": true,
+          "newValue": "Spike Tag A, Spike Tag B"
+        }
+      },
+      "listbooks_value_after": "Spike Tag A,Spike Tag B",
+      "restore": {
+        "value": "Bildungsromans, England -- Fiction, Fathers and daughters -- Fiction, Female friendship -- Fiction, Humorous stories, Love stories, Mate selection -- Fiction, Young women -- Fiction",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"Bildungsromans, England -- Fiction, Fathers and daughters -- Fiction, Female friendship -- Fiction, Humorous stories, Love stories, Mate selection -- Fiction, Young wome"
+      },
+      "listbooks_value_restored": "Bildungsromans,England -- Fiction,Fathers and daughters -- Fiction,Female friendship -- Fiction,Humorous stories,Love stories,Mate selection -- Fiction,Young women -- Fiction"
+    },
+    "publishers": {
+      "request": {
+        "pk": 3,
+        "value": "Spike House"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/publishers",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 44,
+        "json": {
+          "success": true,
+          "newValue": "Spike House"
+        }
+      },
+      "listbooks_value_after": "Spike House",
+      "restore": {
+        "value": "John Murray",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"John Murray\"}"
+      },
+      "listbooks_value_restored": "John Murray"
+    },
+    "languages": {
+      "request": {
+        "pk": 3,
+        "value": "French"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/languages",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.009,
+        "length": 39,
+        "json": {
+          "success": true,
+          "newValue": "French"
+        }
+      },
+      "listbooks_value_after": "French",
+      "restore": {
+        "value": "English",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"English\"}"
+      },
+      "listbooks_value_restored": "English"
+    },
+    "rating": {
+      "request": {
+        "pk": 3,
+        "value": "4.5"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/rating",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 36,
+        "json": {
+          "success": true,
+          "newValue": "4.5"
+        }
+      },
+      "listbooks_value_after": null,
+      "companion_rating_after": "9.0",
+      "restore": {
+        "value": "",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"\"}"
+      },
+      "listbooks_value_restored": 0.0
+    },
+    "is_archived": {
+      "request": {
+        "pk": 3,
+        "value": "True"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/is_archived",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 0,
+        "body": ""
+      },
+      "listbooks_value_after": true,
+      "restore": {
+        "value": "False",
+        "status": 200,
+        "body": ""
+      },
+      "listbooks_value_restored": false
+    },
+    "read_status": {
+      "request": {
+        "pk": 3,
+        "value": "True"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/read_status",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 0,
+        "body": ""
+      },
+      "listbooks_value_after": true,
+      "restore": {
+        "value": "False",
+        "status": 200,
+        "body": ""
+      },
+      "listbooks_value_restored": false
+    },
+    "custom_column_1": {
+      "request": {
+        "pk": 3,
+        "value": "Sad"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_1",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 36,
+        "json": {
+          "success": true,
+          "newValue": "Sad"
+        }
+      },
+      "listbooks_value_after": "Sad",
+      "restore": {
+        "value": "",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"\"}"
+      },
+      "listbooks_value_restored": ""
+    },
+    "custom_column_2": {
+      "request": {
+        "pk": 3,
+        "value": "7"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_2",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 34,
+        "json": {
+          "success": true,
+          "newValue": "7"
+        }
+      },
+      "listbooks_value_after": "7",
+      "restore": {
+        "value": "",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"\"}"
+      },
+      "listbooks_value_restored": ""
+    },
+    "custom_column_3": {
+      "request": {
+        "pk": 3,
+        "value": "Spike, Genre"
+      },
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_3",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 45,
+        "json": {
+          "success": true,
+          "newValue": "Spike, Genre"
+        }
+      },
+      "listbooks_value_after": "Spike,Genre",
+      "restore": {
+        "value": "",
+        "status": 200,
+        "body": "{\"success\": true, \"newValue\": \"\"}"
+      },
+      "listbooks_value_restored": ""
+    },
+    "title checkT=false": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/title",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.007,
+        "length": 52,
+        "json": {
+          "success": true,
+          "newValue": "Emma (checkT false)"
+        }
+      },
+      "sort_after": "Emma"
+    },
+    "authors checkA=true": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/authors",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.006,
+        "length": 61,
+        "json": {
+          "success": true,
+          "newValue": "Jane Austen & Spike Coauthor"
+        }
+      },
+      "author_sort_after": "Austen, Jane & Coauthor, Spike"
+    }
+  },
+  "comments": {
+    "no_existing_description": {
+      "response": {
+        "status": 500,
+        "url": "/ajax/editbooks/comments",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 4756,
+        "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"",
+        "body_truncated": true
+      },
+      "stored_after": "<p>Spike description</p>"
+    },
+    "existing_description_with_html": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/comments",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 187,
+        "json": {
+          "success": true,
+          "newValue": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <a>js</a> <a href=\"https://e.org\">ok</a>&lt;img src=\"x\" onerror=\"y()\"&gt;<span>red</span></p>"
+        }
+      },
+      "stored_after": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <a>js</a> <a href=\"https://e.org\">ok</a>&lt;img src=\"x\" onerror=\"y()\"&gt;<span>red</span></p>"
+    },
+    "set_empty": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/comments",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 33,
+        "json": {
+          "success": true,
+          "newValue": ""
+        }
+      },
+      "stored_after": ""
+    }
+  },
+  "invalid": {
+    "series_index='abc'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/series_index",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 34,
+        "json": {
+          "success": true,
+          "newValue": 1.0
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "series_index='-1'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/series_index",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 34,
+        "json": {
+          "success": true,
+          "newValue": 1.0
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "languages='Klingonese'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/languages",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.006,
+        "length": 69,
+        "json": {
+          "success": false,
+          "msg": "Invalid languages in request: klingonese"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "languages='fra'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/languages",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.006,
+        "length": 62,
+        "json": {
+          "success": false,
+          "msg": "Invalid languages in request: fra"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "languages='fr'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/languages",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.006,
+        "length": 61,
+        "json": {
+          "success": false,
+          "msg": "Invalid languages in request: fr"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "rating='7'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/rating",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.003,
+        "length": 97,
+        "json": {
+          "success": false,
+          "msg": "Database error: CHECK constraint failed: rating > -1 AND rating < 11"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "rating='abc'": {
+      "response": {
+        "status": 500,
+        "url": "/ajax/editbooks/rating",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 4978,
+        "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"",
+        "body_truncated": true
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "title=''": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/title",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.009,
+        "length": 40,
+        "json": {
+          "success": true,
+          "newValue": "Unknown"
+        }
+      },
+      "row_after": {
+        "title": "Unknown",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "authors=''": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/authors",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.009,
+        "length": 40,
+        "json": {
+          "success": true,
+          "newValue": "Unknown"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Unknown",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "is_archived='maybe'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/is_archived",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.003,
+        "length": 0,
+        "body": ""
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": true,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "nonexistent_field='x'": {
+      "response": {
+        "status": 400,
+        "url": "/ajax/editbooks/nonexistent_field",
+        "content_type": "text/html; charset=utf-8",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.002,
+        "length": 19,
+        "body": "Parameter not found"
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "custom_column_1='NotAnEnumValue'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_1",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.005,
+        "length": 47,
+        "json": {
+          "success": true,
+          "newValue": "NotAnEnumValue"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "NotAnEnumValue",
+        "custom_column_2": ""
+      }
+    },
+    "custom_column_2='abc'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_2",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 36,
+        "json": {
+          "success": true,
+          "newValue": "abc"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": "abc"
+      }
+    },
+    "custom_column_99='x'": {
+      "response": {
+        "status": 200,
+        "url": "/ajax/editbooks/custom_column_99",
+        "content_type": "application/json",
+        "location": null,
+        "set_cookie": [
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+        ],
+        "elapsed_s": 0.004,
+        "length": 34,
+        "json": {
+          "success": true,
+          "newValue": "x"
+        }
+      },
+      "row_after": {
+        "title": "Emma",
+        "authors": "Jane Austen",
+        "series_index": 1.0,
+        "languages": "English",
+        "is_archived": false,
+        "custom_column_1": "",
+        "custom_column_2": ""
+      }
+    },
+    "title on nonexistent pk": {
+      "status": 500,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 4668,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"",
+      "body_truncated": true
+    },
+    "title without pk": {
+      "status": 500,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 4656,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\"",
+      "body_truncated": true
+    },
+    "editor (edit role) same title": {
+      "status": 200,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 0,
+      "body": ""
+    },
+    "probe user (no edit role)": {
+      "status": 403,
+      "url": "/ajax/editbooks/title",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 1313,
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 403)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\">\n    <meta name",
+      "body_truncated": true
+    }
+  },
+  "read_status_false_on_untouched_book": {
+    "before": false,
+    "response": {
+      "status": 200,
+      "url": "/ajax/editbooks/read_status",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:56:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.004,
+      "length": 0,
+      "body": ""
+    },
+    "after": true
+  },
+  "read_status_false_second_call": false,
+  "emma_final_diff_vs_before": {}
+}

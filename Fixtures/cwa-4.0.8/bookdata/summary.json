@@ -1,0 +1,78 @@
+{
+  "ajax_book_with_session_cookie_only": {
+    "status": 401,
+    "url": "/ajax/book/126d40a1-acac-4e85-b6b5-5e046f89c9a4",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:55:11 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 19
+  },
+  "ajax_book_basic": {
+    "status": 200,
+    "ct": "application/json; charset=utf-8"
+  },
+  "ajax_book_unknown_uuid": {
+    "status": 200,
+    "url": "/ajax/book/00000000-0000-0000-0000-000000000000",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [],
+    "elapsed_s": 0.046,
+    "length": 0,
+    "body": ""
+  },
+  "ajax_book_partial_uuid_prefix": {
+    "status": 200,
+    "matched_title": "Pride and Prejudice"
+  },
+  "book_detail": {
+    "status": 200,
+    "download_links": [
+      "/download/2/epub/2.epub",
+      "/download/2/txt/2.txt",
+      "/download/2/epub/2.epub",
+      "/download/2/txt/2.txt"
+    ],
+    "identifier_links": [
+      [
+        "https://www.goodreads.com/book/show/1885",
+        "Goodreads"
+      ],
+      [
+        "https://www.worldcat.org/isbn/9780141439518",
+        "ISBN"
+      ]
+    ],
+    "has_size_text": false
+  },
+  "opds_entry": {
+    "status": 200,
+    "ct": "application/atom+xml; charset=utf-8",
+    "links": [
+      "<link rel=\"self\"\n        href=\"/opds/search?query=Pride+and+Prejudice\"\n        type=\"application/atom+xml;profile=opds-catalog;type=feed;kind=navigation\"/>",
+      "<link rel=\"start\"\n        href=\"/opds\"\n        type=\"application/atom+xml;profile=opds-catalog;type=feed;kind=navigation\"/>",
+      "<link rel=\"up\"\n        href=\"/opds\"\n        type=\"application/atom+xml;profile=opds-catalog;type=feed;kind=navigation\"/>",
+      "<link rel=\"search\"\n      href=\"/opds/osd\"\n      type=\"application/opensearchdescription+xml\"/>",
+      "<link type=\"application/atom+xml\" rel=\"search\" title=\"Search\" href=\"/opds/search/{searchTerms}\" />",
+      "<link type=\"image/jpeg\" href=\"/opds/cover/2\" rel=\"http://opds-spec.org/image\"/>",
+      "<link type=\"image/jpeg\" href=\"/opds/cover/2\" rel=\"http://opds-spec.org/image/thumbnail\"/>",
+      "<link rel=\"http://opds-spec.org/acquisition\" href=\"/opds/download/2/epub/\"\n          length=\"608641\" mtime=\"2026-12-09T01:51:12+00:00\" type=\"application/epub+zip\"/>",
+      "<link rel=\"http://opds-spec.org/acquisition\" href=\"/opds/download/2/txt/\"\n          length=\"772386\" mtime=\"2026-12-09T01:51:12+00:00\" type=\"text/plain\"/>"
+    ],
+    "identifiers": [
+      "urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2",
+      "urn:uuid:126d40a1-acac-4e85-b6b5-5e046f89c9a4"
+    ]
+  },
+  "edit_form_identifiers": {
+    "identifier-type-39": "goodreads",
+    "identifier-val-39": "1885",
+    "identifier-type-38": "isbn",
+    "identifier-val-38": "9780141439518",
+    "identifier-type-1": "uri",
+    "identifier-val-1": "http://www.gutenberg.org/1342"
+  }
+}
