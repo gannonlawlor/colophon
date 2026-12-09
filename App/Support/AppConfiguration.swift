@@ -35,6 +35,17 @@ enum AppConfiguration {
         ProcessInfo.processInfo.environment["COLOPHON_UITEST_COVER"] == "1"
     }
 
+    /// Launch environment `COLOPHON_UITEST_METADATA=<json>`: metadata providers answer with these
+    /// records (the server's search result format) instead of asking the server, so the fetch
+    /// flow is deterministic in UI tests. Saving still goes to the server.
+    static var stubbedMetadataResults: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_METADATA"]
+        #else
+        nil
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

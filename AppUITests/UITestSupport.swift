@@ -55,6 +55,57 @@ extension XCUIApplication {
         dismissSavePasswordPromptIfShown()
     }
 
+    /// Waits for the library (signing in first when the app starts signed out) and switches it
+    /// to the list layout.
+    @MainActor
+    func openLibraryList(_ account: TestServerAccount, file: StaticString = #filePath, line: UInt = #line) {
+        let count = element("library.resultCount")
+        let first = XCTWaiter().wait(for: [
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
+        ], timeout: 15)
+        if first != .completed, textFields["connection.serverURL"].exists {
+            signIn(account, file: file, line: line)
+        }
+        XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync", file: file, line: line)
+        if element("library.grid").exists {
+            element("library.layoutToggle").tap()
+        }
+        XCTAssertTrue(element("library.list").waitForExistence(timeout: 10), "list layout", file: file, line: line)
+    }
+
+    /// Replaces the library search text; an empty string clears it and ends the search.
+    @MainActor
+    func searchLibrary(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "search field", file: file, line: line)
+        field.tap()
+        let clear = field.buttons["Clear text"]
+        if clear.exists {
+            clear.tap()
+        } else if let current = field.value as? String, !current.isEmpty, current != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        }
+        if text.isEmpty {
+            let close = navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
+            if close.exists { close.tap() }
+            XCTAssertTrue(element("library.layoutToggle").waitForExistence(timeout: 10), "search ended", file: file, line: line)
+        } else {
+            field.typeText(text)
+        }
+    }
+
+    /// Clears a text field and types `text`.
+    @MainActor
+    func replaceText(in field: XCUIElement, with text: String) {
+        // Tapping the far end puts the insertion point after the last character.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        let current = field.value as? String ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        let length = current == placeholder ? 0 : current.count
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: length + 2))
+        if !text.isEmpty { field.typeText(text) }
+    }
+
     /// iOS may offer to save the password once the login form disappears.
     @MainActor
     func dismissSavePasswordPromptIfShown() {

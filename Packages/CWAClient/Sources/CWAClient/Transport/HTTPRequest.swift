@@ -40,6 +40,8 @@ public struct HTTPRequest: Sendable, Equatable {
     /// Whether a POST carries the CSRF token. True for every POST except `/login`,
     /// which sends the token it scraped from the login page itself.
     public var attachesCSRF: Bool
+    /// Overrides the configuration's timeout (slow routes such as metadata provider searches).
+    public var timeout: TimeInterval?
 
     public init(
         method: Method = .get,
@@ -49,7 +51,8 @@ public struct HTTPRequest: Sendable, Equatable {
         auth: Auth = .session,
         expects: Expectation = .json,
         headers: [String: String] = [:],
-        attachesCSRF: Bool? = nil
+        attachesCSRF: Bool? = nil,
+        timeout: TimeInterval? = nil
     ) {
         self.method = method
         self.path = path
@@ -59,6 +62,7 @@ public struct HTTPRequest: Sendable, Equatable {
         self.expects = expects
         self.headers = headers
         self.attachesCSRF = attachesCSRF ?? (method == .post && auth == .session)
+        self.timeout = timeout
     }
 }
 

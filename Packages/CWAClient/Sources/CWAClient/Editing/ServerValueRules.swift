@@ -138,3 +138,61 @@ public enum ServerValueRules {
         return text
     }
 }
+
+extension ServerValueRules {
+    /// A description from outside the library (a metadata provider) as HTML the server keeps
+    /// exactly as sent: HTML without hazards is kept; anything else is reduced to its text, split
+    /// into paragraphs and escaped. `nil` when nothing readable is left.
+    public static func safeDescriptionHTML(from text: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let looksLikeHTML = text.range(of: "<[A-Za-z/][^>]*>", options: .regularExpression) != nil
+        if looksLikeHTML, descriptionHazards(text).isEmpty {
+            return normalisedDescription(text)
+        }
+        let plain: String
+        if looksLikeHTML {
+            plain = paragraphText(ofHTML: text)
+        } else {
+            plain = text
+        }
+        let paragraphs = plain
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n")
+            .map { $0.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard !paragraphs.isEmpty else { return nil }
+        let html = paragraphs.map { "<p>\(escape($0))</p>" }.joined()
+        // Escaped "<" inside text still reads as markup to the form's unescaping; drop such text.
+        return descriptionHazards(html).isEmpty ? html : paragraphs.map { "<p>\(escape($0.replacingOccurrences(of: "<", with: "‹")))</p>" }.joined()
+    }
+
+    /// The text of an HTML fragment with a line break after each block element.
+    static func paragraphText(ofHTML html: String) -> String {
+        guard let document = try? SwiftSoup.parseBodyFragment(html), let body = document.body() else {
+            return html.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        }
+        var out = ""
+        let blocks: Set<String> = ["p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "tr"]
+        func visit(_ node: Node) {
+            for child in node.getChildNodes() {
+                if let text = child as? TextNode {
+                    out += text.getWholeText()
+                } else if let element = child as? Element {
+                    let name = element.tagName().lowercased()
+                    if ["script", "style"].contains(name) { continue }
+                    if blocks.contains(name) { out += "\n" }
+                    visit(element)
+                    if blocks.contains(name) { out += "\n" }
+                }
+            }
+        }
+        visit(body)
+        return out
+    }
+
+    static func escape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+    }
+}

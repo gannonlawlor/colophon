@@ -62,6 +62,13 @@ final class AppModel {
         session.map { BookEditor(remote: $0.client, store: store) }
     }
 
+    /// Provider search and the pipeline for "Fetch Metadata" (`nil` when signed out).
+    var metadataFetch: MetadataFetchService? {
+        guard let session, let editor else { return nil }
+        let live = MetadataFetchService.live(client: session.client, editor: editor)
+        return AppConfiguration.stubbedMetadataResults.map(live.stubbingProviders(json:)) ?? live
+    }
+
     /// Verified shelf changes (`nil` when signed out).
     var shelfEditor: ShelfEditor? {
         session.map { ShelfEditor(remote: $0.client, store: store) }

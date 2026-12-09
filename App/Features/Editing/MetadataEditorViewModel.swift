@@ -9,11 +9,16 @@ struct MetadataEditorService: Sendable {
     var load: @Sendable (_ bookID: Int, _ titleHints: [String]) async throws -> BookSnapshot
     var save: @Sendable (_ bookID: Int, _ base: BookMetadata, _ edited: BookMetadata,
                          _ progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void) async -> SaveReport
+    /// Replaces the cover from a provider's URL (after "Fetch Metadata" chose one).
+    var replaceCover: @Sendable (_ bookID: Int, _ titleHints: [String], _ url: String) async throws -> Void = { _, _, _ in
+        throw CWAError.rejected("Covers cannot be replaced here.")
+    }
 
     static func live(editor: BookEditor) -> MetadataEditorService {
         MetadataEditorService(
             load: { bookID, hints in try await editor.load(bookID: bookID, titleHints: hints) },
-            save: { bookID, base, edited, progress in await editor.save(bookID: bookID, base: base, edited: edited, progress: progress) }
+            save: { bookID, base, edited, progress in await editor.save(bookID: bookID, base: base, edited: edited, progress: progress) },
+            replaceCover: { bookID, hints, url in _ = try await editor.replaceCover(bookID: bookID, titleHints: hints, source: .url(url)) }
         )
     }
 }
@@ -80,6 +85,22 @@ final class MetadataEditorViewModel {
     /// The last save's outcome, for the summary line.
     private(set) var lastReport: SaveReport?
     let vocabulary: EditorVocabulary
+    /// A cover chosen in "Fetch Metadata", uploaded after the fields save.
+    private(set) var pendingCover: PendingCover?
+    /// The pending cover's save progress.
+    private(set) var coverState: FieldSaveState?
+    /// Which provider the last applied proposal came from (shown at the top of the form).
+    private(set) var appliedProvider: String?
+
+    /// Provider search for "Fetch Metadata" (`nil` hides it).
+    var fetch: MetadataFetchSetup?
+    /// Choices from "Apply and Review" on book detail, applied once the book has loaded.
+    var reviewOnLoad: ReviewedProposal?
+
+    struct PendingCover: Equatable {
+        var url: String
+        var providerName: String
+    }
 
     private let service: MetadataEditorService
 
@@ -99,6 +120,10 @@ final class MetadataEditorViewModel {
             adopt(snapshot.metadata, keeping: [])
             identifiersKnown = snapshot.identifiersKnown
             loadState = .loaded
+            if let reviewed = reviewOnLoad {
+                reviewOnLoad = nil
+                apply(reviewed)
+            }
         } catch is CancellationError {
         } catch {
             loadState = .failed(Self.loadMessage(for: error))
@@ -159,7 +184,7 @@ final class MetadataEditorViewModel {
         return EditableField.changes(from: base, to: effectiveDraft)
     }
 
-    var hasChanges: Bool { !changes.isEmpty }
+    var hasChanges: Bool { !changes.isEmpty || pendingCover != nil }
 
     var parsedSeriesIndex: Double? {
         let text = seriesIndexText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
@@ -191,7 +216,53 @@ final class MetadataEditorViewModel {
         return errors
     }
 
-    var canSave: Bool { loadState == .loaded && hasChanges && !isSaving && validationErrors.isEmpty }
+    var canSave: Bool { loadState == .loaded && hasChanges && !isSaving && (changes.isEmpty || validationErrors.isEmpty) }
+
+    // MARK: - Fetched metadata
+
+    /// Puts the fields chosen in "Fetch Metadata" into the draft (tags and identifiers merge item
+    /// by item into what is being edited). Nothing is saved until Save.
+    func apply(_ reviewed: ReviewedProposal) {
+        guard loadState == .loaded else { return }
+        let fields = reviewed.comparison.selectedFields
+        let before = effectiveDraft
+        var next = reviewed.comparison.apply(to: before)
+        // Fields the editor keeps as text are converted back.
+        if fields.contains(.series) {
+            seriesIndexText = SeriesIndexValue.text(next.seriesIndex ?? 1)
+        } else {
+            next.seriesIndex = draft.seriesIndex
+        }
+        if fields.contains(.description) {
+            if let markup = DescriptionMarkup.markup(fromHTML: next.comments) {
+                descriptionMode = .markup
+                descriptionText = markup
+            } else {
+                descriptionMode = .html
+                descriptionText = next.comments ?? ""
+            }
+        }
+        next.comments = draft.comments
+        draft = next
+        if let url = reviewed.coverURL {
+            pendingCover = PendingCover(url: url, providerName: reviewed.providerName)
+            coverState = nil
+        }
+        appliedProvider = reviewed.providerName
+    }
+
+    /// The book as being edited, for a provider search.
+    var searchSubject: MetadataSearchSubject {
+        let value = effectiveDraft
+        let isbn = value.identifiers.first { $0.type.lowercased() == "isbn" }?.value
+        return MetadataSearchSubject(bookID: bookID, title: value.title.isEmpty ? titleHint : value.title,
+                                     authors: value.authors, isbn: isbn)
+    }
+
+    func discardPendingCover() {
+        pendingCover = nil
+        coverState = nil
+    }
 
     // MARK: - Token editing
 
@@ -238,33 +309,59 @@ final class MetadataEditorViewModel {
         isSaving = true
         unexpectedChanges = []
         let edited = effectiveDraft
-        fieldStates = Dictionary(uniqueKeysWithValues: changes.map { ($0, FieldSaveState.pending) })
-        let report = await service.save(bookID, base, edited) { [weak self] field, state in
-            Task { @MainActor in
-                guard let self, self.isSaving else { return }
-                self.fieldStates[field] = state
+        var succeeded = true
+        if !changes.isEmpty {
+            fieldStates = Dictionary(uniqueKeysWithValues: changes.map { ($0, FieldSaveState.pending) })
+            let report = await service.save(bookID, base, edited) { [weak self] field, state in
+                Task { @MainActor in
+                    guard let self, self.isSaving else { return }
+                    self.fieldStates[field] = state
+                }
+            }
+            fieldStates = report.fields
+            unexpectedChanges = report.unexpectedChanges
+            lastReport = report
+            if let final = report.final {
+                adopt(final.metadata, keeping: report.failedFields)
+                identifiersKnown = identifiersKnown || final.identifiersKnown
+            }
+            succeeded = report.allSaved && report.unexpectedChanges.isEmpty
+        }
+        if let cover = pendingCover {
+            coverState = .saving
+            do {
+                try await service.replaceCover(bookID, [edited.title, titleHint], cover.url)
+                coverState = .saved
+                pendingCover = nil
+            } catch {
+                coverState = .failed(BookEditor.message(for: error))
+                succeeded = false
             }
         }
-        fieldStates = report.fields
-        unexpectedChanges = report.unexpectedChanges
-        lastReport = report
-        if let final = report.final {
-            adopt(final.metadata, keeping: report.failedFields)
-            identifiersKnown = identifiersKnown || final.identifiersKnown
-        }
         isSaving = false
-        return report.allSaved && report.unexpectedChanges.isEmpty
+        return succeeded
     }
 
     func state(of field: EditableField) -> FieldSaveState? { fieldStates[field] }
 
     /// One line summarising the last save.
     var saveSummary: String? {
-        guard let report = lastReport, !isSaving else { return nil }
+        guard !isSaving else { return nil }
+        if case .failed(let message) = coverState {
+            return "Cover not saved: \(message)"
+        }
+        guard let report = lastReport else { return coverState == .saved ? "Cover saved." : nil }
         let failed = report.failedFields
         if failed.isEmpty { return report.unexpectedChanges.isEmpty ? "Saved." : "Saved, but the server also changed other fields (see below)." }
         let saved = report.fields.filter { $0.value == .saved }.count
         let names = failed.map(\.description).joined(separator: ", ")
         return saved > 0 ? "Saved \(saved) of \(report.fields.count) changes. Not saved: \(names)." : "Not saved: \(names)."
     }
+}
+
+/// What "Fetch Metadata" needs: the provider service, the library's names and the edit right.
+struct MetadataFetchSetup {
+    var service: MetadataFetchService
+    var vocabulary: LibraryVocabulary
+    var canEdit: Bool
 }

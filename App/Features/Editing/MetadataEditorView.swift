@@ -8,6 +8,7 @@ struct MetadataEditorView: View {
     @State var model: MetadataEditorViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsDiscard = false
+    @State private var fetchModel: MetadataSearchModel?
 
     var body: some View {
         NavigationStack {
@@ -39,6 +40,18 @@ struct MetadataEditorView: View {
                     .disabled(model.isSaving)
                     .accessibilityIdentifier("editor.cancel")
                 }
+                if model.fetch != nil, model.loadState == .loaded {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            openFetch()
+                        } label: {
+                            Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass")
+                                .labelStyle(.titleAndIcon)
+                        }
+                        .disabled(model.isSaving)
+                        .accessibilityIdentifier("editor.fetchMetadata")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.isSaving {
                         ProgressView().accessibilityLabel("Saving")
@@ -63,10 +76,31 @@ struct MetadataEditorView: View {
             }
         }
         .interactiveDismissDisabled(model.hasChanges || model.isSaving)
+        .sheet(item: $fetchModel) { search in
+            if let fetch = model.fetch {
+                MetadataFetchView(model: search, context: .editor(onApply: { reviewed, save in
+                    model.apply(reviewed)
+                    if save {
+                        Task {
+                            if await model.save() { dismiss() }
+                        }
+                    }
+                }), service: fetch.service, vocabulary: fetch.vocabulary, canEdit: fetch.canEdit)
+            }
+        }
         .task {
             if model.base == nil { await model.load() }
         }
     }
+
+    private func openFetch() {
+        guard let fetch = model.fetch else { return }
+        fetchModel = MetadataSearchModel(subject: model.searchSubject, service: fetch.service, vocabulary: fetch.vocabulary)
+    }
+}
+
+extension MetadataSearchModel: Identifiable {
+    nonisolated var id: Int { subject.bookID }
 }
 
 private struct MetadataForm: View {
@@ -92,6 +126,34 @@ private struct MetadataForm: View {
                     Label(summary, systemImage: model.lastReport?.failedFields.isEmpty == true ? "checkmark.circle" : "exclamationmark.triangle")
                         .foregroundStyle(model.lastReport?.failedFields.isEmpty == true ? Color.secondary : Color.orange)
                         .accessibilityIdentifier("editor.summary")
+                }
+            }
+            if let provider = model.appliedProvider {
+                Section {
+                    Label("Filled in from \(provider). Review the fields, then Save.", systemImage: "sparkle.magnifyingglass")
+                        .font(.footnote)
+                        .accessibilityIdentifier("editor.appliedProvider")
+                    if let cover = model.pendingCover {
+                        HStack(spacing: 12) {
+                            RemoteCoverThumbnail(url: cover.url, width: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("New cover").font(.subheadline.weight(.semibold))
+                                Text("Uploaded after the fields save.").font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Remove", role: .destructive) { model.discardPendingCover() }
+                                .buttonStyle(.borderless)
+                                .font(.footnote)
+                                .accessibilityIdentifier("editor.discardCover")
+                        }
+                    }
+                    switch model.coverState {
+                    case .saving?: Label("Uploading cover…", systemImage: "arrow.up.circle").font(.footnote)
+                    case .saved?: Label("Cover saved", systemImage: "checkmark.circle").foregroundStyle(.green).font(.footnote)
+                    case .failed(let message)?: Label("Cover not saved: \(message)", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange).font(.footnote)
+                    default: EmptyView()
+                    }
                 }
             }
             if !model.unexpectedChanges.isEmpty {

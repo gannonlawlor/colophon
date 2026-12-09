@@ -17,7 +17,7 @@ public struct RequestBuilder: Sendable {
     public func urlRequest(for request: HTTPRequest, csrfToken: String? = nil, basic: Credentials? = nil) -> URLRequest {
         var urlRequest = URLRequest(url: configuration.url(for: request.path, query: request.query))
         urlRequest.httpMethod = request.method.rawValue
-        urlRequest.timeoutInterval = configuration.timeout
+        urlRequest.timeoutInterval = request.timeout ?? configuration.timeout
         urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
         applyCommonHeaders(to: &urlRequest)
 

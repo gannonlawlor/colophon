@@ -29,6 +29,8 @@ fi
 restore_cover() {
   (cd "$ROOT" && mise exec -- python test-server/cover.py restore "$COVER_BOOK" "$COVER_FILE") \
     && rm -f "$COVER_FILE"
+  # Safety net for values the Phase 4 tests create (stub publisher, bulk tag, uploads).
+  (cd "$ROOT" && mise exec -- python test-server/uitest_cleanup.py) || true
 }
 trap restore_cover EXIT
 set -o pipefail 2>/dev/null || true

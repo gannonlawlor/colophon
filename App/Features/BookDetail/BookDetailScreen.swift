@@ -33,6 +33,9 @@ private struct BookDetailContent: View {
     @State private var showsFullCover = false
     @State private var editor: MetadataEditorViewModel?
     @State private var coverEditor: CoverEditorModel?
+    @State private var fetchModel: MetadataSearchModel?
+    /// "Apply and Review" choices waiting for the fetch sheet to close before the editor opens.
+    @State private var reviewAfterFetch: ReviewedProposal?
 
     var body: some View {
         Group {
@@ -55,7 +58,8 @@ private struct BookDetailContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
-                BookActionBar(model: model, detail: detail, onEdit: { openEditor(detail) }, onReplaceCover: { openCoverEditor(detail) })
+                BookActionBar(model: model, detail: detail, onEdit: { openEditor(detail) }, onReplaceCover: { openCoverEditor(detail) },
+                              onFetchMetadata: { openFetch(detail) })
                 if case .failed(let message) = model.refreshState {
                     Label(message, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
@@ -139,12 +143,38 @@ private struct BookDetailContent: View {
         .sheet(item: $coverEditor) { model in
             CoverEditorView(model: model, current: detail.item)
         }
+        .sheet(item: $fetchModel, onDismiss: {
+            if let reviewed = reviewAfterFetch {
+                reviewAfterFetch = nil
+                openEditor(detail, review: reviewed)
+            }
+        }) { search in
+            if let setup = fetchSetup {
+                MetadataFetchView(model: search, context: .detail(onReview: { reviewAfterFetch = $0 }),
+                                  service: setup.service, vocabulary: setup.vocabulary, canEdit: setup.canEdit)
+            }
+        }
     }
 
-    private func openEditor(_ detail: BookDetail) {
+    private var fetchSetup: MetadataFetchSetup? {
+        app.metadataFetch.map { MetadataFetchSetup(service: $0, vocabulary: .load(from: app.store), canEdit: app.mayEditBooks) }
+    }
+
+    private func openEditor(_ detail: BookDetail, review: ReviewedProposal? = nil) {
         guard let editor = app.editor else { return }
-        self.editor = MetadataEditorViewModel(bookID: detail.id, titleHint: detail.item.title,
-                                              service: .live(editor: editor), vocabulary: .load(from: app.store))
+        let model = MetadataEditorViewModel(bookID: detail.id, titleHint: detail.item.title,
+                                            service: .live(editor: editor), vocabulary: .load(from: app.store))
+        model.fetch = fetchSetup
+        model.reviewOnLoad = review
+        self.editor = model
+    }
+
+    private func openFetch(_ detail: BookDetail) {
+        guard let setup = fetchSetup else { return }
+        let isbn = detail.identifiers.first { $0.type.lowercased() == "isbn" }?.value
+        let subject = MetadataSearchSubject(bookID: detail.id, title: detail.item.title,
+                                            authors: detail.authors.map(\.name), isbn: isbn)
+        fetchModel = MetadataSearchModel(subject: subject, service: setup.service, vocabulary: setup.vocabulary)
     }
 
     private func openCoverEditor(_ detail: BookDetail) {
@@ -322,6 +352,7 @@ private struct BookActionBar: View {
     let detail: BookDetail
     let onEdit: () -> Void
     let onReplaceCover: () -> Void
+    let onFetchMetadata: () -> Void
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -337,6 +368,12 @@ private struct BookActionBar: View {
                     }
                     .accessibilityLabel("Replace Cover")
                     .accessibilityIdentifier("detail.replaceCover")
+                    if app.metadataFetch != nil {
+                        Button(action: onFetchMetadata) {
+                            Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass")
+                        }
+                        .accessibilityIdentifier("detail.fetchMetadata")
+                    }
                 }
                 if let actions = app.actions {
                     let item = detail.item
