@@ -137,8 +137,10 @@ public actor SyncEngine {
 
     private func enrichmentPasses(fullRefresh: Bool, progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> EnrichmentReport {
         var report = EnrichmentReport()
+        // A browser sign-in has no password for the OPDS feeds (HTTP Basic): the formats and
+        // sizes come from the details pass alone, which then reads the books' HTML pages.
         let opdsPending = try store.syncValue(SyncStateKey.opdsResumeOffset) != nil
-        if fullRefresh || opdsPending {
+        if remote.supportsFeeds, fullRefresh || opdsPending {
             report.opdsBooks = try await opdsPass(progress: progress)
         }
         let cutoff = fullRefresh ? now().addingTimeInterval(-configuration.detailsRefreshInterval) : nil
@@ -178,6 +180,10 @@ public actor SyncEngine {
     private func detailsPass(_ refs: [BookReference], progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> (fetched: Int, missing: Int) {
         guard !refs.isEmpty else { return (0, 0) }
         let remote = self.remote
+        let feeds = remote.supportsFeeds
+        let fetch: @Sendable (BookReference) async throws -> RemoteBookDetails? = { ref in
+            feeds ? try await remote.fetchDetails(uuid: ref.uuid) : try await remote.fetchPageDetails(bookID: ref.id)
+        }
         let concurrency = max(1, configuration.detailConcurrency)
         let batchSize = max(1, configuration.detailsBatchSize)
         let stamp = now()
@@ -189,7 +195,7 @@ public actor SyncEngine {
                 var pending = refs.makeIterator()
                 for _ in 0..<concurrency {
                     guard let ref = pending.next() else { break }
-                    group.addTask { (ref, try await remote.fetchDetails(uuid: ref.uuid)) }
+                    group.addTask { (ref, try await fetch(ref)) }
                 }
                 while let (ref, details) = try await group.next() {
                     try tally.record(ref, details, store: store, stamp: stamp)
@@ -198,7 +204,7 @@ public actor SyncEngine {
                         progress(SyncProgress(phase: .details, completed: tally.completed, total: refs.count))
                     }
                     if let next = pending.next() {
-                        group.addTask { (next, try await remote.fetchDetails(uuid: next.uuid)) }
+                        group.addTask { (next, try await fetch(next)) }
                     }
                 }
             }

@@ -21,6 +21,11 @@ final class StubRemote: LibraryRemote, @unchecked Sendable {
     var reportedTotal: Int?
     var opdsPageSize = 3
     var detailsDelay: Duration = .zero
+    /// False: a browser sign-in (no OPDS or `/ajax/book`; details come from the book pages).
+    var feeds = true
+    private var _pageDetailIDs: [Int] = []
+    var pageDetailIDs: [Int] { lock.withLock { _pageDetailIDs } }
+    var supportsFeeds: Bool { feeds }
 
     struct Failure: Error {}
 
@@ -92,6 +97,16 @@ final class StubRemote: LibraryRemote, @unchecked Sendable {
                 lastModified: book.dateAdded, formats: [RemoteFormat(format: "EPUB", size: 100, modified: nil)],
                 languageCodes: ["eng"], tags: book.tags, authors: book.authors
             )
+        }
+    }
+
+    func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? {
+        lock.withLock {
+            _pageDetailIDs.append(bookID)
+            guard let book = _books.first(where: { $0.id == bookID }) else { return nil }
+            return RemoteBookDetails(id: book.id, uuid: book.uuid, pubdate: nil, rating: _ratings[book.uuid], lastModified: nil,
+                                     formats: [RemoteFormat(format: "EPUB", size: 1434, modified: nil)],
+                                     languageCodes: [], tags: book.tags, authors: book.authors)
         }
     }
 

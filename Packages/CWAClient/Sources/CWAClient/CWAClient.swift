@@ -211,3 +211,47 @@ public struct CWAClient: Sendable {
         )
     }
 }
+
+// MARK: - Profiles without a password (Phase 7, B3)
+
+extension CWAClient {
+    /// Whether the OPDS feeds and `/ajax/book` (HTTP Basic) can be used. A browser sign-in has
+    /// no password for them; the sync then skips the formats/details passes and reads shelves
+    /// from the HTML pages.
+    public var supportsFeeds: Bool { session.basicPolicy != .unavailable }
+
+    /// The account name on `/me` (session auth): the check for a header-only or browser sign-in.
+    /// Throws `unauthorized` when the request is not signed in.
+    public func accountName() async throws -> String {
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        let page = try HTMLPageParser().parse(response.bodyText)
+        guard page.layoutRoles.isLayoutPage, let name = page.accountName else {
+            throw CWAError.unsupportedServer("/me did not show an account")
+        }
+        return name
+    }
+
+    /// Shelves from the layout's sidebar (session auth).
+    public func htmlShelves() async throws -> [RemoteShelf] {
+        let response = try await session.send(HTTPRequest(path: "/", expects: .html))
+        return try ShelfPageParser.sidebarShelves(response.bodyText)
+    }
+
+    /// The books on a regular shelf, from its page (session auth). Entries carry only the book id.
+    /// One book's formats, sizes, rating and tags from its HTML page (session auth), for a profile
+    /// without HTTP Basic. `nil` when the server does not know the book.
+    public func pageDetails(bookID: Int) async throws -> RemoteBookDetails? {
+        do {
+            let response = try await session.send(HTTPRequest(path: "/book/\(bookID)", expects: .html))
+            return try BookPageParser.details(response.bodyText, bookID: bookID)
+        } catch CWAError.server(let status, _) where status == 404 {
+            return nil
+        }
+    }
+
+    public func htmlShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        let path = shelf.kind == .regular ? "/shelf/\(shelf.id)" : "/magicshelf/\(shelf.id)"
+        let response = try await session.send(HTTPRequest(path: path, expects: .html))
+        return try ShelfPageParser.bookIDs(response.bodyText).map(OPDSBookEntry.init(bookID:))
+    }
+}

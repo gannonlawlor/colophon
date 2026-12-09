@@ -44,6 +44,10 @@ public protocol HTTPTransport: Sendable {
     /// Drops the cookies of one host (before a fresh login there: the sessions other addresses of
     /// the same profile hold, and other servers' cookies, are kept).
     func clearCookies(forHost host: String) async
+    /// Stores cookies obtained elsewhere (a browser sign-in).
+    func addCookies(_ cookies: [HTTPCookie]) async
+    /// The stored cookies that apply to a host (the host's own and its parent domains').
+    func cookies(forHost host: String) async -> [HTTPCookie]
     /// Streams the response body to a temporary file the caller owns (and must move or delete),
     /// reporting progress. The returned response has an empty `body`.
     func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL)
@@ -54,6 +58,11 @@ extension HTTPTransport {
     public func clearCookies(forHost host: String) async {
         await clearCookies()
     }
+
+    /// Default for transports without a cookie storage (test stubs record nothing).
+    public func addCookies(_ cookies: [HTTPCookie]) async {}
+
+    public func cookies(forHost host: String) async -> [HTTPCookie] { [] }
 
     /// Default for transports without streaming (test stubs): `send`, then write the body to a file.
     public func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
@@ -142,8 +151,16 @@ public final class URLSessionTransport: HTTPTransport {
         }
     }
 
+    public func cookies(forHost host: String) async -> [HTTPCookie] {
+        (cookieStorage.cookies ?? []).filter { Self.cookie($0, appliesTo: host) }
+    }
+
+    public func addCookies(_ cookies: [HTTPCookie]) async {
+        for cookie in cookies { cookieStorage.setCookie(cookie) }
+    }
+
     /// Whether a cookie's domain covers `host` (exact, or a leading-dot domain suffix).
-    static func cookie(_ cookie: HTTPCookie, appliesTo host: String) -> Bool {
+    public static func cookie(_ cookie: HTTPCookie, appliesTo host: String) -> Bool {
         let domain = cookie.domain.lowercased()
         let host = host.lowercased()
         if domain == host { return true }

@@ -76,6 +76,14 @@ After login, fetch a CSRF token for API calls from any HTML page: `GET /me` and 
 
 OPDS routes and `/ajax/book/<uuid>` accept Basic auth with the account's password. Basic auth does not create a session and is not rate limited like `/login` **(source)**, but every request costs a password hash (about 50 ms). Other routes ignore Basic auth.
 
+### 2.5 Sign-in without a password (Phase 7, B3; verified live)
+
+- **Reverse-proxy header login** (admin: "Allow Reverse Proxy Authentication", `config_allow_reverse_proxy_header_login` with `config_reverse_proxy_login_header_name`; off on the test server and on the owner's): a request carrying the header with an existing account name is signed in as that account, on pages and on the Basic routes (OPDS) **without** an `Authorization` header. Without the header, or naming no account, the request is treated as logged out (`302 /login`). `test-server/header_login.py check` (part of `make test-contract`) switches it on, checks this and restores it.
+- **Session cookies are not accepted on the Basic routes** (`requires_basic_auth_if_no_ano`): a client signed in only with cookies (a web page in a browser) cannot read OPDS or `/ajax/book/<uuid>`. The same data comes from HTML (session auth): shelves from the layout's sidebar (`a[href=/shelf/<id>]` "Name (Public) (n)", `a[href=/magicshelf/<id>]` "📖 Name (n)"), shelf members from `/shelf/<id>` (`a[href=/book/<id>]`, repeated per book), and per book from `/book/<id>` (`detail.html`): `.formats a[href*=/download/<id>/<fmt>/]` with "EPUB (1.4 KiB)" (download role only; sizes rounded by the page), `#detail-rating` `value` in stars, `[data-uuid]`, `[data-tag]`. The page has no machine-readable publication date or last-modified time. A contract test compares these with the feeds.
+- **The signed-in account** is named on every layout page in `#top_user` (`<span class="hidden-sm">name</span>`); `/me` is the cheapest page to read it from.
+- **Strong session protection and a browser sign-in**: the session is tied to the User-Agent (and IP). Cookies obtained in a web view are accepted from the app only when the web view sent the app's own User-Agent; CWA's login form checks "Remember Me" by default, which also makes the session survive later network changes (§2.2).
+- **A gateway's sign-in** (forward auth) shows up as a `302` to another host on any path, `/health` included. The client treats it as a lost session (`ResponseClassifier`), and the address test as "sent to a sign-in page".
+
 ## 3. CSRF
 
 Flask-WTF `CSRFProtect`, on every POST except `/cwa-library-refresh`.

@@ -31,6 +31,22 @@ struct SyncEngineTests {
         func append(_ progress: SyncProgress) { lock.withLock { _items.append(progress) } }
     }
 
+    @Test func aBrowserSignInEnrichesFromTheBookPagesInsteadOfTheFeeds() async throws {
+        remote.feeds = false
+        remote.setRating(6, uuid: "uuid-4")
+        let report = try await engine().fullSync()
+
+        #expect(report.listed == 12)
+        #expect(report.enrichment.opdsBooks == 0)
+        #expect(remote.opdsCalls == 0, "OPDS needs HTTP Basic, which a browser sign-in cannot send")
+        #expect(remote.detailUUIDs.isEmpty)
+        #expect(Set(remote.pageDetailIDs) == Set(1...12))
+        #expect(report.enrichment.detailsFetched == 12)
+        let four = try #require(try store.bookDetail(id: 4))
+        #expect(four.formats.map(\.format) == ["EPUB"], "downloads still know the formats")
+        #expect(four.item.rating == 6)
+    }
+
     @Test func fullSyncListsEnrichesAndReportsProgress() async throws {
         remote.books[0].isArchived = true // id 12: not in OPDS
         remote.setRating(8, uuid: "uuid-3")

@@ -14,6 +14,17 @@ public protocol LibraryRemote: Sendable {
     func fetchShelves() async throws -> [RemoteShelf]
     /// The books on a shelf.
     func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry]
+    /// Whether the OPDS and details routes (HTTP Basic) can be used; false for a profile signed in
+    /// with the browser (no password). The sync then skips those passes.
+    var supportsFeeds: Bool { get }
+    /// A book's details from its HTML page, used instead of `fetchDetails` when `supportsFeeds`
+    /// is false.
+    func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails?
+}
+
+extension LibraryRemote {
+    public var supportsFeeds: Bool { true }
+    public func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? { nil }
 }
 
 extension CWAClient: LibraryRemote {
@@ -29,12 +40,16 @@ extension CWAClient: LibraryRemote {
         try await bookDetails(uuid: uuid)
     }
 
+    public func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? {
+        try await pageDetails(bookID: bookID)
+    }
+
     public func fetchShelves() async throws -> [RemoteShelf] {
-        try await shelves()
+        supportsFeeds ? try await shelves() : try await htmlShelves()
     }
 
     public func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
-        try await shelfBooks(shelf)
+        supportsFeeds ? try await shelfBooks(shelf) : try await htmlShelfBooks(shelf)
     }
 }
 

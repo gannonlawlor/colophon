@@ -19,6 +19,19 @@ public actor CWASession {
     private var csrfEndpointGeneration = 0
     private let credentialProvider: (any CredentialProvider)?
     private let rateLimiter: LoginRateLimiter
+    /// How HTTP Basic routes (OPDS, `/ajax/book`) authenticate for this profile.
+    public nonisolated let basicPolicy: BasicAuthPolicy
+
+    /// How HTTP Basic routes authenticate. They do not accept the session cookie.
+    public enum BasicAuthPolicy: Sendable, Equatable {
+        /// With the stored username and password (password sign-in).
+        case credentials
+        /// Without an `Authorization` header: the profile's headers sign every request in
+        /// (CWA's reverse-proxy header login also covers Basic routes).
+        case headers
+        /// Not at all: a browser sign-in has no password. Callers use the HTML routes instead.
+        case unavailable
+    }
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "CWASession")
 
     private var csrfToken: String?
@@ -44,10 +57,11 @@ public actor CWASession {
         configuration: ServerConfiguration,
         transport: any HTTPTransport,
         credentialProvider: (any CredentialProvider)?,
-        rateLimiter: LoginRateLimiter = LoginRateLimiter()
+        rateLimiter: LoginRateLimiter = LoginRateLimiter(),
+        basicPolicy: BasicAuthPolicy = .credentials
     ) {
         self.init(endpoint: ServerEndpoint(configuration), transport: transport,
-                  credentialProvider: credentialProvider, rateLimiter: rateLimiter)
+                  credentialProvider: credentialProvider, rateLimiter: rateLimiter, basicPolicy: basicPolicy)
     }
 
     /// A session whose address can change (a profile with several addresses). Cookies are kept
@@ -57,8 +71,10 @@ public actor CWASession {
         endpoint: ServerEndpoint,
         transport: any HTTPTransport,
         credentialProvider: (any CredentialProvider)?,
-        rateLimiter: LoginRateLimiter = LoginRateLimiter()
+        rateLimiter: LoginRateLimiter = LoginRateLimiter(),
+        basicPolicy: BasicAuthPolicy = .credentials
     ) {
+        self.basicPolicy = basicPolicy
         self.endpoint = endpoint
         self.transport = transport
         self.credentialProvider = credentialProvider
@@ -80,8 +96,15 @@ public actor CWASession {
         let builder = RequestBuilder(configuration: configuration)
         var basic: Credentials?
         if request.auth == .basic {
-            basic = await credentialProvider?.credentials()
-            if basic == nil { throw CWAError.unauthorized(.noCredentials) }
+            switch basicPolicy {
+            case .credentials:
+                basic = await credentialProvider?.credentials()
+                if basic == nil { throw CWAError.unauthorized(.noCredentials) }
+            case .headers:
+                basic = nil
+            case .unavailable:
+                throw CWAError.unauthorized(.noCredentials)
+            }
         }
         let urlRequest = builder.urlRequest(for: request, csrfToken: token, basic: basic)
         let generation = loginGeneration
@@ -345,6 +368,14 @@ public actor CWASession {
     public func loginBudget() async -> LoginBudget? {
         guard let username = await credentialProvider?.credentials()?.username else { return nil }
         return await rateLimiter.budget(for: username)
+    }
+
+    /// Stores cookies a browser sign-in obtained (the CWA session and any gateway's), so every
+    /// request, cover, download and upload carries them. Drops the CSRF token of the old session.
+    public func adoptCookies(_ cookies: [HTTPCookie]) async {
+        await transport.addCookies(cookies)
+        csrfToken = nil
+        loginGeneration += 1
     }
 
     // MARK: - Helpers for callers outside the client

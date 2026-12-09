@@ -23,6 +23,15 @@ public enum ResponseClassifier {
                 case .session, .none: return .loggedOut
                 }
             }
+            // A redirect to another host is a sign-in gateway in front of CWA whose own session
+            // ended (a browser sign-in's gateway cookie expired): the session is gone as well.
+            if isRedirectToAnotherHost(response, configuration: configuration) {
+                switch request.auth {
+                case .basic: return .failure(.unauthorized(.invalidCredentials))
+                case .anonymous: return .failure(.unauthorized(.noCredentials))
+                case .session, .none: return .loggedOut
+                }
+            }
             // Other redirects are a valid answer for some HTML routes (e.g. after a form post).
             if request.expects == .html || request.expects == .any { return .success }
             return .failure(.unsupportedServer("unexpected redirect to \(response.header("location") ?? "?")"))
@@ -63,6 +72,12 @@ public enum ResponseClassifier {
         case .any:
             return .success
         }
+    }
+
+    /// A 3xx whose `Location` names another host than the server's.
+    static func isRedirectToAnotherHost(_ response: HTTPResponse, configuration: ServerConfiguration) -> Bool {
+        guard let location = response.header("location"), let url = URL(string: location), let host = url.host() else { return false }
+        return host.lowercased() != configuration.baseURL.host()?.lowercased()
     }
 
     /// A 3xx whose `Location` path (below the prefix) is `/login`.
