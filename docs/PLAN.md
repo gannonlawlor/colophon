@@ -133,6 +133,8 @@ Done against a local test server instead of the owner's server; see `docs/STATUS
 
 ### Phase 1: Foundation
 
+Done; see `docs/STATUS.md` for decisions and deviations (no CI without a remote, identifiers and magic-shelf contents on demand).
+
 **Project and client**
 - Xcode project, packages, mise pins, CI build and test on push.
 - `CWAClient`: session and cookie store, CSRF fetch and refresh, custom headers, typed errors (`unauthorized`, `forbidden`, `rateLimited`, `unsupportedServer`, `network`).

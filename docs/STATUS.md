@@ -3,7 +3,7 @@
 | Phase | State | Notes |
 |---|---|---|
 | 0 API spike and fixtures | done 2026-12-09 | Against a local CWA v4.0.8 test server, not the owner's server. Reference: `docs/API_NOTES.md`. Fixtures: `Fixtures/cwa-4.0.8/`. Server: `docs/TEST_SERVER.md`. |
-| 1 Foundation | not started | |
+| 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | not started | |
 | 3 Editing and organising | not started | |
 | 4 Differentiators | not started | |
@@ -48,6 +48,53 @@ Changed assumptions (the plan has been edited for each):
 - Phase 0 ran against a disposable local server (`colophon-cwa-test`, devctl-managed, `127.0.0.1:18083`) with a seeded public-domain library, not against the owner's server with one sacrificial book. Item 7 of Phase 0 (which features the owner's server has enabled) therefore describes defaults, not the owner's configuration: SMTP unconfigured, Kobo sync off, uploads on, magic shelves on (five system shelves per user), custom columns none until added. kepubify was not checked.
 - Shelfmark was not touched (Phase 6).
 - PLAN.md edits: header note, §2.1 (enrichment pass), §2.2 (Basic-auth sources), §3.1 (CSRF, session protection, `/health`), §3.2 (row shape, autocomplete, covers, `/ajax/book`), §3.3 (editbooks caveats, bulk routes, upload field, full-form hazards), Phase 0 marked done, Phase 1 sync (page size, enrichment), Phase 3 (read/archive, sanitising), Phase 4c (tags replace), risks (session protection).
+
+## Phase 1: Foundation
+
+Built: XcodeGen project (`Colophon`, iOS 26, Swift 6 language mode, App Group `group.com.jackabee.colophon`, Keychain group `com.jackabee.colophon.shared`), local packages `CWAClient` and `LibraryStore` (products `LibraryStore`, `LibrarySync`), scripts and Makefile (`README.md`), app shell with tabs Library / Recently Added / Shelves / Settings. Commands: `make generate build test test-contract test-ui`.
+
+Tests at hand-off: CWAClient 73, LibraryStore 33, LibrarySync 17, app unit 9 (scheme `Colophon` runs app and package tests on the simulator), contract 6 (live, opt-in), UI smoke 1.
+
+### Decisions made (Phase 1)
+
+1. **Login guard is stricter than the server**: 2 logins/minute and 30/day per username (server: 3 and 40), because the web UI spends the same budget. Attempts persist in the App Group `UserDefaults` and survive sign-out, so signing out and in cannot bypass it. A server rate-limit answer (a "wait" flash or 429) also blocks local attempts until its `Retry-After`, or a minute; that block is in memory only.
+2. **Cookies live in the App Group `HTTPCookieStorage`**, so a later share extension can reuse the session. Basic-auth requests (OPDS, `/ajax/book`) neither send nor store cookies. Redirects are never followed; a 302 to `/login` is the logged-out signal.
+3. **Account storage**: one Keychain item (JSON: URL, username, password, custom headers, since header values may be secrets) in the shared access group, `AfterFirstUnlock`. If the group entitlement is missing (unsigned test hosts), it falls back to the default group.
+4. **Version policy**: 4.0.8 is "tested"; other 4.x versions are accepted with a warning on the connection screen; other majors are refused (`unsupportedServer`).
+5. **Permissions** are inferred from HTML: admin/upload/edit from `/me`'s layout, delete/download from the first book's page. "Edit shelves" cannot be detected; Phase 3 must handle a 403 on shelf writes.
+6. **Enrichment**: the OPDS `/opds/new` pass (formats, sizes, pubdate) runs on every full sync and pages until an empty page, since `rel=next` on full pages is unverified. `/ajax/book/<uuid>` (rating, exact tags, ISO languages) is fetched only for books whose details are missing, whose listing fingerprint changed, or that are older than 30 days; 4 in parallel, committed every 20. Exact tags from details replace comma-split tags.
+7. **Comma tags** in listbooks: a split piece starting with a space is glued to the previous piece (`"a, b"` stays one tag); corrected by details.
+8. **Identifiers are on demand** (edit form, `SyncEngine.apply(editForm:)`), not bulk-synced: one HTML page per book is too slow for a whole library.
+9. **Magic shelves**: the list syncs, contents do not (they are server-side queries; Phase 2 can fetch them live). Regular shelves sync with their book ids.
+10. **Deletion safety**: local books are deleted only after a listing pass that saw at least the server's reported total. An interrupted pass resumes from its saved offset minus 50 rows.
+11. **Library filters**: archived books are hidden by default (`BookFilter.archived`). Tags must all match; other facets match any selected value.
+12. **Database location**: App Group container `Library/Application Support/Colophon/library.sqlite`, falling back to the app's Application Support if the group is unavailable.
+13. **UI test login** uses the `.env.test` editor account and spends one login per run; the contract suite reuses a cached cookie file (`.cache/`, untracked) and logs in only when it has expired.
+14. **CI on push is deferred**: the repo has no remote (CLAUDE.md forbids adding one). `make test` is the local equivalent.
+
+### Deviations from the plan (Phase 1)
+
+- No CI (decision 14). Magic-shelf contents not synced (9). Identifiers not synced (8).
+- Recorded one more fixture: `Fixtures/cwa-4.0.8/opds/opds_new_editor.xml` (OPDS "new" feed for the editor account).
+- "Survives an airplane-mode launch": relaunch with a synced library opens the library from the database before any network call (unit-tested with a fake server), and sync failures show in Settings without blocking browsing. A real airplane-mode launch was not exercised on a device.
+
+### What Phase 2 must know
+
+- Read everything from `LibraryStore` (`books(matching:)`, `facetValues`, `recentlyAdded`, `bookDetail`, `search`, and their `observe…` streams wrapped in `LiveQuery`). Do not call the client from list screens.
+- Covers and downloads: `CWAClient.coverURL/downloadURL` plus `CWASession.authorizedRequest(for:)` produce a request carrying the session cookie, User-Agent and custom headers; Nuke must use that request (or the same `URLSessionTransport` cookie storage), not a plain URL.
+- `bookDetail` has formats and sizes only after the OPDS pass, and rating after details; `EnrichmentStatus` tells the UI what is still missing.
+- The placeholder tabs (Recently Added, Shelves) and the library list are to be replaced; `MainTabView` wires them.
+- Swift 6 language mode is on everywhere; the packages use Swift Testing.
+
+### Known issues and risks (Phase 1)
+
+- **App Group database and extensions**: the database uses WAL in a shared container. When an extension starts writing (Phase 4+), suspended-process lock termination (0xdead10cc) becomes a risk; follow GRDB's guidance for shared databases (`DatabasePool` with `observesSuspensionNotifications`) before adding one.
+- **CSRF expiry is untested** (API_NOTES §13). The session refreshes the token once on a 400 and retries; a different expiry signal would surface as a server error.
+- **Strong session protection**: an IP change logs the app out; each silent re-login spends one attempt from the guard (open question 1).
+- **Reverse proxies and SSO are untested** (open question 2); custom headers are sent on every request including Basic-auth ones.
+- **Comma-tag heuristic** can merge tags if a server emits a tag whose own text starts with a space after a comma; details fix it later.
+- Phase 3 must avoid the full-form round trip hazards and the read/archive toggle bug (Known issues below); write-through hooks exist on `SyncEngine`.
+- File sizes from OPDS are stale after edits (CWA bug); show them as approximate.
 
 ## Open questions for the owner
 
