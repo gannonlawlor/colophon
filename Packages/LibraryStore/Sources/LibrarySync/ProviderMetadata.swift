@@ -570,7 +570,9 @@ public struct ProposalComparison: Sendable, Equatable {
         var rows: [ProposalRow] = []
 
         func add(_ field: ProposalField, current currentText: String, proposed: String, identical: Bool, empty: Bool, unavailable: String? = nil) {
-            let reason = noEdit ?? (field.usesFullForm ? formBlocker : nil) ?? unavailable
+            // A first description is saved through the form as well (`FullFormChange.comments`).
+            let needsForm = field.usesFullForm || (field == .description && empty)
+            let reason = noEdit ?? (needsForm ? formBlocker : nil) ?? unavailable
             rows.append(ProposalRow(field: field, current: currentText, proposed: proposed, status: identical ? .identical : .differs,
                                     currentIsEmpty: empty, isOn: !identical && empty && reason == nil, unavailable: identical ? nil : reason, items: []))
         }

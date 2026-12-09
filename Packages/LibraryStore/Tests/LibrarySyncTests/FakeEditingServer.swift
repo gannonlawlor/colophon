@@ -5,7 +5,8 @@ import Foundation
 /// An in-memory CWA for the editing pipeline, with the quirks the pipeline must survive
 /// (API_NOTES §5): tags split on commas everywhere, the full form recomputes the author sort,
 /// truncates half stars when the rating field shows the template's value, and adding a first
-/// description answers 500 after saving.
+/// description through the single-field route answers 500 without committing: the edit form
+/// shows the text, the listing does not, and it is stored only when a later write commits it.
 final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     struct Book {
         var id: Int
@@ -41,6 +42,8 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     private var _shelves: [(shelf: RemoteShelf, books: [Int])] = []
     private var _writes: [String] = []
     private var _reads = 0
+    /// First descriptions the single-field route left uncommitted, by book.
+    private var _uncommittedComments: [Int: String] = [:]
 
     /// Errors to throw from a write route (`title`, `tags`, `form`, `toggleRead`, `shelfAdd`, …), once.
     var failures: [String: CWAError] = [:]
@@ -58,6 +61,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     var writes: [String] { lock.withLock { _writes } }
     var reads: Int { lock.withLock { _reads } }
     func book(_ id: Int) -> Book { lock.withLock { _books[id]! } }
+    var uncommittedComments: [Int: String] { lock.withLock { _uncommittedComments } }
     func update(_ id: Int, _ change: (inout Book) -> Void) { lock.withLock { change(&_books[id]!) } }
     var shelves: [(shelf: RemoteShelf, books: [Int])] { lock.withLock { _shelves } }
 
@@ -135,7 +139,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
             FormField("pubdate", book.pubdate?.formValue ?? ""),
             FormField("publisher", book.publisher ?? ""),
             FormField("languages", book.languages.joined(separator: ", ")),
-            FormField("comments", book.comments ?? ""),
+            FormField("comments", book.comments ?? _uncommittedComments[book.id] ?? ""),
         ]
         for (index, identifier) in book.identifiers.enumerated() {
             fields.append(FormField("identifier-type-\(index)", identifier.type))
@@ -172,6 +176,9 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
         try lock.withLock {
             _writes.append(route)
             if let failure = failures.removeValue(forKey: route) { throw failure }
+            // Any write that reaches the database commits what an earlier request left open.
+            for (id, text) in _uncommittedComments where (_books[id]?.comments ?? "").isEmpty { _books[id]?.comments = text }
+            _uncommittedComments = [:]
             if let bookID {
                 guard var book = _books[bookID] else { throw CWAError.rejected("Book not found") }
                 try apply(&book)
@@ -193,6 +200,13 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     }
 
     func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool) async throws -> FieldEditResult {
+        var pendingComment: (Int, String)?
+        defer { if let (id, text) = pendingComment { lock.withLock { _uncommittedComments[id] = text } } }
+        return try editField(field, bookID: bookID, value: value, recomputeSort: recomputeSort, pendingComment: &pendingComment)
+    }
+
+    private func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool,
+                           pendingComment: inout (Int, String)?) throws -> FieldEditResult {
         try write(field.rawValue, bookID: bookID) { book in
             switch field {
             case .title:
@@ -214,9 +228,12 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
                 }
                 book.languages = names
             case .comments:
-                let hadNone = (book.comments ?? "").isEmpty
+                if (book.comments ?? "").isEmpty, !value.isEmpty {
+                    // CWA 4.0.8: IndexError before the commit.
+                    pendingComment = (bookID, value)
+                    throw CWAError.server(status: 500, message: nil)
+                }
                 book.comments = value.isEmpty ? nil : value
-                if hadNone && !value.isEmpty { saveThenFail["comments"] = .server(status: 500, message: nil) }
             case .rating: book.rating = value.isEmpty ? nil : Int((Double(value) ?? 0) * 2)
             }
         }

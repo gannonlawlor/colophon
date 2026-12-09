@@ -63,13 +63,90 @@ struct BookEditorTests {
         #expect(after.authorSort == "Fitzgerald, F. Scott")
     }
 
-    @Test func aFirstDescriptionAnsweredWith500IsVerifiedAsSaved() async throws {
-        let base = try await base(10)
+    /// A book with no description and nothing that stops the full form.
+    func editorForABookWithoutDescription() throws -> (FakeEditingServer, BookEditor) {
+        var book = FakeEditingServer.gatsby()
+        book.comments = nil
+        let server = FakeEditingServer(books: [book])
+        let store = try LibraryStore.inMemory()
+        try store.upsertBooks([BookInput(server.listing(book))])
+        return (server, BookEditor(remote: server, store: store))
+    }
+
+    /// CWA 4.0.8 answers 500 to a first description on the single-field route and leaves it
+    /// uncommitted (the form shows it, the listing does not). Seen on the owner's server as
+    /// "Saved 3 of 4. Not saved: Identifiers … the server's edit form shows the description as
+    /// “…” but the book has “”" after Fetch Metadata.
+    @Test func aFirstDescriptionIsSavedThroughTheFormWithTheIdentifiers() async throws {
+        let (server, editor) = try editorForABookWithoutDescription()
+        let base = try await editor.load(bookID: 25, titleHints: []).metadata
+        var edited = base
+        edited.publisher = "Head of Zeus"
+        edited.comments = "<p>\"Wildly imaginative.\"</p>"
+        edited.identifiers = [BookIdentifier(type: "isbn", value: "9781784971564"), BookIdentifier(type: "ibdb", value: "3575779b")]
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields == [.publisher: .saved, .comments: .saved, .identifiers: .saved])
+        #expect(report.unexpectedChanges.isEmpty)
+        #expect(!server.writes.contains("comments"), "the single-field route is never used for a first description: \(server.writes)")
+        #expect(server.writes.filter { $0 == "form" }.count == 1, "one form post carries the description and the identifiers")
+        #expect(server.uncommittedComments.isEmpty)
+        let after = server.book(25)
+        #expect(after.comments == "<p>\"Wildly imaginative.\"</p>")
+        #expect(after.identifiers == edited.identifiers)
+        #expect(after.publisher == "Head of Zeus")
+        #expect(after.rating == 7 && after.authorSort == "Fitzgerald, F. Scott", "the form's side effects are repaired")
+    }
+
+    @Test func aFirstDescriptionAloneGoesThroughTheForm() async throws {
+        let (server, editor) = try editorForABookWithoutDescription()
+        let base = try await editor.load(bookID: 25, titleHints: []).metadata
+        var edited = base
+        edited.comments = "<p>Long Island, 1922.</p>"
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields == [.comments: .saved])
+        #expect(!server.writes.contains("comments"))
+        #expect(server.book(25).comments == "<p>Long Island, 1922.</p>")
+        #expect(server.book(25).identifiers == FakeEditingServer.gatsby().identifiers, "identifiers are sent back unchanged")
+    }
+
+    /// What an older build leaves behind: the description pending on the server (the form shows
+    /// it, the listing does not). Sending it again would break the server's session, so nothing
+    /// is sent.
+    @Test func aDescriptionTheServerLeftHalfSavedIsNotSentAgain() async throws {
+        let (server, editor) = try editorForABookWithoutDescription()
+        let base = try await editor.load(bookID: 25, titleHints: []).metadata
+        _ = try? await server.editField(.comments, bookID: 25, value: "<p>Half saved.</p>", recomputeSort: true)
+        #expect(server.uncommittedComments[25] == "<p>Half saved.</p>")
+        #expect(server.book(25).comments == nil)
+        var edited = base
+        edited.comments = "<p>Half saved.</p>"
+        edited.identifiers = [BookIdentifier(type: "isbn", value: "9781447297574")]
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        for field in [EditableField.comments, .identifiers] {
+            let refused = if case .failed(let message) = report.fields[field] { message.contains("edit form shows the description") } else { false }
+            #expect(refused, "\(field): \(String(describing: report.fields[field]))")
+        }
+        #expect(server.writes == ["comments"], "only the older build's attempt: \(server.writes)")
+    }
+
+    @Test func changingAnExistingDescriptionKeepsTheSingleFieldRoute() async throws {
+        let base = try await base(25)
+        var edited = base
+        edited.comments = "<p>West Egg.</p>"
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields == [.comments: .saved])
+        #expect(server.writes == ["comments"])
+    }
+
+    @Test func aFirstDescriptionIsRefusedWhenTheFormWouldDamageTheBook() async throws {
+        let base = try await base(10) // has the tag "Holmes, Sherlock"
         var edited = base
         edited.comments = "<p>A hound on the moor.</p>"
         let report = await editor.save(bookID: 10, base: base, edited: edited)
-        #expect(report.fields[.comments] == .saved)
-        #expect(server.book(10).comments == "<p>A hound on the moor.</p>")
+        let refused = if case .failed(let message) = report.fields[.comments] { message.contains("contains a comma") } else { false }
+        #expect(refused, "\(String(describing: report.fields[.comments]))")
+        #expect(server.writes.isEmpty, "nothing is sent, so nothing is left half saved")
+        #expect(server.book(10).comments == nil)
     }
 
     @Test func aRejectedFieldFailsAloneWithTheServerMessage() async throws {

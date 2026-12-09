@@ -10,16 +10,25 @@ public struct FullFormChange: Sendable, Equatable {
     public var coverURL: String?
     /// A new cover image file.
     public var coverImage: CoverImage?
+    /// A description (HTML) for a book that has none; `nil` leaves the description alone.
+    ///
+    /// The single-field route cannot add a first description on CWA 4.0.8: it answers 500 before
+    /// committing, the text stays in the server's open database session (shown by some reads and
+    /// not by others) and reaches the disk only if a later write happens to commit it. The form
+    /// commits it.
+    public var comments: String?
 
-    public init(pubdate: PublicationDate?? = nil, identifiers: [BookIdentifier]? = nil, coverURL: String? = nil, coverImage: CoverImage? = nil) {
+    public init(pubdate: PublicationDate?? = nil, identifiers: [BookIdentifier]? = nil, coverURL: String? = nil,
+                coverImage: CoverImage? = nil, comments: String? = nil) {
         self.pubdate = pubdate
         self.identifiers = identifiers
         self.coverURL = coverURL
         self.coverImage = coverImage
+        self.comments = comments
     }
 
     public var isEmpty: Bool {
-        pubdate == nil && identifiers == nil && coverURL == nil && coverImage == nil
+        pubdate == nil && identifiers == nil && coverURL == nil && coverImage == nil && comments == nil
     }
 }
 
@@ -48,7 +57,7 @@ public struct FullFormRefusal: Error, Sendable, Equatable, LocalizedError {
         switch reason {
         case .commaTags(let tags):
             let list = tags.map { "“\($0)”" }.joined(separator: ", ")
-            return "Not saved: this book has the tag \(list), which contains a comma. Saving the publication date, identifiers or cover sends every field again, and the server would split that tag in two; no server route can put it back. Rename or remove the tag in Tags first, then save again."
+            return "Not saved: this book has the tag \(list), which contains a comma. Saving a first description, the publication date, identifiers or a cover sends every field again, and the server would split that tag in two; no server route can put it back. Rename or remove the tag in Tags first, then save again."
         case .descriptionHazards(let hazards):
             return "Not saved: the description contains \(hazards.joined(separator: " and ")). Saving the publication date, identifiers or cover re-saves the description, and the server would change it. Edit the description to remove that formatting first, then save again."
         case .authorRename(let author, let victims):
@@ -130,7 +139,7 @@ public enum FullFormProtector {
         let commaTags = ServerValueRules.commaValues(current.tags)
         if !commaTags.isEmpty { return .failure(FullFormRefusal(.commaTags(commaTags))) }
 
-        let hazards = ServerValueRules.descriptionHazards(current.comments)
+        let hazards = ServerValueRules.descriptionHazards(current.comments) + ServerValueRules.descriptionHazards(change.comments)
         if !hazards.isEmpty { return .failure(FullFormRefusal(.descriptionHazards(hazards))) }
 
         for author in current.authors {
@@ -185,6 +194,13 @@ public enum FullFormProtector {
                 }
             case "cover_url":
                 fields.append(FormField("cover_url", change.coverURL ?? field.value))
+            case "comments":
+                if let description = change.comments {
+                    fields.append(FormField("comments", description))
+                    expected.comments = description
+                } else {
+                    fields.append(field)
+                }
             case let name where name.hasPrefix("identifier-type-") || name.hasPrefix("identifier-val-"):
                 if change.identifiers == nil { fields.append(field) }
             default:

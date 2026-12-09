@@ -318,11 +318,17 @@ public struct BookEditor: Sendable {
             return true
         }
 
+        // A first description goes through the form: the single-field route answers 500 before
+        // committing it (see `FullFormChange.comments`), and the next read may not show it.
+        let firstDescription = ServerValueRules.normalisedDescription(server.comments).isEmpty
+            && !ServerValueRules.normalisedDescription(edited.comments).isEmpty
+        let goesThroughForm = { (field: EditableField) in field.usesFullForm || (field == .comments && firstDescription) }
+
         // 3. Single-field routes.
         var attempted: [EditableField] = []
         var notes: [EditableField: String] = [:]
         var stopped = false
-        for field in pending where !field.usesFullForm {
+        for field in pending where !goesThroughForm(field) {
             if stopped { fail(field, "Not saved: an earlier change failed. Try again."); continue }
             if field == .seriesIndex, report.fields[.series]?.isFailure == true {
                 fail(field, "Not saved because the series was not saved.")
@@ -388,7 +394,7 @@ public struct BookEditor: Sendable {
         }
 
         // 4. Full form.
-        let formFields = pending.filter(\.usesFullForm)
+        let formFields = pending.filter(goesThroughForm)
         if !formFields.isEmpty {
             if stopped {
                 for field in formFields { fail(field, "Not saved: an earlier change failed. Try again.") }
@@ -397,6 +403,7 @@ public struct BookEditor: Sendable {
                 var change = FullFormChange()
                 if formFields.contains(.pubdate) { change.pubdate = .some(edited.pubdate) }
                 if formFields.contains(.identifiers) { change.identifiers = edited.identifiers }
+                if formFields.contains(.comments) { change.comments = edited.comments }
                 switch await postFullForm(bookID: bookID, hints: hints, change: change, known: known) {
                 case .refused(let message):
                     for field in formFields { fail(field, message) }
@@ -514,7 +521,10 @@ public struct BookEditor: Sendable {
         guard let observed = try? await remote.snapshot(bookID: bookID, titleHints: hints, includeForm: true) else {
             return .posted(note: note, discrepancies: [], before: fresh)
         }
-        let (repairs, unrepairable) = FullFormProtector.reconcile(expected: plan.expected, observed: observed.metadata)
+        var (repairs, unrepairable) = FullFormProtector.reconcile(expected: plan.expected, observed: observed.metadata)
+        // A first description that did not arrive is reported by the caller, never "repaired"
+        // through the single-field route (that route is why it went through the form).
+        if change.comments != nil { repairs.removeAll { $0.target == .field(.comments) } }
         for repair in repairs {
             logger.notice("Book \(bookID): repairing \(String(describing: repair.target)) after the full form")
             switch repair.target {
@@ -536,7 +546,8 @@ public struct BookEditor: Sendable {
             }
         }
         // The intended changes are judged by the caller; report only collateral damage.
-        let intended: Set<String> = [MetadataComparison.Field.pubdate.description, MetadataComparison.Field.identifiers.description]
+        var intended: Set<String> = [MetadataComparison.Field.pubdate.description, MetadataComparison.Field.identifiers.description]
+        if change.comments != nil { intended.insert(MetadataComparison.Field.comments.description) }
         return .posted(note: note, discrepancies: remaining.filter { !intended.contains($0.field) }, before: fresh)
     }
 

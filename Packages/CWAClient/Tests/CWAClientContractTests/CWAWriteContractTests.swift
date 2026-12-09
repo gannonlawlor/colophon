@@ -138,25 +138,30 @@ struct CWAWriteContractTests {
         await finish()
     }
 
-    @Test func aFirstDescriptionIsSavedEvenWhenTheServerAnswers500() async throws {
+    /// A first description goes through the full form. The single-field route answers 500 for a
+    /// book with no description (IndexError before the commit): the text then sits in the
+    /// server's open database session, shown by the edit form and by some listings but not on
+    /// disk until a later write commits it. The form commits it and every read agrees.
+    @Test func aFirstDescriptionIsSavedThroughTheForm() async throws {
         let client = try await client()
-        let id = try await bookID("Metamorphosis", client: client)
+        let id = try await bookID("Through the Looking-Glass", client: client)
         let original = try await snapshot(id, client)
-        #expect((original.metadata.comments ?? "").isEmpty, "the seed gives Metamorphosis no description")
+        #expect((original.metadata.comments ?? "").isEmpty, "the seed gives Through the Looking-Glass no description")
+        let text = "<p>\"Contract\" description.</p>"
         try await restoring {
-            do {
-                _ = try await client.editField(.comments, bookID: id, value: "<p>Contract description.</p>")
-            } catch CWAError.server(let status, _) {
-                #expect(status == 500) // CWA's IndexError after saving (API_NOTES)
-            }
-            let now = try await snapshot(id, client)
-            #expect(now.metadata.comments == "<p>Contract description.</p>")
+            let now = try await post(FullFormChange(comments: text), bookID: id, client: client)
+            #expect(now.metadata.comments == text, "the listing")
+            #expect(now.form?.value(of: "comments") == text, "the edit form")
+            let again = try await snapshot(id, client)
+            #expect(again.metadata.comments == text, "and on the next read")
         } restore: {
+            // The book has a description now, so the single-field route answers normally.
             _ = try await client.editField(.comments, bookID: id, value: "")
+            try await restoreMetadata(id: id, to: original, client: client)
         }
         let final = try await snapshot(id, client)
         #expect((final.metadata.comments ?? "").isEmpty)
-        #expect(final.listing.title == original.listing.title)
+        #expect(final.listing == original.listing, "every listing field is back")
         await finish()
     }
 
