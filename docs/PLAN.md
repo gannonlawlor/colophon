@@ -1,0 +1,301 @@
+# Native iOS companion for Calibre-Web-Automated: build plan
+
+Written 2026-12-08. Target server: Calibre-Web-Automated (CWA) v4.0.8.
+
+**Status of the facts in this plan.** Every route below was read in the CWA source on GitHub. None has been run against a live server yet. Items marked **(verify)** are things the source did not settle and Phase 0 must confirm.
+
+## 1. Product scope
+
+A library manager for the phone: browse, fix metadata, organise, and send books on. No reader.
+
+Out of scope for every phase: in-app reading, reading-progress sync, user/server administration, stock Calibre-Web or other forks, generic OPDS servers, Android.
+
+## 2. Key design decisions
+
+### 2.1 A local index is the foundation, not a later feature
+
+`/ajax/listbooks` supports only free-text search, sort and paging. It has no filters for author, series, tag, format or read state, and no "missing cover" query. The web UI's filtered views return HTML.
+
+So the app keeps a local SQLite copy of every book's metadata, synced from `/ajax/listbooks`, and runs all filtering, search and the "needs attention" queue locally. This changes the earlier tiering: **offline browsing comes almost free in Phase 1**, instead of being a late add-on. Edits stay online-only.
+
+### 2.2 Three transport surfaces, one client
+
+| Surface | Auth | Used for |
+|---|---|---|
+| Internal web routes (`/ajax/*`, `/admin/book/*`, `/shelf/*`, `/metadata/*`) | Session cookie + CSRF token | Reading the library, all writes |
+| OPDS (`/opds/*`) | HTTP Basic | Shelf lists and shelf contents, which have no JSON route |
+| HTML scraping | Session cookie | CSRF token, the full edit form, custom column definitions |
+
+HTML scraping is the fragile part. Keep it in one module, cover it with fixture tests, and fail with a clear "server version not supported" error rather than a crash.
+
+### 2.3 Stack
+
+- **Language/UI:** Swift 6, SwiftUI, strict concurrency. Minimum iOS 26 (personal app, so no reason to carry older APIs). **Decision needed** if you want a lower floor.
+- **Structure:** View / Model / ViewModel with `@Observable`, the same pattern AudioBooth uses.
+- **Persistence:** GRDB over SQLite, with FTS5 for search. Chosen over SwiftData because the app's core is ad-hoc filter queries and full-text search across a few thousand rows, and an App Group database shared with the share extension and widget.
+- **Networking:** `URLSession` with a dedicated cookie store. No networking library.
+- **Dependencies:** GRDB, SwiftSoup (HTML parsing), Nuke (cover loading and caching). OPDS parsed with Foundation's `XMLParser`.
+- **Secrets:** Keychain, in a shared access group so the share extension can upload.
+
+### 2.4 Repository layout
+
+Repo at `/Users/gannonlawlor/Development/<app-name>`, tool versions pinned with mise.
+
+```
+App/                    SwiftUI app target
+Packages/
+  CWAClient/            HTTP, auth, CSRF, route wrappers, HTML/OPDS parsing. No UI.
+  LibraryStore/         GRDB schema, sync engine, queries
+  ShelfmarkClient/      Phase 6
+Extensions/
+  ShareUpload/          Phase 4
+  Widgets/              Phase 5
+Fixtures/               Recorded server responses for tests
+```
+
+`CWAClient` has no dependency on the store or UI, so it can be tested against fixtures and a real server on its own.
+
+## 3. Server API reference
+
+### 3.1 Authentication
+
+- `GET /login` to obtain the CSRF token from the page, then `POST /login` with form fields `username`, `password`, `remember_me`, `csrf_token`.
+- CSRF is Flask-WTF `CSRFProtect`. Every POST needs the token, as an `X-CSRFToken` header or `csrf_token` form field **(verify which the JSON routes accept)**.
+- **Login is rate-limited to 3 per minute and 40 per day per username.** The client must reuse the session and the remember-me cookie, re-authenticate at most once per failure, and never retry login in a loop.
+- Session expiry shows up as a redirect to `/login` or HTML where JSON was expected. Detect both.
+- Custom headers (for a reverse proxy or SSO gateway) must be attached to every request, including cover image loads.
+
+### 3.2 Reading
+
+| Route | Returns | Notes |
+|---|---|---|
+| `GET /ajax/listbooks?offset&limit&sort&order&search` | `{totalNotFiltered, total, rows[]}` | Requires login only. Includes archived books. Default order is date added, newest first. |
+| `GET /get_authors_json?q=`, `/get_tags_json`, `/get_series_json`, `/get_publishers_json`, `/get_languages_json` | Up to 5 name matches | Server autocomplete. The local index gives better autocomplete; these are a fallback. |
+| `GET /cover/<id>/<resolution>` | Image | Resolution names **(verify)** |
+| `GET /download/<id>/<format>` | File | |
+| `GET /opds/shelfindex`, `/opds/shelf/<id>` | Atom XML | Only source of shelf lists and membership |
+| `GET /opds/magicshelfindex`, `/opds/magicshelf/<id>` | Atom XML | Magic Shelves |
+| `GET /ajax/emailstat` | Task list JSON | Server task queue: sends, conversions |
+
+Row shape from `/ajax/listbooks`: `id, title, sort, author_sort, timestamp, pubdate, series_index, last_modified, path, has_cover, uuid, authors, tags, comments, data, series, ratings, languages, publishers, identifiers`, plus `is_archived`, `read_status` and any custom columns.
+
+Caveats in that shape:
+- `authors` is one string joined with `" & "`; other lists are joined with `","`. A tag containing a comma is ambiguous **(verify how common this is in your library)**.
+- How `data` (formats and sizes) and `identifiers` serialise is unclear from the source **(verify)**. If they are unusable, fetch them from the book's edit form or OPDS entry on demand.
+
+### 3.3 Writing
+
+| Route | Body | Covers |
+|---|---|---|
+| `POST /ajax/editbooks/<field>` | form `pk`, `value` (+ `checkA` for authors) | `title`, `sort`, `authors`, `author_sort`, `series`, `series_index`, `tags`, `publishers`, `languages`, `comments`, `rating`, `is_archived`, `read_status`, custom columns |
+| `POST /admin/book/<id>` | multipart form | Everything, including `pubdate`, identifiers, `cover_url`, and file field `btn-upload-cover` |
+| `POST /ajax/toggleread/<id>`, `/ajax/togglearchived/<id>` | none | Toggle only |
+| `POST /ajax/editselectedbooks` | JSON `selections[]` + any of `title, title_sort, author_sort, authors, categories, series, languages, publishers, comments` | Bulk edit |
+| `POST /ajax/readselectedbooks`, `/ajax/archiveselectedbooks`, `/ajax/deleteselectedbooks` | JSON selections | Bulk state |
+| `POST /ajax/delete/<id>` | | Delete book |
+| `POST /shelf/add/<shelf>/<book>`, `/shelf/remove/<shelf>/<book>` | | Shelf membership |
+| `POST /shelf/add_selected_to_shelf` | JSON | Bulk shelf add |
+| `POST /shelf/create`, `/shelf/edit/<id>`, `/shelf/delete/<id>` | form incl. `is_public`, `kobo_sync` | Shelf management |
+| `POST /metadata/search` | form `query` | JSON list of provider results |
+| `POST /upload` | multipart | New book; file field name **(verify)**. Adding a format to an existing book uses field `btn-upload-format` + `book_id`. |
+| `POST /send/<id>/<format>/<convert>` | | Email to the profile's e-reader address |
+| `POST /send_selected/<id>` | form `selected_emails` | Email to chosen addresses |
+
+Editing permissions: the edit routes need the account's "edit" role; upload needs "upload"; delete needs "delete".
+
+**Two write paths, by design.** `/ajax/editbooks/<field>` changes one field and nothing else, so it is the default. `POST /admin/book/<id>` replaces the whole record, so use it only for what the single-field route cannot do (publication date, identifiers, cover), and always load the current form first and send every field back.
+
+## 4. Phases
+
+Each phase ends with something usable. Phases 0 to 3 are the first version.
+
+### Phase 0: API spike and fixtures
+
+No app code. A script that exercises the server and records responses.
+
+1. Log in, capture cookies and CSRF token; confirm the header vs form-field question.
+2. Page through `/ajax/listbooks`; record the row shape, especially `data`, `identifiers`, custom columns, and the largest workable `limit`.
+3. Change one field on one chosen book via `/ajax/editbooks/title`, then change it back.
+4. Load `/admin/book/<id>`, record every form field name, post it back unchanged, confirm nothing changed.
+5. Fetch `/opds/shelfindex` and one shelf with Basic auth.
+6. `POST /metadata/search` with one query; record the result shape.
+7. Record which server-side features are enabled: SMTP, Kobo sync, upload, Magic Shelves, kepubify, custom columns.
+
+**Output:** fixture files, a short list of confirmed/changed assumptions, and a go/no-go on the scraping approach.
+**Needs from you:** server URL, a login with edit rights, and one book you don't mind being touched.
+
+### Phase 1: Foundation
+
+**Project and client**
+- Xcode project, packages, mise pins, CI build and test on push.
+- `CWAClient`: session and cookie store, CSRF fetch and refresh, custom headers, typed errors (`unauthorized`, `forbidden`, `rateLimited`, `unsupportedServer`, `network`).
+- Re-authentication: one silent attempt with Keychain credentials, then surface a sign-in prompt. A local counter guards the login rate limit.
+
+**Connection screen**
+- Server URL, username, password, optional custom headers (name/value pairs).
+- Validates by logging in and reading one page of books; reports the server version and the account's roles so later screens can hide actions the account cannot perform.
+
+**Local index and sync**
+- Schema: `books`, `authors`, `tags`, `series`, `publishers`, `languages`, `formats`, `identifiers`, link tables, `shelves`, `shelf_books`, an FTS5 table over title/authors/series/tags/description, and `sync_state`.
+- **Full sync:** page through `/ajax/listbooks` in large pages, upsert, then delete local rows not seen. Runs on first launch, pull-to-refresh, and when the app has been away for a day.
+- **Quick sync:** fetch the newest page (date-added order) on every foreground to pick up newly ingested books; stop at the first known id.
+- **Write-through:** after any successful edit, update the local row immediately rather than waiting for a sync.
+- Shelves sync from OPDS on foreground and after any shelf change.
+
+**Done when:** a fresh install signs in, syncs the whole library, shows a count, survives a killed session and an airplane-mode launch.
+
+### Phase 2: Browsing
+
+**Library**
+- Cover grid and list views with a toggle; remembered per device.
+- Sort by date added, title, author, series (series then index); ascending/descending.
+- Backed by the local index, so scrolling never waits on the network. Covers load lazily through Nuke with a disk cache and a size-appropriate resolution.
+
+**Search and filters**
+- One search box over the FTS table, results as you type.
+- Filter sheet: author, series, tag, language, format, read/unread, archived. Multiple filters combine; active filters show as removable chips.
+- Tapping an author, series or tag anywhere applies it as a filter.
+
+**Book detail**
+- Cover, title, authors, series and position, description (rendered from HTML), tags, publisher, date, language, rating, identifiers (ISBN and others tappable where a URL makes sense), formats with file sizes, shelves it is on, date added.
+- Actions: edit, read/archive toggles, add to shelf, send to, download.
+
+**Recently added**
+- A dedicated tab ordered by date added, grouped by day, with a badge for books added since last visit. Each row shows which fields are missing so triage is one glance.
+
+**Done when:** every book is reachable within two taps or a search, and the app is usable offline for browsing.
+
+### Phase 3: Editing and organising
+
+**Metadata editor**
+- Fields: title, authors, series and index, tags, description, rating, publisher, publication date, language, identifiers.
+- Authors and tags are token fields: type to autocomplete from the local index, with an explicit "create new" row so a typo cannot silently create a near-duplicate.
+- Save sends only changed fields: single-field route where it exists, full form for publication date and identifiers.
+- Failed fields are reported individually and stay dirty; succeeded fields are committed.
+- Description edited as plain text with basic formatting preserved **(verify how the server sanitises HTML)**.
+
+**Cover replacement**
+- Sources: photo library (`PhotosPicker`), camera, pasted or typed URL.
+- Crop to book proportions, downscale and JPEG-encode on device, upload through the full form (`btn-upload-cover`); URL covers go through `cover_url` so the server fetches them.
+- Invalidate the cached cover afterwards.
+
+**Read and archive**
+- Buttons on detail; leading/trailing swipe actions in lists. Optimistic update, rolled back with an error message on failure.
+- Use `/ajax/editbooks/read_status` with an explicit value rather than the toggle route, so a stale local state cannot flip it the wrong way.
+
+**Shelves**
+- Shelves tab listing shelves with counts; shelf contents view.
+- Add/remove from a book's detail screen and context menu; create a shelf (name, public, Kobo sync where the server has it enabled).
+- Magic Shelves shown read-only.
+
+**Done when:** every edit the web UI's book page offers can be done in the app, and an interrupted save never leaves the local index disagreeing with the server after the next sync.
+
+### Phase 4: The differentiators
+
+**4a. Fetch metadata from providers**
+- From the editor: search prefilled with title and author, editable.
+- Results list from `/metadata/search`, labelled by provider, with cover thumbnails.
+- Choosing a result opens a **field-by-field comparison**: current value beside proposed value, a switch per field, identical fields collapsed, cover shown as side-by-side images. Defaults: fill empty fields, leave populated ones off.
+- Tags merge rather than replace, with a per-tag pick.
+- Apply runs through the same save pipeline as the editor.
+
+**4b. Needs-attention queue**
+- Local queries: no cover, no description, no tags, no series, no identifier, no language, placeholder publication date, "Unknown" author.
+- Each rule can be switched off (not every book belongs to a series). A book can be dismissed per rule; dismissals are stored locally.
+- Shown as a list of rules with counts; inside a rule, a swipe-through flow: fix (jumps straight to provider fetch), skip, dismiss.
+
+**4c. Bulk edit**
+- Multi-select mode in any list, with "select all in current filter".
+- Actions: add/remove tags, set series, set author, set publisher, set language, add to shelf, mark read/unread, archive, send to.
+- **(verify)** whether `/ajax/editselectedbooks` replaces or appends for tags. If it replaces, "add tag" runs as per-book edits with a progress sheet.
+- Always show a confirmation summarising the change and the number of books; report per-book failures.
+
+**4d. Share sheet upload**
+- Share extension accepting EPUB, PDF, MOBI, AZW3, CBZ and friends from Files, Safari, Mail.
+- Uses the shared Keychain group and a background `URLSession` upload so large files survive the extension's memory limit and dismissal.
+- Upload is asynchronous on the server because CWA ingests and may convert. The app shows "uploaded, processing" and the book appears in Recently Added on the next quick sync.
+- Also available in-app via a file picker.
+
+**4e. Send to**
+- One "Send to…" menu on detail and in bulk actions, listing:
+  - **Apple Books and other apps:** download the file, present the share sheet. EPUB or PDF only for Books.
+  - **Each configured e-reader address:** `/send_selected/<id>`. Reports "queued", then follows the task via `/ajax/emailstat`.
+  - **Kobo:** each shelf with Kobo sync on; the action is adding the book to that shelf. Hidden if the server syncs the whole library.
+- Format is chosen automatically (EPUB first); ask only when there is a real choice.
+- Entries that need server setup that is missing (no SMTP, no e-reader address) are shown disabled with the reason.
+
+**Done when:** a newly ingested book with poor metadata can be found, corrected from a provider, tagged, shelved and sent to a device without opening the web UI.
+
+### Phase 5: Later
+
+**Offline hardening**
+- Already browsable offline from Phase 1. Add: pre-caching of cover thumbnails for the whole library (optional, with a size estimate), clear offline indicators, and disabled edit controls with an explanation.
+- Still no queued offline edits.
+
+**CWA admin panel** (shown only to admin accounts)
+- Library refresh (`/cwa-library-refresh`).
+- Duplicates: status, trigger scan, review groups, preview and execute a resolution, dismiss (`/duplicates/*`). Resolution is destructive, so it gets a preview screen and a confirmation.
+- Task and ingest status from `/ajax/emailstat`; conversion and EPUB-fixer status from their status routes.
+- CWA's stats pages are HTML; link out to the web UI rather than scrape them.
+
+**ISBN barcode scan**
+- Scan with VisionKit's data scanner, look up through `/metadata/search`.
+- If the book is already in the library, open it. If not, add it to a wishlist.
+- A CWA shelf can only hold books that exist in the library, so the wishlist is a local list in the app. In Phase 6 a wishlist entry gets a "find in Shelfmark" action.
+
+**Platform polish**
+- iPad: three-column `NavigationSplitView`, keyboard shortcuts, drag a book onto a shelf.
+- Widget: recently added covers, reading from the App Group database.
+- Spotlight: index title/author/series from the local index; tapping opens the book.
+- Shortcuts (App Intents): search library, open book, mark read, add to shelf, send to device, upload file.
+
+**Custom columns**
+- Only if you use them. Column definitions come from the edit form HTML; enum values from `/ajax/getcustomenum/<id>`.
+- Display on detail, edit through `/ajax/editbooks/<column>`, available as filters.
+
+### Phase 6: Shelfmark (last)
+
+Shelfmark is a separate server with a documented JSON API under `/api/`, so this phase is cleaner than the CWA work. It gets its own package, `ShelfmarkClient`, and its own connection settings.
+
+**Auth**
+- Either a browser-style session login or the `SHELFMARK_API_KEY`, sent as `Authorization: Bearer` or `X-Api-Key`.
+- The API key acts as an admin and is root-equivalent on that server (an admin can configure a post-download script). Store it in the Keychain, require HTTPS, and prefer session login where it works **(verify the session login route)**.
+
+**Flow**
+1. Search: `GET /api/metadata/search?query=`.
+2. Releases for a result: `GET /api/releases?provider=&book_id=&content_type=ebook`.
+3. Queue one: `POST /api/releases/download` with the chosen release object.
+4. Progress: poll `GET /api/status` and `/api/downloads/active`. The WebSocket does not accept the API key, so polling is the only option with key auth.
+
+**Integration with the rest of the app**
+- Mark results already in the library by matching against the local index (ISBN first, then title and author).
+- When a download finishes, Shelfmark drops it into the CWA ingest folder; the app runs a quick sync and the book shows up in Recently Added, ready for the Phase 4 workflow.
+- Entry points: a Shelfmark search tab (hidden unless configured), "find in Shelfmark" on wishlist entries, and "find missing books" from a series view.
+- Request/approval flow for non-admin users: only if you share the instance.
+
+**Risk specific to this phase:** an app that searches and downloads from arbitrary sources may be rejected in App Store review. If you plan to publish the app, keep this phase behind a build flag so the store build can ship without it.
+
+## 5. Testing
+
+- **Unit:** parsers and request builders against the Phase 0 fixtures, including malformed and logged-out responses.
+- **Store:** sync engine tests with an in-memory database (insert, update, delete detection, write-through).
+- **Contract:** a suite that runs `CWAClient` against a disposable CWA container loaded with a small sample library. Run it before each release and whenever CWA publishes a new version. If this container becomes a standing dev service it gets registered with `devctl`.
+- **UI:** a small set of flows (sign in, edit a title, apply provider metadata) against a stubbed client.
+
+## 6. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Internal routes change in a CWA update | All routes in one package; contract suite; show the supported server version and warn on newer ones |
+| Full-form edit overwrites fields the app did not mean to change | Single-field route by default; full form always round-trips the server's current values; Phase 0 confirms a no-op post changes nothing |
+| Login rate limit locks the account | Session reuse, one re-auth attempt, local counter |
+| List serialisation loses information (commas in tags, formats, identifiers) | Phase 0 measures it; fall back to per-book fetch for the affected fields |
+| Bulk actions do something unintended to many books | Confirmation with counts, per-book result report, no bulk delete in the app |
+| Reverse proxy or SSO in front of the server breaks cookie login | Custom headers from Phase 1; test against your actual setup in Phase 0 |
+
+## 7. Decisions still open
+
+1. Minimum iOS version (plan assumes 26).
+2. App name and bundle identifier.
+3. Personal use only, or published and open source? This affects the licence, the Shelfmark build flag, and how much multi-server tolerance is worth building.
+4. Whether your library uses custom columns (decides if that item is ever built).
