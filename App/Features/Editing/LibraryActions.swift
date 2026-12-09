@@ -42,6 +42,8 @@ final class LibraryActions {
     private(set) var inFlight: Set<String> = []
     /// The book whose shelf picker is open (presented by the main tab view).
     var shelfPickerBookID: Int?
+    /// The book whose Send To sheet is open (presented by the main tab view).
+    var sendBookID: Int?
 
     private let store: LibraryStore
     private let performer: LibraryActionPerformer

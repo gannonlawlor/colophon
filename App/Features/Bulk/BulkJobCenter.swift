@@ -172,6 +172,18 @@ extension BulkJobCenter {
                         return .failed(BookEditor.message(for: error))
                     }
                 }
+            case .sendToEReader:
+                let send = app.send
+                return { id, _ in
+                    // Once the server has said SMTP is not set up, the rest are refused without asking again.
+                    if await send.smtpNotConfigured { return .refused(SendUnavailableReason.smtpNotConfigured.message) }
+                    let record = await send.sendToEReader(bookID: id, title: title(id).first ?? "Book \(id)")
+                    switch record.state {
+                    case .refused(let message): return .refused(message)
+                    case .failed(let message): return .failed(message)
+                    default: return .succeeded
+                    }
+                }
             }
         }
     }

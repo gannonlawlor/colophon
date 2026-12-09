@@ -27,10 +27,16 @@ struct SettingsView: View {
                         Label("Needs Attention", systemImage: "wand.and.stars")
                     }
                     .accessibilityIdentifier("settings.needsAttention")
+                    NavigationLink {
+                        RecentSendsScreen()
+                    } label: {
+                        Label("Recent Sends", systemImage: "paperplane")
+                    }
+                    .accessibilityIdentifier("settings.recentSends")
                 } header: {
                     Text("Library")
                 } footer: {
-                    Text("Books missing a cover, description, tags and more. Also in Recently Added.")
+                    Text("Books missing a cover, description, tags and more (also in Recently Added), and what you have sent to your devices.")
                 }
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))

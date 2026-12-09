@@ -302,8 +302,7 @@ struct RatingView: View {
     }
 }
 
-/// The action area: edit, cover, read, archive, shelves and download (Send is Phase 4, as
-/// another button here). Buttons wrap onto more rows at large text sizes.
+/// The action area: edit, cover, read, archive, shelves, send and download. Buttons wrap onto more rows at large text sizes.
 private struct BookActionBar: View {
     let model: BookDetailViewModel
     let detail: BookDetail
@@ -354,6 +353,13 @@ private struct BookActionBar: View {
                         Label("Shelves", systemImage: "square.stack")
                     }
                     .accessibilityIdentifier("detail.shelves")
+                    Button {
+                        actions.sendBookID = item.id
+                    } label: {
+                        Label("Send", systemImage: "paperplane")
+                    }
+                    .accessibilityLabel("Send To")
+                    .accessibilityIdentifier("detail.send")
                 }
                 if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
                     downloadControl
@@ -598,9 +604,15 @@ private struct FullScreenCover: View {
 /// The system share sheet (Apple Books, Files, other apps).
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
+    /// Called when the sheet finishes: `true` when the user chose an app or action.
+    var onComplete: ((Bool) -> Void)?
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let onComplete {
+            controller.completionWithItemsHandler = { _, completed, _, _ in onComplete(completed) }
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

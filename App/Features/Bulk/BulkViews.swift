@@ -71,8 +71,11 @@ struct BulkActionBar: View {
         } message: { action in
             Text(Self.explanation(action))
         }
-        .sheet(isPresented: $sending) {
-            SendToSheet(bookIDs: selected)
+        .sheet(isPresented: $sending, onDismiss: {
+            confirming = chosen
+            chosen = nil
+        }) {
+            SendToSheet(bookIDs: selected) { action in chosen = action }
         }
     }
 
@@ -130,6 +133,8 @@ struct BulkActionBar: View {
             return "Books are changed one at a time and the shelf is checked after each."
         case .setRead, .setArchived:
             return "For your account only. Books already in that state are left alone; each change is checked."
+        case .sendToEReader:
+            return "The server e-mails each book to your e-reader address, one at a time, in the best format it offers (EPUB first). Each book is sent once; Recent Sends shows when the server has sent or failed to send it."
         }
     }
 

@@ -18,6 +18,8 @@ public enum BulkAction: Sendable, Hashable, Codable {
     case removeFromShelf(serverID: Int, name: String)
     case setRead(Bool)
     case setArchived(Bool)
+    /// E-mails each book to the account's e-reader (the server queues one task per book).
+    case sendToEReader
 
     /// "Add tag “Gothic”", for titles and summaries.
     public var title: String {
@@ -34,6 +36,7 @@ public enum BulkAction: Sendable, Hashable, Codable {
         case .removeFromShelf(_, let name): return "Remove from “\(name)”"
         case .setRead(let read): return read ? "Mark as read" : "Mark as unread"
         case .setArchived(let archived): return archived ? "Archive" : "Unarchive"
+        case .sendToEReader: return "Send to e-reader"
         }
     }
 
@@ -49,7 +52,7 @@ public enum BulkAction: Sendable, Hashable, Codable {
     /// whole shelf, and parallel verifications could store each other's stale view.
     public var concurrency: Int {
         switch self {
-        case .addToShelf, .removeFromShelf: 1
+        case .addToShelf, .removeFromShelf, .sendToEReader: 1
         default: 2
         }
     }

@@ -75,6 +75,12 @@ private struct BookRowActionsModifier: ViewModifier {
                     } label: {
                         Label("Shelves…", systemImage: "square.stack")
                     }
+                    Button {
+                        actions.sendBookID = item.id
+                    } label: {
+                        Label("Send To…", systemImage: "paperplane")
+                    }
+                    .accessibilityIdentifier("row.sendTo")
                     if let shelf, app.mayModify(shelf) {
                         Button(role: .destructive) {
                             actions.remove(bookID: item.id, title: item.title, from: shelf)
@@ -173,6 +179,13 @@ private struct LibraryActionPresentation: ViewModifier {
                                 .id(toast.id)
                         }
                     }
+            }
+            .sheet(item: Binding(
+                get: { actions?.sendBookID.map(ShelfPickerTarget.init) },
+                set: { actions?.sendBookID = $0?.id }
+            )) { target in
+                SendToSheet(bookIDs: [target.id])
+                    .presentationDetents([.medium, .large])
             }
     }
 }

@@ -53,6 +53,8 @@ final class AppModel {
     let attention: AttentionSettings
     /// Bulk jobs (set up in `init`).
     private(set) var bulk: BulkJobCenter!
+    /// Send To: account send settings, recent sends, following queued e-mails.
+    let send: SendCenter
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -113,6 +115,7 @@ final class AppModel {
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
         self.attention = AttentionSettings(defaults: dependencies.preferences)
+        self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
     }
@@ -158,6 +161,8 @@ final class AppModel {
             shelves: ShelfEditor(remote: session.client, store: store)
         ))
         shelfOptions = nil
+        send.reset(service: dependencies.sendService?(session.client) ?? .live(client: session.client),
+                   user: session.account.username, store: store)
         lastSyncDate = Self.lastSyncDate(in: store)
     }
 
@@ -230,7 +235,10 @@ final class AppModel {
     /// On every foreground: a full sync when one is due (a day old or interrupted), otherwise a
     /// quick sync; then shelves.
     func syncOnForeground() {
-        if route == .main { bulk.showPendingReport() }
+        if route == .main {
+            bulk.showPendingReport()
+            send.follow()
+        }
         guard route == .main, session != nil, !isSyncing else { return }
         startQuickSync()
     }
@@ -327,6 +335,7 @@ final class AppModel {
         covers = nil
         actions = nil
         shelfOptions = nil
+        send.reset(service: nil, user: "", store: nil)
         lastSyncDate = nil
         serverInfo = nil
         syncActivity = .idle

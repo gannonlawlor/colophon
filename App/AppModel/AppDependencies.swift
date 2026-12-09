@@ -24,6 +24,10 @@ struct AppDependencies: Sendable {
     var preferencesSuite: String?
     /// Where bulk jobs are journaled (temporary for tests).
     var bulkJournalDirectory: URL = BulkJobCenter.defaultJournalDirectory()
+    /// The local "Recent Sends" history file.
+    var sendHistoryURL: URL = SendCenter.defaultHistoryURL()
+    /// Replaces the live send calls (tests); `nil` uses the signed-in client.
+    var sendService: (@Sendable (CWAClient) -> SendService)?
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {
