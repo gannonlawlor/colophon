@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// One Shelfmark server. Every route in docs/SHELFMARK_API_NOTES.md.
@@ -18,20 +19,20 @@ public actor ShelfmarkClient {
     // MARK: Auth and discovery
 
     /// `GET /api/health` (no auth).
-    public func health() async throws -> HealthStatus {
-        try await decode(HealthStatus.self, Request(path: "/api/health", authenticated: false))
+    public func health() async throws -> ShelfmarkHealth {
+        try await decode(ShelfmarkHealth.self, Request(path: "/api/health", authenticated: false))
     }
 
     /// `GET /api/auth/check` (no auth; ignores the API key).
-    public func authCheck() async throws -> AuthCheck {
-        try await decode(AuthCheck.self, Request(path: "/api/auth/check", authenticated: false))
+    public func authCheck() async throws -> ShelfmarkAuthCheck {
+        try await decode(ShelfmarkAuthCheck.self, Request(path: "/api/auth/check", authenticated: false))
     }
 
     /// Signs in with the configured password (`POST /api/auth/login`, remember me).
     public func signIn() async throws {
         guard case .password(let username, let password) = configuration.auth else { return }
         await transport.clearCookies()
-        let body: JSONValue = .object([
+        let body: ShelfmarkJSON = .object([
             "username": .string(username), "password": .string(password), "remember_me": .bool(true),
         ])
         let response = try await send(Request(method: "POST", path: "/api/auth/login", body: body, authenticated: false))
@@ -69,38 +70,38 @@ public actor ShelfmarkClient {
     }
 
     /// `GET /api/config`.
-    public func serverConfig() async throws -> ServerConfig {
-        try await decode(ServerConfig.self, Request(path: "/api/config"))
+    public func serverConfig() async throws -> ShelfmarkServerConfig {
+        try await decode(ShelfmarkServerConfig.self, Request(path: "/api/config"))
     }
 
     /// `GET /api/metadata/providers`.
-    public func metadataProviders() async throws -> MetadataProviders {
-        try await decode(MetadataProviders.self, Request(path: "/api/metadata/providers"))
+    public func metadataProviders() async throws -> ShelfmarkMetadataProviders {
+        try await decode(ShelfmarkMetadataProviders.self, Request(path: "/api/metadata/providers"))
     }
 
     /// `GET /api/metadata/config` for the configured (or given) provider.
-    public func metadataConfig(contentType: ContentType = .ebook, provider: String? = nil) async throws -> MetadataProviderConfig {
+    public func metadataConfig(contentType: ShelfmarkContentType = .ebook, provider: String? = nil) async throws -> ShelfmarkMetadataConfig {
         var query = [URLQueryItem(name: "content_type", value: contentType.rawValue)]
         if let provider { query.append(URLQueryItem(name: "provider", value: provider)) }
-        return try await decode(MetadataProviderConfig.self, Request(path: "/api/metadata/config", query: query))
+        return try await decode(ShelfmarkMetadataConfig.self, Request(path: "/api/metadata/config", query: query))
     }
 
     /// `GET /api/release-sources`.
-    public func releaseSources() async throws -> [ReleaseSource] {
-        try await decodeList(ReleaseSource.self, Request(path: "/api/release-sources"))
+    public func releaseSources() async throws -> [ShelfmarkReleaseSource] {
+        try await decodeList(ShelfmarkReleaseSource.self, Request(path: "/api/release-sources"))
     }
 
     /// `GET /api/request-policy`.
-    public func requestPolicy() async throws -> RequestPolicy {
-        try await decode(RequestPolicy.self, Request(path: "/api/request-policy"))
+    public func requestPolicy() async throws -> ShelfmarkRequestPolicy {
+        try await decode(ShelfmarkRequestPolicy.self, Request(path: "/api/request-policy"))
     }
 
     // MARK: Metadata
 
     /// `GET /api/metadata/search`.
-    public func search(_ query: MetadataQuery) async throws -> MetadataSearchPage {
-        if query.isEmpty { return MetadataSearchPage(books: []) }
-        return try await decode(MetadataSearchPage.self, Request(path: "/api/metadata/search", query: query.queryItems))
+    public func search(_ query: ShelfmarkSearchQuery) async throws -> ShelfmarkSearchPage {
+        if query.isEmpty { return ShelfmarkSearchPage(books: []) }
+        return try await decode(ShelfmarkSearchPage.self, Request(path: "/api/metadata/search", query: query.queryItems))
     }
 
     /// `GET /api/metadata/book/<provider>/<id>`.
@@ -136,29 +137,29 @@ public actor ShelfmarkClient {
     // MARK: Releases and queue
 
     /// `GET /api/releases`. Slow: waits for every source.
-    public func releases(_ query: ReleaseQuery) async throws -> ReleaseSearchResult {
-        try await decode(ReleaseSearchResult.self, Request(path: "/api/releases", query: query.queryItems,
+    public func releases(_ query: ShelfmarkReleaseQuery) async throws -> ShelfmarkReleaseResults {
+        try await decode(ShelfmarkReleaseResults.self, Request(path: "/api/releases", query: query.queryItems,
                                                            timeout: configuration.releaseSearchTimeout))
     }
 
     /// `POST /api/releases/download`: queues a release. Returns the task id to watch.
     @discardableResult
-    public func queue(_ release: Release, for book: ShelfmarkBook?, contentType: ContentType = .ebook) async throws -> QueueResult {
+    public func queue(_ release: ShelfmarkRelease, for book: ShelfmarkBook?, contentType: ShelfmarkContentType = .ebook) async throws -> ShelfmarkQueueResult {
         let body = Self.downloadBody(release: release, book: book, contentType: contentType)
         let response = try await checked(Request(method: "POST", path: "/api/releases/download", body: body))
-        let json = JSONObject(try? JSONReading.value(response.body))
-        return QueueResult(taskID: release.sourceID, priority: json.int("priority"))
+        let json = ShelfmarkJSONObject(try? ShelfmarkJSONReading.value(response.body))
+        return ShelfmarkQueueResult(taskID: release.sourceID, priority: json.int("priority"))
     }
 
     /// `GET /api/status`.
-    public func status() async throws -> QueueStatus {
-        try await decode(QueueStatus.self, Request(path: "/api/status"))
+    public func status() async throws -> ShelfmarkQueue {
+        try await decode(ShelfmarkQueue.self, Request(path: "/api/status"))
     }
 
     /// `GET /api/downloads/active`.
     public func activeDownloadIDs() async throws -> [String] {
         let response = try await checked(Request(path: "/api/downloads/active"))
-        return JSONObject(try JSONReading.value(response.body)).strings("active_downloads")
+        return ShelfmarkJSONObject(try ShelfmarkJSONReading.value(response.body)).strings("active_downloads")
     }
 
     /// `DELETE /api/download/<id>/cancel`.
@@ -174,12 +175,12 @@ public actor ShelfmarkClient {
     // MARK: Activity
 
     /// `GET /api/activity/snapshot`.
-    public func activity() async throws -> ActivitySnapshot {
-        try await decode(ActivitySnapshot.self, Request(path: "/api/activity/snapshot"))
+    public func activity() async throws -> ShelfmarkActivity {
+        try await decode(ShelfmarkActivity.self, Request(path: "/api/activity/snapshot"))
     }
 
     /// `POST /api/activity/dismiss` (one) or `/dismiss-many`.
-    public func dismiss(_ items: [ActivityItem]) async throws {
+    public func dismiss(_ items: [ShelfmarkActivityItem]) async throws {
         guard !items.isEmpty else { return }
         if items.count == 1 {
             _ = try await checked(Request(method: "POST", path: "/api/activity/dismiss", body: items[0].json))
@@ -190,8 +191,8 @@ public actor ShelfmarkClient {
     }
 
     /// `GET /api/activity/history`.
-    public func history(limit: Int = 50, offset: Int = 0) async throws -> [HistoryEntry] {
-        try await decodeList(HistoryEntry.self, Request(path: "/api/activity/history", query: [
+    public func history(limit: Int = 50, offset: Int = 0) async throws -> [ShelfmarkHistoryEntry] {
+        try await decodeList(ShelfmarkHistoryEntry.self, Request(path: "/api/activity/history", query: [
             URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "offset", value: String(offset)),
         ]))
     }
@@ -200,78 +201,78 @@ public actor ShelfmarkClient {
     @discardableResult
     public func clearHistory() async throws -> Int {
         let response = try await checked(Request(method: "DELETE", path: "/api/activity/history"))
-        return JSONObject(try? JSONReading.value(response.body)).int("cleared_count") ?? 0
+        return ShelfmarkJSONObject(try? ShelfmarkJSONReading.value(response.body)).int("cleared_count") ?? 0
     }
 
     // MARK: Requests
 
     /// `POST /api/requests`: a book-level request (`release == nil`) or a release-level one.
     /// When the policy allows downloading the server queues the release instead.
-    public func createRequest(book: ShelfmarkBook, release: Release?, note: String?, contentType: ContentType = .ebook) async throws -> RequestOutcome {
+    public func createRequest(book: ShelfmarkBook, release: ShelfmarkRelease?, note: String?, contentType: ShelfmarkContentType = .ebook) async throws -> ShelfmarkRequestOutcome {
         let body = Self.requestBody(book: book, release: release, note: note, contentType: contentType)
         let response = try await checked(Request(method: "POST", path: "/api/requests", body: body))
-        let value = try JSONReading.value(response.body)
-        let json = JSONObject(value)
+        let value = try ShelfmarkJSONReading.value(response.body)
+        let json = ShelfmarkJSONObject(value)
         if json.text("kind") == "download" {
-            return .queued(QueueResult(taskID: json.string("source_id") ?? release?.sourceID ?? "", priority: json.int("priority")))
+            return .queued(ShelfmarkQueueResult(taskID: json.string("source_id") ?? release?.sourceID ?? "", priority: json.int("priority")))
         }
-        return .requested(RequestRecord(json: json))
+        return .requested(ShelfmarkRequest(json: json))
     }
 
     /// `GET /api/requests`: the signed-in user's own requests.
-    public func myRequests(status: RequestStatus? = nil, limit: Int = 100) async throws -> [RequestRecord] {
+    public func myRequests(status: ShelfmarkRequestStatus? = nil, limit: Int = 100) async throws -> [ShelfmarkRequest] {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let status { query.append(URLQueryItem(name: "status", value: status.rawValue)) }
-        return try await decodeList(RequestRecord.self, Request(path: "/api/requests", query: query))
+        return try await decodeList(ShelfmarkRequest.self, Request(path: "/api/requests", query: query))
     }
 
     /// `DELETE /api/requests/<id>`: cancel one of your own pending requests.
     @discardableResult
-    public func cancelRequest(id: Int) async throws -> RequestRecord {
-        try await decode(RequestRecord.self, Request(method: "DELETE", path: "/api/requests/\(id)"))
+    public func cancelRequest(id: Int) async throws -> ShelfmarkRequest {
+        try await decode(ShelfmarkRequest.self, Request(method: "DELETE", path: "/api/requests/\(id)"))
     }
 
     /// `GET /api/admin/requests` (admin).
-    public func adminRequests(status: RequestStatus? = nil) async throws -> [RequestRecord] {
+    public func adminRequests(status: ShelfmarkRequestStatus? = nil) async throws -> [ShelfmarkRequest] {
         let query = status.map { [URLQueryItem(name: "status", value: $0.rawValue)] } ?? []
-        return try await decodeList(RequestRecord.self, Request(path: "/api/admin/requests", query: query))
+        return try await decodeList(ShelfmarkRequest.self, Request(path: "/api/admin/requests", query: query))
     }
 
     /// `GET /api/admin/requests/count` (admin).
-    public func adminRequestCounts() async throws -> RequestCounts {
-        try await decode(RequestCounts.self, Request(path: "/api/admin/requests/count"))
+    public func adminRequestCounts() async throws -> ShelfmarkRequestCounts {
+        try await decode(ShelfmarkRequestCounts.self, Request(path: "/api/admin/requests/count"))
     }
 
     /// `POST /api/admin/requests/<id>/fulfil` (admin).
     @discardableResult
-    public func fulfilRequest(id: Int, with fulfilment: Fulfilment, adminNote: String? = nil) async throws -> RequestRecord {
-        var body: [String: JSONValue] = [:]
+    public func fulfilRequest(id: Int, with fulfilment: ShelfmarkFulfilment, adminNote: String? = nil) async throws -> ShelfmarkRequest {
+        var body: [String: ShelfmarkJSON] = [:]
         switch fulfilment {
         case .asRequested: break
         case .release(let release): body["release_data"] = .object(release.raw)
         case .manual: body["manual_approval"] = .bool(true)
         }
         if let adminNote, !adminNote.isEmpty { body["admin_note"] = .string(adminNote) }
-        return try await decode(RequestRecord.self, Request(method: "POST", path: "/api/admin/requests/\(id)/fulfil", body: .object(body)))
+        return try await decode(ShelfmarkRequest.self, Request(method: "POST", path: "/api/admin/requests/\(id)/fulfil", body: .object(body)))
     }
 
     /// `POST /api/admin/requests/<id>/reject` (admin).
     @discardableResult
-    public func rejectRequest(id: Int, adminNote: String? = nil) async throws -> RequestRecord {
-        var body: [String: JSONValue] = [:]
+    public func rejectRequest(id: Int, adminNote: String? = nil) async throws -> ShelfmarkRequest {
+        var body: [String: ShelfmarkJSON] = [:]
         if let adminNote, !adminNote.isEmpty { body["admin_note"] = .string(adminNote) }
-        return try await decode(RequestRecord.self, Request(method: "POST", path: "/api/admin/requests/\(id)/reject", body: .object(body)))
+        return try await decode(ShelfmarkRequest.self, Request(method: "POST", path: "/api/admin/requests/\(id)/reject", body: .object(body)))
     }
 
     /// `POST /api/admin/requests/<id>/reopen` (admin).
     @discardableResult
-    public func reopenRequest(id: Int) async throws -> RequestRecord {
-        try await decode(RequestRecord.self, Request(method: "POST", path: "/api/admin/requests/\(id)/reopen", body: .object([:])))
+    public func reopenRequest(id: Int) async throws -> ShelfmarkRequest {
+        try await decode(ShelfmarkRequest.self, Request(method: "POST", path: "/api/admin/requests/\(id)/reopen", body: .object([:])))
     }
 
     // MARK: Request bodies (static so tests can check them)
 
-    static func downloadBody(release: Release, book: ShelfmarkBook?, contentType: ContentType) -> JSONValue {
+    static func downloadBody(release: ShelfmarkRelease, book: ShelfmarkBook?, contentType: ShelfmarkContentType) -> ShelfmarkJSON {
         var body = release.raw
         body["content_type"] = .string((release.contentType ?? contentType).rawValue)
         body["search_mode"] = .string("universal")
@@ -286,8 +287,8 @@ public actor ShelfmarkClient {
         return .object(body)
     }
 
-    static func requestBody(book: ShelfmarkBook, release: Release?, note: String?, contentType: ContentType) -> JSONValue {
-        var body: [String: JSONValue] = [
+    static func requestBody(book: ShelfmarkBook, release: ShelfmarkRelease?, note: String?, contentType: ShelfmarkContentType) -> ShelfmarkJSON {
+        var body: [String: ShelfmarkJSON] = [
             "book_data": .object(book.requestBookData(contentType: contentType)),
             "release_data": release.map { .object($0.raw) } ?? .null,
             "context": .object([
@@ -306,7 +307,7 @@ public actor ShelfmarkClient {
         var method = "GET"
         var path: String
         var query: [URLQueryItem] = []
-        var body: JSONValue?
+        var body: ShelfmarkJSON?
         var authenticated = true
         var timeout: TimeInterval?
     }
@@ -341,14 +342,14 @@ public actor ShelfmarkClient {
         }
     }
 
-    private func decode<T: JSONDecodable>(_ type: T.Type, _ request: Request) async throws -> T {
+    private func decode<T: ShelfmarkJSONDecodable>(_ type: T.Type, _ request: Request) async throws -> T {
         let response = try await checked(request)
-        return try JSONReading.object(type, from: response.body)
+        return try ShelfmarkJSONReading.object(type, from: response.body)
     }
 
-    private func decodeList<T: JSONDecodable>(_ type: T.Type, _ request: Request) async throws -> [T] {
+    private func decodeList<T: ShelfmarkJSONDecodable>(_ type: T.Type, _ request: Request) async throws -> [T] {
         let response = try await checked(request)
-        return try JSONReading.list(type, from: response.body)
+        return try ShelfmarkJSONReading.list(type, from: response.body)
     }
 
     /// Sends and maps any non-2xx to a `ShelfmarkError`.
@@ -414,3 +415,4 @@ public actor ShelfmarkClient {
         return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 @testable import ShelfmarkClient
 
@@ -57,7 +58,7 @@ final class StubTransport: ShelfmarkTransport, @unchecked Sendable {
 }
 
 /// A clock that only moves when something sleeps on it.
-final class FakeClock: PollingClock, @unchecked Sendable {
+final class FakeClock: ShelfmarkClock, @unchecked Sendable {
     private let lock = NSLock()
     private var _now = Date(timeIntervalSince1970: 1_800_000_000)
     private var _sleeps: [TimeInterval] = []
@@ -82,8 +83,8 @@ final class Counter: @unchecked Sendable {
     var count: Int { lock.withLock { value } }
 }
 
-func body(_ request: URLRequest) -> [String: JSONValue] {
-    guard let data = request.httpBody, let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return [:] }
+func body(_ request: URLRequest) -> [String: ShelfmarkJSON] {
+    guard let data = request.httpBody, let value = try? JSONDecoder().decode(ShelfmarkJSON.self, from: data) else { return [:] }
     return value.object ?? [:]
 }
 
@@ -91,3 +92,4 @@ func makeClient(auth: ShelfmarkAuth = .apiKey("k"), headers: [String: String] = 
                 transport: StubTransport) throws -> ShelfmarkClient {
     ShelfmarkClient(configuration: try ShelfmarkConfiguration(serverURL: url, auth: auth, customHeaders: headers), transport: transport)
 }
+#endif

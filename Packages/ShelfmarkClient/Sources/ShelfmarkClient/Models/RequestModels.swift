@@ -1,14 +1,15 @@
+#if SHELFMARK
 import Foundation
 
 /// `GET /api/request-policy`, already resolved for the current user by the server.
-public struct RequestPolicy: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkRequestPolicy: Sendable, Equatable, ShelfmarkJSONDecodable {
     public struct SourceModes: Sendable, Equatable, Hashable {
         public var source: String
-        public var supportedContentTypes: [ContentType]
+        public var supportedContentTypes: [ShelfmarkContentType]
         public var browseResultsAreReleases: Bool
-        public var modes: [ContentType: PolicyMode]
+        public var modes: [ShelfmarkContentType: ShelfmarkPolicyMode]
 
-        public init(source: String, modes: [ContentType: PolicyMode], supportedContentTypes: [ContentType] = [.ebook], browseResultsAreReleases: Bool = false) {
+        public init(source: String, modes: [ShelfmarkContentType: ShelfmarkPolicyMode], supportedContentTypes: [ShelfmarkContentType] = [.ebook], browseResultsAreReleases: Bool = false) {
             self.source = source
             self.modes = modes
             self.supportedContentTypes = supportedContentTypes
@@ -19,11 +20,11 @@ public struct RequestPolicy: Sendable, Equatable, JSONDecodable {
     public var requestsEnabled: Bool
     public var isAdmin: Bool
     public var allowNotes: Bool
-    public var defaults: [ContentType: PolicyMode]
+    public var defaults: [ShelfmarkContentType: ShelfmarkPolicyMode]
     public var sourceModes: [SourceModes]
 
     public init(requestsEnabled: Bool, isAdmin: Bool, allowNotes: Bool = true,
-                defaults: [ContentType: PolicyMode], sourceModes: [SourceModes] = []) {
+                defaults: [ShelfmarkContentType: ShelfmarkPolicyMode], sourceModes: [SourceModes] = []) {
         self.requestsEnabled = requestsEnabled
         self.isAdmin = isAdmin
         self.allowNotes = allowNotes
@@ -31,42 +32,42 @@ public struct RequestPolicy: Sendable, Equatable, JSONDecodable {
         self.sourceModes = sourceModes
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         requestsEnabled = json.bool("requests_enabled") ?? false
         isAdmin = json.bool("is_admin") ?? false
         allowNotes = json.bool("allow_notes") ?? false
-        var defaults: [ContentType: PolicyMode] = [:]
+        var defaults: [ShelfmarkContentType: ShelfmarkPolicyMode] = [:]
         for (key, value) in json.object("defaults").fields {
-            if let mode = value.string { defaults[ContentType(rawValue: key)] = PolicyMode(rawValue: mode) }
+            if let mode = value.string { defaults[ShelfmarkContentType(rawValue: key)] = ShelfmarkPolicyMode(rawValue: mode) }
         }
         self.defaults = defaults
         sourceModes = json.array("source_modes").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let source = item.text("source") else { return nil }
-            var modes: [ContentType: PolicyMode] = [:]
+            var modes: [ShelfmarkContentType: ShelfmarkPolicyMode] = [:]
             for (key, value) in item.object("modes").fields {
-                if let mode = value.string { modes[ContentType(rawValue: key)] = PolicyMode(rawValue: mode) }
+                if let mode = value.string { modes[ShelfmarkContentType(rawValue: key)] = ShelfmarkPolicyMode(rawValue: mode) }
             }
             return SourceModes(
                 source: source, modes: modes,
-                supportedContentTypes: item.strings("supported_content_types").map(ContentType.init(rawValue:)),
+                supportedContentTypes: item.strings("supported_content_types").map(ShelfmarkContentType.init(rawValue:)),
                 browseResultsAreReleases: item.bool("browse_results_are_releases") ?? false)
         }
     }
 }
 
 /// A book request (`/api/requests`, `/api/admin/requests`).
-public struct RequestRecord: Sendable, Equatable, Hashable, Identifiable, JSONDecodable {
+public struct ShelfmarkRequest: Sendable, Equatable, Hashable, Identifiable, ShelfmarkJSONDecodable {
     public var id: Int
     public var userID: Int?
     public var username: String?
-    public var status: RequestStatus
+    public var status: ShelfmarkRequestStatus
     /// The linked download's state (`none` until an approval queues something).
     public var deliveryState: String
     public var lastFailureReason: String?
-    public var level: RequestLevel
-    public var policyMode: PolicyMode?
-    public var contentType: ContentType
+    public var level: ShelfmarkRequestLevel
+    public var policyMode: ShelfmarkPolicyMode?
+    public var contentType: ShelfmarkContentType
     public var sourceHint: String?
     public var title: String
     public var author: String?
@@ -75,15 +76,15 @@ public struct RequestRecord: Sendable, Equatable, Hashable, Identifiable, JSONDe
     public var bookProvider: String?
     public var bookProviderID: String?
     /// The release a release-level request asks for (verbatim, for fulfilling).
-    public var release: Release?
+    public var release: ShelfmarkRelease?
     public var note: String?
     public var adminNote: String?
     public var reviewerUsername: String?
     public var createdAt: Date?
     public var updatedAt: Date?
 
-    public init(id: Int, title: String, status: RequestStatus, level: RequestLevel = .book, author: String? = nil,
-                username: String? = nil, deliveryState: String = "none", release: Release? = nil) {
+    public init(id: Int, title: String, status: ShelfmarkRequestStatus, level: ShelfmarkRequestLevel = .book, author: String? = nil,
+                username: String? = nil, deliveryState: String = "none", release: ShelfmarkRelease? = nil) {
         self.id = id
         self.title = title
         self.status = status
@@ -95,16 +96,16 @@ public struct RequestRecord: Sendable, Equatable, Hashable, Identifiable, JSONDe
         self.contentType = .ebook
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         id = json.int("id") ?? 0
         userID = json.int("user_id")
         username = json.text("username")
-        status = RequestStatus(rawValue: json.text("status") ?? "pending")
+        status = ShelfmarkRequestStatus(rawValue: json.text("status") ?? "pending")
         deliveryState = json.text("delivery_state") ?? "none"
         lastFailureReason = json.text("last_failure_reason")
-        level = RequestLevel(rawValue: json.text("request_level") ?? "book")
-        policyMode = json.text("policy_mode").map(PolicyMode.init(rawValue:))
-        contentType = ContentType(rawValue: json.text("content_type") ?? "ebook")
+        level = ShelfmarkRequestLevel(rawValue: json.text("request_level") ?? "book")
+        policyMode = json.text("policy_mode").map(ShelfmarkPolicyMode.init(rawValue:))
+        contentType = ShelfmarkContentType(rawValue: json.text("content_type") ?? "ebook")
         sourceHint = json.text("source_hint")
         let book = json.object("book_data")
         title = book.text("title") ?? "Untitled"
@@ -114,7 +115,7 @@ public struct RequestRecord: Sendable, Equatable, Hashable, Identifiable, JSONDe
         bookProvider = book.text("provider")
         bookProviderID = book.text("provider_id")
         let releaseJSON = json.object("release_data")
-        release = releaseJSON.has("source_id") ? Release(json: releaseJSON) : nil
+        release = releaseJSON.has("source_id") ? ShelfmarkRelease(json: releaseJSON) : nil
         note = json.text("note")
         adminNote = json.text("admin_note")
         reviewerUsername = json.text("reviewer_username")
@@ -123,36 +124,36 @@ public struct RequestRecord: Sendable, Equatable, Hashable, Identifiable, JSONDe
     }
 
     /// The download state of an approved request, when it has one.
-    public var delivery: DownloadState? {
-        deliveryState == "none" ? nil : DownloadState(rawValue: deliveryState)
+    public var delivery: ShelfmarkDownloadState? {
+        deliveryState == "none" ? nil : ShelfmarkDownloadState(rawValue: deliveryState)
     }
 }
 
 /// `GET /api/admin/requests/count`.
-public struct RequestCounts: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkRequestCounts: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var pending: Int
     public var total: Int
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         pending = json.int("pending") ?? 0
         total = json.int("total") ?? 0
     }
 }
 
 /// What `POST /api/requests` did.
-public enum RequestOutcome: Sendable, Equatable {
+public enum ShelfmarkRequestOutcome: Sendable, Equatable {
     /// A request was created and waits for an admin.
-    case requested(RequestRecord)
+    case requested(ShelfmarkRequest)
     /// The policy allows downloading, so the server queued the release straight away.
-    case queued(QueueResult)
+    case queued(ShelfmarkQueueResult)
 }
 
 /// What an admin approval sends.
-public enum Fulfilment: Sendable, Equatable {
+public enum ShelfmarkFulfilment: Sendable, Equatable {
     /// Queue the release the request names (release-level requests).
     case asRequested
     /// Queue this release instead (book-level requests).
-    case release(Release)
+    case release(ShelfmarkRelease)
     /// Mark it fulfilled without downloading anything.
     case manual
 }
@@ -171,3 +172,4 @@ enum ShelfmarkDates {
         return iso.date(from: text)
     }
 }
+#endif

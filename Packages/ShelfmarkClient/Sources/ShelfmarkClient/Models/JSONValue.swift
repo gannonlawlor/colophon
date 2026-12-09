@@ -1,14 +1,15 @@
+#if SHELFMARK
 import Foundation
 
 /// Any JSON value. Keeps source-specific and unknown fields (`Release.extra`, the raw release
 /// sent back when queueing) without the client having to model them.
-public enum JSONValue: Sendable, Hashable, Codable {
+public enum ShelfmarkJSON: Sendable, Hashable, Codable {
     case null
     case bool(Bool)
     case number(Double)
     case string(String)
-    case array([JSONValue])
-    case object([String: JSONValue])
+    case array([ShelfmarkJSON])
+    case object([String: ShelfmarkJSON])
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -16,8 +17,8 @@ public enum JSONValue: Sendable, Hashable, Codable {
         else if let value = try? container.decode(Bool.self) { self = .bool(value) }
         else if let value = try? container.decode(Double.self) { self = .number(value) }
         else if let value = try? container.decode(String.self) { self = .string(value) }
-        else if let value = try? container.decode([JSONValue].self) { self = .array(value) }
-        else { self = .object(try container.decode([String: JSONValue].self)) }
+        else if let value = try? container.decode([ShelfmarkJSON].self) { self = .array(value) }
+        else { self = .object(try container.decode([String: ShelfmarkJSON].self)) }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -62,28 +63,28 @@ public enum JSONValue: Sendable, Hashable, Codable {
         }
     }
 
-    public var object: [String: JSONValue]? {
+    public var object: [String: ShelfmarkJSON]? {
         if case .object(let value) = self { return value }
         return nil
     }
 
-    public var array: [JSONValue]? {
+    public var array: [ShelfmarkJSON]? {
         if case .array(let value) = self { return value }
         return nil
     }
 
     public var isNull: Bool { self == .null }
 
-    public subscript(key: String) -> JSONValue? { object?[key] }
+    public subscript(key: String) -> ShelfmarkJSON? { object?[key] }
 }
 
 /// Lenient reading of a JSON object. Shelfmark mixes types between routes (a year is a string
 /// in `book_data` and a number in search results; `total_results` is either), so every model
 /// reads through this instead of synthesised `Decodable`.
-struct JSONObject {
-    let fields: [String: JSONValue]
+struct ShelfmarkJSONObject {
+    let fields: [String: ShelfmarkJSON]
 
-    init(_ value: JSONValue?) {
+    init(_ value: ShelfmarkJSON?) {
         fields = value?.object ?? [:]
     }
 
@@ -101,37 +102,38 @@ struct JSONObject {
     func double(_ key: String) -> Double? { fields[key]?.double }
     func int(_ key: String) -> Int? { fields[key]?.int }
     func bool(_ key: String) -> Bool? { fields[key]?.bool }
-    func object(_ key: String) -> JSONObject { JSONObject(fields[key]) }
-    func array(_ key: String) -> [JSONValue] { fields[key]?.array ?? [] }
+    func object(_ key: String) -> ShelfmarkJSONObject { ShelfmarkJSONObject(fields[key]) }
+    func array(_ key: String) -> [ShelfmarkJSON] { fields[key]?.array ?? [] }
     func strings(_ key: String) -> [String] { array(key).compactMap(\.string) }
     func has(_ key: String) -> Bool { fields[key].map { !$0.isNull } ?? false }
-    subscript(key: String) -> JSONValue? { fields[key] }
+    subscript(key: String) -> ShelfmarkJSON? { fields[key] }
 }
 
 /// Decodes a model from a JSON value. Every model's decoding is total: unknown fields are
 /// ignored, missing ones become nil, and only a body of the wrong overall kind fails.
-protocol JSONDecodable {
-    init(json: JSONObject)
+protocol ShelfmarkJSONDecodable {
+    init(json: ShelfmarkJSONObject)
 }
 
-enum JSONReading {
-    static func value(_ data: Data) throws -> JSONValue {
+enum ShelfmarkJSONReading {
+    static func value(_ data: Data) throws -> ShelfmarkJSON {
         do {
-            return try JSONDecoder().decode(JSONValue.self, from: data)
+            return try JSONDecoder().decode(ShelfmarkJSON.self, from: data)
         } catch {
             throw ShelfmarkError.decoding("The server's answer was not JSON.")
         }
     }
 
-    static func object<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
+    static func object<T: ShelfmarkJSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
         let value = try value(data)
         guard value.object != nil else { throw ShelfmarkError.decoding("Expected a JSON object for \(T.self).") }
-        return T(json: JSONObject(value))
+        return T(json: ShelfmarkJSONObject(value))
     }
 
-    static func list<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> [T] {
+    static func list<T: ShelfmarkJSONDecodable>(_ type: T.Type, from data: Data) throws -> [T] {
         let value = try value(data)
         guard let items = value.array else { throw ShelfmarkError.decoding("Expected a JSON list of \(T.self).") }
-        return items.compactMap { $0.object == nil ? nil : T(json: JSONObject($0)) }
+        return items.compactMap { $0.object == nil ? nil : T(json: ShelfmarkJSONObject($0)) }
     }
 }
+#endif

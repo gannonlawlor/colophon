@@ -1,16 +1,17 @@
+#if SHELFMARK
 import Foundation
 
 /// Follows the downloads this device started, across successive `/api/status` snapshots, and
 /// reports what happened to each. Pure state: the app feeds it snapshots and acts on events.
-public struct DownloadTracker: Sendable, Equatable {
+public struct ShelfmarkDownloadTracker: Sendable, Equatable {
     public enum Event: Sendable, Equatable {
         /// The task appeared or moved forward (state or progress).
-        case progressed(DownloadTask)
-        case completed(DownloadTask)
-        case failed(DownloadTask)
-        case cancelled(DownloadTask)
+        case progressed(ShelfmarkDownload)
+        case completed(ShelfmarkDownload)
+        case failed(ShelfmarkDownload)
+        case cancelled(ShelfmarkDownload)
         /// Retried: went from a terminal state back to an active one.
-        case restarted(DownloadTask)
+        case restarted(ShelfmarkDownload)
         /// Not seen for `missingLimit` snapshots in a row (dismissed elsewhere, server restart).
         case lost(id: String, title: String)
     }
@@ -19,7 +20,7 @@ public struct DownloadTracker: Sendable, Equatable {
         public var id: String
         public var title: String
         public var startedAt: Date
-        public var last: DownloadTask?
+        public var last: ShelfmarkDownload?
         public var missedSnapshots = 0
     }
 
@@ -45,7 +46,7 @@ public struct DownloadTracker: Sendable, Equatable {
 
     /// Applies one snapshot; returns the events in a stable order. Finished tasks stay watched
     /// (so a retry is noticed) until `stopWatching`.
-    public mutating func apply(_ status: QueueStatus) -> [Event] {
+    public mutating func apply(_ status: ShelfmarkQueue) -> [Event] {
         var events: [Event] = []
         for id in watched.keys.sorted() {
             guard var entry = watched[id] else { continue }
@@ -72,7 +73,7 @@ public struct DownloadTracker: Sendable, Equatable {
 
     /// A requester sees an approved download under an opaque id; fall back to one active task with
     /// the same title that started after we began watching.
-    private static func matchByTitle(_ entry: Watched, in status: QueueStatus) -> DownloadTask? {
+    private static func matchByTitle(_ entry: Watched, in status: ShelfmarkQueue) -> ShelfmarkDownload? {
         let candidates = status.tasks.filter {
             $0.title.caseInsensitiveCompare(entry.title) == .orderedSame
                 && ($0.addedTime ?? .distantFuture) >= entry.startedAt.addingTimeInterval(-5)
@@ -80,7 +81,7 @@ public struct DownloadTracker: Sendable, Equatable {
         return candidates.count == 1 ? candidates[0] : nil
     }
 
-    static func event(from previous: DownloadTask?, to task: DownloadTask) -> Event? {
+    static func event(from previous: ShelfmarkDownload?, to task: ShelfmarkDownload) -> Event? {
         if let previous, previous.state == task.state, previous.progress == task.progress,
            previous.statusMessage == task.statusMessage {
             return nil
@@ -95,3 +96,4 @@ public struct DownloadTracker: Sendable, Equatable {
         }
     }
 }
+#endif

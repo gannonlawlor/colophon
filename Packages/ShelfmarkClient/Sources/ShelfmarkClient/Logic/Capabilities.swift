@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// What the connected user may do, resolved from the request policy, the release sources and
@@ -16,12 +17,12 @@ public struct ShelfmarkCapabilities: Sendable, Equatable {
     }
 
     public var isAdmin: Bool
-    public var policy: RequestPolicy?
-    public var sources: [ReleaseSource]
+    public var policy: ShelfmarkRequestPolicy?
+    public var sources: [ShelfmarkReleaseSource]
     /// `auth_mode: none` servers bypass the policy (everyone is admin there).
     public var policyBypassed: Bool
 
-    public init(isAdmin: Bool, policy: RequestPolicy?, sources: [ReleaseSource], policyBypassed: Bool = false) {
+    public init(isAdmin: Bool, policy: ShelfmarkRequestPolicy?, sources: [ShelfmarkReleaseSource], policyBypassed: Bool = false) {
         self.isAdmin = isAdmin
         self.policy = policy
         self.sources = sources
@@ -32,12 +33,12 @@ public struct ShelfmarkCapabilities: Sendable, Equatable {
     private var requestsEnabled: Bool { policy?.requestsEnabled ?? false }
 
     /// Enabled sources that offer this content type.
-    public func enabledSources(for contentType: ContentType = .ebook) -> [ReleaseSource] {
+    public func enabledSources(for contentType: ShelfmarkContentType = .ebook) -> [ShelfmarkReleaseSource] {
         sources.filter { $0.enabled && ($0.supportedContentTypes.isEmpty || $0.supportedContentTypes.contains(contentType)) }
     }
 
     /// The policy mode for releases from `source`.
-    public func mode(source: String, contentType: ContentType = .ebook) -> PolicyMode {
+    public func mode(source: String, contentType: ShelfmarkContentType = .ebook) -> ShelfmarkPolicyMode {
         if bypass { return .download }
         guard let policy else { return .download }
         if let entry = policy.sourceModes.first(where: { $0.source == source }), let mode = entry.modes[contentType] {
@@ -48,7 +49,7 @@ public struct ShelfmarkCapabilities: Sendable, Equatable {
 
     /// The best mode the user has for this book across enabled sources (the content-type default
     /// when none is enabled).
-    public func bookMode(contentType: ContentType = .ebook) -> PolicyMode {
+    public func bookMode(contentType: ShelfmarkContentType = .ebook) -> ShelfmarkPolicyMode {
         if bypass { return .download }
         let modes = enabledSources(for: contentType).map { mode(source: $0.name, contentType: contentType) }
         if let best = modes.max() { return best }
@@ -56,19 +57,19 @@ public struct ShelfmarkCapabilities: Sendable, Equatable {
     }
 
     /// Whether "Find Releases" makes sense: some enabled source the user may list from.
-    public func canSearchReleases(contentType: ContentType = .ebook) -> Bool {
+    public func canSearchReleases(contentType: ShelfmarkContentType = .ebook) -> Bool {
         guard !enabledSources(for: contentType).isEmpty else { return false }
         return bookMode(contentType: contentType) >= .requestRelease
     }
 
     /// Whether the user can ask for the book without picking a release.
-    public func canRequestBook(contentType: ContentType = .ebook) -> Bool {
+    public func canRequestBook(contentType: ShelfmarkContentType = .ebook) -> Bool {
         guard !bypass, requestsEnabled else { return false }
         return bookMode(contentType: contentType) == .requestBook
     }
 
     /// What choosing this release does.
-    public func action(for release: Release, contentType: ContentType = .ebook) -> Action {
+    public func action(for release: ShelfmarkRelease, contentType: ShelfmarkContentType = .ebook) -> Action {
         switch mode(source: release.source, contentType: release.contentType ?? contentType) {
         case .download: return .download
         case .requestRelease: return requestsEnabled ? .requestRelease : .unavailable
@@ -84,3 +85,4 @@ public struct ShelfmarkCapabilities: Sendable, Equatable {
     /// Everything in queue is the user's own (admins see everyone's).
     public var seesAllDownloads: Bool { isAdmin || policyBypassed }
 }
+#endif

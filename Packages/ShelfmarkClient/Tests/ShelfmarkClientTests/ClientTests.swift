@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 import Testing
 @testable import ShelfmarkClient
@@ -74,7 +75,7 @@ import Testing
     @Test func metadataSearchQuery() async throws {
         let transport = StubTransport { _ in StubTransport.json(200, try Fixtures.live("metadata/search_query")) }
         let client = try makeClient(transport: transport)
-        let page = try await client.search(MetadataQuery(text: " pride & prejudice ", fields: ["author": "Austen", "title": ""], page: 2, limit: 500, sort: "newest"))
+        let page = try await client.search(ShelfmarkSearchQuery(text: " pride & prejudice ", fields: ["author": "Austen", "title": ""], page: 2, limit: 500, sort: "newest"))
         #expect(page.books.count == 10)
         let components = try #require(transport.requests.first?.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         let items = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
@@ -85,7 +86,7 @@ import Testing
     @Test func emptySearchDoesNotHitTheServer() async throws {
         let transport = StubTransport { _ in StubTransport.json(500, "{}") }
         let client = try makeClient(transport: transport)
-        let page = try await client.search(MetadataQuery(text: "   "))
+        let page = try await client.search(ShelfmarkSearchQuery(text: "   "))
         #expect(page.books.isEmpty && transport.requests.isEmpty)
     }
 
@@ -93,7 +94,7 @@ import Testing
         let transport = StubTransport { _ in StubTransport.json(200, try Fixtures.derived("releases_results")) }
         let client = try makeClient(transport: transport)
         let book = ShelfmarkBook(provider: "openlibrary", providerID: "OL450063W", title: "Frankenstein", authors: ["Mary Shelley"])
-        let result = try await client.releases(ReleaseQuery(book: book, languages: ["en", "de"]))
+        let result = try await client.releases(ShelfmarkReleaseQuery(book: book, languages: ["en", "de"]))
         #expect(result.releases.count == 8)
         let request = try #require(transport.requests.first)
         #expect(request.timeoutInterval == 315)
@@ -105,7 +106,7 @@ import Testing
     @Test func queueBodySendsTheReleaseVerbatimPlusBookContext() async throws {
         let transport = StubTransport { _ in StubTransport.json(200, #"{"status":"queued","priority":0}"#) }
         let client = try makeClient(transport: transport)
-        let result = try JSONReading.object(ReleaseSearchResult.self, from: Fixtures.derived("releases_results"))
+        let result = try ShelfmarkJSONReading.object(ShelfmarkReleaseResults.self, from: Fixtures.derived("releases_results"))
         let release = try #require(result.releases.first { $0.sourceID == "synthetic-n1" })
         var book = ShelfmarkBook(provider: "openlibrary", providerID: "OL1", title: "Frankenstein", authors: ["Mary Shelley"], publishYear: 1818, seriesName: "S", seriesPosition: 2)
         book.coverURL = "/api/covers/x"
@@ -130,7 +131,7 @@ import Testing
         #expect(bookLevel["context"]?["source"]?.string == "*" && bookLevel["context"]?["request_level"]?.string == "book")
         #expect(bookLevel["book_data"]?["title"]?.string == "The Time Machine" && bookLevel["book_data"]?["year"]?.string == "1895")
         #expect(bookLevel["book_data"]?["provider_id"]?.string == "OL52267W")
-        let release = Release(source: "direct_download", sourceID: "synthetic-d1", title: "x", format: "epub")
+        let release = ShelfmarkRelease(source: "direct_download", sourceID: "synthetic-d1", title: "x", format: "epub")
         let releaseLevel = ShelfmarkClient.requestBody(book: book, release: release, note: "  ", contentType: .ebook).object!
         #expect(releaseLevel["note"] == nil)
         #expect(releaseLevel["release_data"]?["source_id"]?.string == "synthetic-d1")
@@ -150,14 +151,14 @@ import Testing
             Issue.record("expected a request"); return
         }
         #expect(record.id == 1)
-        let release = Release(source: "direct_download", sourceID: "synthetic-d1", title: "T")
-        #expect(try await client.createRequest(book: book, release: release, note: nil) == .queued(QueueResult(taskID: "synthetic-d1", priority: 0)))
+        let release = ShelfmarkRelease(source: "direct_download", sourceID: "synthetic-d1", title: "T")
+        #expect(try await client.createRequest(book: book, release: release, note: nil) == .queued(ShelfmarkQueueResult(taskID: "synthetic-d1", priority: 0)))
     }
 
     @Test func adminRequestRoutes() async throws {
         let transport = StubTransport { _ in StubTransport.json(200, try Fixtures.live("requests/admin_reject")) }
         let client = try makeClient(transport: transport)
-        let release = Release(source: "direct_download", sourceID: "synthetic-d1", title: "T")
+        let release = ShelfmarkRelease(source: "direct_download", sourceID: "synthetic-d1", title: "T")
         try await client.fulfilRequest(id: 7, with: .asRequested)
         try await client.fulfilRequest(id: 7, with: .release(release), adminNote: "ok")
         try await client.fulfilRequest(id: 7, with: .manual)
@@ -325,3 +326,4 @@ import Testing
         await #expect(throws: ShelfmarkError.timedOut) { try await slowClient.status() }
     }
 }
+#endif

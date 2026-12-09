@@ -1,8 +1,9 @@
+#if SHELFMARK
 import Foundation
 
 /// A book from a metadata provider (`/api/metadata/search`, `/api/metadata/book`, the `book`
 /// of `/api/releases`).
-public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, JSONDecodable {
+public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, ShelfmarkJSONDecodable {
     /// How the server's own library check holds the book.
     public struct LibraryOwnership: Sendable, Equatable, Hashable {
         /// `owned`, `collection` (inside an omnibus) or nil.
@@ -65,7 +66,7 @@ public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, JSONDe
         self.seriesPosition = seriesPosition
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         provider = json.text("provider") ?? ""
         providerID = json.text("provider_id") ?? ""
         providerDisplayName = json.text("provider_display_name")
@@ -84,7 +85,7 @@ public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, JSONDe
         genres = json.strings("genres")
         sourceURL = json.text("source_url")
         displayFields = json.array("display_fields").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let label = item.text("label"), let value = item.string("value") else { return nil }
             return DisplayField(label: label, value: value, icon: item.text("icon"))
         }
@@ -99,8 +100,8 @@ public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, JSONDe
     }
 
     /// The `book_data` object `POST /api/requests` expects (built the way the web UI builds it).
-    public func requestBookData(contentType: ContentType = .ebook) -> [String: JSONValue] {
-        var data: [String: JSONValue] = [
+    public func requestBookData(contentType: ShelfmarkContentType = .ebook) -> [String: ShelfmarkJSON] {
+        var data: [String: ShelfmarkJSON] = [
             "title": .string(title),
             "author": .string(authorLine),
             "content_type": .string(contentType.rawValue),
@@ -119,7 +120,7 @@ public struct ShelfmarkBook: Sendable, Equatable, Hashable, Identifiable, JSONDe
 }
 
 /// One page of `GET /api/metadata/search`.
-public struct MetadataSearchPage: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkSearchPage: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var books: [ShelfmarkBook]
     public var provider: String?
     public var page: Int
@@ -134,8 +135,8 @@ public struct MetadataSearchPage: Sendable, Equatable, JSONDecodable {
         self.totalFound = books.count
     }
 
-    init(json: JSONObject) {
-        books = json.array("books").compactMap { $0.object == nil ? nil : ShelfmarkBook(json: JSONObject($0)) }
+    init(json: ShelfmarkJSONObject) {
+        books = json.array("books").compactMap { $0.object == nil ? nil : ShelfmarkBook(json: ShelfmarkJSONObject($0)) }
         provider = json.text("provider")
         page = json.int("page") ?? 1
         totalFound = json.int("total_found") ?? 0
@@ -144,7 +145,7 @@ public struct MetadataSearchPage: Sendable, Equatable, JSONDecodable {
 }
 
 /// Parameters of a metadata search.
-public struct MetadataQuery: Sendable, Equatable {
+public struct ShelfmarkSearchQuery: Sendable, Equatable {
     public var text: String?
     /// Provider search fields, e.g. `["title": "…", "author": "…"]` (Open Library) or
     /// `["series": "…"]` (Hardcover's series capability).
@@ -152,11 +153,11 @@ public struct MetadataQuery: Sendable, Equatable {
     public var page: Int
     public var limit: Int
     public var sort: String?
-    public var contentType: ContentType
+    public var contentType: ShelfmarkContentType
     public var provider: String?
 
     public init(text: String? = nil, fields: [String: String] = [:], page: Int = 1, limit: Int = 30,
-                sort: String? = nil, contentType: ContentType = .ebook, provider: String? = nil) {
+                sort: String? = nil, contentType: ShelfmarkContentType = .ebook, provider: String? = nil) {
         self.text = text
         self.fields = fields
         self.page = page
@@ -188,3 +189,4 @@ public struct MetadataQuery: Sendable, Equatable {
         return items
     }
 }
+#endif

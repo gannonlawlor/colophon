@@ -1,31 +1,32 @@
+#if SHELFMARK
 import Foundation
 
 // Every server enum is "open": a struct wrapping the raw string with known values as statics.
 // A value a newer server invents decodes fine and reports `isKnown == false`.
 
-public protocol OpenEnum: RawRepresentable, Hashable, Sendable, CustomStringConvertible where RawValue == String {
+public protocol ShelfmarkOpenEnum: RawRepresentable, Hashable, Sendable, CustomStringConvertible where RawValue == String {
     init(rawValue: String)
     static var knownValues: [Self] { get }
 }
 
-extension OpenEnum {
+extension ShelfmarkOpenEnum {
     public var isKnown: Bool { Self.knownValues.contains(self) }
     public var description: String { rawValue }
 }
 
 /// A download's state in the queue (`/api/status` bucket and `task.status`).
-public struct DownloadState: OpenEnum {
+public struct ShelfmarkDownloadState: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let queued = DownloadState(rawValue: "queued")
-    public static let resolving = DownloadState(rawValue: "resolving")
-    public static let locating = DownloadState(rawValue: "locating")
-    public static let downloading = DownloadState(rawValue: "downloading")
-    public static let complete = DownloadState(rawValue: "complete")
-    public static let error = DownloadState(rawValue: "error")
-    public static let cancelled = DownloadState(rawValue: "cancelled")
-    public static let knownValues: [DownloadState] = [.queued, .resolving, .locating, .downloading, .complete, .error, .cancelled]
+    public static let queued = ShelfmarkDownloadState(rawValue: "queued")
+    public static let resolving = ShelfmarkDownloadState(rawValue: "resolving")
+    public static let locating = ShelfmarkDownloadState(rawValue: "locating")
+    public static let downloading = ShelfmarkDownloadState(rawValue: "downloading")
+    public static let complete = ShelfmarkDownloadState(rawValue: "complete")
+    public static let error = ShelfmarkDownloadState(rawValue: "error")
+    public static let cancelled = ShelfmarkDownloadState(rawValue: "cancelled")
+    public static let knownValues: [ShelfmarkDownloadState] = [.queued, .resolving, .locating, .downloading, .complete, .error, .cancelled]
 
     /// Finished one way or another; polling can stop for this task.
     public var isTerminal: Bool { self == .complete || self == .error || self == .cancelled }
@@ -59,15 +60,15 @@ public struct DownloadState: OpenEnum {
 }
 
 /// What the request policy lets a user do, most permissive first.
-public struct PolicyMode: OpenEnum, Comparable {
+public struct ShelfmarkPolicyMode: ShelfmarkOpenEnum, Comparable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let download = PolicyMode(rawValue: "download")
-    public static let requestRelease = PolicyMode(rawValue: "request_release")
-    public static let requestBook = PolicyMode(rawValue: "request_book")
-    public static let blocked = PolicyMode(rawValue: "blocked")
-    public static let knownValues: [PolicyMode] = [.download, .requestRelease, .requestBook, .blocked]
+    public static let download = ShelfmarkPolicyMode(rawValue: "download")
+    public static let requestRelease = ShelfmarkPolicyMode(rawValue: "request_release")
+    public static let requestBook = ShelfmarkPolicyMode(rawValue: "request_book")
+    public static let blocked = ShelfmarkPolicyMode(rawValue: "blocked")
+    public static let knownValues: [ShelfmarkPolicyMode] = [.download, .requestRelease, .requestBook, .blocked]
 
     /// 3 = download … 0 = blocked. Unknown modes rank as blocked: never offer an action the
     /// client does not understand.
@@ -80,21 +81,21 @@ public struct PolicyMode: OpenEnum, Comparable {
         }
     }
 
-    public static func < (lhs: PolicyMode, rhs: PolicyMode) -> Bool { lhs.permissiveness < rhs.permissiveness }
+    public static func < (lhs: ShelfmarkPolicyMode, rhs: ShelfmarkPolicyMode) -> Bool { lhs.permissiveness < rhs.permissiveness }
 }
 
 /// `auth_mode` from `/api/auth/check`.
-public struct AuthMode: OpenEnum {
+public struct ShelfmarkAuthMode: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let none = AuthMode(rawValue: "none")
-    public static let builtin = AuthMode(rawValue: "builtin")
-    public static let proxy = AuthMode(rawValue: "proxy")
-    public static let oidc = AuthMode(rawValue: "oidc")
-    public static let cwa = AuthMode(rawValue: "cwa")
-    public static let unavailable = AuthMode(rawValue: "unavailable")
-    public static let knownValues: [AuthMode] = [.none, .builtin, .proxy, .oidc, .cwa, .unavailable]
+    public static let none = ShelfmarkAuthMode(rawValue: "none")
+    public static let builtin = ShelfmarkAuthMode(rawValue: "builtin")
+    public static let proxy = ShelfmarkAuthMode(rawValue: "proxy")
+    public static let oidc = ShelfmarkAuthMode(rawValue: "oidc")
+    public static let cwa = ShelfmarkAuthMode(rawValue: "cwa")
+    public static let unavailable = ShelfmarkAuthMode(rawValue: "unavailable")
+    public static let knownValues: [ShelfmarkAuthMode] = [.none, .builtin, .proxy, .oidc, .cwa, .unavailable]
 
     /// Modes where `POST /api/auth/login` with a password works.
     public var supportsPasswordLogin: Bool { self == .builtin || self == .cwa }
@@ -113,15 +114,15 @@ public struct AuthMode: OpenEnum {
 }
 
 /// A request's review status.
-public struct RequestStatus: OpenEnum {
+public struct ShelfmarkRequestStatus: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let pending = RequestStatus(rawValue: "pending")
-    public static let fulfilled = RequestStatus(rawValue: "fulfilled")
-    public static let rejected = RequestStatus(rawValue: "rejected")
-    public static let cancelled = RequestStatus(rawValue: "cancelled")
-    public static let knownValues: [RequestStatus] = [.pending, .fulfilled, .rejected, .cancelled]
+    public static let pending = ShelfmarkRequestStatus(rawValue: "pending")
+    public static let fulfilled = ShelfmarkRequestStatus(rawValue: "fulfilled")
+    public static let rejected = ShelfmarkRequestStatus(rawValue: "rejected")
+    public static let cancelled = ShelfmarkRequestStatus(rawValue: "cancelled")
+    public static let knownValues: [ShelfmarkRequestStatus] = [.pending, .fulfilled, .rejected, .cancelled]
 
     public var isTerminal: Bool { self == .fulfilled || self == .rejected || self == .cancelled }
 
@@ -137,36 +138,36 @@ public struct RequestStatus: OpenEnum {
 }
 
 /// `book` (any release) or `release` (this exact release).
-public struct RequestLevel: OpenEnum {
+public struct ShelfmarkRequestLevel: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let book = RequestLevel(rawValue: "book")
-    public static let release = RequestLevel(rawValue: "release")
-    public static let knownValues: [RequestLevel] = [.book, .release]
+    public static let book = ShelfmarkRequestLevel(rawValue: "book")
+    public static let release = ShelfmarkRequestLevel(rawValue: "release")
+    public static let knownValues: [ShelfmarkRequestLevel] = [.book, .release]
 }
 
 /// `ebook` or `audiobook` (Colophon searches ebooks only).
-public struct ContentType: OpenEnum {
+public struct ShelfmarkContentType: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let ebook = ContentType(rawValue: "ebook")
-    public static let audiobook = ContentType(rawValue: "audiobook")
-    public static let knownValues: [ContentType] = [.ebook, .audiobook]
+    public static let ebook = ShelfmarkContentType(rawValue: "ebook")
+    public static let audiobook = ShelfmarkContentType(rawValue: "audiobook")
+    public static let knownValues: [ShelfmarkContentType] = [.ebook, .audiobook]
 }
 
 /// How a release is fetched.
-public struct ReleaseProtocol: OpenEnum {
+public struct ShelfmarkReleaseProtocol: ShelfmarkOpenEnum {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue.lowercased() }
 
-    public static let http = ReleaseProtocol(rawValue: "http")
-    public static let torrent = ReleaseProtocol(rawValue: "torrent")
-    public static let nzb = ReleaseProtocol(rawValue: "nzb")
-    public static let dcc = ReleaseProtocol(rawValue: "dcc")
-    public static let soulseek = ReleaseProtocol(rawValue: "soulseek")
-    public static let knownValues: [ReleaseProtocol] = [.http, .torrent, .nzb, .dcc, .soulseek]
+    public static let http = ShelfmarkReleaseProtocol(rawValue: "http")
+    public static let torrent = ShelfmarkReleaseProtocol(rawValue: "torrent")
+    public static let nzb = ShelfmarkReleaseProtocol(rawValue: "nzb")
+    public static let dcc = ShelfmarkReleaseProtocol(rawValue: "dcc")
+    public static let soulseek = ShelfmarkReleaseProtocol(rawValue: "soulseek")
+    public static let knownValues: [ShelfmarkReleaseProtocol] = [.http, .torrent, .nzb, .dcc, .soulseek]
 
     public var displayName: String {
         switch self {
@@ -179,3 +180,4 @@ public struct ReleaseProtocol: OpenEnum {
         }
     }
 }
+#endif

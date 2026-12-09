@@ -1,28 +1,29 @@
+#if SHELFMARK
 import Foundation
 
 /// `GET /api/health`.
-public struct HealthStatus: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkHealth: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var status: String?
     public var coordinator: String?
     public var isOK: Bool { status == "ok" }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         status = json.text("status")
         coordinator = json.text("coordinator")
     }
 }
 
 /// `GET /api/auth/check`. Ignores the API key (reports `authenticated: false` with only a key).
-public struct AuthCheck: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkAuthCheck: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var authenticated: Bool
     public var authRequired: Bool
-    public var authMode: AuthMode
+    public var authMode: ShelfmarkAuthMode
     public var isAdmin: Bool
     public var username: String?
     public var displayName: String?
     public var logoutURL: String?
 
-    public init(authenticated: Bool, authRequired: Bool, authMode: AuthMode, isAdmin: Bool, username: String?, displayName: String?) {
+    public init(authenticated: Bool, authRequired: Bool, authMode: ShelfmarkAuthMode, isAdmin: Bool, username: String?, displayName: String?) {
         self.authenticated = authenticated
         self.authRequired = authRequired
         self.authMode = authMode
@@ -31,10 +32,10 @@ public struct AuthCheck: Sendable, Equatable, JSONDecodable {
         self.displayName = displayName
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         authenticated = json.bool("authenticated") ?? false
         authRequired = json.bool("auth_required") ?? true
-        authMode = AuthMode(rawValue: json.text("auth_mode") ?? "unavailable")
+        authMode = ShelfmarkAuthMode(rawValue: json.text("auth_mode") ?? "unavailable")
         isAdmin = json.bool("is_admin") ?? false
         username = json.text("username")
         displayName = json.text("display_name")
@@ -43,7 +44,7 @@ public struct AuthCheck: Sendable, Equatable, JSONDecodable {
 }
 
 /// The signed-in user from `GET /api/users/me/edit-context` (works with the API key too).
-public struct ShelfmarkUser: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkUser: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var id: Int?
     public var username: String
     public var displayName: String?
@@ -59,7 +60,7 @@ public struct ShelfmarkUser: Sendable, Equatable, JSONDecodable {
         self.authSource = authSource
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         let user = json.has("user") ? json.object("user") : json
         id = user.int("id")
         username = user.text("username") ?? ""
@@ -70,7 +71,7 @@ public struct ShelfmarkUser: Sendable, Equatable, JSONDecodable {
 }
 
 /// `GET /api/config` (the parts Colophon uses).
-public struct ServerConfig: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkServerConfig: Sendable, Equatable, ShelfmarkJSONDecodable {
     public struct Language: Sendable, Equatable, Hashable {
         public var code: String
         public var name: String
@@ -81,7 +82,7 @@ public struct ServerConfig: Sendable, Equatable, JSONDecodable {
     public var buildVersion: String?
     /// `universal` (metadata first) or `direct` (legacy; not supported by Colophon).
     public var searchMode: String?
-    public var defaultContentType: ContentType
+    public var defaultContentType: ShelfmarkContentType
     public var supportedFormats: [String]
     public var supportedAudiobookFormats: [String]
     public var bookLanguages: [Language]
@@ -93,15 +94,15 @@ public struct ServerConfig: Sendable, Equatable, JSONDecodable {
 
     public var isUniversalSearch: Bool { (searchMode ?? "universal") == "universal" }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         releaseVersion = json.text("release_version")
         buildVersion = json.text("build_version")
         searchMode = json.text("search_mode")
-        defaultContentType = ContentType(rawValue: json.text("default_content_type") ?? "ebook")
+        defaultContentType = ShelfmarkContentType(rawValue: json.text("default_content_type") ?? "ebook")
         supportedFormats = json.strings("supported_formats").map { $0.lowercased() }
         supportedAudiobookFormats = json.strings("supported_audiobook_formats").map { $0.lowercased() }
         bookLanguages = json.array("book_languages").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let code = item.text("code") else { return nil }
             return Language(code: code, name: item.text("language") ?? code)
         }
@@ -117,7 +118,7 @@ public struct ServerConfig: Sendable, Equatable, JSONDecodable {
 }
 
 /// One metadata provider from `GET /api/metadata/providers`.
-public struct MetadataProvider: Sendable, Equatable, Hashable {
+public struct ShelfmarkMetadataProvider: Sendable, Equatable, Hashable {
     public var name: String
     public var displayName: String
     public var requiresAuth: Bool
@@ -126,15 +127,15 @@ public struct MetadataProvider: Sendable, Equatable, Hashable {
 }
 
 /// `GET /api/metadata/providers`.
-public struct MetadataProviders: Sendable, Equatable, JSONDecodable {
-    public var providers: [MetadataProvider]
+public struct ShelfmarkMetadataProviders: Sendable, Equatable, ShelfmarkJSONDecodable {
+    public var providers: [ShelfmarkMetadataProvider]
     public var configuredProvider: String?
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         providers = json.array("providers").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let name = item.text("name") else { return nil }
-            return MetadataProvider(
+            return ShelfmarkMetadataProvider(
                 name: name, displayName: item.text("display_name") ?? name,
                 requiresAuth: item.bool("requires_auth") ?? false,
                 enabled: item.bool("enabled") ?? false, available: item.bool("available") ?? false)
@@ -144,7 +145,7 @@ public struct MetadataProviders: Sendable, Equatable, JSONDecodable {
 }
 
 /// `GET /api/metadata/config`: search fields, sorts and capabilities of the provider in use.
-public struct MetadataProviderConfig: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkMetadataConfig: Sendable, Equatable, ShelfmarkJSONDecodable {
     public struct Capability: Sendable, Equatable, Hashable {
         public var key: String
         public var fieldKey: String?
@@ -183,23 +184,23 @@ public struct MetadataProviderConfig: Sendable, Equatable, JSONDecodable {
         self.sortOptions = sortOptions
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         provider = json.text("provider")
         displayName = json.text("display_name")
         enabled = json.bool("enabled") ?? true
         available = json.bool("available") ?? true
         searchFields = json.array("search_fields").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let key = item.text("key") else { return nil }
             return SearchField(key: key, label: item.text("label") ?? key, type: item.text("type"))
         }
         capabilities = json.array("capabilities").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let key = item.text("key") else { return nil }
             return Capability(key: key, fieldKey: item.text("field_key"), sort: item.text("sort"))
         }
         sortOptions = json.array("sort_options").compactMap { value in
-            let item = JSONObject(value)
+            let item = ShelfmarkJSONObject(value)
             guard let raw = item.text("value") else { return nil }
             return SortOption(value: raw, label: item.text("label") ?? raw)
         }
@@ -208,14 +209,14 @@ public struct MetadataProviderConfig: Sendable, Equatable, JSONDecodable {
 }
 
 /// One release source from `GET /api/release-sources`.
-public struct ReleaseSource: Sendable, Equatable, Hashable, JSONDecodable {
+public struct ShelfmarkReleaseSource: Sendable, Equatable, Hashable, ShelfmarkJSONDecodable {
     public var name: String
     public var displayName: String
     public var enabled: Bool
-    public var supportedContentTypes: [ContentType]
+    public var supportedContentTypes: [ShelfmarkContentType]
     public var browseResultsAreReleases: Bool
 
-    public init(name: String, displayName: String? = nil, enabled: Bool, supportedContentTypes: [ContentType] = [.ebook], browseResultsAreReleases: Bool = false) {
+    public init(name: String, displayName: String? = nil, enabled: Bool, supportedContentTypes: [ShelfmarkContentType] = [.ebook], browseResultsAreReleases: Bool = false) {
         self.name = name
         self.displayName = displayName ?? name
         self.enabled = enabled
@@ -223,11 +224,12 @@ public struct ReleaseSource: Sendable, Equatable, Hashable, JSONDecodable {
         self.browseResultsAreReleases = browseResultsAreReleases
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         name = json.text("name") ?? ""
         displayName = json.text("display_name") ?? name
         enabled = json.bool("enabled") ?? false
-        supportedContentTypes = json.strings("supported_content_types").map(ContentType.init(rawValue:))
+        supportedContentTypes = json.strings("supported_content_types").map(ShelfmarkContentType.init(rawValue:))
         browseResultsAreReleases = json.bool("browse_results_are_releases") ?? false
     }
 }
+#endif

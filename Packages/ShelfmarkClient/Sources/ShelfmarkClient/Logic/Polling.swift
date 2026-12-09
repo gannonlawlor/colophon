@@ -1,13 +1,14 @@
+#if SHELFMARK
 import Foundation
 
 /// Time for polling, injectable so tests never sleep.
-public protocol PollingClock: Sendable {
+public protocol ShelfmarkClock: Sendable {
     var now: Date { get }
     func sleep(seconds: TimeInterval) async throws
 }
 
 /// Wall-clock time and `Task.sleep`.
-public struct SystemPollingClock: PollingClock {
+public struct ShelfmarkSystemClock: ShelfmarkClock {
     public init() {}
     public var now: Date { Date() }
     public func sleep(seconds: TimeInterval) async throws {
@@ -17,7 +18,7 @@ public struct SystemPollingClock: PollingClock {
 
 /// Poll intervals: start fast, slow down while nothing changes, snap back when something does,
 /// and back off harder after failures.
-public struct PollingBackoff: Sendable, Equatable {
+public struct ShelfmarkBackoff: Sendable, Equatable {
     public var initial: TimeInterval
     public var multiplier: Double
     public var maximum: TimeInterval
@@ -56,7 +57,7 @@ public struct PollingBackoff: Sendable, Equatable {
 
 /// Polls until a condition holds or a deadline passes, with backoff. Used for the hand-off
 /// (wait for a finished download to appear in the library) and by tests of the queue poller.
-public enum BoundedPoll {
+public enum ShelfmarkBoundedPoll {
     public enum Outcome<Value: Sendable>: Sendable {
         case found(Value)
         case timedOut
@@ -66,8 +67,8 @@ public enum BoundedPoll {
     /// errors count as "not yet". Respects task cancellation.
     public static func run<Value: Sendable>(
         window: TimeInterval,
-        backoff: PollingBackoff = PollingBackoff(initial: 2, multiplier: 1.5, maximum: 15),
-        clock: any PollingClock,
+        backoff: ShelfmarkBackoff = ShelfmarkBackoff(initial: 2, multiplier: 1.5, maximum: 15),
+        clock: any ShelfmarkClock,
         attempt: @Sendable () async throws -> Value?
     ) async throws -> Outcome<Value> {
         var backoff = backoff
@@ -81,3 +82,4 @@ public enum BoundedPoll {
         }
     }
 }
+#endif

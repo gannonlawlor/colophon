@@ -1,11 +1,15 @@
 # Thin wrappers around scripts/. See README.md.
-.PHONY: generate build test test-contract test-ui test-all
+.PHONY: generate build build-store test test-contract test-ui test-all
 
 generate:
 	scripts/generate.sh
 
 build:
 	scripts/build.sh
+
+# The Store configuration (no Shelfmark); fails if Shelfmark symbols or strings remain.
+build-store:
+	scripts/build-store.sh
 
 test:
 	scripts/test.sh

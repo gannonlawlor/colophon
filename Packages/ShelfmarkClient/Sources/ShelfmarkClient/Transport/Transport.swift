@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// A received response. Redirects are not followed.
@@ -72,3 +73,4 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
         nil
     }
 }
+#endif

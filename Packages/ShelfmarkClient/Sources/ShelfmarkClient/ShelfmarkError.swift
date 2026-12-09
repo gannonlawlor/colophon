@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// An error body: `{"error", "message"?, "code"?, "required_mode"?}` plus the HTTP status.
@@ -8,9 +9,9 @@ public struct ShelfmarkServerError: Sendable, Equatable {
     /// Machine-readable reason, e.g. `policy_requires_request`, `download_not_owned`.
     public var code: String?
     /// The policy mode the user needs instead, on policy refusals.
-    public var requiredMode: PolicyMode?
+    public var requiredMode: ShelfmarkPolicyMode?
 
-    public init(status: Int, message: String? = nil, code: String? = nil, requiredMode: PolicyMode? = nil) {
+    public init(status: Int, message: String? = nil, code: String? = nil, requiredMode: ShelfmarkPolicyMode? = nil) {
         self.status = status
         self.message = message
         self.code = code
@@ -18,14 +19,14 @@ public struct ShelfmarkServerError: Sendable, Equatable {
     }
 
     static func parse(status: Int, body: Data) -> ShelfmarkServerError {
-        let json = (try? JSONReading.value(body)).map(JSONObject.init) ?? JSONObject(nil)
+        let json = (try? ShelfmarkJSONReading.value(body)).map(ShelfmarkJSONObject.init) ?? ShelfmarkJSONObject(nil)
         let message = json.text("message") ?? json.text("error")
             ?? String(decoding: body.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         return ShelfmarkServerError(
             status: status,
             message: message,
             code: json.text("code"),
-            requiredMode: json.text("required_mode").map(PolicyMode.init(rawValue:))
+            requiredMode: json.text("required_mode").map(ShelfmarkPolicyMode.init(rawValue:))
         )
     }
 }
@@ -46,7 +47,7 @@ public enum ShelfmarkError: Error, Sendable, Equatable {
     /// Too many failed logins (HTTP 429); the server's text.
     case lockedOut(String)
     /// Password sign-in is not possible in this auth mode (proxy, OIDC, none).
-    case passwordLoginUnavailable(AuthMode)
+    case passwordLoginUnavailable(ShelfmarkAuthMode)
     /// The route needs an admin (HTTP 403 "Admin access required").
     case adminRequired
     /// The request policy refused the action; `required_mode` says what to do instead.
@@ -104,6 +105,7 @@ extension ShelfmarkError: LocalizedError {
     }
 }
 
-extension String {
+private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// How the client authenticates.
@@ -87,3 +88,4 @@ public struct ShelfmarkConfiguration: Sendable, Equatable {
     /// True when requests travel unencrypted.
     public var isPlainHTTP: Bool { baseURL.scheme == "http" }
 }
+#endif

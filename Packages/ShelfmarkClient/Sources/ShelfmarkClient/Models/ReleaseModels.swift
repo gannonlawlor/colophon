@@ -1,7 +1,8 @@
+#if SHELFMARK
 import Foundation
 
 /// A downloadable release from a release source (`GET /api/releases`).
-public struct Release: Sendable, Equatable, Hashable, Identifiable, JSONDecodable {
+public struct ShelfmarkRelease: Sendable, Equatable, Hashable, Identifiable, ShelfmarkJSONDecodable {
     public var source: String
     /// Opaque id within the source; also the queue task id once queued.
     public var sourceID: String
@@ -13,23 +14,23 @@ public struct Release: Sendable, Equatable, Hashable, Identifiable, JSONDecodabl
     public var size: String?
     public var sizeBytes: Int64?
     public var infoURL: String?
-    public var `protocol`: ReleaseProtocol?
+    public var `protocol`: ShelfmarkReleaseProtocol?
     /// Display name of the indexer/site within the source.
     public var indexer: String?
     public var seeders: Int?
     public var peers: String?
-    public var contentType: ContentType?
+    public var contentType: ShelfmarkContentType?
     /// Source-specific fields (`publish_date`, `grabs`, `freeleech`, …).
-    public var extra: [String: JSONValue]
+    public var extra: [String: ShelfmarkJSON]
     /// The release exactly as received; sent back verbatim when queueing so fields this client
     /// does not model still reach the server.
-    public var raw: [String: JSONValue]
+    public var raw: [String: ShelfmarkJSON]
 
     public var id: String { "\(source)|\(sourceID)" }
 
     public init(source: String, sourceID: String, title: String, format: String? = nil, language: String? = nil,
-                size: String? = nil, sizeBytes: Int64? = nil, protocol: ReleaseProtocol? = nil, indexer: String? = nil,
-                seeders: Int? = nil, contentType: ContentType? = .ebook) {
+                size: String? = nil, sizeBytes: Int64? = nil, protocol: ShelfmarkReleaseProtocol? = nil, indexer: String? = nil,
+                seeders: Int? = nil, contentType: ShelfmarkContentType? = .ebook) {
         self.source = source
         self.sourceID = sourceID
         self.title = title
@@ -42,7 +43,7 @@ public struct Release: Sendable, Equatable, Hashable, Identifiable, JSONDecodabl
         self.seeders = seeders
         self.contentType = contentType
         self.extra = [:]
-        var raw: [String: JSONValue] = ["source": .string(source), "source_id": .string(sourceID), "title": .string(title)]
+        var raw: [String: ShelfmarkJSON] = ["source": .string(source), "source_id": .string(sourceID), "title": .string(title)]
         if let format { raw["format"] = .string(format) }
         if let language { raw["language"] = .string(language) }
         if let size { raw["size"] = .string(size) }
@@ -52,7 +53,7 @@ public struct Release: Sendable, Equatable, Hashable, Identifiable, JSONDecodabl
         self.raw = raw
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         raw = json.fields
         source = json.text("source") ?? ""
         sourceID = json.string("source_id") ?? ""
@@ -62,26 +63,26 @@ public struct Release: Sendable, Equatable, Hashable, Identifiable, JSONDecodabl
         size = json.text("size")
         sizeBytes = json.double("size_bytes").map { Int64($0) }
         infoURL = json.text("info_url")
-        `protocol` = json.text("protocol").map(ReleaseProtocol.init(rawValue:))
+        `protocol` = json.text("protocol").map(ShelfmarkReleaseProtocol.init(rawValue:))
         indexer = json.text("indexer")
         seeders = json.int("seeders")
         peers = json.text("peers")
-        contentType = json.text("content_type").map(ContentType.init(rawValue:))
+        contentType = json.text("content_type").map(ShelfmarkContentType.init(rawValue:))
         extra = json["extra"]?.object ?? [:]
     }
 }
 
 /// `GET /api/releases`.
-public struct ReleaseSearchResult: Sendable, Equatable, JSONDecodable {
+public struct ShelfmarkReleaseResults: Sendable, Equatable, ShelfmarkJSONDecodable {
     public var book: ShelfmarkBook?
-    public var releases: [Release]
+    public var releases: [ShelfmarkRelease]
     public var sourcesSearched: [String]
     /// Per-source failures ("Prowlarr: Connection refused"); results from other sources still count.
     public var errors: [String]
     /// Filters the first source supports (`format`, `language`, `indexer`).
     public var supportedFilters: [String]
 
-    public init(book: ShelfmarkBook?, releases: [Release], sourcesSearched: [String] = [], errors: [String] = []) {
+    public init(book: ShelfmarkBook?, releases: [ShelfmarkRelease], sourcesSearched: [String] = [], errors: [String] = []) {
         self.book = book
         self.releases = releases
         self.sourcesSearched = sourcesSearched
@@ -89,9 +90,9 @@ public struct ReleaseSearchResult: Sendable, Equatable, JSONDecodable {
         self.supportedFilters = []
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         book = json.has("book") ? ShelfmarkBook(json: json.object("book")) : nil
-        releases = json.array("releases").compactMap { $0.object == nil ? nil : Release(json: JSONObject($0)) }
+        releases = json.array("releases").compactMap { $0.object == nil ? nil : ShelfmarkRelease(json: ShelfmarkJSONObject($0)) }
         sourcesSearched = json.strings("sources_searched")
         errors = json.strings("errors")
         supportedFilters = json.object("column_config").strings("supported_filters")
@@ -99,16 +100,16 @@ public struct ReleaseSearchResult: Sendable, Equatable, JSONDecodable {
 }
 
 /// Parameters of a release search for a metadata book.
-public struct ReleaseQuery: Sendable, Equatable {
+public struct ShelfmarkReleaseQuery: Sendable, Equatable {
     public var book: ShelfmarkBook
-    public var contentType: ContentType
+    public var contentType: ShelfmarkContentType
     /// One source only; nil searches every enabled source.
     public var source: String?
     public var languages: [String]
     /// Ask sources to widen the search (title only, fewer filters).
     public var expandSearch: Bool
 
-    public init(book: ShelfmarkBook, contentType: ContentType = .ebook, source: String? = nil,
+    public init(book: ShelfmarkBook, contentType: ShelfmarkContentType = .ebook, source: String? = nil,
                 languages: [String] = [], expandSearch: Bool = false) {
         self.book = book
         self.contentType = contentType
@@ -131,3 +132,4 @@ public struct ReleaseQuery: Sendable, Equatable {
         return items
     }
 }
+#endif

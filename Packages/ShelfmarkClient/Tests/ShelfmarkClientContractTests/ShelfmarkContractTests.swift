@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 import Testing
 @testable import ShelfmarkClient
@@ -85,7 +86,7 @@ struct ShelfmarkContractTests {
         let client = try ContractEnvironment.reader()
         let me = try await client.currentUser()
         #expect(me.username == ContractEnvironment.settings!.reader.0 && !me.isAdmin)
-        let page = try await client.search(MetadataQuery(text: "pride and prejudice austen", limit: 10))
+        let page = try await client.search(ShelfmarkSearchQuery(text: "pride and prejudice austen", limit: 10))
         let book = try #require(page.books.first { $0.title == "Pride and Prejudice" })
         #expect(book.library?.ownsEbook == true) // the server's library check reads the CWA test library
         let detail = try await client.book(provider: book.provider, id: book.providerID)
@@ -94,7 +95,7 @@ struct ShelfmarkContractTests {
             let data = try await client.coverData(cover)
             #expect(data.count > 100)
         }
-        let releases = try await client.releases(ReleaseQuery(book: book))
+        let releases = try await client.releases(ShelfmarkReleaseQuery(book: book))
         #expect(releases.releases.isEmpty && releases.sourcesSearched.isEmpty)
         let status = try await client.status()
         #expect(status.tasks.isEmpty)
@@ -110,7 +111,7 @@ struct ShelfmarkContractTests {
 
     @Test func refusalsBeforeAnyNetworkAccess() async throws {
         let reader = try ContractEnvironment.reader()
-        let release = Release(source: "prowlarr", sourceID: "colophon-contract-not-a-release", title: "Contract", format: "epub")
+        let release = ShelfmarkRelease(source: "prowlarr", sourceID: "colophon-contract-not-a-release", title: "Contract", format: "epub")
         // The source is not configured: refused before anything is fetched.
         do {
             try await reader.queue(release, for: nil)
@@ -137,7 +138,7 @@ struct ShelfmarkContractTests {
         let admin = try ContractEnvironment.key()
         let caps = ShelfmarkCapabilities(isAdmin: false, policy: try await requester.requestPolicy(), sources: try await requester.releaseSources())
         #expect(caps.canRequestBook() && !caps.canSearchReleases())
-        let page = try await requester.search(MetadataQuery(text: "the time machine wells", limit: 1))
+        let page = try await requester.search(ShelfmarkSearchQuery(text: "the time machine wells", limit: 1))
         let book = try #require(page.books.first)
         guard case .requested(let record) = try await requester.createRequest(book: book, release: nil, note: "Colophon contract test") else {
             Issue.record("expected a request"); return
@@ -163,3 +164,4 @@ struct ShelfmarkContractTests {
         await requester.signOut()
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if SHELFMARK
 import Foundation
 
 /// Sorting, grouping and filtering of release search results.
@@ -5,7 +6,7 @@ import Foundation
 /// Default order: preferred formats first (EPUB, then the user's order), then releases in a
 /// preferred language, then better-seeded torrents, then larger files (a larger file of the
 /// same format is more often the complete, illustrated edition), then title.
-public struct ReleaseArrangement: Sendable, Equatable {
+public struct ShelfmarkReleaseArrangement: Sendable, Equatable {
     /// The default preferred-format order; EPUB always leads.
     public static let defaultFormatOrder = ["epub", "azw3", "mobi", "pdf", "fb2", "djvu", "cbz", "cbr"]
 
@@ -40,7 +41,7 @@ public struct ReleaseArrangement: Sendable, Equatable {
     public struct Group: Sendable, Equatable, Identifiable {
         /// Lower-cased format, or "" for releases with no format.
         public var format: String
-        public var releases: [Release]
+        public var releases: [ShelfmarkRelease]
         public var id: String { format }
         public var title: String { format.isEmpty ? "Other" : format.uppercased() }
     }
@@ -49,7 +50,7 @@ public struct ReleaseArrangement: Sendable, Equatable {
     public let formatOrder: [String]
     public var preferredLanguages: [String]
 
-    public init(formatOrder: [String] = ReleaseArrangement.defaultFormatOrder, preferredLanguages: [String] = []) {
+    public init(formatOrder: [String] = ShelfmarkReleaseArrangement.defaultFormatOrder, preferredLanguages: [String] = []) {
         self.formatOrder = Self.normalizedOrder(formatOrder)
         self.preferredLanguages = preferredLanguages.map { $0.lowercased() }
     }
@@ -67,7 +68,7 @@ public struct ReleaseArrangement: Sendable, Equatable {
         return formatOrder.firstIndex(of: format) ?? formatOrder.count
     }
 
-    public func sorted(_ releases: [Release], by sort: Sort = .recommended) -> [Release] {
+    public func sorted(_ releases: [ShelfmarkRelease], by sort: Sort = .recommended) -> [ShelfmarkRelease] {
         releases.sorted { a, b in
             switch sort {
             case .recommended: return recommended(a, b)
@@ -78,7 +79,7 @@ public struct ReleaseArrangement: Sendable, Equatable {
         }
     }
 
-    private func recommended(_ a: Release, _ b: Release) -> Bool {
+    private func recommended(_ a: ShelfmarkRelease, _ b: ShelfmarkRelease) -> Bool {
         let rankA = rank(format: a.format), rankB = rank(format: b.format)
         if rankA != rankB { return rankA < rankB }
         let langA = languageRank(a.language), langB = languageRank(b.language)
@@ -97,7 +98,7 @@ public struct ReleaseArrangement: Sendable, Equatable {
         return preferredLanguages.firstIndex(of: language) ?? preferredLanguages.count + 1
     }
 
-    public func filtered(_ releases: [Release], by filter: Filter) -> [Release] {
+    public func filtered(_ releases: [ShelfmarkRelease], by filter: Filter) -> [ShelfmarkRelease] {
         let needle = filter.text.trimmingCharacters(in: .whitespaces)
         return releases.filter { release in
             (filter.formats.isEmpty || filter.formats.contains(release.format ?? ""))
@@ -109,9 +110,9 @@ public struct ReleaseArrangement: Sendable, Equatable {
     }
 
     /// Filtered, sorted, then grouped by format in preference order.
-    public func groups(_ releases: [Release], filter: Filter = Filter(), sort: Sort = .recommended) -> [Group] {
+    public func groups(_ releases: [ShelfmarkRelease], filter: Filter = Filter(), sort: Sort = .recommended) -> [Group] {
         let ordered = sorted(filtered(releases, by: filter), by: sort)
-        var buckets: [String: [Release]] = [:]
+        var buckets: [String: [ShelfmarkRelease]] = [:]
         for release in ordered { buckets[release.format ?? "", default: []].append(release) }
         return buckets.keys
             .sorted { (rank(format: $0), $0) < (rank(format: $1), $1) }
@@ -119,9 +120,10 @@ public struct ReleaseArrangement: Sendable, Equatable {
     }
 
     /// Values present in the results, for the filter menus.
-    public static func facets(_ releases: [Release]) -> (formats: [String], languages: [String], sources: [String]) {
+    public static func facets(_ releases: [ShelfmarkRelease]) -> (formats: [String], languages: [String], sources: [String]) {
         (Array(Set(releases.compactMap(\.format))).sorted(),
          Array(Set(releases.compactMap { $0.language?.lowercased() })).sorted(),
          Array(Set(releases.map(\.source))).sorted())
     }
 }
+#endif

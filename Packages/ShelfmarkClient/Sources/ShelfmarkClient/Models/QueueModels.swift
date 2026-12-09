@@ -1,7 +1,8 @@
+#if SHELFMARK
 import Foundation
 
 /// One download in Shelfmark's queue (`/api/status`) or history (`/api/activity/snapshot`).
-public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDecodable {
+public struct ShelfmarkDownload: Sendable, Equatable, Hashable, Identifiable, ShelfmarkJSONDecodable {
     /// The release's `source_id` for downloads the user queued; an opaque `dl_…` id for
     /// downloads that fulfil one of their requests. Cancel and retry accept either.
     public var id: String
@@ -16,7 +17,7 @@ public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDec
     public var addedTime: Date?
     /// 0…100.
     public var progress: Double
-    public var state: DownloadState
+    public var state: ShelfmarkDownloadState
     /// Free text: "42% (1.2 MB/s) - 3m left", "Bypassing protection...", a failure reason. Speed
     /// and ETA exist only here.
     public var statusMessage: String?
@@ -27,7 +28,7 @@ public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDec
     public var retryAvailable: Bool
     public var finishedAt: Date?
 
-    public init(id: String, title: String, state: DownloadState, progress: Double = 0, statusMessage: String? = nil,
+    public init(id: String, title: String, state: ShelfmarkDownloadState, progress: Double = 0, statusMessage: String? = nil,
                 format: String? = "epub", retryAvailable: Bool = false, addedTime: Date? = nil, finishedAt: Date? = nil,
                 requestID: Int? = nil) {
         self.id = id
@@ -42,11 +43,11 @@ public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDec
         self.requestID = requestID
     }
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         self.init(json: json, bucket: nil)
     }
 
-    init(json: JSONObject, bucket: DownloadState?) {
+    init(json: ShelfmarkJSONObject, bucket: ShelfmarkDownloadState?) {
         id = json.string("id") ?? ""
         title = json.text("title") ?? "Untitled"
         author = json.text("author")
@@ -60,7 +61,7 @@ public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDec
         progress = min(max(json.double("progress") ?? 0, 0), 100)
         // The bucket is authoritative (the server computes `status` from it, but history rows
         // have no `status` field).
-        state = bucket ?? DownloadState(rawValue: json.text("status") ?? "queued")
+        state = bucket ?? ShelfmarkDownloadState(rawValue: json.text("status") ?? "queued")
         statusMessage = json.text("status_message")
         downloadPath = json.text("download_path")
         userID = json.int("user_id")
@@ -77,20 +78,20 @@ public struct DownloadTask: Sendable, Equatable, Hashable, Identifiable, JSONDec
 }
 
 /// `GET /api/status`: every task the viewer may see, by state. Unknown buckets are kept.
-public struct QueueStatus: Sendable, Equatable, JSONDecodable {
-    public var tasks: [DownloadTask]
+public struct ShelfmarkQueue: Sendable, Equatable, ShelfmarkJSONDecodable {
+    public var tasks: [ShelfmarkDownload]
 
-    public init(tasks: [DownloadTask]) {
+    public init(tasks: [ShelfmarkDownload]) {
         self.tasks = tasks
     }
 
-    init(json: JSONObject) {
-        var tasks: [DownloadTask] = []
+    init(json: ShelfmarkJSONObject) {
+        var tasks: [ShelfmarkDownload] = []
         for (bucket, value) in json.fields where !bucket.hasPrefix("_") {
             guard let entries = value.object else { continue }
-            let state = DownloadState(rawValue: bucket)
+            let state = ShelfmarkDownloadState(rawValue: bucket)
             for (key, entry) in entries where entry.object != nil {
-                var task = DownloadTask(json: JSONObject(entry), bucket: state)
+                var task = ShelfmarkDownload(json: ShelfmarkJSONObject(entry), bucket: state)
                 if task.id.isEmpty { task.id = key }
                 tasks.append(task)
             }
@@ -101,39 +102,39 @@ public struct QueueStatus: Sendable, Equatable, JSONDecodable {
         }
     }
 
-    public func task(id: String) -> DownloadTask? { tasks.first { $0.id == id } }
-    public var active: [DownloadTask] { tasks.filter { $0.state.isActive } }
-    public var finished: [DownloadTask] { tasks.filter { $0.state.isTerminal } }
+    public func task(id: String) -> ShelfmarkDownload? { tasks.first { $0.id == id } }
+    public var active: [ShelfmarkDownload] { tasks.filter { $0.state.isActive } }
+    public var finished: [ShelfmarkDownload] { tasks.filter { $0.state.isTerminal } }
 }
 
 /// `GET /api/activity/snapshot`: queue (merged with persisted finished rows), the user's
 /// requests and what they dismissed.
-public struct ActivitySnapshot: Sendable, Equatable, JSONDecodable {
-    public var status: QueueStatus
-    public var requests: [RequestRecord]
+public struct ShelfmarkActivity: Sendable, Equatable, ShelfmarkJSONDecodable {
+    public var status: ShelfmarkQueue
+    public var requests: [ShelfmarkRequest]
     /// `download:<id>` / `request:<id>` keys.
     public var dismissed: Set<String>
 
-    public init(status: QueueStatus, requests: [RequestRecord] = [], dismissed: Set<String> = []) {
+    public init(status: ShelfmarkQueue, requests: [ShelfmarkRequest] = [], dismissed: Set<String> = []) {
         self.status = status
         self.requests = requests
         self.dismissed = dismissed
     }
 
-    init(json: JSONObject) {
-        status = QueueStatus(json: json.object("status"))
-        requests = json.array("requests").compactMap { $0.object == nil ? nil : RequestRecord(json: JSONObject($0)) }
-        dismissed = Set(json.array("dismissed").compactMap { JSONObject($0).text("item_key") })
+    init(json: ShelfmarkJSONObject) {
+        status = ShelfmarkQueue(json: json.object("status"))
+        requests = json.array("requests").compactMap { $0.object == nil ? nil : ShelfmarkRequest(json: ShelfmarkJSONObject($0)) }
+        dismissed = Set(json.array("dismissed").compactMap { ShelfmarkJSONObject($0).text("item_key") })
     }
 
     /// Downloads not dismissed by the user.
-    public var visibleTasks: [DownloadTask] {
-        status.tasks.filter { !dismissed.contains(ActivityItem.download($0.id).key) }
+    public var visibleTasks: [ShelfmarkDownload] {
+        status.tasks.filter { !dismissed.contains(ShelfmarkActivityItem.download($0.id).key) }
     }
 }
 
 /// A dismissable activity item.
-public enum ActivityItem: Sendable, Equatable, Hashable {
+public enum ShelfmarkActivityItem: Sendable, Equatable, Hashable {
     case download(String)
     case request(Int)
 
@@ -151,34 +152,35 @@ public enum ActivityItem: Sendable, Equatable, Hashable {
         }
     }
 
-    var json: JSONValue { .object(["item_type": .string(type), "item_key": .string(key)]) }
+    var json: ShelfmarkJSON { .object(["item_type": .string(type), "item_key": .string(key)]) }
 }
 
 /// One row of `GET /api/activity/history`.
-public struct HistoryEntry: Sendable, Equatable, Identifiable, JSONDecodable {
+public struct ShelfmarkHistoryEntry: Sendable, Equatable, Identifiable, ShelfmarkJSONDecodable {
     public var id: String
     public var itemType: String
     public var itemKey: String
     public var finalStatus: String?
     public var dismissedAt: String?
-    public var task: DownloadTask?
-    public var request: RequestRecord?
+    public var task: ShelfmarkDownload?
+    public var request: ShelfmarkRequest?
 
-    init(json: JSONObject) {
+    init(json: ShelfmarkJSONObject) {
         itemKey = json.text("item_key") ?? ""
         id = json.string("id") ?? itemKey
         itemType = json.text("item_type") ?? ""
         finalStatus = json.text("final_status")
         dismissedAt = json.text("dismissed_at")
         let snapshot = json.object("snapshot")
-        task = snapshot.has("download") ? DownloadTask(json: snapshot.object("download"), bucket: finalStatus.map(DownloadState.init(rawValue:))) : nil
-        request = snapshot.has("request") ? RequestRecord(json: snapshot.object("request")) : nil
+        task = snapshot.has("download") ? ShelfmarkDownload(json: snapshot.object("download"), bucket: finalStatus.map(ShelfmarkDownloadState.init(rawValue:))) : nil
+        request = snapshot.has("request") ? ShelfmarkRequest(json: snapshot.object("request")) : nil
     }
 }
 
 /// Result of queueing (`POST /api/releases/download`, or a download-mode `POST /api/requests`).
-public struct QueueResult: Sendable, Equatable {
+public struct ShelfmarkQueueResult: Sendable, Equatable {
     /// Task id to watch in `/api/status` (the release's `source_id`).
     public var taskID: String
     public var priority: Int?
 }
+#endif
