@@ -100,6 +100,37 @@ struct MetadataFetchTests {
         #expect(model.count(for: "google") == 1)
     }
 
+    @Test func detailsSayWhatEachProviderAnswered() async {
+        let providers = [
+            MetadataProvider(id: "google", name: "Google", isActive: true, isGloballyEnabled: true),
+            MetadataProvider(id: "kobo", name: "Kobo", isActive: true, isGloballyEnabled: true),
+            MetadataProvider(id: "dnb", name: "DNB", isActive: true, isGloballyEnabled: true),
+            MetadataProvider(id: "amazon", name: "Amazon", isActive: false, isGloballyEnabled: true),
+        ]
+        let service = Self.service(FetchRecorder(), records: ["google": [Self.record], "kobo": []], failing: ["dnb"], providers: providers)
+        let model = MetadataSearchModel(subject: Self.subject, service: service, vocabulary: LibraryVocabulary())
+        #expect(model.details.isEmpty, "nothing before the providers are known")
+        model.search()
+        await waitUntil { model.searchSeconds != nil }
+        let details = Dictionary(uniqueKeysWithValues: model.details.map { ($0.id, $0) })
+        #expect(model.details.map(\.id) == ["google", "kobo", "dnb", "amazon"], "the server's order, then the ones not asked")
+        #expect(details["google"]?.outcome.hasPrefix("1 result · ") == true)
+        #expect(details["kobo"]?.outcome.hasPrefix("No results · ") == true)
+        #expect(details["dnb"]?.outcome.hasPrefix("Failed after ") == true)
+        #expect(details["dnb"]?.outcome.hasSuffix("Provider down") == true)
+        #expect(details["dnb"]?.isFailure == true)
+        #expect(details["kobo"]?.isFailure == false, "the server reports its own failures as no results")
+        #expect(details["amazon"]?.outcome == "Not asked: switched off on the server")
+        #expect(Set(model.seconds.keys) == ["google", "kobo", "dnb"])
+        let text = model.detailsText
+        #expect(text.contains("Book 7: Emma / Jane Austen"))
+        #expect(text.contains("Query: Emma Jane Austen"))
+        #expect(text.contains("Kobo (kobo): No results"))
+        #expect(text.contains("DNB (dnb): Failed after"))
+        #expect(text.contains("Total: 1 result in "))
+        #expect(MetadataSearchModel.secondsText(5.64) == "5.6 s")
+    }
+
     @Test func noProviderSwitchedOnIsExplained() async {
         let providers = [MetadataProvider(id: "google", name: "Google", isActive: false, isGloballyEnabled: true)]
         let model = MetadataSearchModel(subject: Self.subject, service: Self.service(FetchRecorder(), providers: providers),

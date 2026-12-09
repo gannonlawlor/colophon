@@ -21,6 +21,7 @@ struct MetadataFetchView: View {
     let canEdit: Bool
     @Environment(\.dismiss) private var dismiss
     @FocusState private var queryFocused: Bool
+    @State private var showsDetails = false
 
     var body: some View {
         NavigationStack {
@@ -30,6 +31,9 @@ struct MetadataFetchView: View {
                     providerSection
                 }
                 resultsSection
+                if model.lastQuery != nil, !model.providers.isEmpty {
+                    detailsSection
+                }
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Fetch Metadata")
@@ -139,6 +143,32 @@ struct MetadataFetchView: View {
         }
     }
 
+    /// What each provider answered and how long it took, to see why a search came back thin.
+    private var detailsSection: some View {
+        Section {
+            DisclosureGroup("Search Details", isExpanded: $showsDetails) {
+                ForEach(model.details) { detail in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(detail.name)
+                        Text(detail.outcome)
+                            .font(.footnote)
+                            .foregroundStyle(detail.isFailure ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("fetch.detail.\(detail.id)")
+                }
+                ShareLink(item: model.detailsText) {
+                    Label("Share Details", systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier("fetch.shareDetails")
+            }
+        } footer: {
+            if showsDetails {
+                Text(MetadataSearchModel.detailsNote)
+            }
+        }
+    }
+
     @ViewBuilder
     private var resultsSection: some View {
         if let error = model.loadError {
@@ -161,7 +191,7 @@ struct MetadataFetchView: View {
                     .accessibilityIdentifier("fetch.searching")
                 } else if model.lastQuery != nil {
                     ContentUnavailableView("No Results", systemImage: "magnifyingglass",
-                                           description: Text("Try the title alone, an ISBN, or fewer words."))
+                                           description: Text("Try the title alone, an ISBN, or fewer words. Search Details below shows what each provider answered."))
                         .accessibilityIdentifier("fetch.noResults")
                 }
             }

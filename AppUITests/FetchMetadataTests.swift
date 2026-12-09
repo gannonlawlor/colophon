@@ -60,6 +60,18 @@ final class FetchMetadataTests: XCTestCase {
             waitUntil(results, "count == 1")
             app.buttons["fetch.provider.google"].tap()
             waitUntil(results, "count == 2")
+            // Search Details: what each provider answered, and how long it took.
+            let details = app.buttons["Search Details"].firstMatch
+            var attempts = 0
+            while !(details.exists && details.isHittable), attempts < 5 {
+                app.swipeUp()
+                attempts += 1
+            }
+            details.tap()
+            waitUntil(app.element("fetch.detail.google"), "label CONTAINS %@", "1 result · ")
+            waitUntil(app.element("fetch.detail.ibdb"), "label CONTAINS %@", "1 result · ")
+            XCTAssertTrue(app.element("fetch.shareDetails").exists, "the details can be sent")
+            details.tap()
             results.element(boundBy: 0).tap()
         }
 

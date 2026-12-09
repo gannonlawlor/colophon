@@ -10,7 +10,7 @@
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
 | 6 Shelfmark | done 2026-12-09 | Against a local Shelfmark v1.8.0 test server (no release sources). `ShelfmarkClient` package, Settings connection, search with In Library marks, releases and confirmation, downloads and requests, hand-off into the library, wishlist/scan/series/intent/deep-link entry points, Store build without Shelfmark. Release → queue → ingest is fixture- and stub-tested only. Details below. |
 
-**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -755,6 +755,35 @@ Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screen
 - **Why the tests missed it**: every test ran unoptimised. New: `make test-optimized` runs the app scheme's unit tests with `-O`. Before the fix, `searchesEachActiveProviderAndKeepsPartialResults` aborts there with "Pure virtual function called!"; after it, all suites pass. **Run it before `make testflight`.**
 - **Verified**: Release build on the simulator against the local test server (admin account, The Time Machine): without the fix the app aborts on the tap with the same stack as the TestFlight log; with it the search finishes (11 providers, 42 results). `make test` passes. `make test-contract` and `make test-ui` were not re-run (the editor account's daily sign-in limit was already used up). Not verified on a device: that needs a new TestFlight build (`make testflight BUILD=2`).
 
+## Fetch Metadata: few or no results, and how to trace a search (2026-12-09)
+
+Reported by the owner after the crash fix: the search still does not work for their books. The owner's device and server were not looked at (hard rule), so the cause on their side is **not confirmed**; this is what the local test server shows and what was added to find out.
+
+- **Where the metadata comes from.** The app never contacts a provider itself. It asks the CWA server (`GET /metadata/provider`, then one `POST /metadata/provider/<id>` per switched-on provider), and the server's own Python providers (`cps/metadata_provider/*.py`) call Google Books, Amazon, Kobo, IBDb and the rest from the server's network. The app only fetches the proposed cover image directly, for the preview.
+- **The server hides provider failures.** Every provider catches its own errors and returns an empty list, and the route answers `200 []`. The app cannot tell "failed" from "no match"; both show as 0 results.
+- **Measured on the local test server, 2026-12-09** ("Project Hail Mary Andy Weir", "The Way of Kings Brandon Sanderson"; reasons from the container log):
+
+  | Provider | Answer | Reason in the server log |
+  |---|---|---|
+  | Google | 0 in 0.2 s | `429 Too Many Requests` from `googleapis.com/books/v1/volumes` (CWA sends no API key; the same request from this Mac gets 429 too) |
+  | Amazon, AmazonJp | 0 in 0.1 s | `503 Service Unavailable` (Amazon refuses the scraper) |
+  | ComicVine | 0 in 0.8 s | `420 Client Error` |
+  | Hardcover | 0 in 0.0 s | "Hardcover token missing; set a user token or global token" |
+  | DNB, Douban, LubimyCzytac | 0 | answered, no match (German, Chinese, Polish catalogues) |
+  | Litres | 0–1 | answered (Russian shop) |
+  | IBDb | 12–20 in 0.3 s | works |
+  | Kobo | 5 in 5–8 s | works for title searches; 0 for an ISBN |
+
+  So only IBDb and Kobo give useful answers for English books, and a search can come back empty while the screen says "No Results". The owner's server runs the same provider code, probably behind the same public address, so the same is likely there; its log will say.
+- **Added**:
+  - Log lines under subsystem `com.jackabee.colophon`, category `MetadataFetch`, at `notice` and above (kept on the device): the provider list with each switch, the query and the providers asked, each request (HTTP status, bytes, records), each provider's result count and time or its error, and a closing summary naming the providers with no results and the failed ones. The query (title and author) is logged in the clear.
+  - **Search Details** at the bottom of the Fetch Metadata screen: every provider with "5 results · 5.6 s", "No results · 0.1 s" or "Failed after …: reason", the switched-off ones, a note that the server reports its own failures as no results, and Share Details (the same as text, with the book and query).
+- **Reading the log**: Simulator: `xcrun simctl spawn booted log show --last 10m --predicate 'subsystem == "com.jackabee.colophon" AND category == "MetadataFetch"'`. iPhone: connect it to the Mac, open Console, pick the phone, filter on `category:MetadataFetch` and start streaming before searching; or use Share Details in the app, which needs no Mac.
+- **Reading the server's side**: the CWA container log (`docker logs <container>`), lines from `cps.metadata_provider.<name>`, at the time of the search.
+- **Verified**: `make test` and `make test-optimized` pass (new test `detailsSayWhatEachProviderAnswered`); the two live metadata contract tests pass and write the request lines. By hand in the Simulator (Debug, local test server, admin account, query "Project Hail Mary Andy Weir"): 26 results from 3 of 11 providers in 12.9 s, Search Details lists all eleven, and the log names the eight with no results. Screenshot: `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/fetch-metadata-search-details-20261209-1705.png`.
+- **Not verified**: `FetchMetadataTests` (UI) gained a Search Details step but could not run: the test server's editor account had used its daily sign-in limit ("Try again in 17276 seconds"). Share Details was not tapped. Nothing was checked on a device or against the owner's server; the new build is not on TestFlight (`make test-optimized`, then `make testflight BUILD=<next number>`; an archive numbered 2 exists in `.build`, whether it was uploaded is not recorded).
+- **Seen in passing**: with all eleven providers on, the single-worker server answers the four parallel requests one after another, so a blocked provider that fails in 0.1 s alone shows 1–2 s here.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test servers everything is verified except:
@@ -805,6 +834,7 @@ Do these yourself; no agent has contacted your servers. Nothing below changes a 
 8. Answered: Open Library only; "Find Missing Books" for a series needs Hardcover and stays hidden.
 9. Answered: minutes (incoming folder, ClamAV, ingest). The hand-off waits up to 45 minutes by default, adjustable (A5). Tell us if your imports regularly take longer.
 10. New: do you want a second address for CWA (for example the home-network one next to Tailscale), and do you need several profiles (B5 is not built)? Do you want client-certificate (mTLS) support (not built)?
+11. New (2026-12-09): Fetch Metadata depends on the server's providers, and on the test server only IBDb and Kobo answer (Google is rate-limited, Amazon blocks, Hardcover needs a token; see [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09)). What does Search Details show on your server? Options: add a Hardcover token in CWA (free, from hardcover.app; user profile or admin settings); or let the app ask Open Library and Google Books itself, from the phone (new code, no new dependency, but the phone then contacts those services directly). Not built; say if you want it.
 
 ## Known issues
 

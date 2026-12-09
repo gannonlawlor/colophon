@@ -1,4 +1,8 @@
 import Foundation
+import os
+
+/// Console: subsystem `com.jackabee.colophon`, category `MetadataFetch` (shared with the app's search).
+private let metadataLogger = Logger(subsystem: "com.jackabee.colophon", category: "MetadataFetch")
 
 /// A metadata source the server can search (`GET /metadata/provider`, API_NOTES §6).
 public struct MetadataProvider: Sendable, Equatable, Hashable, Identifiable {
@@ -112,7 +116,12 @@ extension CWAClient {
     /// The providers with the account's and the admin's switches.
     public func metadataProviders() async throws -> [MetadataProvider] {
         let response = try await session.send(HTTPRequest(path: "/metadata/provider", expects: .json))
-        return try MetadataProviderParser().parse(response.body)
+        let providers = try MetadataProviderParser().parse(response.body)
+        let summary = providers
+            .map { "\($0.id)=\($0.isSearchable ? "on" : $0.isGloballyEnabled ? "off for this account" : "off for the server")" }
+            .joined(separator: ", ")
+        metadataLogger.notice("GET /metadata/provider: \(providers.count, privacy: .public) providers: \(summary, privacy: .public)")
+        return providers
     }
 
     /// Turns a provider on or off for this account.
@@ -137,7 +146,17 @@ extension CWAClient {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         let response = try await session.send(try Self.providerSearchRequest(providerID: providerID, query: trimmed))
-        return try ProviderRecordParser().parse(response.body)
+        let status = response.statusCode
+        let bytes = response.body.count
+        do {
+            let records = try ProviderRecordParser().parse(response.body)
+            // Bytes next to records: a large body with no records means the answer was not understood.
+            metadataLogger.notice("POST /metadata/provider/\(providerID, privacy: .public): HTTP \(status, privacy: .public), \(bytes, privacy: .public) bytes, \(records.count, privacy: .public) records")
+            return records
+        } catch {
+            metadataLogger.error("POST /metadata/provider/\(providerID, privacy: .public): HTTP \(status, privacy: .public), \(bytes, privacy: .public) bytes, not understood: \(String(describing: error), privacy: .public)")
+            throw error
+        }
     }
 
     static func pathComponent(_ text: String) -> String {
