@@ -37,6 +37,9 @@ struct ConnectionView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("connection.serverURL")
+                    if ServerAddress.isPlainHTTPToAnotherMachine(model.serverURL) {
+                        PlainHTTPToggle(accepted: $model.plainHTTPAccepted)
+                    }
                     Picker("Sign in with", selection: $model.method) {
                         ForEach(SignInMethod.allCases) { Text($0.title).tag($0) }
                     }
@@ -64,7 +67,9 @@ struct ConnectionView: View {
                     .disabled(model.serverURL.trimmingCharacters(in: .whitespaces).isEmpty || model.isTesting || model.isBusy)
                     .accessibilityIdentifier("connection.test")
                     if let report = model.report {
-                        AddressTestReportView(report: report)
+                        AddressTestReportView(report: report) { certificate in
+                            Task { await model.trustCertificate(certificate, using: app) }
+                        }
                         if let suggestion = report.suggestion, suggestion.method != model.method {
                             Button("Use \(suggestion.method.title)", systemImage: "arrow.right.circle") { model.acceptSuggestion() }
                                 .accessibilityIdentifier("connection.useSuggestion")
@@ -112,6 +117,7 @@ struct ConnectionView: View {
             .onChange(of: model.username) { model.didEdit() }
             .onChange(of: model.password) { model.didEdit() }
             .onChange(of: model.method) { model.didEdit() }
+            .onChange(of: model.plainHTTPAccepted) { model.didEdit() }
             .onChange(of: model.headers) { model.didEdit() }
             .onChange(of: model.alternates) { model.didEdit() }
             .sheet(item: $browserConfiguration) { target in

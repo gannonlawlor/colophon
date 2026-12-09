@@ -42,15 +42,19 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
     /// Cookies put into the web view before the first load (renewal: the parts of the session
     /// that still work, so only what ended needs signing in again).
     @ObservationIgnored private let seed: @MainActor () async -> [HTTPCookie]
+    /// The app's certificate pins: a self-signed server trusted in Test Address is trusted here too.
+    @ObservationIgnored nonisolated private let trust: CertificateTrustStore?
     @ObservationIgnored private let logger = Logger(subsystem: "com.jackabee.colophon", category: "BrowserSignIn")
 
     /// - Parameter verify: stores the cookies in the app's storage and returns the account name the
     ///   server reports for the app's own request (throws when it is not signed in).
     init(configuration: ServerConfiguration,
          seed: @escaping @MainActor () async -> [HTTPCookie] = { [] },
+         trust: CertificateTrustStore? = nil,
          verify: @escaping @MainActor (ServerConfiguration, [HTTPCookie]) async throws -> String) {
         self.configuration = configuration
         self.seed = seed
+        self.trust = trust
         self.verify = verify
     }
 
@@ -60,7 +64,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
         let host = configuration.baseURL.host() ?? ""
         self.init(configuration: configuration, seed: {
             reuseSession ? await transport.cookies(forHost: host) : []
-        }) { configuration, cookies in
+        }, trust: app.dependencies.trust) { configuration, cookies in
             let client = CWAClient(session: CWASession(
                 configuration: configuration, transport: app.dependencies.transport, credentialProvider: nil,
                 rateLimiter: app.dependencies.rateLimiter, basicPolicy: .unavailable
@@ -110,6 +114,11 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated { pageFinished() }
+    }
+
+    nonisolated func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        trust?.handle(challenge) ?? (.performDefaultHandling, nil)
     }
 
     nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {

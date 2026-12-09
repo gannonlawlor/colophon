@@ -26,12 +26,27 @@ swift test --no-parallel --filter CWAClientContractTests "$@"
 # Header-only sign-in (Phase 7, B3): CWA's reverse-proxy header login is switched on only for this
 # step and restored afterwards, whatever the outcome (test-server/header_login.py).
 restore_header_login() { (cd "$ROOT" && mise exec -- python test-server/header_login.py restore) || true; }
-trap restore_header_login EXIT
+TLS_PID=""
+cleanup() {
+  restore_header_login
+  [ -n "$TLS_PID" ] && kill "$TLS_PID" 2>/dev/null || true
+  pkill -f "test-server/tls_fixture.py --port 18086" 2>/dev/null || true
+}
+trap cleanup EXIT
 (cd "$ROOT" && mise exec -- python test-server/header_login.py check >/dev/null) \
   && echo "Header login check passed" || { echo "Header login check FAILED" >&2; exit 1; }
 (cd "$ROOT" && mise exec -- python test-server/header_login.py enable)
 CWA_CONTRACT_HEADER_NAME=X-Colophon-User swift test --no-parallel --filter headerOnlySignInNeedsNoLoginForm "$@"
 restore_header_login
+# Trust on first use (Phase 7, B4): a self-signed HTTPS stand-in in front of the test server.
+(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port 18086 --upstream "$CWA_URL" \
+  >"$ROOT/.cache/tls-fixture.log" 2>&1) &
+TLS_PID=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  curl -fsSk -m 2 "https://127.0.0.1:18086/_tls/fingerprint" >/dev/null 2>&1 && break
+  sleep 1
+done
+CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
 # Kobo device sync (Phase 7): adding a book to the editor's Kobo shelf offers it at the next sync.
 (cd "$ROOT" && mise exec -- python test-server/kobo_sync_check.py >/dev/null) \
   && echo "Kobo device sync check passed" || { echo "Kobo device sync check FAILED" >&2; exit 1; }

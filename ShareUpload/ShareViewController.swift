@@ -113,7 +113,7 @@ final class ShareUploadModel {
         else { return }
         phase = .uploading
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
-        let transport = URLSessionTransport(cookieStorage: cookies)
+        let transport = URLSessionTransport(cookieStorage: cookies, trust: CertificatePins.shared)
         let client = CWAClient(session: CWASession(
             configuration: configuration, transport: transport,
             credentialProvider: StoredCredentialProvider(store: KeychainAccountStore()),
@@ -129,7 +129,7 @@ final class ShareUploadModel {
             }
         }
         let uploader = BackgroundUploader(identifier: BackgroundUploader.extensionSessionIdentifier, appGroup: group,
-                                          inbox: inbox, cookieStorage: cookies)
+                                          inbox: inbox, cookieStorage: cookies, trust: CertificatePins.shared)
         self.uploader = uploader
         var staged: [UploadItem] = []
         for file in files {

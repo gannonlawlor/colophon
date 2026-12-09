@@ -10,13 +10,46 @@ public struct ServerAddress: Sendable, Hashable, Codable, Identifiable {
     public var url: String
     public var label: String
     public var headers: [CustomHeader]
+    /// The user accepted that this address uses plain HTTP (password, session and books travel
+    /// unencrypted). Required for `http://` to anything but this device (Phase 7, B4); addresses
+    /// stored before the rule count as accepted (the user chose them).
+    public var plainHTTPAcknowledged: Bool
 
-    public init(id: UUID = UUID(), url: String, label: String = "", headers: [CustomHeader] = []) {
+    public init(id: UUID = UUID(), url: String, label: String = "", headers: [CustomHeader] = [],
+                plainHTTPAcknowledged: Bool = true) {
         self.id = id
         self.url = url
         self.label = label
         self.headers = headers
+        self.plainHTTPAcknowledged = plainHTTPAcknowledged
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, url, label, headers, plainHTTPAcknowledged
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        url = try container.decode(String.self, forKey: .url)
+        label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        headers = try container.decodeIfPresent([CustomHeader].self, forKey: .headers) ?? []
+        plainHTTPAcknowledged = try container.decodeIfPresent(Bool.self, forKey: .plainHTTPAcknowledged) ?? true
+    }
+
+    /// `http://` to another machine: needs `plainHTTPAcknowledged`. Loopback never leaves the device.
+    public var isPlainHTTPToAnotherMachine: Bool {
+        Self.isPlainHTTPToAnotherMachine(url)
+    }
+
+    public static func isPlainHTTPToAnotherMachine(_ url: String) -> Bool {
+        guard let normalised = try? ServerConfiguration.normalise(url), normalised.scheme == "http" else { return false }
+        let host = (normalised.host() ?? "").lowercased()
+        return !(host == "localhost" || host == "::1" || host == "[::1]" || host.hasPrefix("127."))
+    }
+
+    /// Usable as configured: not plain HTTP to another machine without the user's acceptance.
+    public var isAllowed: Bool { !isPlainHTTPToAnotherMachine || plainHTTPAcknowledged }
 
     /// The label, or the host when there is none.
     public var displayName: String {

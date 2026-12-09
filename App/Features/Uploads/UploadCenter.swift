@@ -26,7 +26,7 @@ final class UploadSessions {
         if let existing = uploaders[identifier] { return existing }
         let cookies = AppConfiguration.appGroup.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
         let uploader = BackgroundUploader(identifier: identifier, appGroup: AppConfiguration.appGroup,
-                                          inbox: Self.inbox, cookieStorage: cookies)
+                                          inbox: Self.inbox, cookieStorage: cookies, trust: CertificatePins.shared)
         uploader.onChange = { _ in
             Task { @MainActor in UploadSessions.shared.onChange?() }
         }

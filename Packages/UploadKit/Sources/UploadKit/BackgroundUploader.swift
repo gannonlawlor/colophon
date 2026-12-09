@@ -23,16 +23,19 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
     private var progress: [UUID: Double] = [:]
     private var eventsCompletion: (() -> Void)?
     private var session: URLSession!
+    private let trust: CertificateTrustStore?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "Upload")
 
     /// - Parameters:
     ///   - appGroup: the shared container the session's files live in (required for an extension).
     ///   - cookieStorage: the App Group cookie storage shared with the app's client.
     ///   - background: `false` for an ordinary session (unit tests).
+    ///   - trust: certificates trusted on first use (a self-signed server), shared with the app.
     public init(identifier: String, appGroup: String?, inbox: UploadInbox, cookieStorage: HTTPCookieStorage?,
-                background: Bool = true) {
+                trust: CertificateTrustStore? = nil, background: Bool = true) {
         self.identifier = identifier
         self.inbox = inbox
+        self.trust = trust
         super.init()
         let configuration: URLSessionConfiguration = background ? .background(withIdentifier: identifier) : .ephemeral
         if background {
@@ -77,6 +80,14 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
     }
 
     // MARK: - URLSession delegate
+
+    /// A self-signed server's certificate is accepted only when the user trusted it for that
+    /// address (the same pins the app's client uses).
+    public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                           completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let (disposition, credential) = trust?.handle(challenge) ?? (.performDefaultHandling, nil)
+        completionHandler(disposition, credential)
+    }
 
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         lock.withLock { responses[dataTask.taskIdentifier, default: Data()].append(data) }

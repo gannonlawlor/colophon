@@ -18,6 +18,9 @@ struct AppDependencies: Sendable {
     /// One transport (and so one cookie jar) shared by every client the app creates, so the
     /// session established by the connection screen carries over to the signed-in session.
     let transport: any HTTPTransport
+    /// Certificates trusted on first use (live: `CertificatePins.shared`, also given to the
+    /// transport); `nil` in tests that do not need it.
+    var trust: CertificateTrustStore?
     /// Cover images: memory cache plus a disk cache (live) or memory only (tests).
     var coverPipeline: ImagePipeline = CoverLoader.makePipeline(diskCacheName: nil)
     /// `UserDefaults` suite for per-device browsing preferences (layout, sort, Recently Added
@@ -67,9 +70,10 @@ struct AppDependencies: Sendable {
             accountStore: KeychainAccountStore(),
             libraryStore: try LibraryStore(url: databaseURL),
             rateLimiter: LoginRateLimiter(store: UserDefaultsLoginAttemptStore(suiteName: group)),
-            transport: URLSessionTransport(cookieStorage: cookies),
+            transport: URLSessionTransport(cookieStorage: cookies, trust: CertificatePins.shared),
             coverPipeline: CoverLoader.makePipeline(diskCacheName: "com.jackabee.colophon.covers")
         )
+        dependencies.trust = CertificatePins.shared
         #if SHELFMARK
         dependencies.shelfmarkConnections = KeychainShelfmarkConnectionStore()
         #if DEBUG

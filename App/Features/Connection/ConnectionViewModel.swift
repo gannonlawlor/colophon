@@ -40,6 +40,8 @@ final class ConnectionViewModel {
     var username = ""
     var password = ""
     var headers: [HeaderRow] = []
+    /// The user accepted plain HTTP for the main address (needed for `http://` to another machine).
+    var plainHTTPAccepted = false
     /// More ways to reach the same server, after the main address in order of preference.
     var alternates: [ServerAddress] = []
     /// The last test of the main address (Test button).
@@ -50,7 +52,8 @@ final class ConnectionViewModel {
 
     /// The main address as typed.
     var primaryAddress: ServerAddress {
-        ServerAddress(id: primaryID, url: serverURL.trimmingCharacters(in: .whitespacesAndNewlines), headers: customHeaders)
+        ServerAddress(id: primaryID, url: serverURL.trimmingCharacters(in: .whitespacesAndNewlines), headers: customHeaders,
+                      plainHTTPAcknowledged: plainHTTPAccepted)
     }
 
     /// Tests the main address (reachability, security, version, and signing in when a username
@@ -62,6 +65,12 @@ final class ConnectionViewModel {
         report = await AddressTester.run(primaryAddress, credentials: method == .password ? credentials : nil,
                                          method: method, app: app)
         isTesting = false
+    }
+
+    /// Trusts the certificate the test reported and tests again.
+    func trustCertificate(_ certificate: CertificateInfo, using app: AppModel) async {
+        app.dependencies.trust?.trust(certificate)
+        await testPrimary(using: app)
     }
 
     /// Switches to the method the last test suggested.
@@ -83,14 +92,18 @@ final class ConnectionViewModel {
         guard let index = alternates.firstIndex(of: address) else { return }
         let old = primaryAddress
         alternates.remove(at: index)
-        if !old.url.isEmpty { alternates.insert(ServerAddress(url: old.url, label: "", headers: old.headers), at: 0) }
+        if !old.url.isEmpty {
+            alternates.insert(ServerAddress(url: old.url, label: "", headers: old.headers,
+                                            plainHTTPAcknowledged: old.plainHTTPAcknowledged), at: 0)
+        }
         serverURL = address.url
+        plainHTTPAccepted = address.plainHTTPAcknowledged && address.isPlainHTTPToAnotherMachine
         headers = address.headers.map { HeaderRow(name: $0.name, value: $0.value) }
         didEdit()
     }
 
     var canSubmit: Bool {
-        guard !serverURL.trimmingCharacters(in: .whitespaces).isEmpty, !isBusy else { return false }
+        guard !serverURL.trimmingCharacters(in: .whitespaces).isEmpty, !isBusy, primaryAddress.isAllowed else { return false }
         switch method {
         case .password: return !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
         case .browser: return true
@@ -136,7 +149,8 @@ final class ConnectionViewModel {
             state = .failed("Enter a server address such as https://books.example.ts.net.")
             return
         }
-        let addresses = [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders)] + alternates
+        let addresses = [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders,
+                                       plainHTTPAcknowledged: plainHTTPAccepted)] + alternates
         var account = StoredAccount(addresses: addresses, username: username.trimmingCharacters(in: .whitespaces),
                                     password: method == .password ? password : "")
         account.signIn = method

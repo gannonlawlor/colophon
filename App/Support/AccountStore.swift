@@ -156,6 +156,15 @@ struct StoredAccount: Codable, Sendable, Equatable {
     }
 }
 
+/// Certificates the user trusted on first use (self-signed servers), per address, in the App
+/// Group's defaults so the app, its background uploads and the share extension agree. One store
+/// per process, so a refusal one request saw is known when the UI asks.
+enum CertificatePins {
+    static let shared: CertificateTrustStore = .persisted(
+        in: AppConfiguration.appGroup.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+    )
+}
+
 /// Which address the app used last, shared through the App Group so the share extension starts
 /// with the address that worked (it has no time to probe them all).
 enum ActiveAddressRecord {

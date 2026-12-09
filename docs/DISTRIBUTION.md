@@ -51,9 +51,28 @@ xcodebuild -project Colophon.xcodeproj -scheme Colophon -configuration Store \
 
 Then run `make build-store` (or the same `grep`/`nm` check on the archive's `Products/Applications/Colophon.app`) before uploading.
 
+## Network security (App Transport Security)
+
+Colophon talks to servers the user runs, often at home. The exceptions are as narrow as that allows; both the app and the share extension carry the same ones (`App/Info.plist`, `ShareUpload/Info.plist`):
+
+| Key | Why |
+|---|---|
+| `NSAllowsLocalNetworking` | Plain `http://` to IP addresses, unqualified names and `.local` names: a CWA server on the home network (for example `http://192.168.1.20:8083`), which rarely has a certificate. |
+| `NSExceptionDomains` → `ts.net` (`NSIncludesSubdomains`, `NSExceptionAllowsInsecureHTTPLoads`) | Plain `http://` to Tailscale MagicDNS names (`*.ts.net`). Tailscale already encrypts the traffic end to end (WireGuard), so HTTP inside it is not exposed; servers there often skip HTTPS. |
+
+There is **no** `NSAllowsArbitraryLoads`: plain HTTP to any other domain name is refused by iOS, and Test Address says so ("Plain HTTP not allowed") with what to use instead.
+
+On top of ATS the app adds its own rules (Phase 7, B4):
+
+- **Plain HTTP needs an explicit acceptance** per address ("Use Plain HTTP", with what travels unencrypted), except to this device itself (`127.0.0.1`, `localhost`). An address without it is never used; addresses stored by earlier builds count as accepted.
+- **Self-signed certificates: trust on first use.** A certificate the system trusts is used as usual (it is not pinned, so normal renewals keep working). One it does not trust is refused until the user trusts it for that address after seeing its SHA-256 fingerprint (Test Address). A later, different certificate at that address is refused with a warning until the user explicitly trusts the new one. The pins live in the App Group's defaults, shared by the app, its background uploads, the share extension and the web sign-in sheet. They are not secret, only fingerprints.
+
+For review: none of this weakens TLS for servers with a valid certificate. A reviewer's demo server should use HTTPS with a public certificate.
+
 ## Checklist before a Store submission
 
 1. `make build-store` prints `OK: no Shelfmark symbols or strings`.
 2. Screenshots and the App Store description mention no download feature.
 3. The privacy manifest and the camera string (ISBN scan, cover photos) are unchanged by Shelfmark (it adds no permission).
 4. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
+5. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.

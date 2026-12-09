@@ -16,6 +16,7 @@ struct AddressEditorSheet: View {
     @State private var url: String
     @State private var label: String
     @State private var headers: [HeaderRow]
+    @State private var plainHTTPAccepted: Bool
     @State private var report: AddressTestReport?
     @State private var isTesting = false
     private let id: UUID
@@ -30,6 +31,7 @@ struct AddressEditorSheet: View {
         _url = State(initialValue: address?.url ?? "")
         _label = State(initialValue: address?.label ?? "")
         _headers = State(initialValue: (address?.headers ?? []).map { HeaderRow(name: $0.name, value: $0.value) })
+        _plainHTTPAccepted = State(initialValue: address.map { $0.plainHTTPAcknowledged && $0.isPlainHTTPToAnotherMachine } ?? false)
     }
 
     private var address: ServerAddress {
@@ -38,10 +40,11 @@ struct AddressEditorSheet: View {
                       headers: headers.compactMap { row in
                           let name = row.name.trimmingCharacters(in: .whitespaces)
                           return name.isEmpty ? nil : CustomHeader(name: name, value: row.value)
-                      })
+                      },
+                      plainHTTPAcknowledged: plainHTTPAccepted)
     }
 
-    private var isValid: Bool { (try? ServerConfiguration.normalise(url)) != nil }
+    private var isValid: Bool { (try? ServerConfiguration.normalise(url)) != nil && address.isAllowed }
 
     var body: some View {
         NavigationStack {
@@ -54,6 +57,9 @@ struct AddressEditorSheet: View {
                         .accessibilityIdentifier("address.url")
                     TextField("Label (optional), e.g. Home", text: $label)
                         .accessibilityIdentifier("address.label")
+                    if ServerAddress.isPlainHTTPToAnotherMachine(url) {
+                        PlainHTTPToggle(accepted: $plainHTTPAccepted)
+                    }
                 } footer: {
                     Text("Include the port and any path CWA runs below, for example http://192.168.1.20:8083 or https://host/calibre.")
                 }
@@ -72,7 +78,10 @@ struct AddressEditorSheet: View {
                     .disabled(!isValid || isTesting)
                     .accessibilityIdentifier("address.test")
                     if let report {
-                        AddressTestReportView(report: report)
+                        AddressTestReportView(report: report) { certificate in
+                            app.dependencies.trust?.trust(certificate)
+                            Task { await test() }
+                        }
                     }
                 } footer: {
                     Text(credentials == nil && method == .password
@@ -83,6 +92,7 @@ struct AddressEditorSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: url) { report = nil }
+            .onChange(of: plainHTTPAccepted) { report = nil }
             .onChange(of: headers) { report = nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -110,6 +120,9 @@ struct AddressEditorSheet: View {
 /// The report's lines, each with its symbol and explanation.
 struct AddressTestReportView: View {
     let report: AddressTestReport
+    /// Trusts the presented certificate for the address (then the caller tests again).
+    var onTrust: ((CertificateInfo) -> Void)?
+    @State private var confirmingChange = false
 
     var body: some View {
         ForEach(report.lines) { line in
@@ -129,6 +142,24 @@ struct AddressTestReportView: View {
             .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("address.report")
+        if let question = report.certificate, let onTrust {
+            switch question {
+            case .firstUse(let info):
+                Button("Trust This Certificate", systemImage: "lock.shield") { onTrust(info) }
+                    .accessibilityIdentifier("address.trustCertificate")
+            case .changed(_, let presented):
+                Button("Trust the New Certificate…", systemImage: "exclamationmark.shield", role: .destructive) {
+                    confirmingChange = true
+                }
+                .accessibilityIdentifier("address.trustCertificate")
+                .confirmationDialog("Trust the new certificate?", isPresented: $confirmingChange, titleVisibility: .visible) {
+                    Button("Trust New Certificate", role: .destructive) { onTrust(presented) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Only if you changed the server’s certificate yourself, or its administrator told you so. Otherwise someone may be intercepting the connection.")
+                }
+            }
+        }
         if let suggestion = report.suggestion {
             VStack(alignment: .leading, spacing: 2) {
                 Label("Suggested sign-in: \(suggestion.method.title)", systemImage: "lightbulb")
@@ -216,6 +247,9 @@ struct AddressRow: View {
             case .nameNotFound?: "Name not found on this network"
             case .offline?: "Offline"
             case .tls?: "Certificate not accepted"
+            case .untrustedCertificate?: "Certificate not trusted yet: test this address"
+            case .certificateChanged?: "Certificate changed: not used until you decide"
+            case .plainHTTPNotAllowed?: "Plain HTTP not allowed for this name"
             case .redirectedElsewhere(let host)?: "Sent to sign in at \(host)"
             case .gatewayRefused(let status)?: "Gateway refused (HTTP \(status))"
             case .notCWA?: "Not CWA at this address"
@@ -225,5 +259,23 @@ struct AddressRow: View {
         case .unchecked(let reason)?: "Not checked yet: \(reason)"
         case .unknown?, nil: nil
         }
+    }
+}
+
+/// The explicit acceptance plain HTTP to another machine needs (B4).
+struct PlainHTTPToggle: View {
+    @Binding var accepted: Bool
+
+    var body: some View {
+        Toggle(isOn: $accepted) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Use Plain HTTP")
+                Text("Your password, session and books travel unencrypted. Only on a network you trust, such as Tailscale or your home network.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .tint(.orange)
+        .accessibilityIdentifier("address.plainHTTP")
     }
 }

@@ -47,6 +47,8 @@ struct AppModelTests {
         connection.serverURL = "http://cwa.test"
         connection.username = "editor"
         connection.password = "secret"
+        #expect(!connection.canSubmit, "plain HTTP to another machine needs the user's acceptance (Phase 7, B4)")
+        connection.plainHTTPAccepted = true
         #expect(connection.canSubmit)
         await connection.validate(using: app)
         guard case .validated(let result) = connection.state else {

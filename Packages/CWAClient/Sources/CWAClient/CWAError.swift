@@ -28,6 +28,12 @@ public enum CWAError: Error, Sendable, Equatable {
     /// the server's sign-in check, so it did not happen, and it is **not** sent again: the caller
     /// re-reads and decides (a toggle sent twice would undo itself).
     case sessionRenewed
+    /// The server's certificate is not trusted by the system and the user has not trusted it for
+    /// this address yet (trust on first use, Phase 7 B4).
+    case untrustedCertificate(CertificateInfo)
+    /// The certificate differs from the one the user trusted for this address. Requests are
+    /// blocked until the user decides (it can be an attack).
+    case certificateChanged(pinned: CertificateInfo, presented: CertificateInfo)
 
     /// Why a request is unauthorised.
     public enum UnauthorizedReason: String, Sendable, Equatable {
@@ -90,6 +96,10 @@ extension CWAError: LocalizedError {
             return message
         case .sessionRenewed:
             return "The connection to the server was renewed (the network changed), so this change wasn’t sent. Colophon signed in again; try once more."
+        case .untrustedCertificate(let info):
+            return "The certificate of \(info.host) is not trusted. Check its fingerprint and trust it in Settings → Server Addresses (Test)."
+        case .certificateChanged(_, let presented):
+            return "The certificate of \(presented.host) has changed since you trusted it. Colophon stopped connecting: this can mean someone is intercepting the connection. Check the server, then decide in Settings → Server Addresses."
         }
     }
 }

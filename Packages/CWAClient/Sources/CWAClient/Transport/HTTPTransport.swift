@@ -79,12 +79,15 @@ extension HTTPTransport {
 public final class URLSessionTransport: HTTPTransport {
     /// The cookie storage this transport's session uses. Sign-out clears it.
     public let cookieStorage: HTTPCookieStorage
+    /// Certificates trusted on first use (self-signed servers); `nil` accepts only what the
+    /// system trusts.
+    public let trust: CertificateTrustStore?
     private let session: URLSession
 
     /// - Parameter cookieStorage: where session cookies live. Pass a persistent storage (the app
     ///   uses its App Group's cookie storage) to keep the session across launches; the default is
     ///   an in-memory storage private to this transport.
-    public init(cookieStorage: HTTPCookieStorage? = nil) {
+    public init(cookieStorage: HTTPCookieStorage? = nil, trust: CertificateTrustStore? = nil) {
         let configuration = URLSessionConfiguration.ephemeral
         let storage = cookieStorage ?? configuration.httpCookieStorage ?? HTTPCookieStorage()
         configuration.httpCookieStorage = storage
@@ -94,7 +97,8 @@ public final class URLSessionTransport: HTTPTransport {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.waitsForConnectivity = false
         self.cookieStorage = storage
-        self.session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
+        self.trust = trust
+        self.session = URLSession(configuration: configuration, delegate: NoRedirectDelegate(trust: trust), delegateQueue: nil)
     }
 
     deinit {
@@ -102,7 +106,7 @@ public final class URLSessionTransport: HTTPTransport {
     }
 
     public func send(_ request: URLRequest) async throws -> HTTPResponse {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await certificateChecked(request) { try await session.data(for: request) }
         guard let http = response as? HTTPURLResponse else {
             throw CWAError.network(.init(code: 0, description: "Not an HTTP response"))
         }
@@ -116,8 +120,8 @@ public final class URLSessionTransport: HTTPTransport {
     }
 
     public func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
-        let delegate = DownloadProgressDelegate(progress: progress)
-        let (location, response) = try await session.download(for: request, delegate: delegate)
+        let delegate = DownloadProgressDelegate(progress: progress, trust: trust)
+        let (location, response) = try await certificateChecked(request) { try await session.download(for: request, delegate: delegate) }
         guard let http = response as? HTTPURLResponse else {
             try? FileManager.default.removeItem(at: location)
             throw CWAError.network(.init(code: 0, description: "Not an HTTP response"))
@@ -135,6 +139,20 @@ public final class URLSessionTransport: HTTPTransport {
             }
         }
         return (HTTPResponse(statusCode: http.statusCode, headers: headers, url: http.url ?? request.url ?? owned), owned)
+    }
+
+    /// Runs `operation`, turning a certificate failure the trust store refused into its error.
+    private func certificateChecked<T>(_ request: URLRequest, _ operation: () async throws -> T) async throws -> T {
+        do {
+            return try await operation()
+        } catch let error as URLError where Self.isCertificateError(error) {
+            throw trust?.error(for: request.url) ?? error
+        }
+    }
+
+    static func isCertificateError(_ error: URLError) -> Bool {
+        [.serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate,
+         .serverCertificateNotYetValid, .secureConnectionFailed].contains(error.code)
     }
 
     /// Removes every cookie (sign-out).
@@ -175,11 +193,18 @@ public final class URLSessionTransport: HTTPTransport {
 /// logged-out handling).
 private final class DownloadProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let progress: DownloadProgressHandler
+    let trust: CertificateTrustStore?
     private let lock = NSLock()
     private var observation: NSKeyValueObservation?
 
-    init(progress: @escaping DownloadProgressHandler) {
+    init(progress: @escaping DownloadProgressHandler, trust: CertificateTrustStore?) {
         self.progress = progress
+        self.trust = trust
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        trust?.handle(challenge) ?? (.performDefaultHandling, nil)
     }
 
     deinit {
@@ -207,6 +232,22 @@ private final class DownloadProgressDelegate: NSObject, URLSessionTaskDelegate, 
 }
 
 private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    let trust: CertificateTrustStore?
+
+    init(trust: CertificateTrustStore?) {
+        self.trust = trust
+    }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        trust?.handle(challenge) ?? (.performDefaultHandling, nil)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        trust?.handle(challenge) ?? (.performDefaultHandling, nil)
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,

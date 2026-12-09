@@ -23,6 +23,22 @@ struct AddressTestReport: Equatable, Sendable {
     var lines: [Line]
     /// The sign-in method this address seems to need, when it is not obviously the password form.
     var suggestion: Suggestion?
+    /// A certificate decision the user can make from the report (trust on first use, B4).
+    var certificate: CertificateQuestion?
+
+    enum CertificateQuestion: Equatable, Sendable {
+        /// Not trusted by the system and never trusted for this address.
+        case firstUse(CertificateInfo)
+        /// Differs from the certificate trusted for this address.
+        case changed(pinned: CertificateInfo, presented: CertificateInfo)
+
+        var presented: CertificateInfo {
+            switch self {
+            case .firstUse(let info): info
+            case .changed(_, let presented): presented
+            }
+        }
+    }
 
     struct Suggestion: Equatable, Sendable {
         var method: SignInMethod
@@ -59,6 +75,11 @@ enum AddressDiagnosis {
                        signIn: SignInOutcome?, loginPage: LoginPageInfo? = nil, now: Date = .now) -> AddressTestReport {
         var report = lines(address: address, probe: probe, rootProbe: rootProbe, signIn: signIn, now: now)
         report.suggestion = suggestion(probe: probe, signIn: signIn, loginPage: loginPage)
+        switch probe.problem {
+        case .untrustedCertificate(let info)?: report.certificate = .firstUse(info)
+        case .certificateChanged(let pinned, let presented)?: report.certificate = .changed(pinned: pinned, presented: presented)
+        default: break
+        }
         return report
     }
 
@@ -118,6 +139,18 @@ enum AddressDiagnosis {
         case .tls(let message)?:
             lines.append(.init(kind: .failure, title: "Secure connection failed",
                                detail: "The server’s certificate was not accepted (\(message)). If it uses a self-signed certificate, trust it when Colophon asks, or use its trusted address."))
+            return AddressTestReport(lines: lines)
+        case .untrustedCertificate(let info)?:
+            lines.append(.init(kind: .failure, title: "Certificate not trusted yet",
+                               detail: "\(host) presents a certificate this device does not trust (self-signed, or from a private authority)\(info.subject.isEmpty ? "" : ": “\(info.subject)”"). Compare its SHA-256 fingerprint with the server’s own before trusting it:\n\(info.sha256)"))
+            return AddressTestReport(lines: lines)
+        case .certificateChanged(let pinned, let presented)?:
+            lines.append(.init(kind: .failure, title: "Certificate changed",
+                               detail: "\(host) now presents a different certificate from the one you trusted. Colophon does not connect until you decide: if the server’s certificate was not renewed on purpose, someone may be intercepting the connection.\nTrusted: \(pinned.sha256)\nNow: \(presented.sha256)"))
+            return AddressTestReport(lines: lines)
+        case .plainHTTPNotAllowed?:
+            lines.append(.init(kind: .failure, title: "Plain HTTP not allowed",
+                               detail: "Either you have not accepted plain HTTP for this address, or iOS refuses plain HTTP to this name. Use https://, or a local address (an IP address, a .local name or a Tailscale .ts.net name) and accept plain HTTP."))
             return AddressTestReport(lines: lines)
         default:
             lines.append(.init(kind: .ok, title: "Reachable", detail: latency))
@@ -215,7 +248,9 @@ enum AddressTester {
         }
         var signIn: SignInOutcome?
         var loginPage: LoginPageInfo?
-        if probe.isUsable {
+        if probe.isUsable, !address.isAllowed {
+            signIn = .skipped("Accept plain HTTP for this address to sign in over it.")
+        } else if probe.isUsable {
             (signIn, loginPage) = await signInOutcome(configuration: configuration, credentials: credentials, method: method, app: app)
         }
         return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn, loginPage: loginPage)

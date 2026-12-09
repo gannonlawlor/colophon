@@ -175,6 +175,10 @@ final class ConnectionCoordinator {
         return await withTaskGroup(of: (UUID, AddressProbeResult).self) { group in
             for address in addresses {
                 group.addTask {
+                    guard address.isAllowed else {
+                        // Plain HTTP to another machine that the user has not accepted.
+                        return (address.id, AddressProbeResult(answered: false, version: nil, problem: .plainHTTPNotAllowed, latency: 0))
+                    }
                     guard let configuration = try? address.configuration() else {
                         return (address.id, AddressProbeResult(answered: false, version: nil,
                                                                problem: .notCWA("not a valid address"), latency: 0))

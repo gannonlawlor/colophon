@@ -12,6 +12,13 @@ public struct AddressProbeResult: Sendable, Equatable {
         case offline
         /// The TLS handshake failed (untrusted, expired or mismatched certificate).
         case tls(String)
+        /// A certificate the system does not trust and the user has not trusted for this address
+        /// (trust on first use asks).
+        case untrustedCertificate(CertificateInfo)
+        /// The certificate differs from the one trusted for this address.
+        case certificateChanged(pinned: CertificateInfo, presented: CertificateInfo)
+        /// iOS refused plain HTTP to this name (App Transport Security).
+        case plainHTTPNotAllowed
         /// Something in front of the server redirected to another host (a sign-in gateway).
         case redirectedElsewhere(host: String)
         /// A gateway or proxy wants credentials first (401/403 before CWA).
@@ -89,6 +96,11 @@ public enum AddressProbe {
     }
 
     static func problem(for error: any Error) -> AddressProbeResult.Problem {
+        switch error {
+        case CWAError.untrustedCertificate(let info): return .untrustedCertificate(info)
+        case CWAError.certificateChanged(let pinned, let presented): return .certificateChanged(pinned: pinned, presented: presented)
+        default: break
+        }
         let code: Int
         let description: String
         if let error = error as? URLError {
@@ -105,9 +117,11 @@ public enum AddressProbe {
             return .nameNotFound
         case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff:
             return .offline
+        case .appTransportSecurityRequiresSecureConnection:
+            return .plainHTTPNotAllowed
         case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
              .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
-             .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection:
+             .clientCertificateRequired:
             return .tls(description)
         default:
             return .noAnswer(description)
