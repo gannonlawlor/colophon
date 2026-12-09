@@ -1,0 +1,121 @@
+"""Snapshot of the test library's state, to prove that tests which write restore what they change.
+
+    mise exec -- python test-server/snapshot.py > before.json
+    ... run tests ...
+    mise exec -- python test-server/snapshot.py > after.json
+    mise exec -- python test-server/snapshot.py --compare before.json after.json
+
+Records, per book: every listbooks field the app tracks, the exact tag list, rating, publication
+date and languages from /ajax/book, identifiers from the edit form, and a hash of the original
+cover; per user (editor and admin): read and archived state; and every shelf with its books.
+Volatile fields (file sizes, modification times, the file path) are left out: CWA rewrites the
+EPUB after every metadata edit (docs/API_NOTES.md §4.3).
+
+Reuses the spike's cookie jars (.cache/cookies-<user>.txt): normally no login happens.
+Talks only to the local test server (the helper refuses other hosts).
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
+from cwa import CWA, load_env  # noqa: E402
+
+TRACKED = ["title", "sort", "authors", "author_sort", "series", "series_index", "tags", "publishers",
+           "languages", "comments", "has_cover", "isbn", "atom_timestamp"]
+
+
+def basic(env: dict, user_key: str, pw_key: str, path: str) -> bytes:
+    req = urllib.request.Request(env["CWA_URL"] + path)
+    token = base64.b64encode(f"{env[user_key]}:{env[pw_key]}".encode()).decode()
+    req.add_header("Authorization", "Basic " + token)
+    req.add_header("User-Agent", "Colophon-Snapshot/1")
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def identifiers(client: CWA, book_id: int) -> dict:
+    html = client.get(f"/admin/book/{book_id}", csrf=None).text
+    types = dict(re.findall(r'name="identifier-type-([^"]+)"[^>]*value="([^"]*)"', html))
+    vals = dict(re.findall(r'name="identifier-val-([^"]+)"[^>]*value="([^"]*)"', html))
+    return {types[k].lower(): vals.get(k, "") for k in types}
+
+
+def shelves(env: dict) -> dict:
+    out = {}
+    for user, pw in (("CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD"), ("CWA_ADMIN_USER", "CWA_ADMIN_PASSWORD")):
+        index = basic(env, user, pw, "/opds/shelfindex").decode()
+        for title, shelf_id in re.findall(r"<entry>.*?<title>(.*?)</title>.*?<id>/opds/shelf/(\d+)</id>", index, re.S):
+            books = []
+            offset = 0
+            while True:
+                feed = basic(env, user, pw, f"/opds/shelf/{shelf_id}?offset={offset}").decode()
+                ids = re.findall(r"<entry>.*?<id>urn:uuid:([0-9a-f-]+)</id>", feed, re.S)
+                if not ids:
+                    break
+                books += ids
+                offset += len(ids)
+            out[f"{env[user]}:{shelf_id}:{title}"] = sorted(books)
+    return out
+
+
+def snapshot() -> dict:
+    env = load_env()
+    editor = CWA.from_env("editor")
+    admin = CWA.from_env("admin")
+    editor.ensure_login()
+    admin.ensure_login()
+    rows = editor.get("/ajax/listbooks", params={"offset": 0, "limit": 100000}, csrf=None).json()["rows"]
+    admin_rows = {r["id"]: r for r in admin.get("/ajax/listbooks", params={"offset": 0, "limit": 100000}, csrf=None).json()["rows"]}
+    books = {}
+    for row in sorted(rows, key=lambda r: r["id"]):
+        details = json.loads(basic(env, "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD", f"/ajax/book/{row['uuid']}") or b"{}")
+        entry = {key: row.get(key) for key in TRACKED}
+        entry["exact_tags"] = details.get("tags")
+        entry["rating"] = details.get("rating")
+        entry["pubdate"] = details.get("pubdate")
+        entry["language_codes"] = details.get("languages")
+        entry["identifiers"] = identifiers(editor, row["id"])
+        entry["editor_state"] = {"read": row.get("read_status"), "archived": row.get("is_archived")}
+        admin_row = admin_rows.get(row["id"], {})
+        entry["admin_state"] = {"read": admin_row.get("read_status"), "archived": admin_row.get("is_archived")}
+        if row.get("has_cover"):
+            cover = editor.get(f"/cover/{row['id']}/og", csrf=None)
+            entry["cover_sha256"] = hashlib.sha256(cover.body).hexdigest()
+            entry["cover_bytes"] = len(cover.body)
+        books[f"{row['id']} {row['title']}"] = entry
+    return {"book_count": len(rows), "books": books, "shelves": shelves(env)}
+
+
+def compare(before_path: str, after_path: str) -> int:
+    with open(before_path) as f:
+        before = json.load(f)
+    with open(after_path) as f:
+        after = json.load(f)
+    differences = []
+
+    def walk(a, b, path):
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b)):
+                walk(a.get(key, "<missing>"), b.get(key, "<missing>"), f"{path}/{key}")
+        elif a != b:
+            differences.append(f"{path}: {a!r} -> {b!r}")
+
+    walk(before, after, "")
+    for line in differences:
+        print(line)
+    print(f"{len(differences)} difference(s)")
+    return 1 if differences else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--compare":
+        sys.exit(compare(sys.argv[2], sys.argv[3]))
+    json.dump(snapshot(), sys.stdout, indent=1, sort_keys=True, ensure_ascii=False)
+    print()
