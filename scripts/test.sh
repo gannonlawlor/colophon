@@ -5,6 +5,8 @@ set -eu
 . "$(dirname "$0")/common.sh"
 echo "== CWAClient (swift test) =="
 (cd Packages/CWAClient && swift test)
+echo "== ShelfmarkClient (swift test) =="
+(cd Packages/ShelfmarkClient && swift test)
 echo "== LibraryStore + LibrarySync (swift test) =="
 (cd Packages/LibraryStore && swift test)
 echo "== Colophon scheme (iOS simulator) =="

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Contract tests: CWAClient against the live local test server (docs/TEST_SERVER.md).
+# Contract tests: CWAClient, UploadKit and ShelfmarkClient against the live local test server (docs/TEST_SERVER.md).
 # Reads URL, the editor and the probe account from the untracked .env.test. The write tests
 # restore everything they change (check with test-server/snapshot.py). Suites run one at a
 # time so read-only expectations never see a write in progress. Logs in at most once per
@@ -24,4 +24,15 @@ export CWA_CONTRACT_ADMIN_PASSWORD="${CWA_ADMIN_PASSWORD:-}"
 cd "$ROOT/Packages/CWAClient"
 swift test --no-parallel --filter CWAClientContractTests "$@"
 cd "$ROOT/Packages/UploadKit"
-exec swift test --no-parallel --filter UploadKitContractTests "$@"
+swift test --no-parallel --filter UploadKitContractTests "$@"
+# Shelfmark (second test server). Skips itself when the server is not running.
+if [ -n "${SHELFMARK_URL:-}" ]; then
+  export SHELFMARK_CONTRACT_URL="$SHELFMARK_URL"
+  export SHELFMARK_CONTRACT_API_KEY="$SHELFMARK_API_KEY"
+  export SHELFMARK_CONTRACT_READER_USER="$SHELFMARK_READER_USER"
+  export SHELFMARK_CONTRACT_READER_PASSWORD="$SHELFMARK_READER_PASSWORD"
+  export SHELFMARK_CONTRACT_REQUESTER_USER="$SHELFMARK_REQUESTER_USER"
+  export SHELFMARK_CONTRACT_REQUESTER_PASSWORD="$SHELFMARK_REQUESTER_PASSWORD"
+fi
+cd "$ROOT/Packages/ShelfmarkClient"
+exec swift test --no-parallel --filter ShelfmarkClientContractTests "$@"
