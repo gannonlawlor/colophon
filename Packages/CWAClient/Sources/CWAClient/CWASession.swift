@@ -171,6 +171,13 @@ public actor CWASession {
         return token
     }
 
+    /// A token read now, for a request sent outside the session (a background upload), which
+    /// cannot refresh a stale token itself. Also checks the session, logging in again if needed.
+    public func freshCSRFToken() async throws -> String {
+        csrfToken = nil
+        return try await currentCSRFToken()
+    }
+
     // MARK: - Login and logout
 
     /// Logs in with explicit credentials (connection screen). Consumes one login from the

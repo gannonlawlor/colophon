@@ -1,0 +1,120 @@
+import Foundation
+
+/// Where an uploaded file goes (API_NOTES §7).
+public enum UploadTarget: Sendable, Hashable, Codable {
+    /// A new book (`btn-upload`); the server reads the metadata from the file.
+    case newBook
+    /// Another format of an existing book (`btn-upload-format` + `book_id`).
+    case addFormat(bookID: Int)
+
+    /// The multipart file field.
+    public var fileField: String {
+        switch self {
+        case .newBook: "btn-upload"
+        case .addFormat: "btn-upload-format"
+        }
+    }
+
+    /// Text fields sent before the file.
+    public var fields: [(String, String)] {
+        switch self {
+        case .newBook: []
+        case .addFormat(let bookID): [("book_id", String(bookID))]
+        }
+    }
+}
+
+/// What the server said about an upload.
+public enum UploadAnswer: Sendable, Equatable, Hashable, Codable {
+    /// A new book was accepted; the server ingests it in the background (`{"location": "/tasks"}`).
+    case accepted
+    /// The format was added to this book (`{"location": "/admin/book/<id>"}`).
+    case formatAdded(bookID: Int)
+    /// The server did not take the file (`{"location": "/"}` with the reason flashed on the next
+    /// page, or an error status); the reason when known.
+    case refused(String)
+
+    /// Reads the server's answer (status, body). Never throws: anything unexpected is a refusal
+    /// with what was seen.
+    public static func parse(status: Int, body: Data, redirectLocation: String? = nil) -> UploadAnswer {
+        switch status {
+        case 200...299:
+            break
+        case 300...399:
+            if let redirectLocation, redirectLocation.contains("/login") {
+                return .refused("The session ended before the upload. Open Colophon to sign in again, then retry.")
+            }
+            return .refused("The server answered with a redirect (\(redirectLocation ?? "?")).")
+        case 400:
+            return .refused("The server refused the upload (no file, or an expired security token).")
+        case 403:
+            return .refused("Your account doesn’t have the upload permission, or uploads are switched off on the server.")
+        case 413:
+            return .refused("The file is larger than the server accepts.")
+        default:
+            return .refused("The server answered with HTTP \(status).")
+        }
+        struct Location: Decodable { var location: String }
+        guard let location = try? JSONDecoder().decode(Location.self, from: body).location else {
+            if looksLikeLogin(body) {
+                return .refused("The session ended before the upload. Open Colophon to sign in again, then retry.")
+            }
+            return .refused("The server’s answer was not understood.")
+        }
+        if location.hasSuffix("/tasks") { return .accepted }
+        if let range = location.range(of: "/book/"), let id = Int(location[range.upperBound...].prefix { $0.isNumber }) {
+            return .formatAdded(bookID: id)
+        }
+        return .refused(genericRefusal)
+    }
+
+    /// Shown when the server flashed its reason somewhere the app could not read it.
+    public static let genericRefusal = "The server didn’t accept the file (its type may not be allowed on this server, or the book no longer exists)."
+
+    private static func looksLikeLogin(_ body: Data) -> Bool {
+        let text = String(decoding: body.prefix(4096), as: UTF8.self)
+        return text.contains("name=\"username\"") && text.contains("name=\"password\"")
+    }
+}
+
+extension CWAClient {
+    /// A request for `POST /upload` with a fresh CSRF token and the session's identity, for a
+    /// body sent from a file by a background `URLSession` (which cannot refresh a stale token or
+    /// log in again itself). Checks the session first, logging in again if needed. The body is
+    /// written by `MultipartFileWriter` with the same `boundary`.
+    public func uploadRequest(boundary: String) async throws -> URLRequest {
+        let token = try await session.freshCSRFToken()
+        var request = RequestBuilder(configuration: configuration).urlRequest(
+            for: HTTPRequest(method: .post, path: "/upload", expects: .json, headers: Self.xhrHeaders),
+            csrfToken: token
+        )
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue(token, forHTTPHeaderField: "X-CSRFToken")
+        request.timeoutInterval = 600
+        return request
+    }
+
+    /// Uploads a small file in one request (tests and small in-memory files; the app streams
+    /// larger files from disk in the background).
+    public func upload(_ data: Data, filename: String, to target: UploadTarget) async throws -> UploadAnswer {
+        var form = MultipartForm()
+        for (name, value) in target.fields { form.add(name, value) }
+        form.addFile(target.fileField, filename: filename, contentType: "application/octet-stream", data: data)
+        do {
+            let response = try await session.send(HTTPRequest(method: .post, path: "/upload", body: .multipart(form),
+                                                              expects: .json, headers: Self.xhrHeaders))
+            return UploadAnswer.parse(status: response.statusCode, body: response.body)
+        } catch CWAError.forbidden {
+            return UploadAnswer.parse(status: 403, body: Data())
+        }
+    }
+
+    /// The danger messages the server flashed for this session (read by loading a page), such as
+    /// why it refused an upload ("File extension 'exe' is not allowed to be uploaded to this server").
+    public func flashedProblems() async throws -> [String] {
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        return try HTMLPageParser().parse(response.bodyText).flashMessages
+            .filter { $0.category == .danger }
+            .map(\.text)
+    }
+}
