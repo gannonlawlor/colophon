@@ -11,6 +11,10 @@ final class FakeCWAServer: @unchecked Sendable {
     var loginPosts = 0
     var serverRateLimited = false
     var listbooksBody = Data(#"{"total": 0, "totalNotFiltered": 0, "rows": []}"#.utf8)
+    /// Book uuids on OPDS shelf 7, and the server's books-per-page setting.
+    var shelfSeven: [String] = []
+    var booksPerPage = 60
+    var opdsShelfOffsets: [Int] = []
 
     func mutate(_ body: (FakeCWAServer) -> Void) {
         lock.withLock { body(self) }
@@ -58,6 +62,20 @@ final class FakeCWAServer: @unchecked Sendable {
             }
             loggedIn = true
             return .redirect(to: "/", url: url)
+        case ("GET", "/opds/shelf/7"):
+            // CWA's arithmetic: page = offset / per_page + 1 (a float), then offset = int(per_page * (page - 1)).
+            let requested = Int(url.query?.split(separator: "=").last ?? "0") ?? 0
+            opdsShelfOffsets.append(requested)
+            let page = Double(requested) / Double(booksPerPage) + 1
+            let start = Int(Double(booksPerPage) * (page - 1))
+            let slice = shelfSeven.dropFirst(start).prefix(booksPerPage)
+            let next = start + booksPerPage < shelfSeven.count
+                ? "<link rel=\"next\" href=\"/opds/shelf/7?offset=\(start + booksPerPage)\" type=\"application/atom+xml\"/>" : ""
+            let entries = slice.map { uuid in
+                "<entry><title>Book \(uuid)</title><id>urn:uuid:\(uuid)</id><author><name>A</name></author></entry>"
+            }.joined()
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
+                                body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:feed</id>\(next)\(entries)</feed>".utf8), url: url)
         case (_, "/logout"):
             loggedIn = false
             return .redirect(to: "/login", url: url)

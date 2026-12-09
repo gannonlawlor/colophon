@@ -1,7 +1,9 @@
 #!/bin/sh
 # Contract tests: CWAClient against the live local test server (docs/TEST_SERVER.md).
-# Reads URL and the editor account from the untracked .env.test. Read-only against the library.
-# Logs in at most once per run (cookies are reused from .cache/contract-cookies.plist).
+# Reads URL, the editor and the probe account from the untracked .env.test. The write tests
+# restore everything they change (check with test-server/snapshot.py). Suites run one at a
+# time so read-only expectations never see a write in progress. Logs in at most once per
+# account per run (cookies are reused from .cache/contract-*cookies.plist).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$ROOT/.env.test"
@@ -14,5 +16,7 @@ set -a; . "$ENV_FILE"; set +a
 export CWA_CONTRACT_URL="${CWA_URL}"
 export CWA_CONTRACT_USER="${CWA_EDITOR_USER}"
 export CWA_CONTRACT_PASSWORD="${CWA_EDITOR_PASSWORD}"
+export CWA_CONTRACT_PROBE_USER="${CWA_PROBE_USER:-}"
+export CWA_CONTRACT_PROBE_PASSWORD="${CWA_PROBE_PASSWORD:-}"
 cd "$ROOT/Packages/CWAClient"
-exec swift test --filter CWAClientContractTests "$@"
+exec swift test --no-parallel --filter CWAClientContractTests "$@"

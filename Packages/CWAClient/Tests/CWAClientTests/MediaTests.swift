@@ -119,6 +119,17 @@ struct MediaTests {
         #expect(ContentDisposition.filename("inline") == nil)
         #expect(CWAClient.filename("Emma: A Novel", format: "EPUB") == "Emma - A Novel.epub")
     }
+
+    @Test func shelfPagingFollowsNextLinksDespiteTheServersRounding() async throws {
+        let client = makeClient()
+        server.mutate { $0.shelfSeven = ["u1"] }
+        let one = try await client.shelfBooks(RemoteShelf(id: 7, kind: .regular, name: "S", isPublic: false))
+        #expect(one.map(\.uuid) == ["u1"], "offset 1 would round down to 0 and repeat the book")
+        server.mutate { $0.shelfSeven = (1...5).map { "u\($0)" }; $0.booksPerPage = 2; $0.opdsShelfOffsets = [] }
+        let five = try await client.shelfBooks(RemoteShelf(id: 7, kind: .regular, name: "S", isPublic: false))
+        #expect(five.map(\.uuid) == ["u1", "u2", "u3", "u4", "u5"])
+        #expect(server.opdsShelfOffsets == [0, 2, 4])
+    }
 }
 
 /// Collects progress callbacks from any thread.

@@ -151,12 +151,16 @@ public struct CWAClient: Sendable {
     public func shelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
         let path = shelf.kind == .regular ? "/opds/shelf/\(shelf.id)" : "/opds/magicshelf/\(shelf.id)"
         var books: [OPDSBookEntry] = []
+        var seen = Set<String>()
         var offset = 0
         for _ in 0..<1_000 {
             let page = try await opdsBookPage(path: path, offset: offset)
-            books += page.books
-            // Page until an empty page: whether CWA emits rel="next" on full pages is unverified.
-            guard page.entryCount > 0 else { break }
+            let fresh = page.books.filter { seen.insert($0.uuid).inserted }
+            books += fresh
+            // CWA turns the offset into a fractional page number and back, so an offset that is
+            // not a multiple of the page size can round down and repeat entries (API_NOTES §8.5).
+            // Follow rel="next" (emitted for every full page) and stop when nothing new arrives.
+            guard page.hasNextLink, page.entryCount > 0, !fresh.isEmpty else { break }
             offset += page.entryCount
         }
         return books
