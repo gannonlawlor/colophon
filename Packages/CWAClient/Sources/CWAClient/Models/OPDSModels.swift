@@ -69,6 +69,12 @@ public struct OPDSBookPage: Sendable, Equatable {
     /// Number of `<entry>` elements on the page (used to advance the offset).
     public var entryCount: Int
     public var hasNextLink: Bool
+
+    public init(books: [OPDSBookEntry], entryCount: Int, hasNextLink: Bool) {
+        self.books = books
+        self.entryCount = entryCount
+        self.hasNextLink = hasNextLink
+    }
 }
 
 /// A shelf from `/opds/shelfindex` or `/opds/magicshelfindex`.

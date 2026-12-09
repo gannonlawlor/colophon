@@ -1,0 +1,338 @@
+import CWAClient
+import Foundation
+import LibraryStore
+import os
+
+/// Keeps the local index in step with the server. CWA has no change feed, so:
+///
+/// - **Full sync** pages through `/ajax/listbooks`, upserts every row stamped with a new
+///   generation, deletes books the pass did not see, then enriches (`enrich`).
+/// - **Enrichment** runs an OPDS pass (formats, sizes, publication dates for every non-archived
+///   book, cheap) and then fetches `/ajax/book/<uuid>` only for books whose details are missing,
+///   whose listing changed since (fingerprint), or that are older than `detailsRefreshInterval`.
+///   Progress is committed in small batches, so it is incremental across launches.
+/// - **Quick sync** reads the newest pages until it meets a book it already had.
+/// - **Shelves sync** replaces shelves and regular-shelf membership from OPDS.
+///
+/// Every operation commits as it goes and is safe to cancel or kill at any point: an
+/// interrupted listing pass resumes from its saved offset (with an overlap) and never deletes
+/// anything; enrichment simply picks up the books still needing it.
+///
+/// One operation runs at a time; a second one throws `SyncError.alreadyRunning`.
+/// Write-through methods (`apply…`) may run at any time.
+public actor SyncEngine {
+    public struct Configuration: Sendable {
+        /// listbooks page size (API_NOTES §4.1 recommends 500).
+        public var pageSize = 500
+        /// Parallel `/ajax/book` requests (each costs the server one password hash, ~50 ms).
+        public var detailConcurrency = 4
+        /// Details older than this are refetched during a full sync.
+        public var detailsRefreshInterval: TimeInterval = 30 * 86_400
+        /// Rows re-read before a resumed listing offset, to cover deletions that shifted pages.
+        public var resumeOverlap = 50
+        /// Quick sync page size and page budget.
+        public var quickPageSize = 50
+        public var quickMaxPages = 10
+        /// Results applied to the store per transaction during the details pass.
+        public var detailsBatchSize = 20
+        /// A full sync is due when the last one is older than this.
+        public var fullSyncInterval: TimeInterval = 86_400
+
+        public init() {}
+    }
+
+    private let remote: any LibraryRemote
+    private let store: LibraryStore
+    private let configuration: Configuration
+    private let now: @Sendable () -> Date
+    private let logger = Logger(subsystem: "com.jackabee.colophon", category: "SyncEngine")
+    private var isRunning = false
+
+    public init(remote: any LibraryRemote, store: LibraryStore, configuration: Configuration = Configuration(),
+                now: @escaping @Sendable () -> Date = Date.init) {
+        self.remote = remote
+        self.store = store
+        self.configuration = configuration
+        self.now = now
+    }
+
+    // MARK: - Scheduling helpers
+
+    /// True when no full sync has completed, one was interrupted, or the last one is older than
+    /// `fullSyncInterval`.
+    public func isFullSyncDue() throws -> Bool {
+        if try store.syncValue(SyncStateKey.resumeGeneration) != nil { return true }
+        guard let last = try store.syncDate(SyncStateKey.lastFullSync) else { return true }
+        return now().timeIntervalSince(last) > configuration.fullSyncInterval
+    }
+
+    // MARK: - Full sync
+
+    /// Listing pass, delete detection, then enrichment. Progress is reported per page / batch.
+    public func fullSync(progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> FullSyncReport {
+        try begin()
+        defer { end() }
+        var report = try await listingPass(progress: progress)
+        report.enrichment = try await enrichmentPasses(fullRefresh: true, progress: progress)
+        return report
+    }
+
+    /// Only the enrichment passes (e.g. to finish an interrupted enrichment on launch).
+    public func enrich(progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> EnrichmentReport {
+        try begin()
+        defer { end() }
+        return try await enrichmentPasses(fullRefresh: false, progress: progress)
+    }
+
+    private func listingPass(progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> FullSyncReport {
+        var report = FullSyncReport()
+        let generation: Int64
+        var offset: Int
+        if let saved = try store.syncValue(SyncStateKey.resumeGeneration).flatMap(Int64.init),
+           saved == (try store.currentGeneration()) {
+            generation = saved
+            let savedOffset = try store.syncValue(SyncStateKey.resumeOffset).flatMap(Int.init) ?? 0
+            offset = max(0, savedOffset - configuration.resumeOverlap)
+            logger.info("Resuming full sync at offset \(offset)")
+        } else {
+            generation = try store.beginGeneration()
+            offset = 0
+            try store.setSyncValue(String(generation), for: SyncStateKey.resumeGeneration)
+            try store.setSyncValue("0", for: SyncStateKey.resumeOffset)
+        }
+
+        var serverTotal = 0
+        progress(SyncProgress(phase: .listing, completed: offset, total: nil))
+        while true {
+            try Task.checkCancellation()
+            let page = try await remote.fetchListPage(offset: offset, limit: configuration.pageSize)
+            serverTotal = page.total
+            if page.books.isEmpty { break }
+            let result = try store.upsertBooks(page.books.map(BookInput.init), generation: generation)
+            report.inserted += result.inserted
+            report.updated += result.updated
+            report.listed += page.books.count
+            offset += page.books.count
+            try store.setSyncValue(String(offset), for: SyncStateKey.resumeOffset)
+            progress(SyncProgress(phase: .listing, completed: min(offset, page.total), total: page.total))
+            if offset >= page.total { break }
+        }
+
+        progress(SyncProgress(phase: .removingDeleted, completed: 0, total: nil))
+        let seen = try store.seenBookCount(generation: generation)
+        if seen >= serverTotal {
+            report.deleted = try store.deleteBooks(notSeenIn: generation)
+            report.deletionApplied = true
+        } else {
+            logger.warning("Listing saw \(seen) of \(serverTotal) books; skipping deletion until the next full sync")
+        }
+        try store.setSyncValue(nil, for: SyncStateKey.resumeGeneration)
+        try store.setSyncValue(nil, for: SyncStateKey.resumeOffset)
+        try store.setSyncDate(now(), for: SyncStateKey.lastFullSync)
+        logger.info("Listing pass: \(report.listed) listed, \(report.inserted) new, \(report.updated) changed, \(report.deleted) deleted")
+        return report
+    }
+
+    // MARK: - Enrichment
+
+    private func enrichmentPasses(fullRefresh: Bool, progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> EnrichmentReport {
+        var report = EnrichmentReport()
+        let opdsPending = try store.syncValue(SyncStateKey.opdsResumeOffset) != nil
+        if fullRefresh || opdsPending {
+            report.opdsBooks = try await opdsPass(progress: progress)
+        }
+        let cutoff = fullRefresh ? now().addingTimeInterval(-configuration.detailsRefreshInterval) : nil
+        let refs = try store.booksNeedingDetails(refreshBefore: cutoff)
+        let details = try await detailsPass(refs, progress: progress)
+        report.detailsFetched = details.fetched
+        report.detailsMissing = details.missing
+        try store.setSyncDate(now(), for: SyncStateKey.lastEnrichment)
+        return report
+    }
+
+    private func opdsPass(progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> Int {
+        let total = try store.totalBookCount()
+        var offset = try store.syncValue(SyncStateKey.opdsResumeOffset).flatMap(Int.init) ?? 0
+        try store.setSyncValue(String(offset), for: SyncStateKey.opdsResumeOffset)
+        let idsByUUID = try store.bookIDsByUUID()
+        var applied = 0
+        progress(SyncProgress(phase: .formats, completed: offset, total: total))
+        while true {
+            try Task.checkCancellation()
+            let page = try await remote.fetchOPDSPage(offset: offset)
+            if page.entryCount == 0 { break }
+            let inputs = page.books.compactMap { entry -> EnrichmentInput? in
+                guard let id = entry.bookID ?? idsByUUID[entry.uuid] else { return nil }
+                return EnrichmentInput(entry, bookID: id)
+            }
+            try store.applyEnrichment(inputs, at: now())
+            applied += inputs.count
+            offset += page.entryCount
+            try store.setSyncValue(String(offset), for: SyncStateKey.opdsResumeOffset)
+            progress(SyncProgress(phase: .formats, completed: min(offset, total), total: total))
+        }
+        try store.setSyncValue(nil, for: SyncStateKey.opdsResumeOffset)
+        return applied
+    }
+
+    private func detailsPass(_ refs: [BookReference], progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> (fetched: Int, missing: Int) {
+        guard !refs.isEmpty else { return (0, 0) }
+        let remote = self.remote
+        let concurrency = max(1, configuration.detailConcurrency)
+        let batchSize = max(1, configuration.detailsBatchSize)
+        let stamp = now()
+        var tally = DetailsTally()
+
+        progress(SyncProgress(phase: .details, completed: 0, total: refs.count))
+        do {
+            try await withThrowingTaskGroup(of: (BookReference, RemoteBookDetails?).self) { group in
+                var pending = refs.makeIterator()
+                for _ in 0..<concurrency {
+                    guard let ref = pending.next() else { break }
+                    group.addTask { (ref, try await remote.fetchDetails(uuid: ref.uuid)) }
+                }
+                while let (ref, details) = try await group.next() {
+                    try tally.record(ref, details, store: store, stamp: stamp)
+                    if tally.buffer.count >= batchSize {
+                        try tally.flush(store: store, stamp: stamp)
+                        progress(SyncProgress(phase: .details, completed: tally.completed, total: refs.count))
+                    }
+                    if let next = pending.next() {
+                        group.addTask { (next, try await remote.fetchDetails(uuid: next.uuid)) }
+                    }
+                }
+            }
+        } catch {
+            // Keep what was fetched before the failure or cancellation.
+            try? tally.flush(store: store, stamp: stamp)
+            throw error
+        }
+        try tally.flush(store: store, stamp: stamp)
+        progress(SyncProgress(phase: .details, completed: tally.completed, total: refs.count))
+        return (tally.fetched, tally.missing)
+    }
+
+    /// Accumulates details results and applies them in batches.
+    private struct DetailsTally {
+        var buffer: [EnrichmentInput] = []
+        var fetched = 0
+        var missing = 0
+        var completed = 0
+
+        mutating func record(_ ref: BookReference, _ details: RemoteBookDetails?, store: LibraryStore, stamp: Date) throws {
+            completed += 1
+            if let details, details.id == ref.id {
+                buffer.append(EnrichmentInput(details))
+                fetched += 1
+            } else {
+                try store.markDetailsUnavailable(bookID: ref.id, at: stamp)
+                missing += 1
+            }
+        }
+
+        mutating func flush(store: LibraryStore, stamp: Date) throws {
+            guard !buffer.isEmpty else { return }
+            try store.applyEnrichment(buffer, at: stamp)
+            buffer.removeAll()
+        }
+    }
+
+    // MARK: - Quick sync
+
+    /// Reads the newest pages until a page contains a book that was already stored, upserts
+    /// them, and fetches details for the new books. Returns `needsFullSync` on an empty store.
+    public func quickSync() async throws -> QuickSyncReport {
+        try begin()
+        defer { end() }
+        var report = QuickSyncReport()
+        guard try store.totalBookCount() > 0 else {
+            report.needsFullSync = true
+            return report
+        }
+        var offset = 0
+        var newIDs: [Int] = []
+        report.reachedKnownBook = false
+        for _ in 0..<configuration.quickMaxPages {
+            try Task.checkCancellation()
+            let page = try await remote.fetchListPage(offset: offset, limit: configuration.quickPageSize)
+            if page.books.isEmpty {
+                report.reachedKnownBook = true
+                break
+            }
+            let known = try store.existingBookIDs(among: page.books.map(\.id))
+            newIDs += page.books.map(\.id).filter { !known.contains($0) }
+            try store.upsertBooks(page.books.map(BookInput.init))
+            offset += page.books.count
+            if !known.isEmpty || offset >= page.total {
+                report.reachedKnownBook = true
+                break
+            }
+        }
+        report.newBookIDs = newIDs
+        if !newIDs.isEmpty {
+            let refs = try store.booksNeedingDetails(refreshBefore: nil).filter { newIDs.contains($0.id) }
+            _ = try await detailsPass(refs, progress: { _ in })
+        }
+        try store.setSyncDate(now(), for: SyncStateKey.lastQuickSync)
+        return report
+    }
+
+    // MARK: - Shelves
+
+    /// Replaces shelves and regular-shelf membership. Magic-shelf contents are not synced
+    /// (they are rule-based and can be large); fetch them on demand.
+    public func syncShelves(progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws {
+        try begin()
+        defer { end() }
+        let shelves = try await remote.fetchShelves()
+        let idsByUUID = try store.bookIDsByUUID()
+        var inputs: [ShelfInput] = []
+        progress(SyncProgress(phase: .shelves, completed: 0, total: shelves.count))
+        for (index, shelf) in shelves.enumerated() {
+            try Task.checkCancellation()
+            var bookIDs: [Int]?
+            if shelf.kind == .regular {
+                bookIDs = try await remote.fetchShelfBooks(shelf).compactMap { $0.bookID ?? idsByUUID[$0.uuid] }
+            }
+            inputs.append(ShelfInput(serverID: shelf.id, kind: ShelfKind(shelf.kind), name: shelf.name,
+                                     isPublic: shelf.isPublic, icon: shelf.icon, bookIDs: bookIDs))
+            progress(SyncProgress(phase: .shelves, completed: index + 1, total: shelves.count))
+        }
+        try store.replaceShelves(inputs)
+        try store.setSyncDate(now(), for: SyncStateKey.lastShelvesSync)
+    }
+
+    // MARK: - Write-through (Phase 3 edits)
+
+    /// Stores a book the app just changed on the server (a fresh listing row), without waiting
+    /// for a sync. Its details become stale and are refetched by the next enrichment.
+    public nonisolated func apply(changedBook book: RemoteBook) throws {
+        try store.upsertBooks([BookInput(book)])
+    }
+
+    /// Stores fresh `/ajax/book` details for a book.
+    public nonisolated func apply(details: RemoteBookDetails) throws {
+        try store.applyEnrichment([EnrichmentInput(details)])
+    }
+
+    /// Stores identifiers read from a book's edit form.
+    public nonisolated func apply(editForm: BookEditForm) throws {
+        try store.setIdentifiers(editForm.identifiers.map { (type: $0.type, value: $0.value) }, bookID: editForm.bookID)
+    }
+
+    /// Removes books the app deleted on the server.
+    public nonisolated func applyDeletion(bookIDs: [Int]) throws {
+        try store.deleteBooks(ids: bookIDs)
+    }
+
+    // MARK: - Private
+
+    private func begin() throws {
+        guard !isRunning else { throw SyncError.alreadyRunning }
+        isRunning = true
+    }
+
+    private func end() {
+        isRunning = false
+    }
+}

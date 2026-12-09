@@ -25,6 +25,12 @@ public struct CustomColumnDefinition: Sendable, Equatable {
     /// Display label, e.g. "Mood".
     public var label: String
     public var kind: Kind
+
+    public init(key: String, label: String, kind: Kind) {
+        self.key = key
+        self.label = label
+        self.kind = kind
+    }
 }
 
 /// The full edit form `GET /admin/book/<id>` (`form#book_edit_frm`).
@@ -37,6 +43,13 @@ public struct BookEditForm: Sendable, Equatable {
     public var fields: [FormField]
     public var identifiers: [BookIdentifier]
     public var customColumns: [CustomColumnDefinition]
+
+    public init(bookID: Int, fields: [FormField], identifiers: [BookIdentifier], customColumns: [CustomColumnDefinition]) {
+        self.bookID = bookID
+        self.fields = fields
+        self.identifiers = identifiers
+        self.customColumns = customColumns
+    }
 
     /// The value of the first field named `name`.
     public func value(of name: String) -> String? {

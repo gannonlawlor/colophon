@@ -1,0 +1,86 @@
+import CWAClient
+import Foundation
+import LibraryStore
+
+/// The server calls the sync engine needs. `CWAClient` conforms; tests substitute a stub.
+public protocol LibraryRemote: Sendable {
+    /// One `/ajax/listbooks` page, newest first.
+    func fetchListPage(offset: Int, limit: Int) async throws -> BookListPage
+    /// One page of the OPDS "new" feed (formats, sizes, publication dates).
+    func fetchOPDSPage(offset: Int) async throws -> OPDSBookPage
+    /// `/ajax/book/<uuid>`; `nil` when the server does not know the book.
+    func fetchDetails(uuid: String) async throws -> RemoteBookDetails?
+    /// Regular and magic shelves.
+    func fetchShelves() async throws -> [RemoteShelf]
+    /// The books on a shelf.
+    func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry]
+}
+
+extension CWAClient: LibraryRemote {
+    public func fetchListPage(offset: Int, limit: Int) async throws -> BookListPage {
+        try await listBooks(offset: offset, limit: limit)
+    }
+
+    public func fetchOPDSPage(offset: Int) async throws -> OPDSBookPage {
+        try await opdsBooks(offset: offset)
+    }
+
+    public func fetchDetails(uuid: String) async throws -> RemoteBookDetails? {
+        try await bookDetails(uuid: uuid)
+    }
+
+    public func fetchShelves() async throws -> [RemoteShelf] {
+        try await shelves()
+    }
+
+    public func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        try await shelfBooks(shelf)
+    }
+}
+
+// MARK: - Mapping client models to store inputs
+
+extension BookInput {
+    /// Maps a listing row.
+    public init(_ book: RemoteBook) {
+        self.init(
+            id: book.id, uuid: book.uuid, title: book.title, titleSort: book.titleSort, authors: book.authors,
+            authorSort: book.authorSort, series: book.series, seriesIndex: book.seriesIndex, tags: book.tags,
+            publishers: book.publishers, languages: book.languages, comments: book.comments, hasCover: book.hasCover,
+            isbn: book.isbn, dateAdded: book.dateAdded, path: book.path, isArchived: book.isArchived,
+            isRead: book.isRead, fileCount: book.fileCount,
+            customColumns: book.customColumns.map { CustomColumnInput(key: $0.key, label: $0.label, value: $0.value) }
+        )
+    }
+}
+
+extension EnrichmentInput {
+    /// Maps `/ajax/book` details.
+    public init(_ details: RemoteBookDetails) {
+        self.init(
+            bookID: details.id, source: .details, pubdate: details.pubdate, rating: details.rating,
+            lastModified: details.lastModified, formats: details.formats.map(FormatInput.init),
+            exactTags: details.tags
+        )
+    }
+
+    /// Maps an OPDS entry whose book id is known.
+    init(_ entry: OPDSBookEntry, bookID: Int) {
+        self.init(bookID: bookID, source: .opds, pubdate: entry.pubdate, formats: entry.formats.map(FormatInput.init))
+    }
+}
+
+extension FormatInput {
+    init(_ format: RemoteFormat) {
+        self.init(format: format.format, size: format.size, modified: format.modified)
+    }
+}
+
+extension ShelfKind {
+    init(_ kind: RemoteShelf.Kind) {
+        switch kind {
+        case .regular: self = .regular
+        case .magic: self = .magic
+        }
+    }
+}

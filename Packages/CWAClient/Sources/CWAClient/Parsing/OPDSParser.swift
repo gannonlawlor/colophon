@@ -21,6 +21,14 @@ public struct OPDSLink: Sendable, Equatable {
     public var length: Int64?
     /// `mtime` attribute on acquisition links.
     public var mtime: String?
+
+    public init(rel: String?, href: String, type: String?, length: Int64?, mtime: String?) {
+        self.rel = rel
+        self.href = href
+        self.type = type
+        self.length = length
+        self.mtime = mtime
+    }
 }
 
 /// An Atom `<category>`. CWA emits one per tag (BISAC scheme) and one per custom-column value
@@ -29,6 +37,12 @@ public struct OPDSCategory: Sendable, Equatable {
     public var scheme: String?
     public var term: String
     public var label: String?
+
+    public init(scheme: String?, term: String, label: String?) {
+        self.scheme = scheme
+        self.term = term
+        self.label = label
+    }
 }
 
 /// A raw Atom `<entry>`.
@@ -42,6 +56,21 @@ public struct OPDSEntry: Sendable, Equatable {
     public var categories: [OPDSCategory]
     public var summary: String?
     public var links: [OPDSLink]
+
+    public init(
+        id: String, title: String, authors: [String], published: String?, updated: String?,
+        languages: [String], categories: [OPDSCategory], summary: String?, links: [OPDSLink]
+    ) {
+        self.id = id
+        self.title = title
+        self.authors = authors
+        self.published = published
+        self.updated = updated
+        self.languages = languages
+        self.categories = categories
+        self.summary = summary
+        self.links = links
+    }
 }
 
 /// Parses OPDS feeds with Foundation's `XMLParser`.
