@@ -5,13 +5,17 @@ import UniformTypeIdentifiers
 /// iPad (regular width) gets a sidebar; iPhone and compact iPad windows keep the tabs.
 struct AdaptiveRootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        if sizeClass == .regular {
-            SidebarRootView()
-        } else {
-            MainTabView()
+        Group {
+            if sizeClass == .regular {
+                SidebarRootView()
+            } else {
+                MainTabView()
+            }
         }
+        .onChange(of: sizeClass, initial: true) { _, size in app.navigator.usesTabs = size != .regular }
     }
 }
 
@@ -306,6 +310,53 @@ private struct PendingBookModifier: ViewModifier {
                 guard let id, app.navigator.tab == tab else { return }
                 shown = id
                 app.navigator.pendingBook = nil
+            }
+    }
+}
+
+extension View {
+    /// On iPhone, places that live inside a tab (a shelf under Shelves; Needs Attention,
+    /// Uploads and administration under Settings) are pushed onto that tab's stack when the
+    /// navigator asks for them. `shelves`: this stack also pushes any `.shelf`.
+    func pushesPlaces(_ places: [AppNavigator.Destination], shelves: Bool = false) -> some View {
+        modifier(PlacePusher(places: places, shelves: shelves))
+    }
+}
+
+private struct PlacePusher: ViewModifier {
+    let places: [AppNavigator.Destination]
+    let shelves: Bool
+    @Environment(AppModel.self) private var app
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var pushed: AppNavigator.Destination?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(item: $pushed) { destination in
+                switch destination {
+                case .attention:
+                    NeedsAttentionView()
+                case .uploads:
+                    UploadsScreen()
+                case .admin:
+                    if let admin = app.makeAdminModel() { AdminView(model: admin) }
+                case .shelf(let id):
+                    if let shelf = try? app.store.shelves().first(where: { $0.id == id }) {
+                        ShelfBooksScreen(shelf: shelf)
+                    }
+                default:
+                    EmptyView()
+                }
+            }
+            .onChange(of: app.navigator.requestID, initial: true) {
+                // The sidebar shows these places itself.
+                guard sizeClass != .regular else { return }
+                let destination = app.navigator.destination
+                if places.contains(destination) {
+                    pushed = destination
+                } else if case .shelf = destination, shelves {
+                    pushed = destination
+                }
             }
     }
 }

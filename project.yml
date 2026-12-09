@@ -38,6 +38,8 @@ targets:
         excludes:
           - Info.plist
           - Colophon.entitlements
+      # Shared with the widget extension.
+      - path: Shared
     dependencies:
       - package: CWAClient
         product: CWAClient
@@ -54,6 +56,7 @@ targets:
       - package: SwiftSoup
         product: SwiftSoup
       - target: ShareUpload
+      - target: Widgets
     entitlements:
       path: App/Colophon.entitlements
       properties:
@@ -83,6 +86,12 @@ targets:
         NSAppTransportSecurity:
           # Plain http is allowed only for local addresses (LAN servers, the local test server).
           NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.jackabee.colophon
+            CFBundleURLSchemes:
+              - colophon
+        NSUserActivityTypes:
+          - com.apple.corespotlightitem
         # A book dragged out of a list (dropped on a sidebar shelf).
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.jackabee.colophon.book
@@ -140,6 +149,35 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.ShareUpload
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes:
+          - Info.plist
+          - Widgets.entitlements
+      - path: Shared
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.jackabee.colophon
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Colophon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ColophonAppGroup: group.com.jackabee.colophon
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.Widgets
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES

@@ -80,6 +80,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .browseDestinations()
             .pendingBook(.settings)
+            .pushesPlaces([.attention, .uploads, .admin])
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
             }

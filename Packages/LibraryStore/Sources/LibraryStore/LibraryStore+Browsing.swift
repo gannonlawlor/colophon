@@ -92,3 +92,22 @@ extension LibraryStore {
         }
     }
 }
+
+extension LibraryStore {
+    /// Tag names per book, in the book's tag order (Spotlight keywords).
+    public func tagNames(bookIDs: [Int]) throws -> [Int: [String]] {
+        guard !bookIDs.isEmpty else { return [:] }
+        return try writer.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT bookTag.bookId, tag.name FROM bookTag JOIN tag ON tag.id = bookTag.tagId
+                WHERE bookTag.bookId IN (\(bookIDs.map { _ in "?" }.joined(separator: ",")))
+                ORDER BY bookTag.bookId, bookTag.position
+                """, arguments: StatementArguments(bookIDs))
+            var result: [Int: [String]] = [:]
+            for row in rows {
+                result[row["bookId"], default: []].append(row["name"])
+            }
+            return result
+        }
+    }
+}

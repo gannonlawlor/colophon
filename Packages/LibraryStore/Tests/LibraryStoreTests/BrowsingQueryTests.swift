@@ -150,3 +150,15 @@ struct LargeLibraryPerformanceTests {
         #expect(recentMs < 100)
     }
 }
+
+@Suite("store: tag names")
+struct TagNameTests {
+    @Test func tagsPerBookInOrder() throws {
+        let store = try Sample.store()
+        let tags = try store.tagNames(bookIDs: [2, 10, 12])
+        #expect(tags[2] == ["Love stories", "England -- Fiction"])
+        #expect(tags[10] == ["Holmes, Sherlock", "Mystery"])
+        #expect(tags[12] == nil)
+        #expect(try store.tagNames(bookIDs: []).isEmpty)
+    }
+}

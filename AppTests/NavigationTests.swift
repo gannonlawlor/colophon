@@ -43,6 +43,13 @@ struct NavigatorTests {
         navigator.open(.settings)
         navigator.openBook(6)
         #expect(navigator.destination == .library && navigator.pendingBook == 6)
+        navigator.open(.attention)
+        navigator.openBook(7)
+        #expect(navigator.destination == .library, "tabs: not over a pushed place")
+        navigator.usesTabs = false
+        navigator.open(.attention)
+        navigator.openBook(8)
+        #expect(navigator.destination == .attention, "sidebar: over the place")
     }
 
     @Test func dragItemRoundTrips() throws {

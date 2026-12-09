@@ -359,6 +359,7 @@ final class AppModel {
         if serverInfo == nil { refreshServerInfo() }
         discoverCustomColumnsIfNeeded()
         updateWishlist()
+        updateSystemIntegration()
     }
 
     /// A fresh model for the ISBN scan sheet.
@@ -457,6 +458,8 @@ final class AppModel {
         offlineCovers.turnOff()
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
         dependencies.preferences.removeObject(forKey: DismissedDuplicates.key)
+        await clearSystemIntegration()
+        navigator.open(.library)
     }
 
     // MARK: - Messages

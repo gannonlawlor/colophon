@@ -1,3 +1,4 @@
+import CoreSpotlight
 import os
 import SwiftUI
 
@@ -10,7 +11,9 @@ struct ColophonApp: App {
 
     init() {
         do {
-            _model = State(initialValue: AppModel(dependencies: try AppDependencies.live()))
+            let model = AppModel(dependencies: try AppDependencies.live())
+            _model = State(initialValue: model)
+            IntentContext.model = model
         } catch {
             Logger(subsystem: "com.jackabee.colophon", category: "App")
                 .fault("Could not open the library: \(error.localizedDescription, privacy: .public)")
@@ -27,6 +30,8 @@ struct ColophonApp: App {
                         guard !AppConfiguration.isRunningUnitTests else { return }
                         await model.start()
                     }
+                    .onOpenURL { url in model.open(url) }
+                    .onContinueUserActivity(CSSearchableItemActionType) { activity in model.continueSpotlight(activity) }
                     .onChange(of: scenePhase) { _, phase in
                         if phase == .active { model.syncOnForeground() }
                     }

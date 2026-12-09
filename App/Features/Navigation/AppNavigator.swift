@@ -70,9 +70,19 @@ final class AppNavigator {
         pendingBook = book
     }
 
+    /// True with tabs (iPhone, compact iPad windows); set by `AdaptiveRootView`.
+    var usesTabs = true
+
     func openBook(_ id: Int) {
-        // A book opens over whatever is showing; the library when nothing useful is.
-        if destination == .settings || destination == .uploads || destination == .admin { destination = .library }
+        // A book opens over what is showing when that is a list of books. With tabs, a place
+        // pushed inside a tab (a shelf, Needs Attention) cannot take a second push, so the book
+        // opens on the Library tab instead.
+        let keeps: Bool = switch destination {
+        case .library, .recentlyAdded, .wishlist, .shelves: true
+        case .attention, .shelf: !usesTabs
+        case .uploads, .admin, .settings: false
+        }
+        if !keeps { destination = .library }
         pendingBook = id
         requestID += 1
     }

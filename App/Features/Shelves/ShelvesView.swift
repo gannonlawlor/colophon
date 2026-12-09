@@ -112,6 +112,7 @@ struct ShelvesView: View {
             }
             .browseDestinations()
             .pendingBook(.shelves)
+            .pushesPlaces([], shelves: true)
             .task { await shelves.follow(app.store.observeShelves()) }
             .task { await app.loadShelfOptions() }
         }
