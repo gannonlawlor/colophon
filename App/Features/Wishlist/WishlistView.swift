@@ -143,8 +143,13 @@ struct WishlistRow: View {
                 }
                 HStack(spacing: 6) {
                     if item.isAcquired {
-                        Label("In library", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                        // Not a Label: a list row pads a label's icon to the row-icon width.
+                        HStack(spacing: 3) {
+                            Image(systemName: "checkmark.circle.fill")
+                            Text("In library")
+                        }
+                        .foregroundStyle(.green)
+                        .accessibilityElement(children: .combine)
                     }
                     if let note = item.note {
                         Text(note).lineLimit(1)
