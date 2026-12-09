@@ -168,3 +168,60 @@ struct BulkEditTests {
         #expect(message.contains("Database is locked"))
     }
 }
+
+@Suite("bulk job pause")
+struct BulkJobGateTests {
+    /// While the gate holds (server unavailable) no book starts; when it opens the job goes on.
+    @Test func aJobPausesAtTheGateAndResumes() async throws {
+        let open = GateBox()
+        let started = GateBox()
+        let runner = BulkJobRunner(journal: nil)
+        let record = BulkJobRecord(action: .addTags(["X"]), bookIDs: [1, 2, 3])
+        let task = Task {
+            await runner.run(record, concurrency: 1, gate: { while !open.isSet { try? await Task.sleep(for: .milliseconds(2)) } }) { _, _ in
+                started.count += 1
+                return .succeeded
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(started.count == 0, "paused before the first book")
+        open.isSet = true
+        let result = await task.value
+        #expect(started.count == 3)
+        #expect(result.state == .finished)
+    }
+
+    @Test func cancellingWhilePausedStartsNothingMore() async throws {
+        let open = GateBox()
+        let started = GateBox()
+        let runner = BulkJobRunner(journal: nil)
+        let record = BulkJobRecord(action: .addTags(["X"]), bookIDs: [1, 2, 3])
+        let task = Task {
+            await runner.run(record, concurrency: 1, gate: { while !open.isSet { try? await Task.sleep(for: .milliseconds(2)) } }) { _, _ in
+                started.count += 1
+                return .succeeded
+            }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        await runner.cancel(record.id)
+        open.isSet = true
+        let result = await task.value
+        #expect(started.count == 0)
+        #expect(result.state == .cancelled)
+        #expect(result.notAttempted == [1, 2, 3], "resumable later")
+    }
+}
+
+private final class GateBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _set = false
+    private var _count = 0
+    var isSet: Bool {
+        get { lock.withLock { _set } }
+        set { lock.withLock { _set = newValue } }
+    }
+    var count: Int {
+        get { lock.withLock { _count } }
+        set { lock.withLock { _count = newValue } }
+    }
+}

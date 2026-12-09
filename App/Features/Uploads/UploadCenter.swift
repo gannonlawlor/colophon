@@ -75,6 +75,11 @@ final class UploadCenter {
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "Uploads")
     /// How long the app looks for an accepted book in the library.
     var ingestTimeout: Duration = .seconds(90)
+    /// Whether the server can be reached. While it cannot, new and retried uploads stay waiting
+    /// (starting one would fail and drop the staged file) until `resumeWaiting()`.
+    var isServerAvailable: @MainActor () -> Bool = { true }
+    /// Items this process staged but has not started (waiting for the server).
+    private(set) var held: Set<UUID> = []
     var pollInterval: Duration = .seconds(2)
 
     init(inbox: UploadInbox) {
@@ -111,6 +116,7 @@ final class UploadCenter {
         if client == nil {
             watchTask?.cancel()
             watchTask = nil
+            held = []
             inbox.removeAll()
             items = []
         } else {
@@ -137,13 +143,36 @@ final class UploadCenter {
             }
         }
         reload()
-        let uploader = UploadSessions.shared.uploader(BackgroundUploader.appSessionIdentifier)
+        start(staged, client: client)
+    }
+
+    private func start(_ items: [UploadItem], client: CWAClient) {
+        guard !items.isEmpty else { return }
+        guard isServerAvailable() else {
+            held.formUnion(items.map(\.id))
+            return
+        }
+        let starter = self.starter
         Task {
-            for item in staged {
-                await UploadStarter.start(item, client: client, uploader: uploader)
+            for item in items {
+                held.remove(item.id)
+                await starter(item, client)
                 reload()
             }
         }
+    }
+
+    /// Starts uploads that were held while the server was unavailable.
+    func resumeWaiting() {
+        guard let client, !held.isEmpty else { return }
+        let waiting = inbox.all().filter { held.contains($0.id) && $0.state == .waiting }
+        held = []
+        start(waiting, client: client)
+    }
+
+    /// Starts one staged upload (tests replace it).
+    var starter: @MainActor (UploadItem, CWAClient) async -> Void = { item, client in
+        await UploadStarter.start(item, client: client, uploader: UploadSessions.shared.uploader(BackgroundUploader.appSessionIdentifier))
     }
 
     /// Uploads data made in the app (the UI tests' generated book).
@@ -161,11 +190,7 @@ final class UploadCenter {
         guard let client, FileManager.default.fileExists(atPath: inbox.stagedFile(item).path) else { return }
         inbox.update(item.id) { $0.state = .waiting }
         reload()
-        let uploader = UploadSessions.shared.uploader(BackgroundUploader.appSessionIdentifier)
-        Task {
-            await UploadStarter.start(item, client: client, uploader: uploader)
-            reload()
-        }
+        start([item], client: client)
     }
 
     func canRetry(_ item: UploadItem) -> Bool {

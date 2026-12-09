@@ -42,8 +42,14 @@ final class AppModel {
     private(set) var lastSyncDate: Date?
     /// Set when a launch-time problem should be shown on the connection screen.
     private(set) var startupMessage: String?
-    /// Loads covers for the signed-in session (`nil` when signed out).
-    private(set) var covers: CoverLoader?
+    /// Loads covers for the signed-in session (`nil` when signed out); while the server is
+    /// unavailable it prefers the offline thumbnails.
+    var covers: CoverLoader? {
+        guard var loader = coverLoader else { return nil }
+        loader.serverUnavailable = !reachability.isAvailable
+        return loader
+    }
+    private var coverLoader: CoverLoader?
     /// Read/archive and shelf changes with undo (`nil` when signed out).
     private(set) var actions: LibraryActions?
     /// What this account may set on shelves; loaded on demand (`loadShelfOptions`).
@@ -58,6 +64,13 @@ final class AppModel {
     let send: SendCenter
     /// Uploads from the app and the share extension (the App Group inbox).
     let uploads: UploadCenter
+    /// Whether the server can be reached (offline banner, disabled writes, recovery).
+    let reachability: ServerReachability
+    /// "Keep Covers Offline".
+    let offlineCovers: OfflineCovers
+
+    /// Why write controls are disabled right now (`nil` when they can be used).
+    var writeBlockReason: String? { reachability.writeBlockReason }
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -120,8 +133,24 @@ final class AppModel {
         self.attention = AttentionSettings(defaults: dependencies.preferences)
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
+        self.reachability = ServerReachability(reporter: dependencies.reachabilityReporter)
+        self.offlineCovers = OfflineCovers(store: OfflineCoverStore(root: dependencies.offlineCoverRoot),
+                                           defaults: dependencies.preferences, pipeline: dependencies.coverPipeline)
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
+        let reachability = self.reachability
+        bulk.isServerAvailable = { reachability.isAvailable }
+        uploads.isServerAvailable = { reachability.isAvailable }
+        reachability.onRecovered = { [weak self] in self?.serverRecovered() }
+    }
+
+    /// The server answered again after being unavailable: catch up and continue paused work.
+    private func serverRecovered() {
+        guard route == .main, session != nil else { return }
+        if !isSyncing { startQuickSync() }
+        uploads.resumeWaiting()
+        offlineCovers.resumeIfNeeded()
+        if serverInfo == nil { refreshServerInfo() }
     }
 
     // MARK: - Launch
@@ -129,6 +158,7 @@ final class AppModel {
     /// Restores the stored account, or shows the connection screen.
     func start(resetFirst: Bool = AppConfiguration.resetOnLaunch) async {
         guard route == .launching else { return }
+        if !AppConfiguration.isRunningUnitTests { reachability.startMonitoringPath() }
         if resetFirst {
             await eraseLocalState()
         }
@@ -159,7 +189,14 @@ final class AppModel {
 
     private func adopt(_ session: AccountSession) {
         self.session = session
-        covers = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline)
+        coverLoader = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline, offline: offlineCovers.store)
+        let client = session.client
+        reachability.probe = { await client.probeReachability() }
+        let reachability = self.reachability
+        offlineCovers.reset(client: client, library: store, mayUseNetwork: { [weak self] in
+            guard let self else { return false }
+            return reachability.isAvailable && (reachability.isOnUnmeteredNetwork || self.offlineCovers.allowCellular)
+        })
         actions = LibraryActions(store: store, performer: .live(
             editor: BookEditor(remote: session.client, store: store),
             shelves: ShelfEditor(remote: session.client, store: store)
@@ -246,7 +283,13 @@ final class AppModel {
             uploads.reload()
         }
         guard route == .main, session != nil, !isSyncing else { return }
+        if !reachability.isAvailable {
+            // Ask /health instead (never a login); recovery starts the sync.
+            reachability.retry()
+            return
+        }
         startQuickSync()
+        offlineCovers.resumeIfNeeded()
     }
 
     /// Pull to refresh: the foreground sync (quick unless a full one is due), awaited so the
@@ -309,6 +352,7 @@ final class AppModel {
     private func finishSync() {
         syncActivity = .idle
         lastSyncDate = Self.lastSyncDate(in: store)
+        offlineCovers.resumeIfNeeded()
         if route == .initialSync { route = .main }
         if serverInfo == nil { refreshServerInfo() }
     }
@@ -338,8 +382,11 @@ final class AppModel {
         if let session { await session.client.logout() }
         await eraseLocalState()
         session = nil
-        covers = nil
+        coverLoader = nil
         actions = nil
+        reachability.probe = nil
+        reachability.reset()
+        offlineCovers.reset(client: nil, library: nil, mayUseNetwork: { false })
         shelfOptions = nil
         send.reset(service: nil, user: "", store: nil)
         uploads.reset(client: nil, store: nil, sync: nil)
@@ -358,6 +405,8 @@ final class AppModel {
         }
         await dependencies.transport.clearCookies()
         dependencies.coverPipeline.cache.removeAll()
+        offlineCovers.store.removeAll()
+        offlineCovers.turnOff()
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
     }
 

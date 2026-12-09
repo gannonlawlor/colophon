@@ -232,7 +232,11 @@ public actor BulkJobRunner {
         cancelled.insert(id)
     }
 
+    /// - Parameter gate: awaited before each book is started; it returns when the job may go on
+    ///   (the app holds it while the server is unavailable, so a job pauses instead of failing
+    ///   every remaining book). Cancelling while it waits is honoured when it returns.
     public func run(_ start: BulkJobRecord, concurrency: Int, now: @Sendable () -> Date = Date.init,
+                    gate: (@Sendable () async -> Void)? = nil,
                     operation: @escaping Operation,
                     progress: @escaping @Sendable (BulkJobRecord) -> Void = { _ in }) async -> BulkJobRecord {
         var record = start
@@ -245,6 +249,10 @@ public actor BulkJobRunner {
             var running = 0
             while true {
                 while running < max(1, concurrency), next < pending.count, !cancelled.contains(record.id) {
+                    if let gate {
+                        await gate()
+                        if cancelled.contains(record.id) { break }
+                    }
                     let (position, bookID) = pending[next]
                     next += 1
                     running += 1

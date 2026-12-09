@@ -31,6 +31,11 @@ struct AppDependencies: Sendable {
     var uploadInbox: UploadInbox = UploadSessions.inbox
     /// Replaces the live send calls (tests); `nil` uses the signed-in client.
     var sendService: (@Sendable (CWAClient) -> SendService)?
+    /// What every client's requests report about the server's reachability (and the fail-fast
+    /// switch while it is unavailable).
+    var reachabilityReporter = ReachabilityReporter(simulatesUnreachableServer: AppConfiguration.simulatesUnreachableServer)
+    /// Where "Keep Covers Offline" stores thumbnails.
+    var offlineCoverRoot: URL = OfflineCoverStore.defaultRoot()
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {
@@ -89,7 +94,7 @@ struct AppDependencies: Sendable {
     func makeClient(configuration: ServerConfiguration, credentials: any CredentialProvider) -> CWAClient {
         CWAClient(session: CWASession(
             configuration: configuration,
-            transport: transport,
+            transport: ReachabilityTransport(inner: transport, reporter: reachabilityReporter),
             credentialProvider: credentials,
             rateLimiter: rateLimiter
         ))

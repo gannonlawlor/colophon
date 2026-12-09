@@ -19,6 +19,12 @@ final class BulkJobCenter {
     var presented: BulkJobRecord?
     /// Finished or interrupted jobs the user has not seen yet.
     private(set) var unseen: [BulkJobRecord] = []
+    /// The running job is waiting for the server to come back.
+    private(set) var isPaused = false
+    /// Whether the server can be reached; jobs pause (before the next book) while it cannot.
+    var isServerAvailable: @MainActor () -> Bool = { true }
+    var pausePollInterval: Duration = .seconds(1)
+    private var cancelRequested = false
 
     typealias OperationFactory = @MainActor (BulkAction) -> BulkJobRunner.Operation?
 
@@ -80,7 +86,18 @@ final class BulkJobCenter {
 
     func cancel() {
         guard let active else { return }
+        cancelRequested = true
         Task { await runner.cancel(active.id) }
+    }
+
+    /// Returns when the next book may start: at once while the server is available, otherwise
+    /// when it is back (or the job is cancelled).
+    func waitWhileServerUnavailable() async {
+        while !isServerAvailable(), !cancelRequested, !Task.isCancelled {
+            isPaused = true
+            try? await Task.sleep(for: pausePollInterval)
+        }
+        isPaused = false
     }
 
     /// The user has seen this job's result.
@@ -105,12 +122,14 @@ final class BulkJobCenter {
         }
         active = record
         presented = record
+        cancelRequested = false
         let runner = self.runner
+        let gate: @Sendable () async -> Void = { [weak self] in await self?.waitWhileServerUnavailable() }
         let concurrency = record.action.concurrency
         task = Task { [weak self] in
             // Keep running for a while if the app goes to the background mid-job.
             let background = UIApplication.shared.beginBackgroundTask(withName: "Bulk edit") {}
-            let result = await runner.run(record, concurrency: concurrency, operation: operation) { progress in
+            let result = await runner.run(record, concurrency: concurrency, gate: gate, operation: operation) { progress in
                 Task { @MainActor in self?.update(progress) }
             }
             self?.finish(result)
@@ -126,6 +145,7 @@ final class BulkJobCenter {
 
     private func finish(_ record: BulkJobRecord) {
         active = nil
+        isPaused = false
         task = nil
         if presented?.id == record.id {
             presented = record

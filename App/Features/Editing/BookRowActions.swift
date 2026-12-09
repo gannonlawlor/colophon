@@ -23,7 +23,20 @@ private struct BookRowActionsModifier: ViewModifier {
     @Environment(\.startSelection) private var startSelection
 
     func body(content: Content) -> some View {
-        if let item, let actions = app.actions {
+        if let item, app.actions != nil, let reason = app.writeBlockReason {
+            // Server unavailable: no write actions; say why in the context menu.
+            content
+                .contextMenu {
+                    if let startSelection {
+                        Button {
+                            startSelection(item.id)
+                        } label: {
+                            Label("Select", systemImage: "checkmark.circle")
+                        }
+                    }
+                    Text(reason)
+                }
+        } else if let item, let actions = app.actions {
             content
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                     Button {

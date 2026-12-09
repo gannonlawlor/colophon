@@ -385,10 +385,17 @@ private struct BookActionBar: View {
                 }
             }
             .buttonStyle(.bordered)
+            .disabled(app.writeBlockReason != nil)
             .fileImporter(isPresented: $addingFormat, allowedContentTypes: BookFileTypes.all) { result in
                 if case .success(let url) = result {
                     app.uploads.add([url], target: .addFormat(bookID: detail.item.id))
                 }
+            }
+            if let reason = app.writeBlockReason {
+                Label(reason, systemImage: "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("detail.writeBlocked")
             }
             if let upload = app.uploads.items.first(where: { $0.target == .addFormat(bookID: detail.item.id) && !$0.seen }) {
                 Label(Self.formatUploadText(upload), systemImage: "arrow.up.doc")

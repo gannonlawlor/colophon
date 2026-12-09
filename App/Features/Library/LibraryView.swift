@@ -85,6 +85,7 @@ private struct CollectionContent: View {
                            selection: model.selection) {
             header
         }
+        .serverStatusBanner()
         .safeAreaInset(edge: .bottom) {
             if model.selection.isActive {
                 BulkActionBar(selection: model.selection, order: model.collection.ids)
@@ -192,6 +193,7 @@ private struct CollectionContent: View {
                 } label: {
                     Label("Add Books", systemImage: "plus")
                 }
+                .disabled(app.writeBlockReason != nil)
                 .accessibilityIdentifier("library.addBooks")
             }
         }
@@ -293,7 +295,8 @@ struct SyncStatusLine: View {
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("sync.status")
-        case .failed(let message):
+        // While the server is unavailable the banner already says so (with its own Retry).
+        case .failed(let message) where app.reachability.availability == .available:
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text("Sync failed: \(message)")
@@ -307,7 +310,7 @@ struct SyncStatusLine: View {
             }
             .font(.footnote)
             .accessibilityIdentifier("sync.status")
-        case .idle:
+        case .idle, .failed:
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text(Self.idleText(lastSync: app.lastSyncDate, now: context.date))
                     .font(.footnote)

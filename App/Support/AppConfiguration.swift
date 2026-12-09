@@ -56,6 +56,18 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_UNREACHABLE=1`: every request fails as if the server
+    /// were down (the offline UI test, after a normal run has synced the library); also the launch
+    /// argument `-ColophonUnreachable YES` (manual review). Debug builds only.
+    static var simulatesUnreachableServer: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_UNREACHABLE"] == "1"
+            || UserDefaults.standard.bool(forKey: "ColophonUnreachable")
+        #else
+        false
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

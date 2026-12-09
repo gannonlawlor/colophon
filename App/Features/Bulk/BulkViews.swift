@@ -37,14 +37,16 @@ struct BulkActionBar: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(selected.isEmpty || app.bulk.isRunning)
+                .disabled(selected.isEmpty || app.bulk.isRunning || app.writeBlockReason != nil)
                 .accessibilityIdentifier("bulk.actions")
                 Button("Done") { selection.end() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("bulk.done")
             }
             .controlSize(.large)
-            if app.bulk.isRunning {
+            if let reason = app.writeBlockReason {
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            } else if app.bulk.isRunning {
                 Text("Another bulk change is running.").font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -419,6 +421,12 @@ struct BulkJobSheet: View {
                         ProgressView(value: Double(record.completed), total: Double(max(record.bookIDs.count, 1))) {
                             Text("\(record.completed) of \(record.bookIDs.count) books")
                                 .accessibilityIdentifier("job.progress")
+                        }
+                        if center.isPaused {
+                            Label("Paused: the server can’t be reached. It continues when the server is back.",
+                                  systemImage: "pause.circle")
+                                .font(.footnote).foregroundStyle(.orange)
+                                .accessibilityIdentifier("job.paused")
                         }
                         Text("You can close this; the change continues and reports when it ends.")
                             .font(.footnote).foregroundStyle(.secondary)

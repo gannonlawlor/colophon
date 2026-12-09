@@ -25,7 +25,7 @@ struct ShelvesView: View {
                             }
                             .accessibilityIdentifier("shelf.row")
                             .swipeActions(edge: .trailing) {
-                                if app.mayModify(shelf) {
+                                if app.mayModify(shelf), app.writeBlockReason == nil {
                                     Button(role: .destructive) { deleting = shelf } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
@@ -38,7 +38,9 @@ struct ShelvesView: View {
                                 }
                             }
                             .contextMenu {
-                                if app.mayModify(shelf) {
+                                if let reason = app.writeBlockReason {
+                                    Text(reason)
+                                } else if app.mayModify(shelf) {
                                     Button { renaming = shelf } label: { Label("Rename…", systemImage: "pencil") }
                                     Button(role: .destructive) { deleting = shelf } label: { Label("Delete…", systemImage: "trash") }
                                 } else {
@@ -70,6 +72,7 @@ struct ShelvesView: View {
                 }
             }
             .refreshable { await app.syncNow() }
+            .serverStatusBanner()
             .navigationTitle("Shelves")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -78,7 +81,7 @@ struct ShelvesView: View {
                     } label: {
                         Label("New Shelf", systemImage: "plus")
                     }
-                    .disabled(app.shelfEditor == nil)
+                    .disabled(app.shelfEditor == nil || app.writeBlockReason != nil)
                     .accessibilityIdentifier("shelves.new")
                 }
             }

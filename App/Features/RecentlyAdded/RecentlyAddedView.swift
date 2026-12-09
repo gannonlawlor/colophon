@@ -17,6 +17,7 @@ struct RecentlyAddedView: View {
                     Color.clear
                 }
             }
+            .serverStatusBanner()
             .navigationTitle("Recently Added")
             .browseDestinations()
         }

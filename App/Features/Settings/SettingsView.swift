@@ -44,6 +44,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
                 }
+                OfflineSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
                         .accessibilityIdentifier("settings.syncStatus")
@@ -60,6 +61,7 @@ struct SettingsView: View {
                     Text("Signing out removes the password from this device and deletes the local copy of the library.")
                 }
             }
+            .serverStatusBanner()
             .navigationTitle("Settings")
             .browseDestinations()
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {

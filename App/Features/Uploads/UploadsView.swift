@@ -152,7 +152,7 @@ private struct UploadRow: View {
 
     static func describe(_ item: UploadItem) -> (String, String, Color) {
         switch item.state {
-        case .waiting: ("Waiting to upload", "clock", .secondary)
+        case .waiting: ("Waiting to upload (when the server can be reached)", "clock", .secondary)
         case .uploading: ("Uploading…", "arrow.up.circle", .secondary)
         case .accepted: ("Uploaded; the server is adding it to the library…", "hourglass", .secondary)
         case .inLibrary(_, let title): ("In your library as “\(title)”", "checkmark.circle", .green)

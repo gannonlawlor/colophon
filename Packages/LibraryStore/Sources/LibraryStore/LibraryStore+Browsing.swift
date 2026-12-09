@@ -69,3 +69,26 @@ extension LibraryStore {
         observe { db in try Self.bookCount(db, addedAfter: date) }
     }
 }
+
+/// A book's cover identity: enough to fetch or look up a cached thumbnail.
+public struct CoverReference: Sendable, Hashable {
+    public var id: Int
+    public var hasCover: Bool
+    public var lastModified: Date?
+
+    public init(id: Int, hasCover: Bool, lastModified: Date?) {
+        self.id = id
+        self.hasCover = hasCover
+        self.lastModified = lastModified
+    }
+}
+
+extension LibraryStore {
+    /// Every book's cover identity, newest first (offline cover pre-caching).
+    public func coverReferences() throws -> [CoverReference] {
+        try writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT id, hasCover, lastModified FROM book ORDER BY dateAdded DESC, id DESC")
+                .map { CoverReference(id: $0["id"], hasCover: $0["hasCover"], lastModified: $0["lastModified"]) }
+        }
+    }
+}
