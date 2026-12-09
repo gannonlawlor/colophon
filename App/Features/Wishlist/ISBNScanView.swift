@@ -270,7 +270,7 @@ struct ISBNResultView: View {
             }
 
             // Looking elsewhere only makes sense for a book the library does not have.
-            if model.libraryBooks.isEmpty {
+            if model.offersFinders {
                 WishlistExtensionActions(isbn: model.isbn, title: model.title, authors: model.authors, onFind: { dismiss() })
             }
         }

@@ -22,6 +22,8 @@ final class ShelfmarkStubServer: ShelfmarkTransport, @unchecked Sendable {
     }
 
     let requester: Bool
+    /// Simulated network latency per request (unit tests use none).
+    let latency: Duration
     private let lock = NSLock()
     /// Queued task id → number of status polls seen since queueing.
     private var queued: [String: Int] = [:]
@@ -29,8 +31,9 @@ final class ShelfmarkStubServer: ShelfmarkTransport, @unchecked Sendable {
     private var cancelled: Set<String> = []
     private var requests: [[String: Any]] = []
 
-    init(requester: Bool) {
+    init(requester: Bool, latency: Duration = .milliseconds(150)) {
         self.requester = requester
+        self.latency = latency
     }
 
     var connection: StoredShelfmarkConnection {
@@ -41,7 +44,7 @@ final class ShelfmarkStubServer: ShelfmarkTransport, @unchecked Sendable {
     func clearCookies() async {}
 
     func send(_ request: URLRequest) async throws -> ShelfmarkHTTPResponse {
-        try? await Task.sleep(for: .milliseconds(150))
+        if latency > .zero { try? await Task.sleep(for: latency) }
         guard let url = request.url, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return Self.json(404, ["error": "Not found"])
         }

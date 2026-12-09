@@ -14,3 +14,5 @@ echo "== Colophon scheme (iOS simulator) =="
 set -o pipefail 2>/dev/null || true
 xcodebuild -project Colophon.xcodeproj -scheme Colophon -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" test "$@" | xcpretty_filter
+echo "== Flag-off compile check: Store configuration without SHELFMARK =="
+"$ROOT/scripts/build-store.sh"
