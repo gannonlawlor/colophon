@@ -700,6 +700,53 @@ The owner answered the open questions (below, described generically; no host, ad
 - One profile per installation, as before. What is already keyed so a later phase can add profiles: cover caches and offline thumbnails by the profile's fixed `cacheHost`; certificate pins by address; addresses by UUID; the active-address record by address id.
 - What is not: the Keychain item (`account`), the library database file and the App Group defaults (sync state, preferences) are one per installation. Profiles would need a profile id in the Keychain account name, one database per profile, prefixed defaults keys and a switcher that tears down the session, Shelfmark and the upload sessions. Not started, to keep the rest verifiable.
 
+### Visual review (Phase 7)
+
+Reviewed with the device tools on iPhone 18 Pro and iPad Pro 13-inch (M5), in light, dark and the accessibility-large text size:
+
+- the connection screen with the SSO stand-in detected and Web Page suggested;
+- the Web Page method and its sign-in sheet at the gateway;
+- the "Sign In Again" sheet;
+- the plain-HTTP acceptance (Done stays disabled until it is switched on);
+- trust on first use and the changed-certificate block, against the TLS stand-in;
+- on iPad, the address editor's diagnosis.
+
+Nothing needed fixing. Two observations, left as they are:
+
+- the segmented sign-in method picker does not grow with Dynamic Type (system behaviour);
+- the gateway stand-in's own page is light in dark mode (it is server content).
+
+Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/2026-12-09-phase7-*.png`.
+
+### Test results (end of Phase 7)
+
+- `make test`: passes.
+
+  | Suite | Tests |
+  |---|---|
+  | App unit tests | 209 |
+  | CWAClient | 190 (+30 contract, skipped in this run) |
+  | ShelfmarkClient | 73 (+6) |
+  | LibraryStore | 88 |
+  | LibrarySync | 69 |
+  | UploadKit | 5 |
+
+- `make test-contract`: passes.
+  - 30 CWAClient contract tests, plus the header-login test and the TLS test.
+  - Header-login check, Kobo check and session-protection check.
+  - UploadKit 3 and Shelfmark 6.
+  - The Phase 7 code it covers has not changed since.
+- `make test-ui` (iPhone 18 Pro): not one clean run.
+  - The full runs found that the shared sign-in helper no longer reached Connect: the connection form is longer now (method picker, footers) and lazy. The helper now scrolls to Connect and Continue the way `SignInMethodTests` does.
+  - The next full run passed 20 tests, skipped 1 (the iPad tour) and failed the last 2 (`SignInSmokeTests`, `UploadTests`) with "Too many sign-in attempts".
+  - The day's runs had used up CWA's 40-logins-a-day budget. That budget survives a restart of the test server, so no further full run was possible today.
+  - Re-run `make test-ui` once the limit resets, about ten hours later.
+- iPad: `IPadTourTests` passes on iPad Pro 13-inch (M5), reusing a stored session.
+- `make build-store`: succeeds. "OK: no Shelfmark symbols or strings in the Store build."
+- Library snapshot: 0 differences from `.cache/phase7/baseline-a3.json` after the UI runs.
+- Test servers: `colophon-cwa-test` and `colophon-shelfmark-test` are Ready in `devctl status`. The CWA one was restarted once through devctl; its volumes are kept.
+- CWA's header-login setting is back to off.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test servers everything is verified except:
