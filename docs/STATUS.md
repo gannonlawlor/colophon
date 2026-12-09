@@ -6,7 +6,7 @@
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
-| 4 Differentiators | in progress | Fetch metadata (4a), needs-attention (4b), bulk edit (4c) and Send To (4e) done. Details below. |
+| 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
 
@@ -288,6 +288,43 @@ Decisions (4e):
 - The plain `/send/…` route sends to every address on the profile; `/send_selected` (choose addresses, add one-off addresses) is not used.
 - E-mail tasks are matched to sends by book id and account, excluding tasks already on the list before the send and tasks claimed by another send (oldest first).
 
+### 4d Upload from the share sheet and Files: done
+
+- **App**: Library toolbar Add Books (shown when the account has the upload role): choose files (EPUB, PDF, MOBI, AZW/AZW3, KEPUB, FB2, CBZ/CBR/CB7, DOCX, ODT, DJVU, LIT, PRC, TXT, RTF; the server decides what it accepts) from Files; book detail Add Format adds a file to that book. Settings → Uploads lists uploads with their state: waiting, uploading (progress), accepted, "In your library as <title>", format added, or failed with the server's reason (Retry for failed uploads while the staged file exists; Clear Finished). The list also appears in the Add Books sheet.
+- **Share extension** "Add to Colophon" (`ShareUpload`, up to 20 files): signs in with the account the app stored in the shared Keychain group and the App Group cookie storage (no separate login when the session is alive), stages the files in the shared inbox, starts background uploads and closes. The app picks up the results on the next foreground.
+- **Transport**: `UploadKit` writes the multipart body to a file (1 MB chunks, so large files never sit in memory) and uploads it with a background `URLSession` (continues when the app or extension is suspended). The answer is parsed into accepted / format added / refused; a refusal fetches the flashed reason from `/me`. After an accepted upload the app runs quick syncs every 2 s (up to 90 s) and pairs each upload with the lowest new book id above the highest id it knew when the upload started.
+- Measured on the test server: a generated EPUB was in the library about 1 s after the upload answered; the UI test (choose, upload, wait for "In your library as", search for it) takes about 25 s including launch and sign-in.
+
+Decisions (4d):
+
+- **One background session per process** (`…upload.app`, `…upload.extension`), sharing the App Group container. Two processes must not own one session identifier; the app reconnects to both through `handleEventsForBackgroundURLSession`.
+- **The inbox is plain files in the App Group** (`Colophon/Uploads`: a JSON item, the staged file and the body), not GRDB: the extension never opens the library database (avoids two-process SQLite locking and the 0xdead10cc termination for a suspended process holding a lock).
+- **Never retried automatically.** An upload is a write that creates a book; a timeout or lost answer may still have created it. Retry is the user's choice and is offered only for failures.
+- **A fresh CSRF token right before each upload** (a background upload may start long after the last page; a stale token is a 400 that a background task cannot recover from).
+- **Matching by id, not title**: CWA may rename the book from the file's metadata and converts on ingest, so the title of the file is not reliable; ids are increasing. If two clients upload at the same moment the pairing can be wrong, so the row says "In your library as <title>" from the server's listing, which the user can check.
+- **Quick sync now notices deletions made elsewhere.** The full UI suite showed that a book deleted on the server (the upload test's clean-up) stayed in the local index until the daily full sync, and a later bulk job reported it "no longer on the server". Quick sync still never deletes, but when the server lists fewer books than are stored it asks for a full sync, whose complete pass removes them (`quickSyncAsksForFullSyncWhenBooksWereDeletedElsewhere`). A deletion and an addition between two syncs cancel out and are still left to the daily full sync. UI tests now wait for the launch sync before acting and close a job report left by an earlier failed run in every tour.
+- Test uploads are deleted with the admin account (`/ajax/delete` needs admin); the editor account the app uses cannot delete, and the app has no delete feature (no bulk delete, as required). UI tests use a generated EPUB (`COLOPHON_UITEST_UPLOAD=1`, debug builds) because XCUITest cannot drive the Files picker reliably.
+- **Unverified**: the share extension end to end (it builds, is embedded at `Colophon.app/PlugIns/ShareUpload.appex` with the App Group and Keychain entitlements, and shares all upload code with the app path that is tested); a real device with the app suspended in the background; files over ~100 MB.
+
+## Phase 4 summary
+
+Order built: 4a, 4b, 4c, 4e, 4d (as prioritised). Visual review of the comparison screen, Send To and Add Books in light, dark and accessibility text sizes; fixes: card backgrounds that vanished in light mode, switches misaligned with two-line headers, raw HTML in description previews, bottom-bar buttons wrapping word by word at accessibility sizes (now stacked). Screenshots: `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/phase4-*.png`.
+
+### What Phase 5 must know
+
+- Every write still goes per book through `BookEditor` / `ShelfEditor`; new bulk actions are a `BulkAction` case plus an operation in `BulkJobCenter.operations`.
+- Shared state between app and extension lives in the App Group (cookies, login attempts, upload inbox, bulk journal, send history); the Keychain account is in the shared group. Anything new the extension needs must go there, never into GRDB.
+- UI tests rely on debug-only stubs (`COLOPHON_UITEST_METADATA`, `COLOPHON_UITEST_UPLOAD`) and on `test-server/uitest_cleanup.py` after every run.
+
+### Risks for Phase 5
+
+- **Real server unknowns**: SMTP, Kobo sync, reverse proxy/session protection and comma tags on the owner's server are unanswered (open questions below); e-mail delivery and Kobo are tested only with stubs.
+- **Background uploads on a device**: background session scheduling, launch-for-events and the extension's memory limit are only exercised in the simulator; very large files and slow networks are untested.
+- **Concurrent writers**: bulk jobs and uploads assume nobody else edits the same books at the same time; the pipeline detects conflicts per field but upload-to-book pairing by id can mis-pair with simultaneous uploads from other clients.
+- **Login rate limit**: each extension launch with an expired session spends a login; many shares in a short time could hit 3 per minute.
+- **CWA can get into a state where edits are partly lost.** Twice, after a full UI run, the test server logged `ERROR {cps.services.worker} This session is in 'prepared' state` (with SQLAlchemy flush warnings in `editbooks.py`) a few seconds after the upload test's admin delete; from then on, until a restart, `checkT=false` title edits recomputed the sort and removing an identifier through the edit form was ignored. The contract tests caught every difference (the re-read verification works as intended) and their restore left one stray identifier, fixed by hand (snapshot back to 0 differences). Not reproduced in isolation (upload, then delete at 0 s and 20 s) or in the final full run. The app never deletes, but the owner's other clients and CWA's own background tasks can trigger it; Phase 5 should treat repeated "saved but not as sent" results as a sign of a server needing a restart and say so.
+- **CWA upgrades**: the send-dialog markup, `/ajax/emailstat` codes and the upload flash are HTML scraping; a CWA update could change them (fixtures pin 4.0.8).
+
 ## Open questions for the owner
 
 1. **Session protection and network path.** Your server's "Session protection" setting (Admin → Edit basic configuration → Security) is probably "strong", the default. With it, the app is logged out whenever the phone's public IP changes, and each re-login spends one of 40 daily attempts. Do you reach the server only over Tailscale (stable IP: fine), or also through a public reverse proxy? Would you set session protection to "basic"?
@@ -308,6 +345,7 @@ CWA v4.0.8 bugs found (workarounds in `docs/API_NOTES.md`):
 - `/ajax/listbooks` with `sort=title`/`sort`/`authors_sort`/`series_index` returns no rows; `limit=0` returns 500; a non-ASCII search returns everything.
 - Full-form round trip splits comma tags, recomputes author sort, truncates half stars; omitted `comments` becomes "None", omitted `pubdate` resets.
 - `/ajax/delete/<id>` reports success for nonexistent ids, and reports a missing role with HTTP 200.
+- After an error in a server worker (`This session is in 'prepared' state`), single-field and full-form edits were partly ignored until the server restarted (seen twice after the UI suite; see Phase 4 risks).
 - `/cwa-library-refresh` is callable by non-admins and is CSRF-exempt.
 - `/cwa-convert-library-start` and `/cwa-epub-fixer-start` start library-wide jobs on GET.
 - OPDS shelf feeds page with `offset`, but the server computes the page as `offset / per_page + 1` in floating point, so some offsets return the previous page again (duplicates). The client follows `rel="next"` links and de-duplicates by uuid.

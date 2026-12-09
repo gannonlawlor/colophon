@@ -78,6 +78,8 @@ final class NeedsAttentionTests: XCTestCase {
             save.tap()
             waitUntil(save, "exists == false", timeout: 60)
             XCTAssertTrue(app.element("fix.fixedBanner").waitForExistence(timeout: 30), "the fixed book left the queue")
+            // The next book loads after the banner appears.
+            XCTAssertTrue(title.waitForExistence(timeout: 15), "next book loaded")
             XCTAssertNotEqual(title.label, fixedTitle, "moved on")
             XCTAssertTrue(app.element("fix.progress").label.contains("1 fixed"), app.element("fix.progress").label)
             app.buttons["fix.done"].tap()

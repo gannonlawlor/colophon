@@ -288,6 +288,11 @@ The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
 - A disallowed extension still returns `200 {"location": "/"}`; the error is a flash on the next HTML page. Check the result by polling listbooks, not by the response.
 - **CWA auto-converts on ingest:** a PDF uploaded as a new book ended up as an EPUB-only book. Formats in the "ignore" list and the server's auto-convert settings decide this; the app cannot rely on the uploaded format surviving.
 - Ingest is asynchronous: poll the newest listbooks page.
+- **Answers (Phase 4, re-checked):** `{"location":"/tasks"}` = accepted for ingest (no book id; the app finds the new book as the lowest id above the highest id it knew before the upload); `{"location":"/admin/book/<id>"}` = format added to `<id>`; `{"location":"/"}` = refused. The reason is flashed into the session and shown on the next HTML page, e.g. `File extension 'exe' is not allowed to be uploaded to this server`; `GET /me` right after reads it from the `alert-danger` flash. 403 without the upload role.
+- The CSRF token is checked as for any POST (`X-CSRFToken` header works with multipart). A background upload may start long after the last page load, so the app fetches a fresh token immediately before writing the body (`CWASession.freshCSRFToken()`); a stale token gives 400 and a background task cannot retry.
+- Redirects are refused in the background session: a 302 to `/login` means the session expired and is reported as such rather than followed.
+- Seen twice on the test server, a few seconds after an admin deleted a just-uploaded book: `ERROR {cps.services.worker:261} This session is in 'prepared' state; no further SQL can be emitted within this transaction`. Afterwards, until a restart, `title` with `checkT=false` recomputed the title sort and an identifier left out of the edit form was not removed (both answered success). Not reproduced on demand. Always verify edits by re-reading.
+- Deleting a test upload needs `/ajax/delete/<id>` as an admin (the editor role cannot delete); the contract and UI tests delete with the admin account.
 
 ## 8. Shelves
 

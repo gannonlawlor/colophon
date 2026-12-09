@@ -11,7 +11,8 @@ App/                        SwiftUI app target "Colophon" (com.jackabee.colophon
   AppModel/                 AppModel (root state + dependency container), AppDependencies
   Features/                 Connection, Sync (initial sync, status text), Settings, MainTabView,
                             Books (shared list/grid, cells, covers), Library (collection screen,
-                            search, filters), BookDetail, RecentlyAdded, Shelves
+                            search, filters), BookDetail, RecentlyAdded, Shelves, Editing (Phase 3),
+                            MetadataFetch, Attention, Bulk, SendTo, Uploads (Phase 4)
   Support/                  AppConfiguration (Info.plist ids, launch flags), AccountStore (Keychain),
                             LiveQuery (observation → @Observable), BrowsingPreferences, Debouncer
 AppTests/                   Swift Testing, hosted in the app; FakeServerTransport imitates CWA;
@@ -24,6 +25,11 @@ Packages/CWAClient          HTTP, auth, CSRF, routes, parsers. No UI, no persist
 Packages/LibraryStore       two products:
   LibraryStore              GRDB schema, writes, queries, observation. No networking.
   LibrarySync               SyncEngine: CWAClient → LibraryStore. Depends on both.
+Packages/UploadKit          upload inbox (App Group files), background URLSession uploader, multipart
+                            file writer, MinimalEPUB (test books). Depends on CWAClient; no GRDB.
+  Tests/UploadKitContractTests    opt-in live upload test (run by scripts/test-contract.sh)
+ShareUpload/                share extension "Add to Colophon" (com.jackabee.colophon.ShareUpload),
+                            embedded in the app; uses UploadKit, the shared Keychain and App Group
 Fixtures/cwa-4.0.8/         Phase 0 recordings (+ opds/opds_new_editor.xml from Phase 1)
 scripts/, Makefile          generate, build, test, test-contract, test-ui
 ```
@@ -104,6 +110,8 @@ MainTabView ── Library: LibraryView ─► CollectionScreen(LibraryViewModel
 
 ### Adding selection mode (bulk edit, Phase 3+)
 
+Implemented in Phase 4 as `BookSelection` (see "Differentiators" below); the original plan is kept for reference.
+
 1. Add `var selection: Set<Int>` and `var isSelecting: Bool` to `BookCollectionModel` (ids, so selection survives paging and eviction; select-all is `Set(ids)` with no row loading).
 2. In `BookCollectionView`, when `isSelecting`: the list uses `List(selection:)` with the ids as tags (native checkmarks and two-finger pan selection); the grid wraps each cell in a `Button` that toggles the id and overlays a checkmark instead of the `NavigationLink`. Give the cells an `isSelected` accessibility trait.
 3. In `CollectionContent`, add a Select/Done toolbar button and, while selecting, a bottom toolbar with the bulk actions and "N selected". Actions take `selection` and go through `SyncEngine` write-throughs; the observed ids update the screen.
@@ -144,6 +152,44 @@ Row/detail actions ─ LibraryActions (optimistic, undo) ─ LibraryActionPerfor
 Fixture tests (`CWAClientTests/EditingTests.swift`) cover a comma-tag book (refused) and a half-star book (no-op post sends "3.5"); the contract suite proves a no-op post leaves every tracked field identical.
 
 **App side.** `MetadataEditorViewModel` holds `base`, `draft`, per-field `fieldStates`, the description in markup or HTML (`DescriptionMarkup` converts only when the round trip is exact), autocomplete (`NameMatching.suggestions`, `nearDuplicates`) and `save()` (adopts the final snapshot, keeps failed fields' edits). `LibraryActions` applies read/archive/shelf changes optimistically (`LibraryStore.setBookState`, `addBook(_:toShelf:)`), calls the performer, rolls back with a message on failure and offers Undo in a `Toast`. `.bookRowActions(item)` adds swipes, context menu and accessibility actions to any book row; `.libraryActionPresentation(actions)` on the tab view shows the toast and the shelf picker.
+
+## Differentiators (Phase 4)
+
+**Fetch metadata.** `CWAClient+Metadata.swift` lists providers and searches one provider per request. `LibrarySync/ProviderMetadata.swift` normalises results against the library (names, languages, covers, ISBNs, ratings, descriptions) and ranks them; `ProposalComparison` turns a chosen result into per-field items with defaults and availability (asking `FullFormProtector` whether a full-form field could be saved). App: `MetadataSearchModel` (query, provider chips, results), `ProposalComparisonModel` + `ProposalComparisonView` (cards, switches, Apply and Review / Apply and Save), `MetadataFetchService` (`.live`, stubbed in UI tests by `COLOPHON_UITEST_METADATA`). Saving is `BookEditor.save` from a fresh base, then `replaceCover(.url)`.
+
+**Needs attention.** Rules are SQL over the local index in `LibraryStore/Attention.swift` (`AttentionRule`, counts, ids, a "not loaded yet" count for rules that depend on enrichment) with dismissals in table `attentionDismissal` (schema v2). App: `AttentionPreferences` / `AttentionSettings` (enabled rules, per device; `AttentionRules.swift`), `NeedsAttentionView` (rule list, rule screen built on `CollectionScreen`), `AttentionFixFlow` (queue, skip, dismiss; the live query decides what is still open). `EditingPresenter` is shared by book detail and the fix flow to present the editor, Fetch Metadata and cover sheets.
+
+**Bulk jobs.**
+
+```
+BookSelection (ids) ─ BulkActionBar ─ confirmation ─ BulkJobCenter.start(action, ids)
+                                                         │ BulkJobRunner (LibrarySync/BulkJob.swift)
+                                                         │   bounded concurrency, per-book outcome,
+                                                         │   cancel, journal after every book
+                                                         ▼
+          operations: BookEditor.save / BookEditor.set / ShelfEditor.add|remove / send to e-reader
+```
+
+`BulkAction` gives each action's title and concurrency; `BulkOutcome` is succeeded / unchanged / refused(reason) / failed(message); `BulkJobRecord` is a job and its results. `BulkJobJournal` writes each job as JSON in the App Group (`BulkJobs/`), so the next launch reports unseen or interrupted jobs and can resume the books not done. `BulkJobCenter` (`@Observable`, on `AppModel`) owns the running job, the sheet and the background task.
+
+**Send To.** `CWAClient+Send.swift` (book page options, profile, `/send`, `/ajax/emailstat`). `LibrarySync/SendTo.swift`: `SendFormatPolicy` (format order for sharing and e-reader), refusals, `SendRecord`, `SendHistoryStore` (App Group JSON, newest 50), `EmailTaskFollower` (matches server e-mail tasks to sends). App: `SendCenter` (`@Observable`, on `AppModel`: settings from `/me`, SMTP state learned from refusals, Kobo shelves, history, task polling) and `SendToSheet` + `SendToModel` (destinations, availability reasons, downloads and the share sheet). Entry points: `LibraryActions.sendBookID` (rows), book detail, the bulk menu (`BulkAction.sendToEReader`).
+
+**Uploads.**
+
+```
+App: AddBooksSheet / detail Add Format ─┐               Share extension (ShareUpload)
+                                        ▼                         │
+                         UploadInbox (App Group: Colophon/Uploads/<id>.json + file + body)
+                                        │ UploadStarter: fresh CSRF, MultipartFileWriter → body file
+                                        ▼
+               BackgroundUploader (background URLSession per process:
+               com.jackabee.colophon.upload.app / .upload.extension, shared container)
+                                        │ delegate writes the answer into the item
+                                        ▼
+       UploadCenter (app): reload, quick sync, match new book ids (> knownMaxBookID) → "In your library"
+```
+
+`UploadSessions` (main-actor singleton) recreates both sessions on demand; `AppDelegate.handleEventsForBackgroundURLSession` hands the completion handler to the matching uploader. The extension never opens the GRDB store; it signs in through the shared Keychain account and App Group cookie storage, stages, starts and leaves. The app reads the inbox on foreground and finishes the bookkeeping.
 
 ## Sync design in one paragraph
 
