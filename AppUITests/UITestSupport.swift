@@ -43,14 +43,20 @@ extension XCUIApplication {
         secret.tap()
         secret.typeText(account.password)
 
-        buttons["connection.connect"].tap()
+        // The form is long (sign-in method, headers, other addresses) and lazy: rows below
+        // the fold do not exist until scrolled to.
+        let connect = buttons["connection.connect"]
+        for _ in 0..<6 where !(connect.exists && connect.isHittable) { swipeUp() }
+        connect.tap()
 
         let continueButton = buttons["connection.continue"]
-        if !continueButton.waitForExistence(timeout: 60) {
+        let versionShown = element("connection.version").waitForExistence(timeout: 60)
+        for _ in 0..<6 where !(continueButton.exists && continueButton.isHittable) { swipeUp() }
+        if !continueButton.waitForExistence(timeout: 5) {
             let error = staticTexts["connection.error"]
             XCTFail("Validation did not succeed: \(error.exists ? error.label : "no error shown")", file: file, line: line)
         }
-        XCTAssertTrue(staticTexts["connection.version"].exists, file: file, line: line)
+        XCTAssertTrue(versionShown, "server version shown", file: file, line: line)
         continueButton.tap()
         dismissSavePasswordPromptIfShown()
     }
