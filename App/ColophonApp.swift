@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ColophonApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel?
     @State private var launchError: String?
     @Environment(\.scenePhase) private var scenePhase

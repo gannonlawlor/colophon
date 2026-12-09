@@ -46,6 +46,16 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_UPLOAD=1`: Add Books offers a generated test EPUB
+    /// (UI tests cannot drive the document picker). Debug builds only.
+    static var offersTestUploadBook: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_UPLOAD"] == "1"
+        #else
+        false
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

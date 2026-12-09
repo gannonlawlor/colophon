@@ -76,6 +76,7 @@ private struct CollectionContent: View {
 
     @Environment(AppModel.self) private var app
     @State private var showsFilters = false
+    @State private var showsAddBooks = false
     @State private var searchPresented = false
     @State private var totalBooks = LiveQuery(-1)
 
@@ -98,6 +99,9 @@ private struct CollectionContent: View {
         .textInputAutocapitalization(.never)
         .toolbar { toolbar }
         .refreshable { await app.syncNow() }
+        .sheet(isPresented: $showsAddBooks) {
+            AddBooksSheet()
+        }
         .sheet(isPresented: $showsFilters) {
             FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary)
         }
@@ -179,6 +183,16 @@ private struct CollectionContent: View {
                     if model.selection.isActive { model.selection.end() } else { model.selection.begin() }
                 }
                 .accessibilityIdentifier("library.select")
+            }
+        }
+        ToolbarItem(placement: .topBarLeading) {
+            if app.serverInfo?.permissions.canUpload != false, !model.selection.isActive {
+                Button {
+                    showsAddBooks = true
+                } label: {
+                    Label("Add Books", systemImage: "plus")
+                }
+                .accessibilityIdentifier("library.addBooks")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {

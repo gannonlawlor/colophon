@@ -4,6 +4,7 @@ import LibraryStore
 import LibrarySync
 import Nuke
 import os
+import UploadKit
 
 /// The long-lived objects the app is built from. `live()` wires the real ones; tests pass
 /// in-memory stores and a stub transport.
@@ -26,6 +27,8 @@ struct AppDependencies: Sendable {
     var bulkJournalDirectory: URL = BulkJobCenter.defaultJournalDirectory()
     /// The local "Recent Sends" history file.
     var sendHistoryURL: URL = SendCenter.defaultHistoryURL()
+    /// The uploads inbox shared with the share extension.
+    var uploadInbox: UploadInbox = UploadSessions.inbox
     /// Replaces the live send calls (tests); `nil` uses the signed-in client.
     var sendService: (@Sendable (CWAClient) -> SendService)?
 

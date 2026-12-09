@@ -1,5 +1,6 @@
 import LibraryStore
 import SwiftUI
+import UploadKit
 import UIKit
 
 /// A book's detail: everything the index knows, refreshed from the server in the background.
@@ -310,6 +311,16 @@ private struct BookActionBar: View {
     let onReplaceCover: () -> Void
     let onFetchMetadata: () -> Void
     @Environment(AppModel.self) private var app
+    @State private var addingFormat = false
+
+    static func formatUploadText(_ upload: UploadItem) -> String {
+        switch upload.state {
+        case .waiting, .uploading: "Uploading \(upload.fileName)…"
+        case .formatAdded: "Added \(upload.fileName)."
+        case .failed(let reason): "\(upload.fileName) wasn’t added: \(reason)"
+        case .accepted, .inLibrary: upload.fileName
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -364,8 +375,32 @@ private struct BookActionBar: View {
                 if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
                     downloadControl
                 }
+                if app.serverInfo?.permissions.canUpload == true {
+                    Button {
+                        addingFormat = true
+                    } label: {
+                        Label("Add Format", systemImage: "doc.badge.plus")
+                    }
+                    .accessibilityIdentifier("detail.addFormat")
+                }
             }
             .buttonStyle(.bordered)
+            .fileImporter(isPresented: $addingFormat, allowedContentTypes: BookFileTypes.all) { result in
+                if case .success(let url) = result {
+                    app.uploads.add([url], target: .addFormat(bookID: detail.item.id))
+                }
+            }
+            if let upload = app.uploads.items.first(where: { $0.target == .addFormat(bookID: detail.item.id) && !$0.seen }) {
+                Label(Self.formatUploadText(upload), systemImage: "arrow.up.doc")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("detail.addFormatStatus")
+                    .task(id: upload.state) {
+                        if case .formatAdded = upload.state {
+                            await model.refreshAfterFormatUpload()
+                        }
+                    }
+            }
             if !app.mayEditBooks {
                 Text("Editing needs the edit permission on the server.")
                     .font(.footnote)

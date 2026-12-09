@@ -5,6 +5,7 @@ import LibrarySync
 import Nuke
 import Observation
 import os
+import UploadKit
 
 /// The signed-in account with the objects that serve it.
 struct AccountSession {
@@ -55,6 +56,8 @@ final class AppModel {
     private(set) var bulk: BulkJobCenter!
     /// Send To: account send settings, recent sends, following queued e-mails.
     let send: SendCenter
+    /// Uploads from the app and the share extension (the App Group inbox).
+    let uploads: UploadCenter
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -116,6 +119,7 @@ final class AppModel {
         self.dependencies = dependencies
         self.attention = AttentionSettings(defaults: dependencies.preferences)
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
+        self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
     }
@@ -163,6 +167,7 @@ final class AppModel {
         shelfOptions = nil
         send.reset(service: dependencies.sendService?(session.client) ?? .live(client: session.client),
                    user: session.account.username, store: store)
+        uploads.reset(client: session.client, store: store, sync: { [weak self] in await self?.syncNow() })
         lastSyncDate = Self.lastSyncDate(in: store)
     }
 
@@ -238,6 +243,7 @@ final class AppModel {
         if route == .main {
             bulk.showPendingReport()
             send.follow()
+            uploads.reload()
         }
         guard route == .main, session != nil, !isSyncing else { return }
         startQuickSync()
@@ -336,6 +342,7 @@ final class AppModel {
         actions = nil
         shelfOptions = nil
         send.reset(service: nil, user: "", store: nil)
+        uploads.reset(client: nil, store: nil, sync: nil)
         lastSyncDate = nil
         serverInfo = nil
         syncActivity = .idle

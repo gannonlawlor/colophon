@@ -27,6 +27,8 @@ packages:
     path: Packages/CWAClient
   LibraryStore:
     path: Packages/LibraryStore
+  UploadKit:
+    path: Packages/UploadKit
 targets:
   Colophon:
     type: application
@@ -43,12 +45,15 @@ targets:
         product: LibraryStore
       - package: LibraryStore
         product: LibrarySync
+      - package: UploadKit
+        product: UploadKit
       - package: Nuke
         product: Nuke
       - package: Nuke
         product: NukeUI
       - package: SwiftSoup
         product: SwiftSoup
+      - target: ShareUpload
     entitlements:
       path: App/Colophon.entitlements
       properties:
@@ -86,6 +91,51 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
+  ShareUpload:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareUpload
+        excludes:
+          - Info.plist
+          - ShareUpload.entitlements
+      # Shared with the app: the Keychain account and the build-time identifiers.
+      - path: App/Support/AccountStore.swift
+      - path: App/Support/AppConfiguration.swift
+    dependencies:
+      - package: CWAClient
+        product: CWAClient
+      - package: UploadKit
+        product: UploadKit
+    entitlements:
+      path: ShareUpload/ShareUpload.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.jackabee.colophon
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.jackabee.colophon.shared
+    info:
+      path: ShareUpload/Info.plist
+      properties:
+        CFBundleDisplayName: Colophon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ColophonAppGroup: group.com.jackabee.colophon
+        ColophonKeychainAccessGroup: $(AppIdentifierPrefix)com.jackabee.colophon.shared
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.ShareUpload
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
   ColophonTests:
     type: bundle.unit-test
     platform: iOS
@@ -119,6 +169,7 @@ schemes:
         - package: CWAClient/CWAClientTests
         - package: LibraryStore/LibraryStoreTests
         - package: LibraryStore/LibrarySyncTests
+        - package: UploadKit/UploadKitTests
   ColophonUITests:
     build:
       targets:

@@ -123,7 +123,9 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
             return eventsCompletion
         }
         if let completion {
-            DispatchQueue.main.async(execute: completion)
+            // UIKit's handler is not marked Sendable; it must run on the main thread.
+            nonisolated(unsafe) let call = completion
+            DispatchQueue.main.async { call() }
         }
     }
 }

@@ -137,6 +137,12 @@ final class BookDetailViewModel {
         }
     }
 
+    /// A format was uploaded for this book: read its formats again.
+    func refreshAfterFormatUpload() async {
+        guard let actions, let uuid = detail?.item.uuid else { return }
+        try? await actions.refreshDetails(bookID, uuid)
+    }
+
     static func refreshMessage(for error: any Error) -> String {
         "Couldn’t refresh from the server. \(AppModel.message(for: error)) Showing saved details."
             .replacingOccurrences(of: " The library is still available.", with: "")

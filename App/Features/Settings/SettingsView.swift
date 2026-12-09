@@ -33,10 +33,16 @@ struct SettingsView: View {
                         Label("Recent Sends", systemImage: "paperplane")
                     }
                     .accessibilityIdentifier("settings.recentSends")
+                    NavigationLink {
+                        UploadsScreen()
+                    } label: {
+                        Label("Uploads", systemImage: "arrow.up.doc")
+                    }
+                    .accessibilityIdentifier("settings.uploads")
                 } header: {
                     Text("Library")
                 } footer: {
-                    Text("Books missing a cover, description, tags and more (also in Recently Added), and what you have sent to your devices.")
+                    Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
                 }
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
