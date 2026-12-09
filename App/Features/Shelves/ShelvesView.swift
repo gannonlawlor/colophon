@@ -8,6 +8,9 @@ import SwiftUI
 struct ShelvesView: View {
     @Environment(AppModel.self) private var app
     @State private var shelves = LiveQuery<[ShelfSummary]>([])
+    @State private var showsCreate = false
+    @State private var renaming: ShelfSummary?
+    @State private var deleting: ShelfSummary?
 
     var body: some View {
         NavigationStack {
@@ -21,6 +24,27 @@ struct ShelvesView: View {
                                 ShelfRow(shelf: shelf)
                             }
                             .accessibilityIdentifier("shelf.row")
+                            .swipeActions(edge: .trailing) {
+                                if app.mayModify(shelf) {
+                                    Button(role: .destructive) { deleting = shelf } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                    .accessibilityIdentifier("shelf.delete")
+                                    Button { renaming = shelf } label: {
+                                        Label("Rename", systemImage: "pencil")
+                                    }
+                                    .tint(.blue)
+                                    .accessibilityIdentifier("shelf.rename")
+                                }
+                            }
+                            .contextMenu {
+                                if app.mayModify(shelf) {
+                                    Button { renaming = shelf } label: { Label("Rename…", systemImage: "pencil") }
+                                    Button(role: .destructive) { deleting = shelf } label: { Label("Delete…", systemImage: "trash") }
+                                } else {
+                                    Text("Changing public shelves needs the shelf-editing permission on the server.")
+                                }
+                            }
                         }
                     }
                 }
@@ -47,8 +71,49 @@ struct ShelvesView: View {
             }
             .refreshable { await app.syncNow() }
             .navigationTitle("Shelves")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showsCreate = true
+                    } label: {
+                        Label("New Shelf", systemImage: "plus")
+                    }
+                    .disabled(app.shelfEditor == nil)
+                    .accessibilityIdentifier("shelves.new")
+                }
+            }
+            .sheet(isPresented: $showsCreate) {
+                ShelfFormSheet(mode: .create)
+            }
+            .sheet(item: $renaming) { shelf in
+                ShelfFormSheet(mode: .rename(shelf))
+            }
+            .confirmationDialog(
+                deleting.map { "Delete “\($0.name)”?" } ?? "",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                titleVisibility: .visible,
+                presenting: deleting
+            ) { shelf in
+                Button("Delete Shelf", role: .destructive) { delete(shelf) }
+                    .accessibilityIdentifier("shelf.confirmDelete")
+            } message: { shelf in
+                Text("The shelf is removed from the server for everyone who can see it. Its \(shelf.bookCount) \(shelf.bookCount == 1 ? "book stays" : "books stay") in the library.")
+            }
             .browseDestinations()
             .task { await shelves.follow(app.store.observeShelves()) }
+            .task { await app.loadShelfOptions() }
+        }
+    }
+
+    private func delete(_ shelf: ShelfSummary) {
+        guard let editor = app.shelfEditor else { return }
+        Task {
+            do {
+                try await editor.delete(shelf)
+                app.actions?.show("Deleted the shelf “\(shelf.name)”.")
+            } catch {
+                app.actions?.showError("Couldn’t delete “\(shelf.name)”. \(LibraryActions.shelfMessage(for: error))")
+            }
         }
     }
 }
@@ -113,6 +178,7 @@ struct ShelfBooksScreen: View {
                     return LibraryViewModel(store: app.store, preferences: app.preferences, base: base, persistsSort: false)
                 }
             )
+            .environment(\.shelfContext, shelf)
         case .magic:
             MagicShelfScreen(shelf: shelf)
         }

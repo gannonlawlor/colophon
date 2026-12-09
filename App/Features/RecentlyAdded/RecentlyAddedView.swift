@@ -44,6 +44,7 @@ private struct RecentlyAddedList: View {
                                 RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
                             }
                             .accessibilityIdentifier("recent.book")
+                            .bookRowActions(entry.item)
                             .onAppear {
                                 if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
                             }

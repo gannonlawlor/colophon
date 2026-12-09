@@ -67,7 +67,7 @@ public enum EditableField: String, CaseIterable, Sendable, Hashable, Comparable,
     }
 
     /// Copies this field's value from `source` into `target`.
-    func copy(from source: BookMetadata, into target: inout BookMetadata) {
+    public func copy(from source: BookMetadata, into target: inout BookMetadata) {
         switch self {
         case .title: target.title = source.title
         case .authors: target.authors = source.authors
@@ -118,6 +118,12 @@ public struct SaveReport: Sendable, Equatable {
     public var unexpectedChanges: [MetadataDiscrepancy] = []
     /// The server's state after the save, when it could be read.
     public var final: BookSnapshot?
+
+    public init(fields: [EditableField: FieldSaveState] = [:], unexpectedChanges: [MetadataDiscrepancy] = [], final: BookSnapshot? = nil) {
+        self.fields = fields
+        self.unexpectedChanges = unexpectedChanges
+        self.final = final
+    }
 
     public var allSaved: Bool { fields.values.allSatisfy { $0 == .saved } }
     public var failedFields: [EditableField] { fields.filter { $0.value.isFailure }.map(\.key).sorted() }

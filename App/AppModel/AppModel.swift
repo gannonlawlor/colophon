@@ -2,6 +2,7 @@ import CWAClient
 import Foundation
 import LibraryStore
 import LibrarySync
+import Nuke
 import Observation
 import os
 
@@ -42,6 +43,10 @@ final class AppModel {
     private(set) var startupMessage: String?
     /// Loads covers for the signed-in session (`nil` when signed out).
     private(set) var covers: CoverLoader?
+    /// Read/archive and shelf changes with undo (`nil` when signed out).
+    private(set) var actions: LibraryActions?
+    /// What this account may set on shelves; loaded on demand (`loadShelfOptions`).
+    private(set) var shelfOptions: ShelfFormOptions?
 
     let dependencies: AppDependencies
     var store: LibraryStore { dependencies.libraryStore }
@@ -50,6 +55,45 @@ final class AppModel {
     /// Network actions for the book detail screen (`nil` when signed out).
     var detailActions: BookDetailActions? {
         session.map { BookDetailActions.live(client: $0.client, engine: $0.engine) }
+    }
+
+    /// The verified metadata save pipeline (`nil` when signed out).
+    var editor: BookEditor? {
+        session.map { BookEditor(remote: $0.client, store: store) }
+    }
+
+    /// Verified shelf changes (`nil` when signed out).
+    var shelfEditor: ShelfEditor? {
+        session.map { ShelfEditor(remote: $0.client, store: store) }
+    }
+
+    /// Whether the account may edit metadata; `true` while unknown (the server is the judge,
+    /// and the editor shows its refusal).
+    var mayEditBooks: Bool { serverInfo?.permissions.canEdit != false }
+
+    /// Whether this account may change a shelf's books, name or settings: its own private
+    /// shelves always; public shelves only with the edit-shelves role. Magic shelves never.
+    func mayModify(_ shelf: ShelfSummary) -> Bool {
+        guard shelf.kind == .regular else { return false }
+        return !shelf.isPublic || shelfOptions?.canEditPublicShelves != false
+    }
+
+    /// Reads the shelf form once per session to learn the shelf roles.
+    func loadShelfOptions() async {
+        guard shelfOptions == nil, let shelves = shelfEditor else { return }
+        if let options = try? await shelves.formOptions() {
+            shelfOptions = options
+        }
+    }
+
+    /// Drops cached covers of a book at every resolution for an old modification time.
+    func invalidateCovers(bookID: Int, lastModified: Date?) {
+        guard let host = session?.client.configuration.baseURL.host() else { return }
+        for resolution in CoverResolution.allCases {
+            let key = CoverLoader.cacheKey(host: host, bookID: bookID, resolution: resolution, lastModified: lastModified)
+            dependencies.coverPipeline.cache.removeCachedImage(for: ImageRequest(id: key, data: { Data() }))
+            dependencies.coverPipeline.cache.removeCachedData(for: ImageRequest(id: key, data: { Data() }))
+        }
     }
 
     private var syncTask: Task<Void, Never>?
@@ -94,6 +138,11 @@ final class AppModel {
     private func adopt(_ session: AccountSession) {
         self.session = session
         covers = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline)
+        actions = LibraryActions(store: store, performer: .live(
+            editor: BookEditor(remote: session.client, store: store),
+            shelves: ShelfEditor(remote: session.client, store: store)
+        ))
+        shelfOptions = nil
         lastSyncDate = Self.lastSyncDate(in: store)
     }
 
@@ -260,6 +309,8 @@ final class AppModel {
         await eraseLocalState()
         session = nil
         covers = nil
+        actions = nil
+        shelfOptions = nil
         lastSyncDate = nil
         serverInfo = nil
         syncActivity = .idle

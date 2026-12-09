@@ -29,6 +29,12 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_COVER=1`: the cover editor offers a generated test
+    /// image as a source (UI tests cannot drive the photo picker or camera).
+    static var offersTestCoverImage: Bool {
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_COVER"] == "1"
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

@@ -31,6 +31,8 @@ private struct BookDetailContent: View {
     let model: BookDetailViewModel
     @Environment(AppModel.self) private var app
     @State private var showsFullCover = false
+    @State private var editor: MetadataEditorViewModel?
+    @State private var coverEditor: CoverEditorModel?
 
     var body: some View {
         Group {
@@ -53,9 +55,7 @@ private struct BookDetailContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
-                if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
-                    BookActionBar(model: model)
-                }
+                BookActionBar(model: model, detail: detail, onEdit: { openEditor(detail) }, onReplaceCover: { openCoverEditor(detail) })
                 if case .failed(let message) = model.refreshState {
                     Label(message, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
@@ -133,7 +133,36 @@ private struct BookDetailContent: View {
         .fullScreenCover(isPresented: $showsFullCover) {
             FullScreenCover(detail: detail)
         }
+        .sheet(item: $editor) { model in
+            MetadataEditorView(model: model)
+        }
+        .sheet(item: $coverEditor) { model in
+            CoverEditorView(model: model, current: detail.item)
+        }
     }
+
+    private func openEditor(_ detail: BookDetail) {
+        guard let editor = app.editor else { return }
+        self.editor = MetadataEditorViewModel(bookID: detail.id, titleHint: detail.item.title,
+                                              service: .live(editor: editor), vocabulary: .load(from: app.store))
+    }
+
+    private func openCoverEditor(_ detail: BookDetail) {
+        guard let editor = app.editor else { return }
+        let bookID = detail.id
+        let hints = [detail.item.title]
+        coverEditor = CoverEditorModel(bookID: bookID, title: detail.item.title) { source in
+            try await editor.replaceCover(bookID: bookID, titleHints: hints, source: source)
+        }
+    }
+}
+
+extension MetadataEditorViewModel: Identifiable {
+    nonisolated var id: Int { bookID }
+}
+
+extension CoverEditorModel: Identifiable {
+    nonisolated var id: Int { bookID }
 }
 
 /// A titled, rounded group on the detail screen.
@@ -286,16 +315,62 @@ struct RatingView: View {
     }
 }
 
-/// The action area. Only Download exists in Phase 2; edit, read/archive, shelves and send are
-/// added here by later phases (as buttons in the same row).
+/// The action area: edit, cover, read, archive, shelves and download (Send is Phase 4, as
+/// another button here). Buttons wrap onto more rows at large text sizes.
 private struct BookActionBar: View {
     let model: BookDetailViewModel
+    let detail: BookDetail
+    let onEdit: () -> Void
+    let onReplaceCover: () -> Void
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                downloadControl
-                Spacer(minLength: 0)
+            FlowLayout(spacing: 10) {
+                if app.mayEditBooks, app.editor != nil {
+                    Button(action: onEdit) {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    .accessibilityIdentifier("detail.edit")
+                    Button(action: onReplaceCover) {
+                        Label("Cover", systemImage: "photo")
+                    }
+                    .accessibilityLabel("Replace Cover")
+                    .accessibilityIdentifier("detail.replaceCover")
+                }
+                if let actions = app.actions {
+                    let item = detail.item
+                    Button {
+                        actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+                    } label: {
+                        Label(item.isRead ? "Mark Unread" : "Mark Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
+                    }
+                    .disabled(actions.isBusy(.read, bookID: item.id))
+                    .accessibilityIdentifier("detail.toggleRead")
+                    Button {
+                        actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+                    } label: {
+                        Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
+                    }
+                    .disabled(actions.isBusy(.archived, bookID: item.id))
+                    .accessibilityIdentifier("detail.toggleArchived")
+                    Button {
+                        actions.shelfPickerBookID = item.id
+                    } label: {
+                        Label("Shelves", systemImage: "square.stack")
+                    }
+                    .accessibilityIdentifier("detail.shelves")
+                }
+                if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
+                    downloadControl
+                }
+            }
+            .buttonStyle(.bordered)
+            if !app.mayEditBooks {
+                Text("Editing needs the edit permission on the server.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("detail.editUnavailable")
             }
             switch model.download {
             case .downloading(let format, let fraction):

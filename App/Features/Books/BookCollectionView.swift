@@ -87,6 +87,7 @@ struct BookCollectionView<Header: View>: View {
                 }
                 .onAppear { collection.willShow(id) }
                 .accessibilityIdentifier("library.book")
+                .bookRowActions(collection.item(for: id))
             }
         }
         .listStyle(.plain)
@@ -109,6 +110,7 @@ struct BookCollectionView<Header: View>: View {
                         .buttonStyle(.plain)
                         .onAppear { collection.willShow(id) }
                         .accessibilityIdentifier("library.book")
+                        .bookRowActions(collection.item(for: id))
                     }
                 }
             }

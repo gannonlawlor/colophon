@@ -1,0 +1,270 @@
+import CWAClient
+import Foundation
+import LibraryStore
+import LibrarySync
+import Observation
+
+/// The server side of the metadata editor. `live` uses the verified save pipeline.
+struct MetadataEditorService: Sendable {
+    var load: @Sendable (_ bookID: Int, _ titleHints: [String]) async throws -> BookSnapshot
+    var save: @Sendable (_ bookID: Int, _ base: BookMetadata, _ edited: BookMetadata,
+                         _ progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void) async -> SaveReport
+
+    static func live(editor: BookEditor) -> MetadataEditorService {
+        MetadataEditorService(
+            load: { bookID, hints in try await editor.load(bookID: bookID, titleHints: hints) },
+            save: { bookID, base, edited, progress in await editor.save(bookID: bookID, base: base, edited: edited, progress: progress) }
+        )
+    }
+}
+
+/// Values in the library offered while editing (from the local index, with book counts).
+struct EditorVocabulary: Sendable {
+    var authors: [FacetValue] = []
+    var tags: [FacetValue] = []
+    var series: [FacetValue] = []
+    var publishers: [FacetValue] = []
+    var languages: [FacetValue] = []
+
+    static func load(from store: LibraryStore) -> EditorVocabulary {
+        func values(_ kind: FacetKind) -> [FacetValue] { (try? store.facetValues(kind)) ?? [] }
+        return EditorVocabulary(authors: values(.author), tags: values(.tag), series: values(.series),
+                                publishers: values(.publisher), languages: values(.language))
+    }
+
+    /// Language names the server accepts (display names in its interface language), those in the
+    /// library first.
+    var languageChoices: [String] {
+        let known = languages.sorted { $0.bookCount > $1.bookCount }.map(\.name)
+        let common = ["English", "French", "German", "Spanish", "Italian", "Portuguese", "Dutch", "Russian", "Japanese",
+                      "Chinese", "Latin", "Ancient Greek", "Swedish", "Danish", "Norwegian", "Finnish", "Polish", "Czech"]
+        return known + common.filter { name in !known.contains { $0.lowercased() == name.lowercased() } }.sorted()
+    }
+}
+
+/// The metadata editor: loads the book fresh from the server, tracks a draft against what was
+/// loaded, and saves only the changed fields through the pipeline, showing progress per field.
+/// Fields that fail keep their edited value (still dirty) with the server's message; fields that
+/// saved take the server's value.
+@MainActor
+@Observable
+final class MetadataEditorViewModel {
+    enum LoadState: Equatable {
+        case loading
+        case loaded
+        case failed(String)
+    }
+
+    enum DescriptionMode: Equatable {
+        /// Lightweight markup (`DescriptionMarkup`).
+        case markup
+        /// HTML source, for descriptions the markup cannot represent exactly.
+        case html
+    }
+
+    let bookID: Int
+    let titleHint: String
+    private(set) var loadState: LoadState = .loading
+    /// The server's values the draft is compared against.
+    private(set) var base: BookMetadata?
+    var draft = BookMetadata(title: "", titleSort: "", authors: [], authorSort: "")
+    /// The description as edited (markup or HTML source, see `descriptionMode`).
+    var descriptionText = ""
+    private(set) var descriptionMode: DescriptionMode = .markup
+    /// The series number as typed.
+    var seriesIndexText = ""
+    private(set) var identifiersKnown = false
+    private(set) var fieldStates: [EditableField: FieldSaveState] = [:]
+    private(set) var isSaving = false
+    private(set) var unexpectedChanges: [MetadataDiscrepancy] = []
+    /// The last save's outcome, for the summary line.
+    private(set) var lastReport: SaveReport?
+    let vocabulary: EditorVocabulary
+
+    private let service: MetadataEditorService
+
+    init(bookID: Int, titleHint: String, service: MetadataEditorService, vocabulary: EditorVocabulary) {
+        self.bookID = bookID
+        self.titleHint = titleHint
+        self.service = service
+        self.vocabulary = vocabulary
+    }
+
+    // MARK: - Loading
+
+    func load() async {
+        loadState = .loading
+        do {
+            let snapshot = try await service.load(bookID, [titleHint])
+            adopt(snapshot.metadata, keeping: [])
+            identifiersKnown = snapshot.identifiersKnown
+            loadState = .loaded
+        } catch is CancellationError {
+        } catch {
+            loadState = .failed(Self.loadMessage(for: error))
+        }
+    }
+
+    static func loadMessage(for error: any Error) -> String {
+        if case CWAError.forbidden = error {
+            return "Your account is not allowed to edit books on this server."
+        }
+        return "The book could not be loaded from the server. \(AppModel.message(for: error))"
+    }
+
+    /// Starts from `metadata`, keeping the draft's values for `kept` fields.
+    private func adopt(_ metadata: BookMetadata, keeping kept: [EditableField]) {
+        let edited = effectiveDraft
+        base = metadata
+        var next = metadata
+        for field in kept { field.copy(from: edited, into: &next) }
+        draft = next
+        if !kept.contains(.seriesIndex) {
+            seriesIndexText = metadata.series == nil ? "1" : SeriesIndexValue.text(metadata.seriesIndex ?? 1)
+        }
+        if !kept.contains(.comments) {
+            if let markup = DescriptionMarkup.markup(fromHTML: metadata.comments) {
+                descriptionMode = .markup
+                descriptionText = markup
+            } else {
+                descriptionMode = .html
+                descriptionText = metadata.comments ?? ""
+            }
+        }
+    }
+
+    // MARK: - Draft
+
+    /// The draft with the description and series number converted for saving.
+    var effectiveDraft: BookMetadata {
+        var value = draft
+        switch descriptionMode {
+        case .markup: value.comments = DescriptionMarkup.html(fromMarkup: descriptionText)
+        case .html:
+            let trimmed = descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+            value.comments = trimmed.isEmpty ? nil : descriptionText
+        }
+        value.title = value.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.authors = value.authors.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        value.series = value.series.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.trimmingCharacters(in: .whitespaces) }
+        value.publisher = value.publisher.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.trimmingCharacters(in: .whitespaces) }
+        value.seriesIndex = value.series == nil ? base?.seriesIndex : (parsedSeriesIndex ?? base?.seriesIndex)
+        value.identifiers = value.identifiers.map { BookIdentifier(type: $0.type.trimmingCharacters(in: .whitespaces), value: $0.value.trimmingCharacters(in: .whitespaces)) }
+        return value
+    }
+
+    /// Changed fields in save order.
+    var changes: [EditableField] {
+        guard let base else { return [] }
+        return EditableField.changes(from: base, to: effectiveDraft)
+    }
+
+    var hasChanges: Bool { !changes.isEmpty }
+
+    var parsedSeriesIndex: Double? {
+        let text = seriesIndexText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(text), value >= 0, value.isFinite else { return nil }
+        return (value * 100).rounded() / 100
+    }
+
+    /// Problems that block saving, by field.
+    var validationErrors: [EditableField: String] {
+        var errors: [EditableField: String] = [:]
+        let value = effectiveDraft
+        if value.title.isEmpty { errors[.title] = "A title is required." }
+        if value.authors.isEmpty { errors[.authors] = "At least one author is required." }
+        if let bad = value.authors.first(where: { $0.contains("&") }) { errors[.authors] = "“\(bad)” contains “&”, which separates authors." }
+        if let bad = value.tags.first(where: { $0.contains(",") }) { errors[.tags] = "“\(bad)” contains a comma, which separates tags." }
+        if value.series != nil, parsedSeriesIndex == nil { errors[.seriesIndex] = "Enter a number such as 2 or 2.5." }
+        let types = value.identifiers.map { $0.type.lowercased() }
+        if types.contains(where: \.isEmpty) || value.identifiers.contains(where: { $0.value.isEmpty }) {
+            errors[.identifiers] = "Every identifier needs a type and a value."
+        } else if Set(types).count != types.count {
+            errors[.identifiers] = "Each identifier type can be used once."
+        }
+        if descriptionMode == .html {
+            let hazards = ServerValueRules.descriptionHazards(value.comments)
+            if !hazards.isEmpty, changes.contains(.comments) {
+                errors[.comments] = "The server would change this: \(hazards.joined(separator: "; "))."
+            }
+        }
+        return errors
+    }
+
+    var canSave: Bool { loadState == .loaded && hasChanges && !isSaving && validationErrors.isEmpty }
+
+    // MARK: - Token editing
+
+    func addAuthor(_ name: String) {
+        let canonical = NameMatching.canonical(name, in: vocabulary.authors)
+        guard !canonical.isEmpty, !draft.authors.contains(where: { $0.lowercased() == canonical.lowercased() }) else { return }
+        draft.authors.append(canonical)
+    }
+
+    func addTag(_ name: String) {
+        let canonical = NameMatching.canonical(name, in: vocabulary.tags)
+        guard !canonical.isEmpty, !draft.tags.contains(where: { $0.lowercased() == canonical.lowercased() }) else { return }
+        draft.tags.append(canonical)
+    }
+
+    func addLanguage(_ name: String) {
+        guard !draft.languages.contains(where: { $0.lowercased() == name.lowercased() }) else { return }
+        draft.languages.append(name)
+    }
+
+    /// Settles a typed series or publisher on the existing spelling when it differs only in case.
+    func canonicaliseSeries() {
+        if let series = draft.series { draft.series = NameMatching.canonical(series, in: vocabulary.series) }
+    }
+
+    func canonicalisePublisher() {
+        if let publisher = draft.publisher { draft.publisher = NameMatching.canonical(publisher, in: vocabulary.publishers) }
+    }
+
+    /// Switches the description to HTML source (always possible, never lossy).
+    func editDescriptionAsHTML() {
+        guard descriptionMode == .markup else { return }
+        descriptionText = effectiveDraft.comments ?? ""
+        descriptionMode = .html
+    }
+
+    // MARK: - Saving
+
+    /// Saves the changed fields. Returns `true` when everything saved and nothing unexpected
+    /// happened (the editor can close).
+    @discardableResult
+    func save() async -> Bool {
+        guard canSave, let base else { return false }
+        isSaving = true
+        unexpectedChanges = []
+        let edited = effectiveDraft
+        fieldStates = Dictionary(uniqueKeysWithValues: changes.map { ($0, FieldSaveState.pending) })
+        let report = await service.save(bookID, base, edited) { [weak self] field, state in
+            Task { @MainActor in
+                guard let self, self.isSaving else { return }
+                self.fieldStates[field] = state
+            }
+        }
+        fieldStates = report.fields
+        unexpectedChanges = report.unexpectedChanges
+        lastReport = report
+        if let final = report.final {
+            adopt(final.metadata, keeping: report.failedFields)
+            identifiersKnown = identifiersKnown || final.identifiersKnown
+        }
+        isSaving = false
+        return report.allSaved && report.unexpectedChanges.isEmpty
+    }
+
+    func state(of field: EditableField) -> FieldSaveState? { fieldStates[field] }
+
+    /// One line summarising the last save.
+    var saveSummary: String? {
+        guard let report = lastReport, !isSaving else { return nil }
+        let failed = report.failedFields
+        if failed.isEmpty { return report.unexpectedChanges.isEmpty ? "Saved." : "Saved, but the server also changed other fields (see below)." }
+        let saved = report.fields.filter { $0.value == .saved }.count
+        let names = failed.map(\.description).joined(separator: ", ")
+        return saved > 0 ? "Saved \(saved) of \(report.fields.count) changes. Not saved: \(names)." : "Not saved: \(names)."
+    }
+}

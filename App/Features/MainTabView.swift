@@ -31,6 +31,7 @@ struct MainTabView: View {
             }
         }
         .environment(\.coverLoader, app.covers)
+        .libraryActionPresentation(app.actions)
         .onAppear {
             if visits == nil { visits = RecentlyAddedVisits(preferences: app.preferences) }
         }
