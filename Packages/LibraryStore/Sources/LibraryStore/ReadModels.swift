@@ -20,12 +20,38 @@ public struct BookListItem: Sendable, Hashable, Identifiable {
     /// 0–10 (calibre scale), `nil` when unrated or not yet enriched.
     public var rating: Int?
     public var pubdate: Date?
+    /// Last change on the server, from per-book details (`nil` until enriched). Used to version
+    /// cached covers, since the listing has no modification time.
+    public var lastModified: Date?
 
     static let columns = """
         book.id, book.uuid, book.title, book.titleSort, book.authorsDisplay, book.authorSort,
         series.name AS seriesName, book.seriesIndex, book.dateAdded, book.hasCover, book.isRead,
-        book.isArchived, book.rating, book.pubdate
+        book.isArchived, book.rating, book.pubdate, book.lastModified
         """
+
+    /// A row built in memory (previews, tests of code that only displays rows).
+    public init(
+        id: Int, uuid: String = "", title: String, titleSort: String? = nil, authors: String, authorSort: String? = nil,
+        seriesName: String? = nil, seriesIndex: Double? = nil, dateAdded: Date = Date(), hasCover: Bool = true,
+        isRead: Bool = false, isArchived: Bool = false, rating: Int? = nil, pubdate: Date? = nil, lastModified: Date? = nil
+    ) {
+        self.id = id
+        self.uuid = uuid
+        self.title = title
+        self.titleSort = titleSort ?? title
+        self.authors = authors
+        self.authorSort = authorSort ?? authors
+        self.seriesName = seriesName
+        self.seriesIndex = seriesIndex
+        self.dateAdded = dateAdded
+        self.hasCover = hasCover
+        self.isRead = isRead
+        self.isArchived = isArchived
+        self.rating = rating
+        self.pubdate = pubdate
+        self.lastModified = lastModified
+    }
 
     init(row: Row) {
         id = row["id"]
@@ -42,6 +68,7 @@ public struct BookListItem: Sendable, Hashable, Identifiable {
         isArchived = row["isArchived"]
         rating = row["rating"]
         pubdate = row["pubdate"]
+        lastModified = row["lastModified"]
     }
 }
 
@@ -138,6 +165,46 @@ public enum FacetKind: String, Sendable, CaseIterable {
 public struct RecentlyAddedSection: Sendable, Hashable, Identifiable {
     /// Start of the day in the calendar used for grouping.
     public var day: Date
-    public var books: [BookListItem]
+    public var entries: [RecentlyAddedEntry]
     public var id: Date { day }
+    public var books: [BookListItem] { entries.map(\.item) }
+
+    public init(day: Date, entries: [RecentlyAddedEntry]) {
+        self.day = day
+        self.entries = entries
+    }
+}
+
+/// A recently added book with the facts needed to show which metadata it lacks.
+public struct RecentlyAddedEntry: Sendable, Hashable, Identifiable {
+    public var item: BookListItem
+    public var facts: MetadataFacts
+    public var id: Int { item.id }
+
+    public init(item: BookListItem, facts: MetadataFacts) {
+        self.item = item
+        self.facts = facts
+    }
+}
+
+/// Raw completeness facts about one book. Which of them count as "missing" is the app's rule
+/// (`MissingMetadata` in the app), not the store's.
+public struct MetadataFacts: Sendable, Hashable {
+    public var hasCover: Bool
+    /// The description has visible text.
+    public var hasDescription: Bool
+    public var tagCount: Int
+    public var hasSeries: Bool
+    public var identifierCount: Int
+    /// Identifiers load on demand; `false` means `identifierCount` is not known yet.
+    public var identifiersLoaded: Bool
+
+    public init(hasCover: Bool, hasDescription: Bool, tagCount: Int, hasSeries: Bool, identifierCount: Int, identifiersLoaded: Bool) {
+        self.hasCover = hasCover
+        self.hasDescription = hasDescription
+        self.tagCount = tagCount
+        self.hasSeries = hasSeries
+        self.identifierCount = identifierCount
+        self.identifiersLoaded = identifiersLoaded
+    }
 }

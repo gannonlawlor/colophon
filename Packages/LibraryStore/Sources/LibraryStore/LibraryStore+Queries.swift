@@ -85,17 +85,35 @@ extension LibraryStore {
     }
 
     static func recentlyAdded(_ db: Database, limit: Int, calendar: Calendar) throws -> [RecentlyAddedSection] {
-        let books = try Row.fetchAll(db, sql: """
-            SELECT \(BookListItem.columns) FROM book LEFT JOIN series ON series.id = book.seriesId
+        let rows = try Row.fetchAll(db, sql: """
+            SELECT \(BookListItem.columns),
+                   book.comments,
+                   (SELECT COUNT(*) FROM bookTag WHERE bookTag.bookId = book.id) AS tagCount,
+                   (SELECT COUNT(*) FROM bookIdentifier WHERE bookIdentifier.bookId = book.id) AS identifierCount,
+                   e.identifiersAt
+            FROM book LEFT JOIN series ON series.id = book.seriesId
+            LEFT JOIN bookEnrichment e ON e.bookId = book.id
             ORDER BY book.dateAdded DESC, book.id DESC LIMIT ?
-            """, arguments: [limit]).map(BookListItem.init(row:))
+            """, arguments: [limit])
         var sections: [RecentlyAddedSection] = []
-        for book in books {
-            let day = calendar.startOfDay(for: book.dateAdded)
+        for row in rows {
+            let item = BookListItem(row: row)
+            let comments: String? = row["comments"]
+            let identifiersAt: Date? = row["identifiersAt"]
+            let facts = MetadataFacts(
+                hasCover: item.hasCover,
+                hasDescription: comments.map { !HTMLText.plainText($0).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false,
+                tagCount: row["tagCount"],
+                hasSeries: item.seriesName != nil,
+                identifierCount: row["identifierCount"],
+                identifiersLoaded: identifiersAt != nil
+            )
+            let entry = RecentlyAddedEntry(item: item, facts: facts)
+            let day = calendar.startOfDay(for: item.dateAdded)
             if sections.last?.day == day {
-                sections[sections.count - 1].books.append(book)
+                sections[sections.count - 1].entries.append(entry)
             } else {
-                sections.append(RecentlyAddedSection(day: day, books: [book]))
+                sections.append(RecentlyAddedSection(day: day, entries: [entry]))
             }
         }
         return sections
