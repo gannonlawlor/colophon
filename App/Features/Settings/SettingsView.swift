@@ -47,9 +47,6 @@ struct SettingsView: View {
                 } footer: {
                     Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
                 }
-                #if SHELFMARK
-                ShelfmarkSettingsSection()
-                #endif
                 if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
                     Section {
                         NavigationLink {
@@ -62,6 +59,11 @@ struct SettingsView: View {
                         Text("Library refresh, server tasks, background jobs and duplicates. Shown to admin accounts only.")
                     }
                 }
+                #if SHELFMARK
+                // After Server Administration, so the admin row stays where admins (and the UI
+                // tests) expect it, just below Library.
+                ShelfmarkSettingsSection()
+                #endif
                 OfflineSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
