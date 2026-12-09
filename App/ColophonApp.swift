@@ -34,6 +34,9 @@ struct ColophonApp: App {
                     .onContinueUserActivity(CSSearchableItemActionType) { activity in model.continueSpotlight(activity) }
                     .onChange(of: scenePhase) { _, phase in
                         if phase == .active { model.syncOnForeground() }
+                        #if SHELFMARK
+                        model.shelfmarkForeground(phase == .active)
+                        #endif
                     }
             } else {
                 ContentUnavailableView(

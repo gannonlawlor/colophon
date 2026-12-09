@@ -36,6 +36,9 @@ extension AppModel {
     @discardableResult
     func open(_ url: URL) -> Bool {
         guard let link = DeepLink(url) else { return false }
+        #if SHELFMARK
+        if openShelfmark(link) { return true }
+        #endif
         link.open(in: navigator, store: store)
         return true
     }

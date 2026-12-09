@@ -11,6 +11,9 @@ struct WishlistView: View {
             WishlistList()
                 .browseDestinations()
                 .pendingBook(.wishlist)
+                #if SHELFMARK
+                .pushesPlaces([.shelfmark])
+                #endif
         }
         .inNavigationStack(embedsStack)
     }
@@ -70,6 +73,14 @@ struct WishlistList: View {
                     .accessibilityIdentifier("wishlist.scan")
                     .keyboardShortcut("b", modifiers: [.command, .shift])
             }
+            #if SHELFMARK
+            if app.shelfmark.isConfigured {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Shelfmark", systemImage: "magnifyingglass.circle") { app.shelfmark.openSearch(nil) }
+                        .accessibilityIdentifier("wishlist.shelfmark")
+                }
+            }
+            #endif
             ToolbarItem(placement: .secondaryAction) {
                 ShareLink(item: WishlistItem.shareText(all.value)) {
                     Label("Share Wishlist", systemImage: "square.and.arrow.up")
@@ -106,7 +117,7 @@ struct WishlistList: View {
                 Button("Copy ISBN", systemImage: "doc.on.doc") { UIPasteboard.general.string = isbn.isbn13 }
             }
             ShareLink(item: WishlistItem.shareText([item])) { Label("Share", systemImage: "square.and.arrow.up") }
-            ForEach(WishlistFinders.registered, id: \.id) { finder in
+            ForEach(WishlistFinders.shared.finders, id: \.id) { finder in
                 Button(finder.title, systemImage: finder.systemImage) {
                     Task { await finder.find(WishlistQuery(isbn: item.isbn, title: item.title, authors: item.authors)) }
                 }

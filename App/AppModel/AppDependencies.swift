@@ -36,6 +36,14 @@ struct AppDependencies: Sendable {
     var reachabilityReporter = ReachabilityReporter(simulatesUnreachableServer: AppConfiguration.simulatesUnreachableServer)
     /// Where "Keep Covers Offline" stores thumbnails.
     var offlineCoverRoot: URL = OfflineCoverStore.defaultRoot()
+    #if SHELFMARK
+    /// The Shelfmark connection (Keychain when live; in memory for tests).
+    var shelfmarkConnections: any ShelfmarkConnectionStoring = InMemoryShelfmarkConnectionStore()
+    /// A fresh transport (and so a fresh cookie jar) per Shelfmark client.
+    var makeShelfmarkTransport: @Sendable () -> any ShelfmarkTransport = { ShelfmarkURLSessionTransport() }
+    /// Time for Shelfmark polling and the hand-off (tests use a manual clock).
+    var shelfmarkClock: any ShelfmarkClock = ShelfmarkSystemClock()
+    #endif
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {
@@ -55,13 +63,23 @@ struct AppDependencies: Sendable {
         let databaseURL = try LibraryStore.defaultDatabaseURL(appGroupIdentifier: group)
         logger.info("Library database at \(databaseURL.path, privacy: .public)")
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
-        return AppDependencies(
+        var dependencies = AppDependencies(
             accountStore: KeychainAccountStore(),
             libraryStore: try LibraryStore(url: databaseURL),
             rateLimiter: LoginRateLimiter(store: UserDefaultsLoginAttemptStore(suiteName: group)),
             transport: URLSessionTransport(cookieStorage: cookies),
             coverPipeline: CoverLoader.makePipeline(diskCacheName: "com.jackabee.colophon.covers")
         )
+        #if SHELFMARK
+        dependencies.shelfmarkConnections = KeychainShelfmarkConnectionStore()
+        #if DEBUG
+        if let stub = ShelfmarkStubServer.fromLaunchEnvironment() {
+            dependencies.shelfmarkConnections = InMemoryShelfmarkConnectionStore(stub.connection)
+            dependencies.makeShelfmarkTransport = { stub }
+        }
+        #endif
+        #endif
+        return dependencies
     }
 
     #if DEBUG

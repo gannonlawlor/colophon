@@ -45,6 +45,12 @@ struct SidebarRootView: View {
                     row("Needs Attention", "wand.and.stars", .attention, id: "sidebar.attention")
                     row("Wishlist", "star", .wishlist, id: "sidebar.wishlist", badge: wanted.value)
                     row("Uploads", "arrow.up.doc", .uploads, id: "sidebar.uploads")
+                    #if SHELFMARK
+                    if app.shelfmark.isConfigured {
+                        row("Shelfmark", "magnifyingglass.circle", .shelfmark, id: "sidebar.shelfmark",
+                            badge: app.shelfmark.downloads.activeCount)
+                    }
+                    #endif
                 }
                 Section {
                     let regular = shelves.value.filter { $0.kind == .regular }
@@ -97,6 +103,9 @@ struct SidebarRootView: View {
         .environment(\.coverLoader, app.covers)
         .libraryActionPresentation(app.actions)
         .bulkJobPresentation()
+        #if SHELFMARK
+        .shelfmarkNotices()
+        #endif
         .onDrop(of: BookFileTypes.all, delegate: FileDropDelegate(uploads: app.uploads, targeted: $dropTargeted))
         .overlay {
             if dropTargeted {
@@ -172,6 +181,15 @@ struct SidebarRootView: View {
             }
         case .settings:
             SettingsView(embedsStack: false)
+        #if SHELFMARK
+        case .shelfmark:
+            if app.shelfmark.isConfigured {
+                ShelfmarkHomeView()
+            } else {
+                ContentUnavailableView("Not Connected", systemImage: "magnifyingglass.circle",
+                                       description: Text("Connect a server in Settings."))
+            }
+        #endif
         }
     }
 }
@@ -189,6 +207,11 @@ private struct KeyboardShortcuts: View {
             go("Shelves", .shelves, "4")
             go("Wishlist", .wishlist, "5")
             go("Uploads", .uploads, "6")
+            #if SHELFMARK
+            if app.shelfmark.isConfigured {
+                go("Shelfmark", .shelfmark, "7")
+            }
+            #endif
             go("Settings", .settings, ",")
             Button("Sync Now") { if !app.isSyncing { app.refresh() } }
                 .keyboardShortcut("r")
@@ -344,6 +367,10 @@ private struct PlacePusher: ViewModifier {
                     if let shelf = try? app.store.shelves().first(where: { $0.id == id }) {
                         ShelfBooksScreen(shelf: shelf)
                     }
+                #if SHELFMARK
+                case .shelfmark:
+                    if app.shelfmark.isConfigured { ShelfmarkHomeView() }
+                #endif
                 default:
                     EmptyView()
                 }

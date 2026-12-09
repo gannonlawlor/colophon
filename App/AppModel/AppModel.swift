@@ -70,6 +70,10 @@ final class AppModel {
     let reachability: ServerReachability
     /// "Keep Covers Offline".
     let offlineCovers: OfflineCovers
+    #if SHELFMARK
+    /// The Shelfmark connection, downloads and hand-off (Shelfmark builds only).
+    private(set) var shelfmark: ShelfmarkCenter!
+    #endif
 
     /// Why write controls are disabled right now (`nil` when they can be used).
     var writeBlockReason: String? { reachability.writeBlockReason }
@@ -144,6 +148,9 @@ final class AppModel {
         bulk.isServerAvailable = { reachability.isAvailable }
         uploads.isServerAvailable = { reachability.isAvailable }
         reachability.onRecovered = { [weak self] in self?.serverRecovered() }
+        #if SHELFMARK
+        shelfmark = makeShelfmarkCenter()
+        #endif
     }
 
     /// The server answered again after being unavailable: catch up and continue paused work.
@@ -178,6 +185,9 @@ final class AppModel {
             return
         }
         adopt(session)
+        #if SHELFMARK
+        startShelfmark()
+        #endif
         let hasCompletedSync = (try? store.syncDate(SyncStateKey.lastFullSync)) != nil
         if hasCompletedSync {
             route = .main
@@ -240,6 +250,9 @@ final class AppModel {
         try dependencies.accountStore.save(account)
         guard let session = makeSession(for: account) else { return }
         adopt(session)
+        #if SHELFMARK
+        startShelfmark()
+        #endif
         self.serverInfo = serverInfo
         startupMessage = nil
         route = .initialSync
@@ -429,6 +442,9 @@ final class AppModel {
         syncTask?.cancel()
         syncTask = nil
         if let session { await session.client.logout() }
+        #if SHELFMARK
+        await removeShelfmark()
+        #endif
         await eraseLocalState()
         session = nil
         coverLoader = nil

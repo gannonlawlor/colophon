@@ -23,6 +23,10 @@ final class AppNavigator {
         case uploads
         case admin
         case settings
+        #if SHELFMARK
+        /// Search, downloads and requests on the Shelfmark server (only while connected).
+        case shelfmark
+        #endif
     }
 
     /// iPhone tabs.
@@ -38,6 +42,8 @@ final class AppNavigator {
     var pendingBook: Int?
     /// Changes on every explicit navigation, so stacks can pop to their root.
     private(set) var requestID = 0
+    /// A book Recently Added marks as just arrived (set when a download reaches the library).
+    var highlightedBook: Int?
 
     var tab: Tab {
         get { Self.tab(for: destination) }
@@ -60,6 +66,10 @@ final class AppNavigator {
         case .shelves, .shelf: .shelves
         case .wishlist: .wishlist
         case .attention, .uploads, .admin, .settings: .settings
+        #if SHELFMARK
+        // No sixth tab: Shelfmark is pushed on the Wishlist tab (also reachable from Settings).
+        case .shelfmark: .wishlist
+        #endif
         }
     }
 
@@ -81,6 +91,9 @@ final class AppNavigator {
         case .library, .recentlyAdded, .wishlist, .shelves: true
         case .attention, .shelf: !usesTabs
         case .uploads, .admin, .settings: false
+        #if SHELFMARK
+        case .shelfmark: false
+        #endif
         }
         if !keeps { destination = .library }
         pendingBook = id

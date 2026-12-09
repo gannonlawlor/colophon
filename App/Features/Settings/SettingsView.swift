@@ -47,6 +47,9 @@ struct SettingsView: View {
                 } footer: {
                     Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
                 }
+                #if SHELFMARK
+                ShelfmarkSettingsSection()
+                #endif
                 if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
                     Section {
                         NavigationLink {

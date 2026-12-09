@@ -173,6 +173,7 @@ private struct BarcodeScanner: UIViewControllerRepresentable {
 
 /// The library match, the lookup, and Add to Wishlist.
 struct ISBNResultView: View {
+    @Environment(\.dismiss) private var dismiss
     @Bindable var model: ISBNLookupModel
     @Environment(AppModel.self) private var app
 
@@ -268,7 +269,10 @@ struct ISBNResultView: View {
                 wishlistSection
             }
 
-            WishlistExtensionActions(isbn: model.isbn, title: model.title, authors: model.authors)
+            // Looking elsewhere only makes sense for a book the library does not have.
+            if model.libraryBooks.isEmpty {
+                WishlistExtensionActions(isbn: model.isbn, title: model.title, authors: model.authors, onFind: { dismiss() })
+            }
         }
     }
 
