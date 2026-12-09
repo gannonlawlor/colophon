@@ -1,0 +1,254 @@
+import CWAClient
+import os
+import SwiftUI
+import WebKit
+
+/// What a browser sign-in produced: the account it signed in to and the cookies that carry the
+/// session (CWA's and any gateway's in front of it). No password is involved or kept.
+struct BrowserSignInResult: Sendable {
+    let username: String
+    let cookies: [HTTPCookie]
+}
+
+/// Signs in with a web page (Phase 7, B3): CWA's own form, its OAuth/OIDC buttons, or an SSO
+/// gateway in front of the server, whatever the address shows.
+///
+/// - The web view uses a **non-persistent** data store (nothing is left in Safari or WebKit's
+///   storage) and the app's exact User-Agent: CWA's strong session protection ties a session to
+///   the User-Agent, so the session only carries over to the app's requests with the same one.
+/// - After each page load on the server's host, the page is checked for CWA's account link
+///   (`#top_user`). When it is there, the cookies that apply to the host are copied into the app's
+///   cookie storage and checked with a request of the app's own (`/me`), so a session the server
+///   would not accept from the app is never kept.
+@MainActor
+@Observable
+final class BrowserSignInModel: NSObject, WKNavigationDelegate {
+    enum State: Equatable {
+        case loading
+        /// The page is shown and waits for the user.
+        case waiting
+        case checking
+        case signedIn(String)
+        case failed(String)
+    }
+
+    let configuration: ServerConfiguration
+    private(set) var state: State = .loading
+    private(set) var pageHost: String?
+    private(set) var result: BrowserSignInResult?
+    @ObservationIgnored private(set) lazy var webView: WKWebView = makeWebView()
+    @ObservationIgnored private let verify: @MainActor (ServerConfiguration, [HTTPCookie]) async throws -> String
+    @ObservationIgnored private var checkTask: Task<Void, Never>?
+    /// Cookies put into the web view before the first load (renewal: the parts of the session
+    /// that still work, so only what ended needs signing in again).
+    @ObservationIgnored private let seed: @MainActor () async -> [HTTPCookie]
+    @ObservationIgnored private let logger = Logger(subsystem: "com.jackabee.colophon", category: "BrowserSignIn")
+
+    /// - Parameter verify: stores the cookies in the app's storage and returns the account name the
+    ///   server reports for the app's own request (throws when it is not signed in).
+    init(configuration: ServerConfiguration,
+         seed: @escaping @MainActor () async -> [HTTPCookie] = { [] },
+         verify: @escaping @MainActor (ServerConfiguration, [HTTPCookie]) async throws -> String) {
+        self.configuration = configuration
+        self.seed = seed
+        self.verify = verify
+    }
+
+    /// - Parameter reuseSession: start with the app's cookies for the host (signing in again).
+    convenience init(configuration: ServerConfiguration, app: AppModel, reuseSession: Bool = false) {
+        let transport = app.dependencies.transport
+        let host = configuration.baseURL.host() ?? ""
+        self.init(configuration: configuration, seed: {
+            reuseSession ? await transport.cookies(forHost: host) : []
+        }) { configuration, cookies in
+            let client = CWAClient(session: CWASession(
+                configuration: configuration, transport: app.dependencies.transport, credentialProvider: nil,
+                rateLimiter: app.dependencies.rateLimiter, basicPolicy: .unavailable
+            ))
+            await client.session.adoptCookies(cookies)
+            return try await client.accountName()
+        }
+    }
+
+    private func makeWebView() -> WKWebView {
+        let webConfiguration = WKWebViewConfiguration()
+        webConfiguration.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: webConfiguration)
+        view.customUserAgent = configuration.userAgent
+        view.navigationDelegate = self
+        view.accessibilityIdentifier = "browser.web"
+        return view
+    }
+
+    /// Opens the server's start page (a gateway in front of it sends the view to its sign-in page).
+    func start() {
+        var request = URLRequest(url: configuration.url(for: "/"))
+        for header in configuration.customHeaders { request.setValue(header.value, forHTTPHeaderField: header.name) }
+        state = .loading
+        Task {
+            if !seeded {
+                seeded = true
+                let store = webView.configuration.websiteDataStore.httpCookieStore
+                for cookie in await seed() { await store.setCookie(cookie) }
+            }
+            webView.load(request)
+        }
+    }
+
+    @ObservationIgnored private var seeded = false
+
+    func cancel() {
+        checkTask?.cancel()
+        webView.stopLoading()
+    }
+
+    var isOnServerHost: Bool {
+        pageHost?.lowercased() == configuration.baseURL.host()?.lowercased()
+    }
+
+    // MARK: WKNavigationDelegate
+
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        MainActor.assumeIsolated { pageFinished() }
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        MainActor.assumeIsolated { loadFailed(error) }
+    }
+
+    nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        MainActor.assumeIsolated { loadFailed(error) }
+    }
+
+    private func loadFailed(_ error: any Error) {
+        if (error as NSError).code == NSURLErrorCancelled { return }
+        if case .signedIn = state { return }
+        state = .failed("The page could not be loaded: \(error.localizedDescription)")
+    }
+
+    private func pageFinished() {
+        pageHost = webView.url?.host()
+        if case .signedIn = state { return }
+        guard isOnServerHost else {
+            state = .waiting // a gateway's or an identity provider's page
+            return
+        }
+        checkTask?.cancel()
+        checkTask = Task { await checkSignedIn() }
+    }
+
+    private func checkSignedIn() async {
+        let marker = try? await webView.evaluateJavaScript(
+            "(function(){var e=document.getElementById('top_user');return e?e.innerText.trim():'';})()"
+        ) as? String
+        guard let marker, !marker.isEmpty, !Task.isCancelled else {
+            state = .waiting
+            return
+        }
+        state = .checking
+        let host = configuration.baseURL.host() ?? ""
+        let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+            .filter { URLSessionTransport.cookie($0, appliesTo: host) }
+        do {
+            let name = try await verify(configuration, cookies)
+            result = BrowserSignInResult(username: name, cookies: cookies)
+            state = .signedIn(name)
+        } catch {
+            logger.error("Browser session not accepted for the app's requests: \(error.localizedDescription, privacy: .public)")
+            state = .failed(Self.notAcceptedMessage)
+        }
+    }
+
+    static let notAcceptedMessage = "The page signed in, but the server did not accept that sign-in for Colophon’s own requests. If a gateway in front of the server checks more than cookies (a client certificate, a device check), use Headers Only or ask its administrator."
+}
+
+/// The sheet with the sign-in page: shows the server's page, then closes on its own once the
+/// session has carried over.
+struct BrowserSignInSheet: View {
+    let title: String
+    let explanation: String?
+    let onSignedIn: (BrowserSignInResult) -> Void
+    @State private var model: BrowserSignInModel
+    @Environment(\.dismiss) private var dismiss
+
+    init(model: BrowserSignInModel, title: String = "Sign In", explanation: String? = nil,
+         onSignedIn: @escaping (BrowserSignInResult) -> Void) {
+        _model = State(initialValue: model)
+        self.title = title
+        self.explanation = explanation
+        self.onSignedIn = onSignedIn
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                statusBar
+                WebViewContainer(webView: model.webView)
+                    .ignoresSafeArea(edges: .bottom)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        model.cancel()
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("browser.cancel")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Reload", systemImage: "arrow.clockwise") { model.start() }
+                        .accessibilityIdentifier("browser.reload")
+                }
+            }
+        }
+        .onAppear { if model.result == nil { model.start() } }
+        .onChange(of: model.state) { _, state in
+            guard case .signedIn = state, let result = model.result else { return }
+            onSignedIn(result)
+            dismiss()
+        }
+    }
+
+    @ViewBuilder
+    private var statusBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let explanation {
+                Text(explanation).font(.footnote)
+            }
+            Group {
+                switch model.state {
+                case .loading:
+                    Label("Opening \(model.configuration.baseURL.host() ?? "the server")…", systemImage: "globe")
+                case .waiting:
+                    if model.isOnServerHost {
+                        Label("Sign in on the page below. Colophon keeps the session, not your password.", systemImage: "person.badge.key")
+                    } else {
+                        Label("Signing in at \(model.pageHost ?? "another site") first (a gateway or identity provider).",
+                              systemImage: "lock.shield")
+                    }
+                case .checking:
+                    Label("Checking the session works for Colophon…", systemImage: "checkmark.shield")
+                case .signedIn(let name):
+                    Label("Signed in as \(name)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case .failed(let message):
+                    Label(message, systemImage: "xmark.octagon").foregroundStyle(.red)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("browser.status")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+private struct WebViewContainer: UIViewRepresentable {
+    let webView: WKWebView
+
+    func makeUIView(context: Context) -> WKWebView { webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}

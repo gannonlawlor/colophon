@@ -35,6 +35,8 @@ final class ConnectionViewModel {
     }
 
     var serverURL = ""
+    /// How to sign in: password form, a web page, or the headers alone (B3).
+    var method: SignInMethod = .password
     var username = ""
     var password = ""
     var headers: [HeaderRow] = []
@@ -57,9 +59,24 @@ final class ConnectionViewModel {
         isTesting = true
         let credentials = username.isEmpty || password.isEmpty ? nil
             : Credentials(username: username.trimmingCharacters(in: .whitespaces), password: password)
-        report = await AddressTester.run(primaryAddress, credentials: credentials, app: app)
+        report = await AddressTester.run(primaryAddress, credentials: method == .password ? credentials : nil,
+                                         method: method, app: app)
         isTesting = false
     }
+
+    /// Switches to the method the last test suggested.
+    func acceptSuggestion() {
+        guard let suggestion = report?.suggestion else { return }
+        method = suggestion.method
+        if method == .headers, headers.isEmpty { headers.append(HeaderRow()) }
+    }
+
+    /// The configuration of the main address, or `nil` when it is not a valid address.
+    var primaryConfiguration: ServerConfiguration? {
+        try? ServerConfiguration(serverURL: serverURL, customHeaders: customHeaders)
+    }
+
+    static let headersRefusedMessage = "The server did not sign in with these headers. Check the header name and value, and that the gateway (or CWA’s “Allow Reverse Proxy Authentication” setting) uses the same header."
 
     /// Moves an alternate to the front: it becomes the main address, the main one the first alternate.
     func makePrimary(_ address: ServerAddress) {
@@ -73,10 +90,12 @@ final class ConnectionViewModel {
     }
 
     var canSubmit: Bool {
-        !serverURL.trimmingCharacters(in: .whitespaces).isEmpty
-            && !username.trimmingCharacters(in: .whitespaces).isEmpty
-            && !password.isEmpty
-            && !isBusy
+        guard !serverURL.trimmingCharacters(in: .whitespaces).isEmpty, !isBusy else { return false }
+        switch method {
+        case .password: return !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+        case .browser: return true
+        case .headers: return !customHeaders.isEmpty
+        }
     }
 
     var isBusy: Bool {
@@ -107,8 +126,9 @@ final class ConnectionViewModel {
         state = .editing
     }
 
-    /// Runs the validation against the server.
-    func validate(using app: AppModel) async {
+    /// Runs the validation against the server. For a web-page sign-in, `browser` is what the
+    /// sign-in sheet produced (its cookies are already in the app's storage).
+    func validate(using app: AppModel, browser: BrowserSignInResult? = nil) async {
         let configuration: ServerConfiguration
         do {
             configuration = try ServerConfiguration(serverURL: serverURL, customHeaders: customHeaders)
@@ -116,20 +136,41 @@ final class ConnectionViewModel {
             state = .failed("Enter a server address such as https://books.example.ts.net.")
             return
         }
-        let account = StoredAccount(
-            addresses: [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders)] + alternates,
-            username: username.trimmingCharacters(in: .whitespaces),
-            password: password
-        )
-        let client = app.makeConnectionClient(configuration: configuration, credentials: account.credentials)
+        let addresses = [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders)] + alternates
+        var account = StoredAccount(addresses: addresses, username: username.trimmingCharacters(in: .whitespaces),
+                                    password: method == .password ? password : "")
+        account.signIn = method
+        let client: CWAClient
+        switch method {
+        case .password:
+            client = app.makeConnectionClient(configuration: configuration, credentials: account.credentials)
+        case .browser, .headers:
+            client = app.dependencies.makeClient(configuration: configuration, credentials: nil, signIn: method)
+        }
         do {
-            state = .validating(.checkingServer)
-            let version = try await client.serverVersion()
-            guard version.compatibility != .unsupported else {
-                throw CWAError.unsupportedServer("version \(version.raw); this app supports CWA 4.x")
+            switch method {
+            case .password:
+                state = .validating(.checkingServer)
+                try await Self.checkVersion(client)
+                state = .validating(.signingIn)
+                try await client.login(account.credentials)
+            case .headers:
+                state = .validating(.checkingServer)
+                try await Self.checkVersion(client)
+                state = .validating(.signingIn)
+                do {
+                    account.username = try await client.accountName()
+                } catch CWAError.unauthorized {
+                    throw HeadersRefused()
+                }
+            case .browser:
+                guard let browser else { return }
+                state = .validating(.signingIn)
+                account.username = try await client.accountName()
+                account.browserCookies = browser.cookies.map(StoredCookie.init)
+                state = .validating(.checkingServer)
+                try await Self.checkVersion(client)
             }
-            state = .validating(.signingIn)
-            try await client.login(account.credentials)
             state = .validating(.loadingBooks)
             let page = try await client.listBooks(offset: 0, limit: 1)
             state = .validating(.readingPermissions)
@@ -137,8 +178,19 @@ final class ConnectionViewModel {
             state = .validated(Validated(account: account, info: info, bookTotal: page.totalNotFiltered))
         } catch is CancellationError {
             state = .editing
+        } catch is HeadersRefused {
+            state = .failed(Self.headersRefusedMessage)
         } catch {
             state = .failed(AppModel.message(for: error))
+        }
+    }
+
+    private struct HeadersRefused: Error {}
+
+    private static func checkVersion(_ client: CWAClient) async throws {
+        let version = try await client.serverVersion()
+        guard version.compatibility != .unsupported else {
+            throw CWAError.unsupportedServer("version \(version.raw); this app supports CWA 4.x")
         }
     }
 

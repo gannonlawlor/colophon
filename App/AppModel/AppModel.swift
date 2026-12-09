@@ -211,6 +211,7 @@ final class AppModel {
             route = .signedOut
             return
         }
+        await restoreBrowserCookies(account)
         adopt(session)
         #if SHELFMARK
         startShelfmark()
@@ -266,9 +267,26 @@ final class AppModel {
         guard let endpoint = try? connection.makeEndpoint(for: account) else { return nil }
         let client = dependencies.makeClient(
             endpoint: endpoint,
-            credentials: StoredCredentialProvider(store: dependencies.accountStore)
+            credentials: StoredCredentialProvider(store: dependencies.accountStore),
+            signIn: account.signIn
         )
         return AccountSession(account: account, client: client, engine: SyncEngine(remote: client, store: store))
+    }
+
+    /// Puts back the cookies of a web-page sign-in that the cookie storage dropped when the app
+    /// ended (cookies without an expiry date). Cookies the server has replaced since are kept.
+    private func restoreBrowserCookies(_ account: StoredAccount) async {
+        guard account.signIn == .browser else { return }
+        let transport = dependencies.transport
+        var missing: [HTTPCookie] = []
+        for cookie in account.browserCookies.compactMap(\.cookie) {
+            let host = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+            let present = await transport.cookies(forHost: host)
+            if !present.contains(where: { $0.name == cookie.name && $0.domain == cookie.domain && $0.path == cookie.path }) {
+                missing.append(cookie)
+            }
+        }
+        if !missing.isEmpty { await transport.addCookies(missing) }
     }
 
     /// Stores a changed profile (addresses edited, an address verified) and follows it.
@@ -483,7 +501,45 @@ final class AppModel {
     private func failSync(_ error: any Error) {
         if error is CancellationError { return }
         logger.error("Sync failed: \(error.localizedDescription, privacy: .public)")
+        noteSignInProblem(error)
         syncActivity = .failed(Self.message(for: error))
+    }
+
+    // MARK: - Web sign-in sessions
+
+    /// A web-page sign-in's session ended (or its gateway's did): there is no password to sign in
+    /// again with, so the user is asked to (MainTabView shows the sign-in sheet).
+    var needsWebSignIn = false
+    /// Why the last renewal was refused, shown in the sheet.
+    private(set) var webSignInMessage: String?
+
+    /// Call with any error from a server request: an ended session of a web-page sign-in asks
+    /// the user to sign in again.
+    func noteSignInProblem(_ error: any Error) {
+        guard case CWAError.unauthorized = error, session?.account.signIn == .browser else { return }
+        needsWebSignIn = true
+    }
+
+    /// The configuration the sign-in sheet opens (the address in use).
+    var webSignInConfiguration: ServerConfiguration? {
+        session?.client.configuration
+    }
+
+    /// Keeps the cookies of a renewed web sign-in and syncs. Refuses another account's session.
+    func renewWebSession(_ result: BrowserSignInResult) async {
+        guard let session else { return }
+        var account = session.account
+        guard result.username.caseInsensitiveCompare(account.username) == .orderedSame else {
+            webSignInMessage = "That page signed in as \(result.username), not \(account.username). Sign in with the same account, or sign out in Settings to switch accounts."
+            needsWebSignIn = true
+            return
+        }
+        await session.client.session.adoptCookies(result.cookies)
+        account.browserCookies = result.cookies.map(StoredCookie.init)
+        keepAccount(account)
+        webSignInMessage = nil
+        needsWebSignIn = false
+        if !isSyncing { startQuickSync() }
     }
 
     private func refreshServerInfo() {

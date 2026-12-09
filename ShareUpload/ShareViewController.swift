@@ -113,12 +113,21 @@ final class ShareUploadModel {
         else { return }
         phase = .uploading
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
-        let client = CWAClient(
-            configuration: configuration,
+        let transport = URLSessionTransport(cookieStorage: cookies)
+        let client = CWAClient(session: CWASession(
+            configuration: configuration, transport: transport,
             credentialProvider: StoredCredentialProvider(store: KeychainAccountStore()),
             rateLimiter: LoginRateLimiter(store: UserDefaultsLoginAttemptStore(suiteName: group)),
-            cookieStorage: cookies
-        )
+            basicPolicy: account.signIn.basicPolicy
+        ))
+        if account.signIn == .browser {
+            // The extension is a separate process: cookies without an expiry date are not in its jar.
+            let stored = account.browserCookies.compactMap(\.cookie)
+            let present = Set((cookies?.cookies ?? []).map { "\($0.domain)|\($0.path)|\($0.name)" })
+            for cookie in stored where !present.contains("\(cookie.domain)|\(cookie.path)|\(cookie.name)") {
+                cookies?.setCookie(cookie)
+            }
+        }
         let uploader = BackgroundUploader(identifier: BackgroundUploader.extensionSessionIdentifier, appGroup: group,
                                           inbox: inbox, cookieStorage: cookies)
         self.uploader = uploader

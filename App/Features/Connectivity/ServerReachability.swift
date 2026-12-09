@@ -217,6 +217,14 @@ struct ReachabilityTransport: HTTPTransport {
     func clearCookies(forHost host: String) async {
         await inner.clearCookies(forHost: host)
     }
+
+    func cookies(forHost host: String) async -> [HTTPCookie] {
+        await inner.cookies(forHost: host)
+    }
+
+    func addCookies(_ cookies: [HTTPCookie]) async {
+        await inner.addCookies(cookies)
+    }
 }
 
 /// The app's view of the server's reachability: runs the state machine, probes `/health` with

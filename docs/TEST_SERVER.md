@@ -86,6 +86,11 @@ mise exec -- python spike/run_spike.py auth shelves    # selected sections
 
 Sections: auth, csrf, listbooks, bookdata, editbooks, editform, toggles, bulk, shelves, metadata, upload, covers, send, autocomplete, identity, customcols, admin, kobo, perf. Each writes redacted, pretty-printed responses and a `summary.json` to `Fixtures/cwa-4.0.8/<section>/`. Scratch output goes to `spike/out/` (gitignored). The `metadata` section calls the real metadata providers through the test server (outbound internet); the others stay local. The `auth` section deliberately trips the login rate limit for the `probe` user only.
 
+## Settings switched on only during a test run (Phase 7, B3)
+
+- **Reverse-proxy header login** stays **off** on the test server (as on the owner's). `test-server/header_login.py enable|restore|check` switches it on with the header `X-Colophon-User` and back; the previous values wait in `.cache/header-login-previous.json` until restored. `make test-contract` (check and the Swift header test) and `make test-ui` (the header-only UI test) switch it on and restore it on exit, also after a failure. If a run was killed, run `mise exec -- python test-server/header_login.py restore`.
+- **SSO gateway stand-in**: `test-server/gateway_fixture.py` listens on `127.0.0.1:18085` in front of the test server: a request without its cookie is sent to its sign-in form on `localhost:18085` (another host name, as an SSO redirect is), any account name with the run's fixture password passes, and every path (covers, downloads, `/health`) needs the cookie. `POST /_gateway/expire` ends its sessions. `make test-ui` starts it for the run and stops it; it is not a devctl service and keeps no state.
+
 # Local Shelfmark test server (Phase 6)
 
 A disposable **Shelfmark v1.8.0** server (`ghcr.io/calibrain/shelfmark-lite:v1.8.0`, MIT) for the Shelfmark spike, fixtures, the `ShelfmarkClient` contract tests and the live Shelfmark UI test. Never point anything at the owner's Shelfmark.

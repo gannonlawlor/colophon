@@ -6,6 +6,12 @@ struct ConnectionView: View {
     @Environment(AppModel.self) private var app
     @State private var model = ConnectionViewModel()
     @State private var editingAlternate: AlternateTarget?
+    @State private var browserConfiguration: BrowserTarget?
+
+    private struct BrowserTarget: Identifiable {
+        let configuration: ServerConfiguration
+        var id: String { configuration.baseURL.absoluteString }
+    }
 
     private enum AlternateTarget: Identifiable {
         case new
@@ -31,14 +37,21 @@ struct ConnectionView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("connection.serverURL")
-                    TextField("Username", text: $model.username)
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("connection.username")
-                    SecureField("Password", text: $model.password)
-                        .textContentType(.password)
-                        .accessibilityIdentifier("connection.password")
+                    Picker("Sign in with", selection: $model.method) {
+                        ForEach(SignInMethod.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("connection.method")
+                    if model.method == .password {
+                        TextField("Username", text: $model.username)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("connection.username")
+                        SecureField("Password", text: $model.password)
+                            .textContentType(.password)
+                            .accessibilityIdentifier("connection.password")
+                    }
                     Button {
                         Task { await model.testPrimary(using: app) }
                     } label: {
@@ -52,15 +65,21 @@ struct ConnectionView: View {
                     .accessibilityIdentifier("connection.test")
                     if let report = model.report {
                         AddressTestReportView(report: report)
+                        if let suggestion = report.suggestion, suggestion.method != model.method {
+                            Button("Use \(suggestion.method.title)", systemImage: "arrow.right.circle") { model.acceptSuggestion() }
+                                .accessibilityIdentifier("connection.useSuggestion")
+                        }
                     }
                 } header: {
                     Text("Calibre-Web-Automated server")
                 } footer: {
-                    Text("Your password is stored in the Keychain and used to sign in again when the server ends the session. Test Address explains what is wrong when an address does not work.")
+                    Text(methodFooter)
                 }
 
                 HeaderRowsSection(headers: $model.headers,
-                                  footer: "Only needed when a proxy or gateway in front of the server expects extra headers. They are sent with every request to this address.")
+                                  footer: model.method == .headers
+                                      ? "The header the gateway in front of the server sets for a signed-in user (for CWA’s “Allow Reverse Proxy Authentication”), for example X-Remote-User with your account name. Sent with every request to this address."
+                                      : "Only needed when a proxy or gateway in front of the server expects extra headers. They are sent with every request to this address.")
 
                 Section {
                     ForEach(Array(model.alternates.enumerated()), id: \.element.id) { index, address in
@@ -92,16 +111,22 @@ struct ConnectionView: View {
             .onChange(of: model.serverURL) { model.didEdit() }
             .onChange(of: model.username) { model.didEdit() }
             .onChange(of: model.password) { model.didEdit() }
+            .onChange(of: model.method) { model.didEdit() }
             .onChange(of: model.headers) { model.didEdit() }
             .onChange(of: model.alternates) { model.didEdit() }
+            .sheet(item: $browserConfiguration) { target in
+                BrowserSignInSheet(model: BrowserSignInModel(configuration: target.configuration, app: app)) { result in
+                    Task { await model.validate(using: app, browser: result) }
+                }
+            }
             .sheet(item: $editingAlternate) { target in
                 let credentials = model.username.isEmpty || model.password.isEmpty ? nil
                     : Credentials(username: model.username, password: model.password)
                 switch target {
                 case .new:
-                    AddressEditorSheet(address: nil, title: "Another Address", credentials: credentials) { model.alternates.append($0) }
+                    AddressEditorSheet(address: nil, title: "Another Address", credentials: credentials, method: model.method) { model.alternates.append($0) }
                 case .existing(let address):
-                    AddressEditorSheet(address: address, title: address.displayName, credentials: credentials) { edited in
+                    AddressEditorSheet(address: address, title: address.displayName, credentials: credentials, method: model.method) { edited in
                         model.alternates = model.alternates.map { $0.id == edited.id ? edited : $0 }
                     }
                 }
@@ -134,11 +159,30 @@ struct ConnectionView: View {
     }
 
     private var connectButton: some View {
-        Button("Connect") {
-            Task { await model.validate(using: app) }
+        Button(model.method == .browser ? "Sign In with Web Page…" : "Connect") {
+            if model.method == .browser {
+                if let configuration = model.primaryConfiguration {
+                    browserConfiguration = BrowserTarget(configuration: configuration)
+                } else {
+                    Task { await model.validate(using: app) } // reports the invalid address
+                }
+            } else {
+                Task { await model.validate(using: app) }
+            }
         }
         .disabled(!model.canSubmit)
         .accessibilityIdentifier("connection.connect")
+    }
+
+    private var methodFooter: String {
+        switch model.method {
+        case .password:
+            "Your password is stored in the Keychain and used to sign in again when the server ends the session. Test Address explains what is wrong when an address does not work, and suggests another way to sign in when the server needs one."
+        case .browser:
+            "Sign in on the server’s own page: its form, a GitHub or single sign-on button, or a gateway’s sign-in page in front of it. Colophon keeps the session (in the Keychain), never the password, and asks you to sign in again when the session ends. Google does not allow sign-in inside apps."
+        case .headers:
+            "For a gateway that signs users in itself and tells CWA who they are with a header. Nothing else is sent: no form, no password."
+        }
     }
 }
 

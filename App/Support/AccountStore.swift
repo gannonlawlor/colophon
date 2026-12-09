@@ -4,6 +4,67 @@ import os
 import Security
 
 /// The signed-in account: everything needed to reconnect without asking the user.
+/// How a profile signs in to CWA (Phase 7, B3).
+enum SignInMethod: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// CWA's login form with the stored username and password (silent re-login).
+    case password
+    /// A web page (CWA's own form, OAuth, or a gateway's SSO in front of it) in a browser sheet;
+    /// the resulting cookies are kept, no password. An ended session asks the user again.
+    case browser
+    /// The address's custom headers sign every request in (CWA's reverse-proxy header login
+    /// behind a gateway). No login form, no password.
+    case headers
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .password: "Password"
+        case .browser: "Web Page"
+        case .headers: "Headers Only"
+        }
+    }
+
+    /// What HTTP Basic routes (OPDS, `/ajax/book`) can use.
+    var basicPolicy: CWASession.BasicAuthPolicy {
+        switch self {
+        case .password: .credentials
+        case .browser: .unavailable
+        case .headers: .headers
+        }
+    }
+}
+
+/// A cookie from a browser sign-in, kept in the Keychain item so the session survives the app
+/// being ended (`HTTPCookieStorage` drops cookies without an expiry date at exit).
+struct StoredCookie: Codable, Sendable, Equatable {
+    var name: String
+    var value: String
+    var domain: String
+    var path: String
+    var expires: Date?
+    var isSecure: Bool
+    var isHTTPOnly: Bool
+
+    init(_ cookie: HTTPCookie) {
+        name = cookie.name
+        value = cookie.value
+        domain = cookie.domain
+        path = cookie.path
+        expires = cookie.expiresDate
+        isSecure = cookie.isSecure
+        isHTTPOnly = cookie.isHTTPOnly
+    }
+
+    var cookie: HTTPCookie? {
+        var properties: [HTTPCookiePropertyKey: Any] = [.name: name, .value: value, .domain: domain, .path: path]
+        if let expires { properties[.expires] = expires }
+        if isSecure { properties[.secure] = "TRUE" }
+        if isHTTPOnly { properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
+        return HTTPCookie(properties: properties)
+    }
+}
+
 struct StoredAccount: Codable, Sendable, Equatable {
     /// The ways to reach the server, in the user's order of preference (never empty). The first
     /// address that answers is used (`ConnectionCoordinator`).
@@ -16,6 +77,10 @@ struct StoredAccount: Codable, Sendable, Equatable {
     /// created (the first address's host, or the old single URL's host), so switching or
     /// reordering addresses keeps the caches.
     var cacheHost: String
+    /// Password (Phases 0–6), browser or headers.
+    var signIn: SignInMethod = .password
+    /// The cookies a browser sign-in obtained (the CWA session and any gateway's); empty otherwise.
+    var browserCookies: [StoredCookie] = []
 
     var credentials: Credentials {
         Credentials(username: username, password: password)
@@ -52,7 +117,7 @@ struct StoredAccount: Codable, Sendable, Equatable {
     // MARK: Codable (with the single-URL layout of Phases 0–6)
 
     private enum CodingKeys: String, CodingKey {
-        case addresses, username, password, verifiedAddressIDs, cacheHost
+        case addresses, username, password, verifiedAddressIDs, cacheHost, signIn, browserCookies
         case serverURL, customHeaders // legacy, still written for a share extension of an older build
     }
 
@@ -60,6 +125,8 @@ struct StoredAccount: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         username = try container.decode(String.self, forKey: .username)
         password = try container.decode(String.self, forKey: .password)
+        signIn = try container.decodeIfPresent(SignInMethod.self, forKey: .signIn) ?? .password
+        browserCookies = try container.decodeIfPresent([StoredCookie].self, forKey: .browserCookies) ?? []
         if let list = try container.decodeIfPresent([ServerAddress].self, forKey: .addresses), !list.isEmpty {
             addresses = list
             verifiedAddressIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .verifiedAddressIDs) ?? [list[0].id]
@@ -82,6 +149,8 @@ struct StoredAccount: Codable, Sendable, Equatable {
         try container.encode(password, forKey: .password)
         try container.encode(verifiedAddressIDs, forKey: .verifiedAddressIDs)
         try container.encode(cacheHost, forKey: .cacheHost)
+        try container.encode(signIn, forKey: .signIn)
+        if !browserCookies.isEmpty { try container.encode(browserCookies, forKey: .browserCookies) }
         try container.encode(serverURL, forKey: .serverURL)
         try container.encode(customHeaders, forKey: .customHeaders)
     }
@@ -213,10 +282,13 @@ final class InMemoryAccountStore: AccountStoring, @unchecked Sendable {
 }
 
 /// Supplies the stored credentials to `CWAClient` for silent re-login and HTTP Basic routes.
+/// A profile that signs in with the browser or headers has none: the session never posts the
+/// login form for it.
 struct StoredCredentialProvider: CredentialProvider {
     let store: any AccountStoring
 
     func credentials() async -> Credentials? {
-        (try? store.load())?.credentials
+        guard let account = try? store.load(), account.signIn == .password, !account.password.isEmpty else { return nil }
+        return account.credentials
     }
 }

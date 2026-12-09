@@ -64,11 +64,13 @@ struct AddressesSettingsView: View {
         .sheet(item: $editing) { target in
             switch target {
             case .new:
-                AddressEditorSheet(address: nil, title: "New Address", credentials: app.session?.account.credentials) { address in
+                AddressEditorSheet(address: nil, title: "New Address", credentials: app.session?.account.credentials,
+                                   method: app.session?.account.signIn ?? .password) { address in
                     save(addresses + [address])
                 }
             case .existing(let address):
-                AddressEditorSheet(address: address, title: address.displayName, credentials: app.session?.account.credentials) { edited in
+                AddressEditorSheet(address: address, title: address.displayName, credentials: app.session?.account.credentials,
+                                   method: app.session?.account.signIn ?? .password) { edited in
                     save(addresses.map { $0.id == edited.id ? edited : $0 })
                 }
             }

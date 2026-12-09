@@ -43,7 +43,29 @@ restore_cover() {
   # Safety net for values the Phase 4 tests create (stub publisher, bulk tag, uploads).
   (cd "$ROOT" && mise exec -- python test-server/uitest_cleanup.py) || true
 }
-trap restore_cover EXIT
+# SignInMethodTests (Phase 7, B3): an SSO gateway stand-in in front of the test server, and CWA's
+# reverse-proxy header login switched on for the run only (restored on exit, whatever the outcome).
+GATEWAY_PORT=18085
+GATEWAY_PASSWORD="fixture-$$"
+GATEWAY_LOG="$ROOT/.cache/gateway-fixture.log"
+(cd "$ROOT" && GATEWAY_FIXTURE_PASSWORD="$GATEWAY_PASSWORD" exec mise exec -- python test-server/gateway_fixture.py \
+  --port "$GATEWAY_PORT" --upstream "$CWA_URL" >"$GATEWAY_LOG" 2>&1) &
+GATEWAY_PID=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  curl -fsS -m 2 "http://127.0.0.1:$GATEWAY_PORT/_gateway/status" >/dev/null 2>&1 && break
+  sleep 1
+done
+export TEST_RUNNER_COLOPHON_UITEST_GATEWAY_URL="http://127.0.0.1:$GATEWAY_PORT"
+export TEST_RUNNER_COLOPHON_UITEST_GATEWAY_PASSWORD="$GATEWAY_PASSWORD"
+(cd "$ROOT" && mise exec -- python test-server/header_login.py enable)
+export TEST_RUNNER_COLOPHON_UITEST_HEADER_NAME="X-Colophon-User"
+cleanup() {
+  kill "$GATEWAY_PID" 2>/dev/null || true
+  pkill -f "test-server/gateway_fixture.py --port $GATEWAY_PORT" 2>/dev/null || true
+  (cd "$ROOT" && mise exec -- python test-server/header_login.py restore) || true
+  restore_cover
+}
+trap cleanup EXIT
 set -o pipefail 2>/dev/null || true
 xcodebuild -project Colophon.xcodeproj -scheme ColophonUITests -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" test "$@" | xcpretty_filter

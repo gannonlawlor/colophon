@@ -21,6 +21,14 @@ struct AddressTestReport: Equatable, Sendable {
     }
 
     var lines: [Line]
+    /// The sign-in method this address seems to need, when it is not obviously the password form.
+    var suggestion: Suggestion?
+
+    struct Suggestion: Equatable, Sendable {
+        var method: SignInMethod
+        var reason: String
+    }
+
     /// Every check passed (warnings allowed).
     var isUsable: Bool { !lines.contains { $0.kind == .failure } }
 }
@@ -48,7 +56,44 @@ enum AddressDiagnosis {
     }
 
     static func report(address: String, probe: AddressProbeResult, rootProbe: AddressProbeResult?,
-                       signIn: SignInOutcome?, now: Date = .now) -> AddressTestReport {
+                       signIn: SignInOutcome?, loginPage: LoginPageInfo? = nil, now: Date = .now) -> AddressTestReport {
+        var report = lines(address: address, probe: probe, rootProbe: rootProbe, signIn: signIn, now: now)
+        report.suggestion = suggestion(probe: probe, signIn: signIn, loginPage: loginPage)
+        return report
+    }
+
+    /// Detection (B3): an SSO gateway's redirect, a gateway's refusal, a login page without a
+    /// password form, or OAuth buttons next to it.
+    static func suggestion(probe: AddressProbeResult, signIn: SignInOutcome?, loginPage: LoginPageInfo?) -> AddressTestReport.Suggestion? {
+        switch probe.problem {
+        case .redirectedElsewhere(let target)?:
+            return .init(method: .browser, reason: "This address sends visitors to \(target) to sign in first. Sign in there with the web page; Colophon keeps the session.")
+        case .gatewayRefused?:
+            return .init(method: .headers, reason: "A gateway in front of the server refuses requests without credentials. If it signs users in with a header (for CWA’s reverse-proxy login), use Headers Only; otherwise try the web page.")
+        default:
+            break
+        }
+        if case .passwordLoginOff(let info)? = signIn {
+            return .init(method: .browser, reason: "This server has no password form\(info.oauthProviders.isEmpty ? "" : " (it uses \(providerNames(info)))"). Sign in with the web page.")
+        }
+        if let loginPage, !loginPage.oauthProviders.isEmpty {
+            return .init(method: .browser, reason: "This server also offers sign-in with \(providerNames(loginPage)). To use it, sign in with the web page.")
+        }
+        return nil
+    }
+
+    static func providerNames(_ info: LoginPageInfo) -> String {
+        ListFormatter.localizedString(byJoining: info.oauthProviders.map { provider in
+            switch provider {
+            case .generic: info.genericLoginLabel ?? "single sign-on"
+            case .github: "GitHub"
+            case .google: "Google"
+            }
+        })
+    }
+
+    private static func lines(address: String, probe: AddressProbeResult, rootProbe: AddressProbeResult?,
+                              signIn: SignInOutcome?, now: Date) -> AddressTestReport {
         var lines: [AddressTestReport.Line] = []
         let configuration = try? ServerConfiguration(serverURL: address)
         let host = configuration?.baseURL.host() ?? address
@@ -85,11 +130,11 @@ enum AddressDiagnosis {
         switch probe.problem {
         case .redirectedElsewhere(let target)?:
             lines.append(.init(kind: .failure, title: "Sent to a sign-in page",
-                               detail: "Something in front of the server sends visitors to \(target) to sign in (single sign-on). Use Sign In with Browser, or headers that let the app through."))
+                               detail: "Something in front of the server sends visitors to \(target) to sign in (single sign-on). Sign in with the web page, or use headers that let the app through."))
             return AddressTestReport(lines: lines)
         case .gatewayRefused(let status)?:
             lines.append(.init(kind: .failure, title: "A gateway refused the app (HTTP \(status))",
-                               detail: "A proxy in front of the server wants credentials first. Add the headers it expects to this address, or use Sign In with Browser."))
+                               detail: "A proxy in front of the server wants credentials first. Add the headers it expects to this address, or sign in with the web page."))
             return AddressTestReport(lines: lines)
         case .notCWA(let reason)?:
             if let rootProbe, rootProbe.isUsable, let prefix = configuration?.pathPrefix, !prefix.isEmpty {
@@ -135,7 +180,7 @@ enum AddressDiagnosis {
             } + (info.offersMagicLink ? ["a magic link"] : [])
             lines.append(.init(kind: .failure, title: "Password sign-in is off on this server",
                                detail: "It offers " + (methods.isEmpty ? "no other method Colophon can see" : ListFormatter.localizedString(byJoining: methods))
-                                   + ". Use Sign In with Browser."))
+                                   + ". Sign in with the web page instead."))
         case .skipped(let reason)?:
             lines.append(.init(kind: .warning, title: "Sign-in not tested", detail: reason))
         case .failed(let message)?:
@@ -152,7 +197,8 @@ enum AddressDiagnosis {
 enum AddressTester {
     /// - Parameter credentials: what to sign in with; `nil` skips the sign-in step. An existing
     ///   session at that address is used without a new login.
-    static func run(_ address: ServerAddress, credentials: Credentials?, app: AppModel) async -> AddressTestReport {
+    static func run(_ address: ServerAddress, credentials: Credentials?, method: SignInMethod = .password,
+                    app: AppModel) async -> AddressTestReport {
         let transport = app.dependencies.transport
         guard let configuration = try? address.configuration() else {
             return AddressTestReport(lines: [.init(kind: .failure, title: "Not a valid address",
@@ -168,40 +214,64 @@ enum AddressTester {
             }
         }
         var signIn: SignInOutcome?
+        var loginPage: LoginPageInfo?
         if probe.isUsable {
-            signIn = await signInOutcome(configuration: configuration, credentials: credentials, app: app)
+            (signIn, loginPage) = await signInOutcome(configuration: configuration, credentials: credentials, method: method, app: app)
         }
-        return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn)
+        return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn, loginPage: loginPage)
     }
 
-    private static func signInOutcome(configuration: ServerConfiguration, credentials: Credentials?, app: AppModel) async -> SignInOutcome {
+    private static func signInOutcome(configuration: ServerConfiguration, credentials: Credentials?, method: SignInMethod,
+                                      app: AppModel) async -> (SignInOutcome, LoginPageInfo?) {
         // No credential provider: an ended session surfaces instead of a silent login, so the one
         // login below is explicit (and counted as such in Settings → Sign-In).
         let client = CWAClient(session: CWASession(configuration: configuration, transport: app.dependencies.transport,
-                                                   credentialProvider: nil, rateLimiter: app.dependencies.rateLimiter))
-        if let page = try? await client.loginPageInfo(), !page.hasPasswordForm {
-            return .passwordLoginOff(page)
+                                                   credentialProvider: nil, rateLimiter: app.dependencies.rateLimiter,
+                                                   basicPolicy: method.basicPolicy))
+        switch method {
+        case .headers:
+            do {
+                let name = try await client.accountName()
+                let page = try await client.listBooks(offset: 0, limit: 1)
+                return (.signedIn(username: name, books: page.totalNotFiltered), nil)
+            } catch CWAError.unauthorized {
+                return (.failed(ConnectionViewModel.headersRefusedMessage), try? await client.loginPageInfo())
+            } catch {
+                return (.failed(AppModel.message(for: error)), nil)
+            }
+        case .browser:
+            let loginPage = try? await client.loginPageInfo()
+            if let name = try? await client.accountName() {
+                return (.signedIn(username: name, books: (try? await client.listBooks(offset: 0, limit: 1).totalNotFiltered) ?? 0), loginPage)
+            }
+            return (.skipped("Sign in with the web page to check the session."), loginPage)
+        case .password:
+            break
+        }
+        let loginPage = try? await client.loginPageInfo()
+        if let loginPage, !loginPage.hasPasswordForm {
+            return (.passwordLoginOff(loginPage), loginPage)
         }
         do {
             let page = try await client.listBooks(offset: 0, limit: 1)
-            return .signedIn(username: credentials?.username ?? "the saved session", books: page.totalNotFiltered)
+            return (.signedIn(username: credentials?.username ?? "the saved session", books: page.totalNotFiltered), loginPage)
         } catch CWAError.unauthorized {
-            guard let credentials else { return .skipped("No password to try. The address works; sign in to use it.") }
+            guard let credentials else { return (.skipped("No password to try. The address works; sign in to use it."), loginPage) }
             do {
                 try await client.login(credentials)
                 let page = try await client.listBooks(offset: 0, limit: 1)
-                return .signedIn(username: credentials.username, books: page.totalNotFiltered)
+                return (.signedIn(username: credentials.username, books: page.totalNotFiltered), loginPage)
             } catch CWAError.unauthorized(.invalidCredentials) {
-                return .wrongCredentials
+                return (.wrongCredentials, loginPage)
             } catch CWAError.rateLimited(let until) {
-                return .rateLimited(until: until)
+                return (.rateLimited(until: until), loginPage)
             } catch {
-                return .failed(AppModel.message(for: error))
+                return (.failed(AppModel.message(for: error)), loginPage)
             }
         } catch CWAError.rateLimited(let until) {
-            return .rateLimited(until: until)
+            return (.rateLimited(until: until), loginPage)
         } catch {
-            return .failed(AppModel.message(for: error))
+            return (.failed(AppModel.message(for: error)), loginPage)
         }
     }
 }

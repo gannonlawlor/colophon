@@ -200,7 +200,8 @@ struct AddressDiagnosisTests {
         let report = AddressDiagnosis.report(address: "https://books.example.test", probe: probe(.redirectedElsewhere(host: "sso.example.test")),
                                              rootProbe: nil, signIn: nil)
         #expect(report.lines.last?.title == "Sent to a sign-in page")
-        #expect(report.lines.last?.detail?.contains("Sign In with Browser") == true)
+        #expect(report.lines.last?.detail?.contains("Sign in with the web page") == true, "the method is called Web Page since B3")
+        #expect(report.suggestion?.method == .browser)
     }
 
     @Test func aWrongPathPrefixIsNamed() {

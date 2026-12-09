@@ -192,9 +192,11 @@ final class ConnectionCoordinator {
     /// becomes active) and compares the library with the local one.
     private func verify(_ address: ServerAddress) async -> AddressFailover.Event {
         do {
+            let signIn = account?.signIn ?? .password
             let client = CWAClient(session: CWASession(
                 configuration: try address.configuration(), transport: transport,
-                credentialProvider: credentials, rateLimiter: rateLimiter
+                credentialProvider: signIn == .password ? credentials : nil, rateLimiter: rateLimiter,
+                basicPolicy: signIn.basicPolicy
             ))
             let verdict = try await client.sameServerVerdict(expectedVersion: expectedVersion(), known: knownBooks())
             switch verdict {

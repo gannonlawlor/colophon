@@ -9,6 +9,8 @@ struct AddressEditorSheet: View {
     let title: String
     /// What to sign in with when testing (`nil`: test reachability and version only).
     let credentials: Credentials?
+    /// How the profile signs in (a header-only profile tests its headers; a browser one its session).
+    let method: SignInMethod
     let onSave: (ServerAddress) -> Void
 
     @State private var url: String
@@ -18,9 +20,11 @@ struct AddressEditorSheet: View {
     @State private var isTesting = false
     private let id: UUID
 
-    init(address: ServerAddress?, title: String, credentials: Credentials?, onSave: @escaping (ServerAddress) -> Void) {
+    init(address: ServerAddress?, title: String, credentials: Credentials?, method: SignInMethod = .password,
+         onSave: @escaping (ServerAddress) -> Void) {
         self.title = title
-        self.credentials = credentials
+        self.credentials = method == .password ? credentials : nil
+        self.method = method
         self.onSave = onSave
         id = address?.id ?? UUID()
         _url = State(initialValue: address?.url ?? "")
@@ -71,7 +75,7 @@ struct AddressEditorSheet: View {
                         AddressTestReportView(report: report)
                     }
                 } footer: {
-                    Text(credentials == nil
+                    Text(credentials == nil && method == .password
                          ? "Checks that the address answers, its security and the CWA version."
                          : "Checks that the address answers, its security, the CWA version and signing in (an existing session there is reused; otherwise one sign-in is used).")
                 }
@@ -98,7 +102,7 @@ struct AddressEditorSheet: View {
 
     private func test() async {
         isTesting = true
-        report = await AddressTester.run(address, credentials: credentials, app: app)
+        report = await AddressTester.run(address, credentials: credentials, method: method, app: app)
         isTesting = false
     }
 }
@@ -125,6 +129,16 @@ struct AddressTestReportView: View {
             .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("address.report")
+        if let suggestion = report.suggestion {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Suggested sign-in: \(suggestion.method.title)", systemImage: "lightbulb")
+                Text(suggestion.reason)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("address.suggestion")
+        }
     }
 }
 

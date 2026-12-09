@@ -11,6 +11,7 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var navigator = app.navigator
+        @Bindable var app = app
         TabView(selection: $navigator.tab) {
             SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.library) {
                 LibraryView()
@@ -38,6 +39,18 @@ struct MainTabView: View {
         #if SHELFMARK
         .shelfmarkNotices()
         #endif
+        .sheet(isPresented: $app.needsWebSignIn) {
+            if let configuration = app.webSignInConfiguration {
+                BrowserSignInSheet(
+                    model: BrowserSignInModel(configuration: configuration, app: app, reuseSession: true),
+                    title: "Sign In Again",
+                    explanation: app.webSignInMessage
+                        ?? "The server ended the session. Sign in on the page below to continue; your library stays available meanwhile."
+                ) { result in
+                    Task { await app.renewWebSession(result) }
+                }
+            }
+        }
         .onAppear {
             if visits == nil { visits = RecentlyAddedVisits(preferences: app.preferences) }
         }
