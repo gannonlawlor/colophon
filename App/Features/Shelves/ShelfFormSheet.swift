@@ -46,6 +46,9 @@ struct ShelfFormSheet: View {
                     if app.shelfOptions?.offersKoboSync == true {
                         Section {
                             Toggle("Sync with Kobo", isOn: $koboSync)
+                                .accessibilityIdentifier("shelfForm.kobo")
+                        } footer: {
+                            Text("Books on this shelf go to your Kobo at its next sync, and Send To offers it.")
                         }
                     }
                 }
@@ -103,6 +106,7 @@ struct ShelfFormSheet: View {
                 case .create:
                     let id = try await editor.create(name: name, isPublic: isPublic, koboSync: kobo)
                     app.actions?.show("Created the shelf “\(name)”.")
+                    if kobo == true { app.send.koboShelvesChanged() }
                     onCreated(id)
                 case .rename(let shelf):
                     try await editor.rename(shelf, to: name)

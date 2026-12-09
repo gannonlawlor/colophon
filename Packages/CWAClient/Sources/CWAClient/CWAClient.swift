@@ -69,6 +69,14 @@ public struct CWAClient: Sendable {
     }
 
     /// Logs in with explicit credentials (consumes one login from the rate-limit budget).
+    /// The login page as a signed-out visitor sees it (`GET /login` without cookies, so the
+    /// session is untouched): sign-in methods offered and whether the server can send e-mail.
+    /// `nil` when the page is not a CWA login page.
+    public func loginPageInfo() async throws -> LoginPageInfo? {
+        let response = try await session.send(HTTPRequest(path: "/login", auth: .anonymous, expects: .html))
+        return LoginPageInfo.parse(response.bodyText)
+    }
+
     public func login(_ credentials: Credentials) async throws {
         try await session.login(credentials)
     }

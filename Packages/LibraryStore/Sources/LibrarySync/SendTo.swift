@@ -44,6 +44,8 @@ public enum SendUnavailableReason: Sendable, Equatable, Hashable {
     case tooManyBooks(limit: Int)
     case noEReaderAddress
     case smtpNotConfigured
+    /// Both: the server cannot send e-mail and the account has no e-reader address.
+    case mailAndAddressMissing
     case noEReaderFormat
     case koboWholeLibrary
     case noKoboShelf
@@ -53,8 +55,9 @@ public enum SendUnavailableReason: Sendable, Equatable, Hashable {
         case .noDownloadPermission: "Your account doesn’t have the download permission on the server."
         case .noFile: "There’s no book file to send."
         case .tooManyBooks(let limit): "Share up to \(limit) books at a time. Select fewer books."
-        case .noEReaderAddress: "Add your e-reader’s e-mail address to your profile on the server first."
+        case .noEReaderAddress: "Your account has no e-reader address. Add your e-reader’s e-mail address to your profile on the server (eReader Email)."
         case .smtpNotConfigured: "The server can’t send e-mail: its mail (SMTP) settings aren’t set up. Ask the server’s administrator."
+        case .mailAndAddressMissing: "Two things are missing. The server can’t send e-mail: its mail (SMTP) settings aren’t set up (ask the server’s administrator). And your account has no e-reader address (add one to your profile on the server)."
         case .noEReaderFormat: "There’s no format an e-reader accepts (EPUB, PDF, …)."
         case .koboWholeLibrary: "Your whole library already syncs to your Kobo."
         case .noKoboShelf: "No shelf syncs to your Kobo. Turn on “Sync this shelf with Kobo” for a shelf on the server."

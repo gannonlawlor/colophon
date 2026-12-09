@@ -13,6 +13,8 @@ struct SendService: Sendable {
     var tasks: @Sendable () async throws -> [ServerTask]
     /// Whether a shelf syncs to Kobo (`nil` when its form has no Kobo setting).
     var shelfSyncsToKobo: @Sendable (_ shelfServerID: Int) async throws -> Bool?
+    /// What the login page says about the server's mail settings (no cookies; Phase 7).
+    var mailServer: @Sendable () async throws -> LoginPageInfo.MailServer = { .unknown }
 
     static func live(client: CWAClient) -> SendService {
         SendService(
@@ -20,7 +22,8 @@ struct SendService: Sendable {
             sendPage: { try await client.ereaderSendPage(bookID: $0) },
             send: { try await client.sendToEReader(bookID: $0, format: $1.format, convert: $1.convert) },
             tasks: { try await client.serverTasks() },
-            shelfSyncsToKobo: { try await client.shelfSettings(shelfID: $0).koboSync }
+            shelfSyncsToKobo: { try await client.shelfSettings(shelfID: $0).koboSync },
+            mailServer: { try await client.loginPageInfo()?.mailServer ?? .unknown }
         )
     }
 }
@@ -37,6 +40,8 @@ final class SendCenter {
     private(set) var settingsError: String?
     /// Set when the server refused a send because SMTP is not set up; cleared by "Check Again".
     private(set) var smtpNotConfigured = false
+    /// What the login page says about the server's mail settings (read with the settings).
+    private(set) var mailServer: LoginPageInfo.MailServer = .unknown
     /// Regular shelves that sync to Kobo (only loaded when the account syncs selected shelves).
     private(set) var koboShelves: [ShelfSummary]?
 
@@ -72,6 +77,7 @@ final class SendCenter {
         settings = nil
         settingsError = nil
         smtpNotConfigured = false
+        mailServer = .unknown
         koboShelves = nil
         if service == nil {
             historyStore.clear()
@@ -89,6 +95,7 @@ final class SendCenter {
             let loaded = try await service.accountSettings()
             settings = loaded
             settingsError = nil
+            mailServer = (try? await service.mailServer()) ?? .unknown
             if loaded.kobo == .selectedShelves {
                 await loadKoboShelves()
             } else {
@@ -110,6 +117,13 @@ final class SendCenter {
         koboShelves = syncing
     }
 
+    /// A shelf was created with (or deleted while it had) the Kobo flag: read the Kobo shelves
+    /// again when Send To next opens.
+    func koboShelvesChanged() {
+        settings = nil
+        koboShelves = nil
+    }
+
     /// "Check Again" after an SMTP refusal: the next send asks the server again.
     func recheckSMTP() async {
         smtpNotConfigured = false
@@ -118,11 +132,23 @@ final class SendCenter {
 
     // MARK: - Availability
 
+    /// Why e-mailing a book cannot work, naming exactly what is missing. The server checks its
+    /// mail settings before the address, so a refusal alone never reveals both; the login page
+    /// (no reset button) and the profile (no address) together do.
     func eReaderUnavailable(canDownload: Bool) -> SendUnavailableReason? {
         if !canDownload { return .noDownloadPermission }
-        if let settings, settings.ereaderAddresses.isEmpty { return .noEReaderAddress }
+        let noAddress = settings.map { $0.ereaderAddresses.isEmpty } ?? false
+        let noMail = smtpNotConfigured || mailServer == .probablyNotConfigured
+        if noAddress { return noMail ? .mailAndAddressMissing : .noEReaderAddress }
         if smtpNotConfigured { return .smtpNotConfigured }
         return nil
+    }
+
+    /// A caution shown while sending is still allowed: the login page suggests the server has no
+    /// mail settings, but only the server's answer is certain (LDAP login hides the same button).
+    var eReaderMailWarning: String? {
+        guard !smtpNotConfigured, mailServer == .probablyNotConfigured else { return nil }
+        return "The server may not be set up to send e-mail; if so, it will say so."
     }
 
     /// `nil` hides Kobo (the server has no Kobo sync); otherwise the shelves or the reason.

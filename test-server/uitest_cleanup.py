@@ -8,7 +8,9 @@ with "Colophon UI Test" so nothing real can match:
 
 - the stub publisher of the fetch-metadata test on any book;
 - the bulk-edit test tag on any book;
-- books uploaded by the upload test (title "Colophon UI Test Upload"), deleted as admin.
+- books uploaded by the upload test (title "Colophon UI Test Upload"), deleted as admin;
+- books the Send To test added to the editor's "Kobo Reading" shelf (the seed puts only Emma
+  there; Phase 7).
 
 Uses the stored sessions (.cache/cookies-<user>.txt); talks only to the local test server.
 """
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
@@ -62,6 +65,17 @@ def main() -> None:
                 continue
             edit(editor, "tags", row["id"], ",".join(t for t in tags if t != BULK_TAG))
             print(f"removed the bulk test tag from book {row['id']}")
+            fixed += 1
+    # The Kobo shelf holds exactly the seeded book.
+    html = editor.get("/", csrf=None).text
+    m = re.search(r'<a href="/shelf/(\d+)" title="Kobo Reading \(\d+\)"', html)
+    if m:
+        sid = int(m.group(1))
+        emma = next((r["id"] for r in rows if r["title"] == "Emma"), None)
+        on_shelf = {int(x) for x in re.findall(r'href="/book/(\d+)"', editor.get(f"/shelf/{sid}", csrf=None).text)}
+        for book_id in sorted(on_shelf - {emma}):
+            editor.post(f"/shelf/remove/{sid}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"})
+            print(f"took book {book_id} off the Kobo shelf")
             fixed += 1
     uploads = [r for r in rows if r.get("title", "").startswith(UPLOAD_TITLE)]
     if uploads:

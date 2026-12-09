@@ -57,6 +57,19 @@ struct CWAContractTests {
         await finish()
     }
 
+    /// Phase 7: the login page, read without cookies while signed in, leaves the session alone.
+    @Test func loginPageSaysHowToSignInAndThatMailIsNotSetUp() async throws {
+        let client = try await client()
+        let before = try await client.listBooks(offset: 0, limit: 1)
+        let info = try #require(try await client.loginPageInfo())
+        #expect(info.hasPasswordForm && !info.standardLoginDisabled)
+        #expect(info.oauthProviders.isEmpty && !info.offersMagicLink)
+        #expect(info.mailServer == .probablyNotConfigured, "the test server has no SMTP settings")
+        let after = try await client.listBooks(offset: 0, limit: 1)
+        #expect(after.total == before.total, "still signed in: the anonymous request sent no cookies and stored none")
+        await finish()
+    }
+
     @Test func enrichmentSources() async throws {
         let client = try await client()
         let books = try await client.listBooks(offset: 0, limit: 500).books

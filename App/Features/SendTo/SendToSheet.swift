@@ -284,7 +284,8 @@ struct SendToSheet: View {
         let unavailable = app.send.eReaderUnavailable(canDownload: canDownload)
             ?? (model.loaded && !model.isBulk && model.ereaderOptions.isEmpty && app.send.service != nil ? .noEReaderFormat : nil)
         let addresses = app.send.settings?.ereaderAddresses ?? []
-        let detail = addresses.isEmpty ? nil : "By e-mail to \(addresses.joined(separator: ", "))"
+        let detail = addresses.isEmpty ? nil : ["By e-mail to \(addresses.joined(separator: ", "))", app.send.eReaderMailWarning]
+            .compactMap { $0 }.joined(separator: ". ")
         VStack(alignment: .leading, spacing: 6) {
             if model.ereaderNeedsChoice, unavailable == nil {
                 Menu {
@@ -309,7 +310,7 @@ struct SendToSheet: View {
                 .disabled(unavailable != nil || app.send.settings == nil || model.ereaderSending)
                 .accessibilityIdentifier("send.ereader")
             }
-            if unavailable == .smtpNotConfigured {
+            if unavailable == .smtpNotConfigured || unavailable == .mailAndAddressMissing {
                 Button("Check Again") { Task { await app.send.recheckSMTP() } }
                     .font(.footnote)
                     .buttonStyle(.borderless)

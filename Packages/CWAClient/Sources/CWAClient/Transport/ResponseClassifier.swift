@@ -17,7 +17,11 @@ public enum ResponseClassifier {
     ) -> Outcome {
         if response.isRedirect {
             if isLoginRedirect(response, configuration: configuration) {
-                return request.auth == .basic ? .failure(.unauthorized(.invalidCredentials)) : .loggedOut
+                switch request.auth {
+                case .basic: return .failure(.unauthorized(.invalidCredentials))
+                case .anonymous: return .failure(.unauthorized(.noCredentials))
+                case .session, .none: return .loggedOut
+                }
             }
             // Other redirects are a valid answer for some HTML routes (e.g. after a form post).
             if request.expects == .html || request.expects == .any { return .success }

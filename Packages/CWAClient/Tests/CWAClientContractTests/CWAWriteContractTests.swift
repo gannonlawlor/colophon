@@ -399,7 +399,7 @@ struct CWAWriteContractTests {
         let uuid = try #require(try await client.book(id: bookID, titleHints: ["Metamorphosis"])).uuid
         let options = try await client.shelfFormOptions()
         #expect(options.canEditPublicShelves, "the editor account has the edit-shelves role")
-        #expect(!options.offersKoboSync)
+        #expect(options.offersKoboSync, "Kobo sync is on and the editor syncs selected shelves (Phase 7 seed)")
 
         let name = "Contract Shelf \(UUID().uuidString.prefix(6))"
         let shelfID = try await client.createShelf(ShelfSettings(name: name, isPublic: false, koboSync: nil))
@@ -407,6 +407,7 @@ struct CWAWriteContractTests {
             var shelves = try await client.shelves()
             let created = try #require(shelves.first { $0.id == shelfID })
             #expect(created.name == name && !created.isPublic)
+            #expect(try await client.shelfSettings(shelfID: shelfID).koboSync == false, "created without the Kobo flag")
 
             #expect(try await client.addBook(bookID, toShelf: shelfID) == .changed)
             #expect(try await client.addBook(bookID, toShelf: shelfID) == .alreadyInState)
@@ -438,6 +439,59 @@ struct CWAWriteContractTests {
             try await client.deleteShelf(shelfID)
         }
         await finish()
+    }
+
+    // MARK: - Kobo (Phase 7)
+
+    /// The seed turns Kobo sync on and the editor syncs selected shelves only, with one private
+    /// "Kobo Reading" shelf (Emma), as on the owner's server.
+    @Test func koboShelvesAreDiscoveredAndAKoboShelfCanBeCreated() async throws {
+        let client = try await client()
+        let settings = try await client.accountSendSettings()
+        #expect(settings.kobo == .selectedShelves)
+        let shelves = try await client.shelves().filter { $0.kind == .regular }
+        var syncing: [String] = []
+        for shelf in shelves {
+            if try await client.shelfSettings(shelfID: shelf.id).koboSync == true { syncing.append(shelf.name) }
+        }
+        #expect(syncing == ["Kobo Reading"], "only the seeded Kobo shelf syncs; public shelves of others have no Kobo flag for this user")
+
+        // "Send to Kobo" = add to the Kobo shelf; the book syncs at the device's next sync.
+        let koboShelf = try #require(shelves.first { $0.name == "Kobo Reading" })
+        let bookID = try await bookID("Metamorphosis", client: client)
+        try await restoring {
+            #expect(try await client.addBook(bookID, toShelf: koboShelf.id) == .changed)
+            let onShelf = try await client.shelfBooks(koboShelf)
+            #expect(onShelf.map(\.title).contains("Metamorphosis"))
+        } restore: {
+            _ = try await client.removeBook(bookID, fromShelf: koboShelf.id)
+        }
+        let restored = try await client.shelfBooks(koboShelf)
+        #expect(restored.map(\.title) == ["Emma"])
+
+        // Creating a shelf with the Kobo flag.
+        let name = "Contract Kobo \(UUID().uuidString.prefix(6))"
+        let shelfID = try await client.createShelf(ShelfSettings(name: name, isPublic: false, koboSync: true))
+        try await restoring {
+            let created = try await client.shelfSettings(shelfID: shelfID)
+            #expect(created.koboSync == true)
+            var off = created
+            off.koboSync = false
+            try await client.updateShelf(shelfID, settings: off)
+            #expect(try await client.shelfSettings(shelfID: shelfID).koboSync == false)
+        } restore: {
+            try await client.deleteShelf(shelfID)
+        }
+        await finish()
+    }
+
+    @Test(.enabled(if: ContractEnvironment.hasProbe, "set CWA_PROBE_USER in .env.test"))
+    func theProbeSyncsTheWholeLibraryToKobo() async throws {
+        let probe = try await ContractContext.probe.client()
+        let settings = try await probe.accountSendSettings()
+        #expect(settings.kobo == .wholeLibrary, "CWA's default once Kobo sync is on")
+        #expect(settings.ereaderAddresses.isEmpty, "the probe has no e-reader address, like the owner's account")
+        await ContractContext.probe.saveCookies()
     }
 
     // MARK: - Refusals

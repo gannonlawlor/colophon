@@ -161,6 +161,12 @@ final class EditingTourTests: XCTestCase {
             let name = app.textFields["shelfForm.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 10))
             name.typeText(newShelfName)
+            // Phase 7: Kobo sync is on and the editor syncs selected shelves, so the form offers it.
+            let kobo = app.switches["shelfForm.kobo"]
+            XCTAssertTrue(kobo.waitForExistence(timeout: 5), "Sync with Kobo is offered")
+            kobo.tap()
+            if (kobo.value as? String) != "1" { kobo.switches.firstMatch.tap() }
+            waitUntil(kobo, "value == %@", "1")
             app.buttons["shelfForm.save"].tap()
             let created = app.elements("shelf.row").matching(NSPredicate(format: "label BEGINSWITH %@", newShelfName)).firstMatch
             XCTAssertTrue(created.waitForExistence(timeout: 30), "new shelf listed")

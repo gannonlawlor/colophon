@@ -19,7 +19,7 @@ struct CWASendContractTests {
         let client = try await client()
         let settings = try await client.accountSendSettings()
         #expect(!settings.ereaderAddresses.isEmpty, "the seeded editor has an e-reader address")
-        #expect(settings.kobo == .unavailable, "Kobo sync is off on the test server")
+        #expect(settings.kobo == .selectedShelves, "Kobo sync is on; the editor syncs selected shelves (Phase 7 seed)")
         let books = try await client.listBooks(offset: 0, limit: 1)
         let book = try #require(books.books.first)
         let page = try await client.ereaderSendPage(bookID: book.id)

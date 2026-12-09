@@ -125,6 +125,7 @@ struct ShelvesView: View {
             do {
                 try await editor.delete(shelf)
                 app.actions?.show("Deleted the shelf “\(shelf.name)”.")
+                if app.send.koboShelves?.contains(where: { $0.serverID == shelf.serverID }) == true { app.send.koboShelvesChanged() }
             } catch {
                 app.actions?.showError("Couldn’t delete “\(shelf.name)”. \(LibraryActions.shelfMessage(for: error))")
             }

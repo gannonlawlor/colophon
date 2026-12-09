@@ -588,6 +588,18 @@ The owner answered the open questions (below, described generically; no host, ad
 - Verified: list parsing, OPDS, `/ajax/book`, the edit form, autocomplete (local facet values; CWA's `/get_authors_json` also uses commas), filters (one facet value across two books), the single-field and full-form round trips (live contract test), the bulk "set author" job and the editor pipeline (fake server that stores `|` like CWA), and wishlist matching ("Du Bois, W. E. B." ≙ "W. E. B. Du Bois"; "King, Jr." ≙ "King Jr.").
 - Decision: no store migration. A local library synced before the fix rewrites the affected books on the next sync (the listing hash covers the parsed author names) and prunes the `|` author.
 
+### A3 Kobo: done
+
+- Test server: Kobo sync on; the editor syncs selected shelves only, with one private "Kobo Reading" shelf holding one book (the owner's arrangement); admin and probe sync the whole library. Persisted in `seed.py` and tracked by `snapshot.py`.
+- Verified live: shelf discovery (only the Kobo shelf reports the flag), "Send to Kobo" adds to that shelf (contract and UI test, restored), the option's visibility per mode (selected shelves → shown; whole library → shown disabled with the reason; server Kobo off → hidden, unit-tested), creating a shelf with the Kobo flag (contract and UI test), and the device side: the Kobo sync endpoint, called with the editor's device token, offers the added book as a new entitlement and withdraws it after removal (`test-server/kobo_sync_check.py`, part of `make test-contract`).
+- Fixed: Send To kept a stale Kobo shelf list after a Kobo shelf was created or deleted in the app (now re-read on the next open). The shelf form's Kobo switch has an identifier and an explanation.
+- The seed's admin "Favourites" Kobo flag never took effect (CWA ignores it while Kobo sync is off); it is now declared off.
+
+### A4 Send to e-reader without mail settings or address: done
+
+- The server refuses for missing SMTP before it looks at the address, so a refusal can never reveal both. The app now reads the login page without cookies: the "Forgot Password?" button appears only when mail is configured (and the login type is standard). With the profile's address list, the menu names exactly what is missing: mail settings, the address, or both ("Two things are missing …", the owner's case). Live-verified on the test server (no SMTP; probe has no address) and unit-tested for every combination; the bulk e-reader job refuses with the same reason.
+- Decision: when only the login page suggests missing mail (the address is present), sending stays allowed with a caution, because LDAP login hides the same button; the server's refusal then makes it certain and disables the option until "Check Again".
+
 ## Unverified (all phases)
 
 Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).

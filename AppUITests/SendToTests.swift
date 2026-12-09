@@ -2,8 +2,9 @@ import XCTest
 
 /// Send To against the live local test server: the destinations for one book and for a large
 /// selection, with the reasons shown for those that cannot be used. The test server has no SMTP
-/// settings and no Kobo sync, so the e-reader send is refused (nothing is queued or e-mailed)
-/// and Kobo is hidden. Nothing in the library changes.
+/// settings, so the e-reader send is refused (nothing is queued or e-mailed). Kobo sync is on and
+/// the editor syncs selected shelves (Phase 7 seed), so Kobo adds the book to "Kobo Reading";
+/// the test takes it off again from the book's shelf picker.
 final class SendToTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -36,7 +37,17 @@ final class SendToTests: XCTestCase {
             waitUntil(share, "label CONTAINS %@", "EPUB", timeout: 20)
             waitUntil(share, "isEnabled == true")
             waitUntil(ereader, "label CONTAINS %@", "example.invalid", timeout: 20)
-            XCTAssertFalse(app.element("send.kobo").exists, "Kobo is hidden: the server has no Kobo sync")
+            waitUntil(ereader, "label CONTAINS %@", "may not be set up to send e-mail", timeout: 20)
+            let kobo = app.buttons["send.kobo"]
+            XCTAssertTrue(kobo.waitForExistence(timeout: 20), "Kobo is offered: the server syncs selected shelves")
+            waitUntil(kobo, "label CONTAINS %@", "Kobo Reading")
+        }
+
+        XCTContext.runActivity(named: "Kobo: adds the book to the Kobo shelf") { _ in
+            app.buttons["send.kobo"].tap()
+            let status = app.element("send.koboStatus")
+            XCTAssertTrue(status.waitForExistence(timeout: 20), "Kobo result")
+            XCTAssertTrue(status.label.contains("Added to “Kobo Reading”"), status.label)
         }
 
         XCTContext.runActivity(named: "E-reader: the server refuses, and the reason is shown") { _ in
@@ -49,9 +60,12 @@ final class SendToTests: XCTestCase {
             XCTAssertTrue(ereader.label.contains("SMTP"), ereader.label)
             XCTAssertTrue(app.buttons["send.recheck"].exists, "Check Again")
             let recent = app.elements("send.recent.row").firstMatch
+            // With the Kobo row the list is taller: Recent Sends may start below the fold.
+            for _ in 0..<4 where !recent.waitForExistence(timeout: 2) { app.swipeUp() }
             XCTAssertTrue(recent.waitForExistence(timeout: 5))
             XCTAssertTrue(recent.label.contains("Pride and Prejudice"), recent.label)
             XCTAssertTrue(recent.label.contains("Not sent"), recent.label)
+            for _ in 0..<4 where !app.buttons["send.share"].isHittable { app.swipeDown() }
         }
 
         XCTContext.runActivity(named: "Share: downloads the EPUB and opens the share sheet") { _ in
@@ -66,6 +80,24 @@ final class SendToTests: XCTestCase {
             waitUntil(share, "isHittable == true", timeout: 10)
             app.buttons["send.close"].tap()
             waitUntil(app.buttons["send.close"], "exists == false")
+        }
+
+        XCTContext.runActivity(named: "Take the book off the Kobo shelf again") { _ in
+            app.elements("library.book").firstMatch.tap()
+            let shelves = app.buttons["detail.shelves"]
+            XCTAssertTrue(shelves.waitForExistence(timeout: 10))
+            shelves.tap()
+            let row = app.buttons.matching(identifier: "shelfPicker.row")
+                .matching(NSPredicate(format: "label == %@", "Kobo Reading")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "Kobo Reading in the shelf picker")
+            waitUntil(row, "value == %@", "On this shelf", timeout: 30)
+            waitUntil(row, "enabled == true", timeout: 30)
+            row.tap()
+            waitUntil(row, "value == %@", "Not on this shelf", timeout: 30)
+            waitUntil(row, "enabled == true", timeout: 30)
+            app.buttons["shelfPicker.done"].tap()
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10), "back in the library")
             app.searchLibrary("")
         }
 

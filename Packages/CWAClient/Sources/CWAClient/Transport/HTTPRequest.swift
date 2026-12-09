@@ -17,6 +17,9 @@ public struct HTTPRequest: Sendable, Equatable {
         case basic
         /// No authentication (`/health`, the login page itself).
         case none
+        /// No authentication and no cookies: looks at the server as a signed-out visitor
+        /// would (the login page while signed in, address probes) without touching the session.
+        case anonymous
     }
 
     /// What kind of body the caller expects back; drives logged-out detection and error mapping.

@@ -54,6 +54,8 @@ public struct RequestBuilder: Sendable {
             }
         case .none:
             urlRequest.httpShouldHandleCookies = true
+        case .anonymous:
+            urlRequest.httpShouldHandleCookies = false
         }
 
         if request.attachesCSRF, let csrfToken {

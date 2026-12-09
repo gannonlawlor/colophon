@@ -23,6 +23,9 @@ export CWA_CONTRACT_ADMIN_USER="${CWA_ADMIN_USER:-}"
 export CWA_CONTRACT_ADMIN_PASSWORD="${CWA_ADMIN_PASSWORD:-}"
 cd "$ROOT/Packages/CWAClient"
 swift test --no-parallel --filter CWAClientContractTests "$@"
+# Kobo device sync (Phase 7): adding a book to the editor's Kobo shelf offers it at the next sync.
+(cd "$ROOT" && mise exec -- python test-server/kobo_sync_check.py >/dev/null) \
+  && echo "Kobo device sync check passed" || { echo "Kobo device sync check FAILED" >&2; exit 1; }
 cd "$ROOT/Packages/UploadKit"
 swift test --no-parallel --filter UploadKitContractTests "$@"
 # Shelfmark (second test server). Skips itself when the server is not running.

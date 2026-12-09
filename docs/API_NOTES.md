@@ -305,7 +305,13 @@ The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
 - `GET /opds/shelf/<id>` (Basic): Atom entries, 60 per page, `offset` parameter. **Archived books are omitted** (the sidebar count includes them). A nonexistent shelf or another user's private shelf returns 200 with no entries.
 - **Paging bug** (Phase 3): the server turns `offset` into a page number as `offset / 60 + 1` in floating point and rounds it, so an `offset` that is not a multiple of the page size can return entries that were already on the previous page (seen as a duplicated book on a one-book shelf after a removal elsewhere). Follow the feed's `rel="next"` link and de-duplicate by uuid; stop when a page adds nothing new.
 - HTML alternative: the sidebar on any page lists `<a href="/shelf/<id>" title="<name> (<count>)">` (text includes "(Public)"), and magic shelves as `/magicshelf/<id>` with an emoji icon and count.
-- `GET /shelf/edit/<id>`: form with `title`, `is_public`, and `kobo_sync` only when the server has Kobo sync enabled **and** the user has "sync only selected shelves" switched on (absence verified; presence **(source)**).
+- `GET /shelf/edit/<id>`: form with `title`, `is_public`, and `kobo_sync` only when the server has Kobo sync enabled **and** the user has "sync only selected shelves" switched on (both verified, Phase 7). The checkbox is shown for any shelf the user may edit, including another account's public shelf (unchecked).
+
+### 8.3 Kobo (Phase 7, verified live)
+
+- Server: `config_kobo_sync` (Admin → Basic configuration → Feature configuration), applied through `/admin/ajaxconfig` with an in-process restart. Per user: `kobo_only_shelves_sync` (profile checkbox, or the admin user table `POST /ajax/editlistusers/kobo_only_shelves_sync` `pk=<user id>&value=true|false`). Off (the default) means the whole library syncs. `/me` shows the checkbox only while server Kobo sync is on.
+- A shelf's flag (`shelf.kobo_sync`) is accepted by `/shelf/create` and `/shelf/edit/<id>` only while the form offers it; otherwise it is silently ignored (the seed's old "Favourites" flag never took effect).
+- "Send to Kobo" in the app adds the book to a Kobo-sync shelf (the ordinary shelf route); nothing else is needed. Device side: `GET /kobo/<token>/v1/library/sync` with a Kobo User-Agent offers it as `NewEntitlement` at the next sync, and as `ChangedEntitlement` after it leaves the shelf (`test-server/kobo_sync_check.py`). The device token comes from `/kobo_auth/generate_auth_token/<user id>` (self or admin; the page hides the URL when opened via `localhost`/`127.*`, the token row is still created).
 
 ### 8.2 Writing (session + CSRF; edit-shelf role for public shelves)
 
@@ -334,6 +340,8 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 - Response: JSON list `[{"type": "success"|"danger", "message": "…"}]`. Messages seen: "Success! Book queued for sending to <address>", "Please configure the SMTP mail settings first...", "Oops! Please update your profile with a valid eReader Email.", "Invalid Email address format".
 - The user's e-reader addresses: `GET /me`, `<input name="kindle_mail">` (comma-separated), or `window.cwaUserData.primaryEmail` in any page's script.
 - Server SMTP is unconfigured by default. Actual delivery was not tested: the test server's SMTP host is fake, and the task failed with "Socket Error sending e-mail: Connection refused" **(real delivery unverified)**.
+
+**Can the server send e-mail?** (Phase 7, from the source.) `POST /send/...` checks the mail settings first and the account's address second, so a refusal reveals only the first missing piece. Without admin rights the login page tells: `GET /login` **without cookies** shows the "Forgot Password?" button (`button[name=forgot]`) only when the login type is standard **and** mail is configured. No button with a standard password form means mail is probably not configured; LDAP login hides the button too, so the app treats this as advice (it still lets the user try) unless the account also has no address, where it names both missing pieces. With OAuth active or standard login disabled the page does not tell.
 
 ## 10. Task status
 
@@ -369,13 +377,13 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 | `GET /cwa-scheduled/upcoming` | `{"items": []}` |
 | `GET /cwa-convert-library-start`, `/cwa-epub-fixer-start` | **Start library-wide jobs on a GET.** Never call; not exercised. |
 
-Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web server restart (about 1 s; sessions survive). Kobo sync is off by default. Defaults on a fresh server: session protection strong, login limiter on, uploads on, SMTP unconfigured.
+Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web server restart (about 1 s; sessions survive). Kobo sync is off by default (the test server has it on since Phase 7). Defaults on a fresh server: session protection strong, login limiter on, uploads on, SMTP unconfigured.
 
 ## 13. Not verified
 
 - CSRF token expiry (3600 s from source).
 - The 40-per-day login limit.
-- Kobo shelf flag when the user's "sync only selected shelves" is on; Kobo sync itself.
+- Kobo sync with a real device (the sync endpoint was called with a device token; reading state, covers and kepub downloads were not).
 - Real e-mail delivery.
 - Behaviour behind a reverse proxy, SSO/header auth, LDAP or OAuth logins.
 - Book conversion (`/admin/book/convert/<id>`) and `POST /duplicates/execute-resolution` (read from source and from the preview it mirrors; never called).

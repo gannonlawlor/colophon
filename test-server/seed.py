@@ -132,9 +132,15 @@ IDENTIFIERS = {
 SHELVES = [  # (owner, title, public, kobo_sync, [book keys])
     ("admin", "Detective Fiction", True, False, ["study", "sign", "adventures", "memoirs", "hound", "return"]),
     ("admin", "To Read", False, False, ["dracula", "frankenstein", "moby"]),
-    ("admin", "Favourites", False, True, ["pride", "gatsby", "alice"]),
+    ("admin", "Favourites", False, False, ["pride", "gatsby", "alice"]),
     ("editor", "Editor Picks", False, False, ["alice", "timemachine", "verwandlung"]),
+    # Phase 7, as on the owner's server: Kobo sync on, the user syncs selected shelves only, one
+    # private Kobo shelf with one book. (Favourites was meant to sync but never did: the flag is
+    # ignored while the server's Kobo sync is off, so it stays off here.)
+    ("editor", "Kobo Reading", False, True, ["emma"]),
 ]
+# Users that sync selected shelves only (the others sync the whole library, CWA's default).
+KOBO_SELECTED_SHELVES_USERS = ["editor"]
 MAGIC_SHELF = {
     "name": "Doyle (magic)", "icon": "🔮", "is_public": False, "kobo_sync": False,
     "rules": {"condition": "AND", "rules": [
@@ -171,6 +177,13 @@ def docker(*args: str, check: bool = True, capture: bool = True) -> str:
     if check and r.returncode != 0:
         raise RuntimeError(f"docker {' '.join(args)} failed: {r.stderr}")
     return r.stdout
+
+
+def app_sql(query: str) -> list:
+    """Read-only query against the container's CWA app.db (verification only)."""
+    code = ("import sqlite3,json,sys;c=sqlite3.connect('file:/config/app.db?mode=ro',uri=True);"
+            "print(json.dumps(c.execute(sys.argv[1]).fetchall()))")
+    return json.loads(docker("exec", CONTAINER, "python3", "-c", code, query))
 
 
 def library_sql(query: str) -> list:
@@ -400,6 +413,17 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
                 raise RuntimeError(f"shelf create failed {r.status} {flash_messages(r.text)}")
             ids = shelf_ids(c)
         sid = ids[title]
+        flag = app_sql(f"select kobo_sync from shelf where id={sid}")[0][0]
+        if bool(flag) != kobo:
+            log(f"set Kobo sync {kobo} on shelf {title!r}")
+            form = {"csrf_token": c.csrf_token(), "title": title}
+            if public:
+                form["is_public"] = "on"
+            if kobo:
+                form["kobo_sync"] = "on"
+            r = c.post(f"/shelf/edit/{sid}", data=form)
+            if r.status != 302 or bool(app_sql(f"select kobo_sync from shelf where id={sid}")[0][0]) != kobo:
+                raise RuntimeError(f"shelf edit failed {r.status} {flash_messages(r.text)}")
         have = shelf_members(c, sid)
         for k in keys:
             if key_to_id[k] not in have:
@@ -408,6 +432,42 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
                     continue  # e.g. archived books are hidden from the shelf HTML page
                 if r.status not in (200, 204):
                     raise RuntimeError(f"shelf add failed {r.status} {r.text[:200]}")
+
+
+def ensure_kobo(admin: CWA) -> None:
+    """Kobo sync on server-wide (a setting that restarts the web server in-process) and
+    "sync only selected shelves" for KOBO_SELECTED_SHELVES_USERS."""
+    if not app_sql("select config_kobo_sync from settings")[0][0]:
+        log("enable Kobo sync (the server restarts in-process)")
+        form = parse_form(admin.get("/admin/config", csrf=None).text)
+        payload = form_payload(form.fields)
+        for junk in ("query", "btn-upload", "btn-upload2"):
+            payload.pop(junk, None)
+        payload["config_kobo_sync"] = "on"
+        try:
+            admin.post("/admin/ajaxconfig", data=payload, headers={"X-Requested-With": "XMLHttpRequest"})
+        except OSError:
+            pass  # the restart can drop the connection
+        t0 = time.time()
+        while time.time() - t0 < 120:
+            time.sleep(1)
+            try:
+                if admin.get("/login", csrf=None).status in (200, 302):
+                    break
+            except OSError:
+                pass
+        if not app_sql("select config_kobo_sync from settings")[0][0]:
+            raise RuntimeError("Kobo sync did not turn on")
+        admin.ensure_login()
+    for name, uid, selected in app_sql("select name, id, kobo_only_shelves_sync from user"):
+        want = name in KOBO_SELECTED_SHELVES_USERS
+        if bool(selected) != want:
+            log(f"Kobo: {name} syncs {'selected shelves' if want else 'the whole library'}")
+            r = admin.post("/ajax/editlistusers/kobo_only_shelves_sync",
+                           data={"pk": str(uid), "value": "true" if want else "false"},
+                           headers={"X-Requested-With": "XMLHttpRequest"})
+            if r.status != 200:
+                raise RuntimeError(f"kobo_only_shelves_sync for {name} failed: {r.status} {r.text[:200]}")
 
 
 def ensure_magic_shelf(c: CWA) -> None:
@@ -434,6 +494,7 @@ def main() -> None:
         admin.ensure_login()
 
     ensure_editor(admin, env)
+    ensure_kobo(admin)
 
     # 1. books
     rows = all_rows(admin)

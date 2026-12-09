@@ -57,11 +57,32 @@ def shelves(env: dict) -> dict:
             while True:
                 feed = basic(env, user, pw, f"/opds/shelf/{shelf_id}?offset={offset}").decode()
                 ids = re.findall(r"<entry>.*?<id>urn:uuid:([0-9a-f-]+)</id>", feed, re.S)
-                if not ids:
+                # CWA computes the page from the offset in floating point, so an offset can return
+                # the previous page again (API_NOTES §8): stop when a page adds nothing new.
+                new = [i for i in ids if i not in books]
+                if not new:
                     break
-                books += ids
+                books += new
                 offset += len(ids)
             out[f"{env[user]}:{shelf_id}:{title}"] = sorted(books)
+    return out
+
+
+def kobo(clients: dict) -> dict:
+    """Phase 7: each user's Kobo mode (from /me) and each own shelf's Kobo flag (edit form)."""
+    out = {}
+    for user, client in clients.items():
+        me = client.get("/me", csrf=None).text
+        box = re.search(r'<input[^>]*name="kobo_only_shelves_sync"[^>]*>', me)
+        out[f"{user}:mode"] = "off" if not box else ("selected shelves" if "checked" in box.group(0) else "whole library")
+        sidebar = client.get("/", csrf=None).text
+        for sid in sorted(set(re.findall(r'<a href="/shelf/(\d+)"', sidebar)), key=int):
+            form = client.get(f"/shelf/edit/{sid}", csrf=None)
+            if form.status != 200:
+                continue
+            box = re.search(r'<input[^>]*name="kobo_sync"[^>]*>', form.text)
+            if box:
+                out[f"{user}:shelf {sid}"] = "checked" in box.group(0)
     return out
 
 
@@ -91,7 +112,8 @@ def snapshot() -> dict:
             entry["cover_sha256"] = hashlib.sha256(cover.body).hexdigest()
             entry["cover_bytes"] = len(cover.body)
         books[f"{row['id']} {row['title']}"] = entry
-    return {"book_count": len(rows), "books": books, "shelves": shelves(env)}
+    return {"book_count": len(rows), "books": books, "shelves": shelves(env),
+            "kobo": kobo({"editor": editor, "admin": admin})}
 
 
 def compare(before_path: str, after_path: str) -> int:
