@@ -95,7 +95,7 @@ Row fields (types as observed):
 | `id` | int | calibre book id |
 | `uuid` | str | calibre uuid |
 | `title`, `sort` | str | title and title sort |
-| `authors` | str | names joined with `" & "` |
+| `authors` | str | names joined with `" & "`; a comma inside a name arrives as `|` (see "Author names with a comma" below) |
 | `author_sort` | str | calibre author sort |
 | `series` | str | series name, `""` if none |
 | `series_index` | float | **1.0 even when the book has no series** |
@@ -125,6 +125,8 @@ Sorting (`sort` + `order`):
 | `id`, `timestamp`, `pubdate`, `rating`, anything else | ignored: default order, `order` ignored |
 
 The app sorts locally, so it should not send `sort` at all.
+
+**Author names with a comma** (Phase 7, from the source and live): calibre separates authors with `&` and stores a comma inside a name as `|` ("Martin Luther King| Jr."). The stored form is what `/ajax/listbooks` `authors`, OPDS `<author><name>`, the OPDS author feeds and the author list's `data-name` send. The display form (with `,`) is what the HTML pages, the edit form's `authors` input, `/ajax/book` `authors[]`, `author_sort`, and `/get_authors_json` send. Every edit route (single field, full form, bulk, upload) splits on `&` and turns `,` into `|`, so the app always sends commas and maps `|` back to `,` when parsing (`ListSplitting.authorName`). A name can never contain a real `|`, so the mapping is lossless. The author sort for a name that already contains a comma is the name itself. The book folder uses the first author with the comma (`Du Bois, W. E. B_/…`). Book ids after many upload/delete cycles are not dense: the two seeded comma-author books are 6079 and 6080.
 
 Search (`search=`): case-insensitive substring over title, authors, series and tags (a tag with a comma matched). Not over ISBN, identifiers, publisher or description. A non-ASCII query (`ñ`) returned every book. Do server-side search only as a fallback.
 

@@ -97,6 +97,23 @@ struct BookEditorTests {
         #expect(!server.writes.contains("title"))
     }
 
+    @Test func commaAuthorsSurviveTheRoundTrip() async throws {
+        // Phase 7: the fake stores "," as "|" and lists the stored form, like CWA.
+        let base = try await base(25)
+        var edited = base
+        edited.authors = ["Martin Luther King, Jr.", "F. Scott Fitzgerald", "Du Bois, W. E. B."]
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.allSaved, "verification compares the parsed listing: \(report.fields)")
+        #expect(report.unexpectedChanges.isEmpty)
+        #expect(server.book(25).authors == edited.authors)
+        let stored = try #require(try store.bookDetail(id: 25))
+        #expect(stored.authors.map(\.name) == edited.authors)
+        // Loading again shows exactly what was saved: nothing to change, nothing re-sent.
+        let again = try await self.base(25)
+        #expect(again.authors == edited.authors)
+        #expect(EditableField.changes(from: again, to: edited).isEmpty)
+    }
+
     @Test func valuesTheServerWouldMangleAreRefusedBeforeWriting() async throws {
         let base = try await base(25)
         var edited = base

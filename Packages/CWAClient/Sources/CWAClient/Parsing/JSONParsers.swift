@@ -173,7 +173,7 @@ public struct BookDetailsParser: Sendable {
             formats: formats,
             languageCodes: object.strings("languages"),
             tags: object.strings("tags"),
-            authors: object.strings("authors")
+            authors: object.strings("authors").map(ListSplitting.authorName)
         )
     }
 }

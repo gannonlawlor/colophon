@@ -1,0 +1,59 @@
+{
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Comma Author Anthology",
+  "format_metadata": {
+  
+    "EPUB": {
+      "mtime": "2026-12-09 13:43:47.318831",
+      "size": 1465,
+      "path": ""
+    }
+    
+  },
+  "formats": [
+  
+    "EPUB"
+  
+  ],
+  "series": null,
+  "cover": "/opds/cover/6080",
+  "languages": [
+  
+    "eng"
+  
+  ],
+  "comments": null,
+  "tags": [
+  
+    "Anthology",
+  
+    "Essays"
+  
+  ],
+  "application_id": 6080,
+  "series_index": null,
+  "last_modified": "2026-12-09 13:43:47.318831",
+  "author_sort": "Martin Luther King, Jr. \u0026 Twain, Mark \u0026 Du Bois, W. E. B.",
+  "uuid": "13b463e6-57dc-4b5d-8af2-f64cfa5fba8d",
+  "timestamp": "2026-12-09 13:43:21+00:00",
+  "thumbnail": "/opds/cover/6080",
+  "main_format": {
+    "epub": "/opds/download/6080/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+  
+    "Mark Twain",
+  
+    "Du Bois, W. E. B.",
+  
+    "Martin Luther King, Jr."
+  
+  ],
+  "publishers": [
+  
+  ],
+  "other_formats": {
+   },
+  "title_sort": "Comma Author Anthology"
+}

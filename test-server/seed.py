@@ -66,6 +66,14 @@ BOOKS = [
     ("timemachine", 35, "images", "The Time Machine", "ingest"),
 ]
 GETTYSBURG_TITLE = "The Gettysburg Address"
+# Phase 7: authors whose names contain a comma. Calibre stores the comma as "|" in authors.name;
+# every CWA route shows it as ","; the edit routes split authors on "&" and turn "," into "|".
+# Generated EPUBs (no download), authors set through the editor so the stored form is canonical.
+COMMA_AUTHOR_BOOKS = [  # key, title, authors as typed in the CWA editor, tags
+    ("souls", "The Souls of Black Folk (Comma Author Test)", "Du Bois, W. E. B.", "Essays"),
+    ("anthology", "Comma Author Anthology", "Martin Luther King, Jr. & Mark Twain & Du Bois, W. E. B.",
+     "Essays, Anthology"),
+]
 
 SERIES = {
     "study": ("Sherlock Holmes", "1"), "sign": ("Sherlock Holmes", "2"), "adventures": ("Sherlock Holmes", "3"),
@@ -323,8 +331,8 @@ def wait_for_format(book_id: int, fmt: str, present: bool = True, timeout: float
         time.sleep(3)
 
 
-def edit(c: CWA, field: str, book_id: int, value: str) -> None:
-    r = c.post(f"/ajax/editbooks/{field}", data={"pk": str(book_id), "value": value},
+def edit(c: CWA, field: str, book_id: int, value: str, extra: dict | None = None) -> None:
+    r = c.post(f"/ajax/editbooks/{field}", data={"pk": str(book_id), "value": value, **(extra or {})},
                headers={"X-Requested-With": "XMLHttpRequest"})
     if r.status != 200:
         raise RuntimeError(f"edit {field} on {book_id} failed: {r.status} {r.text[:200]}")
@@ -445,9 +453,18 @@ def main() -> None:
         upload_new(admin, "", "gettysburg-address.pdf", gen.make_pdf(GETTYSBURG_TITLE, "Abraham Lincoln",
                                                                        gen.GETTYSBURG))
         queued.append(GETTYSBURG_TITLE)
-    rows = wait_for_titles(admin, [b[3] for b in BOOKS] + [GETTYSBURG_TITLE])
+    for key, title, _, _ in COMMA_AUTHOR_BOOKS:
+        if not find(rows, title):
+            log(f"upload generated EPUB: {title}")
+            upload_new(admin, "", f"{key}.epub", gen.make_epub(
+                title, "Colophon Seed", body="Generated test book: an author name contains a comma.",
+                ident=f"urn:uuid:colophon-seed-{key}"))
+            queued.append(title)
+    rows = wait_for_titles(admin, [b[3] for b in BOOKS] + [GETTYSBURG_TITLE] + [b[1] for b in COMMA_AUTHOR_BOOKS])
     key_to_id = {k: find(rows, p)["id"] for k, _, _, p, _ in BOOKS}
     key_to_id["gettysburg"] = find(rows, GETTYSBURG_TITLE)["id"]
+    for key, title, _, _ in COMMA_AUTHOR_BOOKS:
+        key_to_id[key] = find(rows, title)["id"]
     log(f"library has {len(rows)} books")
 
     # 2. extra formats: TXT on Pride and Prejudice, PDF on Frankenstein, PDF-only Gettysburg
@@ -537,6 +554,20 @@ def main() -> None:
                f"c.execute('insert or ignore into books_tags_link(book,tag) values(?,?)',({hid},tid));"
                "c.commit()")
         docker("exec", "-u", "abc", CONTAINER, "python3", "-c", sql)
+
+    # 6b. comma authors: set through the single-field editor (idempotent; CWA stores "," as "|").
+    for key, _, authors, tags in COMMA_AUTHOR_BOOKS:
+        bid = key_to_id[key]
+        want = [a.strip().replace(",", "|") for a in authors.split("&")]
+        have = [r[0] for r in library_sql(
+            f"select a.name from authors a join books_authors_link l on l.author=a.id where l.book={bid} "
+            "order by l.id")]
+        stale_sort = library_sql(f"select author_sort from books where id={bid}")[0][0] == "Seed, Colophon"
+        if have != want or stale_sort:
+            log(f"set authors on {key}: {authors}")
+            # checkA=true: recompute the book's author sort, as the web UI does by default.
+            edit(admin, "authors", bid, authors, {"checkA": "true"})
+        edit(admin, "tags", bid, tags)
 
     # 7. read / archived (admin)
     for k in READ_ADMIN:

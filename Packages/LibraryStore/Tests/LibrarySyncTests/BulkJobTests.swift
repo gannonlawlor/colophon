@@ -140,6 +140,15 @@ struct BulkEditTests {
         #expect(again == .unchanged, "nothing sent when the book already has it")
     }
 
+    @Test func aCommaAuthorIsSetAsOneAuthor() async {
+        let outcome = await editor.bulkEdit(.setAuthor("Du Bois, W. E. B."), bookID: 25, position: 0, titleHints: ["The Great Gatsby"])
+        #expect(outcome == .succeeded)
+        #expect(server.book(25).authors == ["Du Bois, W. E. B."])
+        #expect(server.book(25).authorSort == "Du Bois, W. E. B.")
+        let again = await editor.bulkEdit(.setAuthor("Du Bois, W. E. B."), bookID: 25, position: 0, titleHints: ["The Great Gatsby"])
+        #expect(again == .unchanged, "the listed stored form \"Du Bois| W. E. B.\" reads back as the same author")
+    }
+
     @Test func aCommaTagIsRefusedNotSent() async {
         let writes = server.writes.count
         let outcome = await editor.bulkEdit(.addTags(["Gothic"]), bookID: 10, position: 0, titleHints: ["The Hound of the Baskervilles"])

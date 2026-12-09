@@ -160,6 +160,54 @@ struct CWAWriteContractTests {
         await finish()
     }
 
+    // MARK: - Comma authors (Phase 7)
+
+    /// "Comma Author Anthology" (seeded): Calibre stores "Martin Luther King, Jr." as
+    /// "Martin Luther King| Jr."; listbooks and OPDS send that, the form and /ajax/book send commas.
+    @Test func commaAuthorsStayOneAuthorThroughEveryRoute() async throws {
+        let client = try await client()
+        let id = try await bookID("Comma Author Anthology", client: client)
+        let original = try await snapshot(id, client)
+        let expected = ["Martin Luther King, Jr.", "Mark Twain", "Du Bois, W. E. B."]
+        #expect(original.listing.authors == expected, "listbooks, parsed")
+        #expect(Set(original.details?.authors ?? []) == Set(expected), "/ajax/book")
+        #expect(original.form?.value(of: "authors") == expected.joined(separator: " & "), "the edit form")
+        #expect(original.metadata.authors == expected)
+
+        try await restoring {
+            let reordered = ["Du Bois, W. E. B.", "Martin Luther King, Jr.", "Mark Twain"]
+            _ = try await client.editField(.authors, bookID: id, value: reordered.joined(separator: " & "))
+            var now = try await snapshot(id, client)
+            #expect(now.listing.authors == reordered)
+            #expect(now.listing.authorSort == "Du Bois, W. E. B. & Martin Luther King, Jr. & Twain, Mark")
+            #expect(now.form?.value(of: "authors") == reordered.joined(separator: " & "))
+
+            _ = try await client.editField(.authors, bookID: id, value: expected.joined(separator: " & "))
+            now = try await snapshot(id, client)
+            #expect(now.listing.authors == expected)
+
+            // A no-op full-form save leaves the authors alone (the form round-trips the display form).
+            let plan = try FullFormProtector.plan(form: try #require(now.form), current: now.metadata, change: FullFormChange()).get()
+            let response = try await client.submitEditForm(plan.submission)
+            #expect(response.errors.isEmpty, "\(response.errors)")
+            now = try await snapshot(id, client)
+            let (repairs, unrepairable) = FullFormProtector.reconcile(expected: plan.expected, observed: now.metadata)
+            #expect(unrepairable.isEmpty, "\(unrepairable)")
+            #expect(!repairs.contains { $0.target == .field(.authors) }, "authors unchanged by the form")
+            #expect(now.listing.authors == expected)
+
+            // Only one "Du Bois" author exists on the server: the other seeded book shares it.
+            let souls = try await client.listBooks(offset: 0, limit: 10, search: "Souls of Black Folk")
+            #expect(souls.books.first?.authors == ["Du Bois, W. E. B."])
+        } restore: {
+            try await restoreMetadata(id: id, to: original, client: client)
+        }
+        let final = try await snapshot(id, client)
+        #expect(final.listing.authors == original.listing.authors)
+        #expect(final.listing.authorSort == original.listing.authorSort)
+        await finish()
+    }
+
     // MARK: - Full form
 
     @Test func aNoOpFullFormLeavesEveryFieldIdentical() async throws {

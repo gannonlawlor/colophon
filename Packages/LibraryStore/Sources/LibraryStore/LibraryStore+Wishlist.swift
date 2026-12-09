@@ -302,17 +302,23 @@ enum TitleKey {
         return words.joined(separator: " ")
     }
 
-    /// The last word of each author ("Bram Stoker & H. G. Wells" → stoker, wells), handling
-    /// "Surname, Given" too.
+    /// The last word of each author's surname ("Bram Stoker & H. G. Wells" → stoker, wells),
+    /// handling "Surname, Given" ("Du Bois, W. E. B." → bois, as "W. E. B. Du Bois") and a
+    /// generational suffix ("Martin Luther King, Jr." and "Martin Luther King Jr." → king).
     static func surnames(_ authors: String) -> Set<String> {
+        let suffixes: Set<String> = ["jr", "sr", "ii", "iii", "iv"]
+        func fold(_ word: Substring) -> String {
+            word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter }
+        }
         let names = authors.components(separatedBy: CharacterSet(charactersIn: "&;|"))
             .flatMap { $0.components(separatedBy: " and ") }
         return Set(names.compactMap { name in
-            let trimmed = name.trimmingCharacters(in: .whitespaces)
-            let part = trimmed.contains(",") ? trimmed.components(separatedBy: ",")[0] : trimmed.split(separator: " ").last.map(String.init) ?? ""
-            let key = part.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-                .filter { $0.isLetter }
-            return key.isEmpty ? nil : key
+            var parts = name.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            if parts.count > 1, suffixes.contains(fold(Substring(parts[parts.count - 1]))) { parts.removeLast() }
+            guard let surnamePart = parts.first else { return nil }
+            // "Surname, Given": the surname comes first. Otherwise the last word that is not a suffix.
+            let words = surnamePart.split(separator: " ").map(fold).filter { !$0.isEmpty && !suffixes.contains($0) }
+            return words.last
         })
     }
 }

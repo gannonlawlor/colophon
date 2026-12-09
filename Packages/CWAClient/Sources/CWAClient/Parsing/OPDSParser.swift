@@ -154,7 +154,7 @@ private final class OPDSParserDelegate: NSObject, XMLParserDelegate {
         case "author":
             inAuthor = false
         case "name" where inAuthor:
-            if !value.isEmpty { current?.authors.append(value) }
+            if !value.isEmpty { current?.authors.append(ListSplitting.authorName(value)) }
         case "id":
             current?.id = value
         case "title":

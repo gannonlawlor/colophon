@@ -44,7 +44,7 @@ All passwords are in `.env.test` (`CWA_*` variables).
 
 Book files go to `test-server/books/` (gitignored; untrusted downloaded data, never commit). Sources: Project Gutenberg EPUBs and one TXT, plus generated files from `test-server/gen.py` (a PDF with a known text, minimal EPUBs).
 
-34 books, chosen for variety:
+36 books, chosen for variety:
 
 - **Authors:** multiple books per author (Austen ×4, Doyle ×6, Twain ×3, Dickens ×3, Carroll ×2, Wells ×2, Kafka ×2), multiple authors on one book (The Federalist Papers; The Gilded Age), one lower-case Gutenberg title ("The war of the worlds"), the same work in two languages (Die Verwandlung / Metamorphosis).
 - **Ingest routes:** 24 books uploaded through `/upload`, 8 dropped into the ingest folder (as the owner's Shelfmark would), the PDF uploaded and then reduced to PDF only.
@@ -53,6 +53,7 @@ Book files go to `test-server/books/` (gitignored; untrusted downloaded data, ne
 - **Languages:** English, French (Candide is French + English), German (Die Verwandlung), Spanish (Don Quijote).
 - **Metadata gaps:** two books without covers (A Modest Proposal, The Yellow Wallpaper), books without description, tags, publisher or identifiers.
 - **Ratings:** whole and half stars (Gatsby 3.5). **Identifiers:** ISBN, goodreads, amazon, google on some books.
+- **Authors with a comma (Phase 7):** two generated EPUBs, "The Souls of Black Folk (Comma Author Test)" by `Du Bois, W. E. B.` and "Comma Author Anthology" by `Martin Luther King, Jr. & Mark Twain & Du Bois, W. E. B.` (calibre stores `Du Bois| W. E. B.`; the comma author is shared by two books, next to an ordinary one). Authors are set through `/ajax/editbooks/authors` with `checkA=true`, so the stored names and author sort are what the web UI would produce.
 - **Tags:** many Gutenberg subject tags; one tag that contains a comma (`Holmes, Sherlock`, written directly into metadata.db because calibre's own API turns commas in tags into `;`).
 - **Custom columns** (one of every type CWA exposes; Phase 5): `#mood` (enumeration Happy/Sad/Tense), `#readcount` "Times Read" (integer), `#genre` (text, multiple values), `#finished` (yes/no), `#price` (float), `#acquired` (date), `#notes` (comments, HTML), `#myrating` "My Rating" (rating), `#source` (text, single value). Ids 1–9 in that order (`custom_column_1` … `_9`). Dracula has a value in all nine; Pride and Prejudice in six; Frankenstein in Genre (two values) and Source. CWA never exposes series or composite columns, so none are seeded. `snapshot.py` records every book's custom column values.
 - **Per-user state:** admin has read five books and archived Moby Dick; editor has read two.

@@ -79,8 +79,14 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
 
     // MARK: - Reads
 
+    /// Authors as `/ajax/listbooks` sends them: Calibre's stored form (a comma inside a name is
+    /// `|`), joined with `" & "`, then parsed by the real client code.
+    func listedAuthors(_ book: Book) -> [String] {
+        ListSplitting.splitAuthors(book.authors.map { $0.replacingOccurrences(of: ",", with: "|") }.joined(separator: " & "))
+    }
+
     func listing(_ book: Book) -> RemoteBook {
-        RemoteBook(id: book.id, uuid: book.uuid, title: book.title, titleSort: book.titleSort, authors: book.authors,
+        RemoteBook(id: book.id, uuid: book.uuid, title: book.title, titleSort: book.titleSort, authors: listedAuthors(book),
                    authorSort: book.authorSort, series: book.series, seriesIndex: book.series == nil ? nil : book.seriesIndex,
                    tags: book.tags.flatMap { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } },
                    publishers: book.publisher.map { [$0] } ?? [], languages: book.languages, comments: book.comments,
@@ -180,7 +186,8 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     static func authorSort(_ authors: [String]) -> String {
         authors.map { name in
             let parts = name.split(separator: " ")
-            guard parts.count > 1, let last = parts.last else { return name }
+            // Like CWA's get_sorted_author: a name with a comma is already in sort form.
+            guard parts.count > 1, !name.contains(","), let last = parts.last else { return name }
             return "\(last), \(parts.dropLast().joined(separator: " "))"
         }.joined(separator: " & ")
     }

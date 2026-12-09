@@ -61,6 +61,27 @@ struct QueryTests {
         #expect(Set(try ids(query)) == [2, 3, 12], "authors match any")
     }
 
+    @Test func aCommaAuthorIsOneFacetValueSharedAcrossBooks() throws {
+        // Phase 7: as the client parses "Martin Luther King| Jr. & Mark Twain & Du Bois| W. E. B.".
+        try store.upsertBooks([
+            BookInput(id: 6079, uuid: "u6079", title: "The Souls of Black Folk", titleSort: "Souls of Black Folk, The",
+                      authors: ["Du Bois, W. E. B."], authorSort: "Du Bois, W. E. B.", dateAdded: Sample.day(20)),
+            BookInput(id: 6080, uuid: "u6080", title: "Comma Author Anthology", titleSort: "Comma Author Anthology",
+                      authors: ["Martin Luther King, Jr.", "Mark Twain", "Du Bois, W. E. B."],
+                      authorSort: "Martin Luther King, Jr. & Twain, Mark & Du Bois, W. E. B.", dateAdded: Sample.day(21)),
+        ])
+        let authors = try store.facetValues(.author)
+        #expect(authors.first { $0.name == "Du Bois, W. E. B." }?.bookCount == 2)
+        #expect(authors.contains { $0.name == "Martin Luther King, Jr." })
+        #expect(!authors.contains { ["Du Bois", "W. E. B.", "Martin Luther King", "Jr."].contains($0.name) }, "never split on the comma")
+        var query = BookQuery()
+        query.filter.authorIDs = [try facetID(.author, "Du Bois, W. E. B.")]
+        #expect(Set(try ids(query)) == [6079, 6080])
+        let detail = try #require(try store.bookDetail(id: 6080))
+        #expect(detail.authors.map(\.name) == ["Martin Luther King, Jr.", "Mark Twain", "Du Bois, W. E. B."], "order kept")
+        #expect(try store.search("Bois").map(\.id).contains(6079))
+    }
+
     @Test func filterBySeries() throws {
         var query = BookQuery(sort: .series, ascending: true)
         query.filter.seriesIDs = [try facetID(.series, "Sherlock Holmes")]

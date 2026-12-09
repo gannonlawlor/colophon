@@ -562,6 +562,32 @@ Screenshots: `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/
 - The release list's text filter lives in the navigation-bar search field; on iPhone it appears after a pull-down.
 - Downloads started on another device are listed but not handed off on this one (only this device's watched downloads are followed).
 
+## Phase 7: Real-server alignment and connection flexibility
+
+The owner answered the open questions (below, described generically; no host, address or account name is recorded anywhere in the repository). Phase 7 makes the test servers match that configuration, closes the gaps it exposed (part A), then extends how Colophon connects (part B). Nothing in this phase contacted the owner's servers.
+
+### Answered questions (owner's configuration)
+
+- **CWA v4.0.8**: session protection **strong**; no reverse proxy or SSO; HTTPS through a Tailscale sidecar; standard form login. OAuth providers (GitHub, Google, generic OIDC) are configured but inactive; LDAP, reverse-proxy header login and magic link off; login rate limiter on; uploads on; anonymous browsing off.
+- **Library**: 33 EPUB books, all English; 1 series; 15 tags, none with a comma; no custom columns; no half-star ratings. Two author names contain a comma. 27 books have no tags, 11 no description, 18 no identifiers, 32 no series; every book has a cover. Identifier types in use: isbn, amazon, mobi-asin, url, urn, guid.
+- **Send to e-reader**: SMTP is not configured and the account has no e-reader address.
+- **Kobo**: sync on server-wide; the admin syncs selected shelves only (one private Kobo shelf with one book); kepubify installed. Five magic shelves.
+- **Shelfmark v1.8.0**: `AUTH_METHOD=cwa` with CWA's `app.db` mounted read-only; no API key; requests disabled; Open Library the only metadata provider; library check off. Downloads go to an incoming folder, then a ClamAV scanning gate, then CWA ingest: minutes, not seconds.
+
+### A1 Shelfmark on Calibre-Web sign-in: done
+
+- Test server: `AUTH_METHOD=cwa`, `CWA_DB_PATH=/auth/app.db`, the `colophon-cwa-config` volume mounted **read-only** at `/auth` (`test-server/create-shelfmark-container.sh --recreate` keeps volumes; the devctl start script refuses a writable mount). The API key stays set on the test server so the admin/key paths remain testable; the owner has none.
+- Verified from source and live: `POST /api/auth/login` checks the CWA password hash in `app.db`; Shelfmark admin = CWA admin role; users are mirrored with `auth_source: "cwa"`; `/api/auth/check` reports `auth_mode: "cwa"`. Built-in Shelfmark accounts are refused. CWA's login rate limiter is not involved (Shelfmark has its own 10-failure lockout). With no key configured, `Authorization: Bearer` and `X-Api-Key` get 401 (throwaway container).
+- App: the connection screen reads the auth mode and, for `cwa`, suggests **My Library Sign-In**: the CWA username and password are read from the Keychain each time the Shelfmark client is built (no copy stored, no cookies shared between servers). Without a stored CWA password (a future web or header sign-in) it falls back to a Shelfmark password.
+- Decision: the API key method stays available (OIDC/proxy servers need it) but is no longer the default.
+
+### A2 Author names with a comma: done
+
+- Found: `/ajax/listbooks` and OPDS send calibre's stored form (`Martin Luther King| Jr.`), so the app showed and indexed `|`, and its save verification saw a mismatch after every author edit on such a book. Fixed in the parsers (`ListSplitting.authorName`); the edit routes already receive commas and split on `&` only, which the app respects.
+- Test library: two generated EPUBs with comma authors, one sharing an author with the other (seed step 6b; snapshot `.cache/phase7/baseline-a2.json`, 36 books).
+- Verified: list parsing, OPDS, `/ajax/book`, the edit form, autocomplete (local facet values; CWA's `/get_authors_json` also uses commas), filters (one facet value across two books), the single-field and full-form round trips (live contract test), the bulk "set author" job and the editor pipeline (fake server that stores `|` like CWA), and wishlist matching ("Du Bois, W. E. B." ≙ "W. E. B. Du Bois"; "King, Jr." ≙ "King Jr.").
+- Decision: no store migration. A local library synced before the fix rewrites the affected books on the next sync (the listing hash covers the parsed author names) and prunes the `|` author.
+
 ## Unverified (all phases)
 
 Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).

@@ -103,6 +103,17 @@ struct WishlistStoreTests {
         #expect(try store.libraryBooks(title: "Moby Dick", authors: "Herman Melville") == [20], "a subtitle after a semicolon is ignored")
     }
 
+    @Test func surnamesHandleCommaNamesAndSuffixes() {
+        #expect(TitleKey.surnames("Du Bois, W. E. B.") == ["bois"])
+        #expect(TitleKey.surnames("W. E. B. Du Bois") == ["bois"])
+        #expect(TitleKey.surnames("Martin Luther King, Jr.") == ["king"])
+        #expect(TitleKey.surnames("Martin Luther King Jr.") == ["king"])
+        #expect(TitleKey.surnames("King, Martin Luther, Jr.") == ["king"])
+        #expect(TitleKey.surnames("Martin Luther King, Jr. & Mark Twain") == ["king", "twain"])
+        #expect(TitleKey.surnames("Austen, Jane") == ["austen"])
+        #expect(TitleKey.surnames("Voltaire") == ["voltaire"])
+    }
+
     @Test func addingABookTheLibraryHasMarksItAcquired() throws {
         let result = try store.addToWishlist(input(nil, "A Study in Scarlet", "Arthur Conan Doyle"), now: Sample.day(9))
         #expect(result.item.acquiredBookID == 6)
