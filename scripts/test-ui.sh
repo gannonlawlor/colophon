@@ -18,6 +18,19 @@ export TEST_RUNNER_COLOPHON_UITEST_URL="$CWA_URL"
 export TEST_RUNNER_COLOPHON_UITEST_USER="$CWA_EDITOR_USER"
 export TEST_RUNNER_COLOPHON_UITEST_PASSWORD="$CWA_EDITOR_PASSWORD"
 [ -d Colophon.xcodeproj ] || "$ROOT/scripts/generate.sh"
+# EditingTourTests replaces the cover of The war of the worlds (book 32); keep the original and
+# put it back afterwards, whatever the outcome.
+COVER_BOOK=32
+COVER_FILE="$ROOT/.cache/uitest-cover-$COVER_BOOK.jpg"
+mkdir -p "$ROOT/.cache"
+if [ ! -f "$COVER_FILE" ]; then
+  (cd "$ROOT" && mise exec -- python test-server/cover.py save "$COVER_BOOK" "$COVER_FILE")
+fi
+restore_cover() {
+  (cd "$ROOT" && mise exec -- python test-server/cover.py restore "$COVER_BOOK" "$COVER_FILE") \
+    && rm -f "$COVER_FILE"
+}
+trap restore_cover EXIT
 set -o pipefail 2>/dev/null || true
 xcodebuild -project Colophon.xcodeproj -scheme ColophonUITests -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" test "$@" | xcpretty_filter
