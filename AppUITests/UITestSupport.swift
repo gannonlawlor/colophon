@@ -55,6 +55,17 @@ extension XCUIApplication {
         dismissSavePasswordPromptIfShown()
     }
 
+    /// A bulk job report left unseen by an earlier run (the app shows it on launch) covers the
+    /// library; close it.
+    @MainActor
+    func dismissEarlierJobReport(file: StaticString = #filePath, line: UInt = #line) {
+        let reportDone = buttons["job.done"]
+        if reportDone.waitForExistence(timeout: 2) {
+            reportDone.tap()
+            XCTAssertTrue(reportDone.waitForNonExistence(timeout: 5), "earlier job report dismissed", file: file, line: line)
+        }
+    }
+
     /// Waits for the library (signing in first when the app starts signed out) and switches it
     /// to the list layout.
     @MainActor
@@ -67,12 +78,13 @@ extension XCUIApplication {
             signIn(account, file: file, line: line)
         }
         XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync", file: file, line: line)
-        // A bulk job report left unseen by an earlier run (the app reports it on launch) covers the library.
-        let reportDone = buttons["job.done"]
-        if reportDone.waitForExistence(timeout: 2) {
-            reportDone.tap()
-            XCTAssertTrue(reportDone.waitForNonExistence(timeout: 5), "earlier job report dismissed", file: file, line: line)
-        }
+        dismissEarlierJobReport(file: file, line: line)
+        // Let the launch sync finish, so the local index matches the server (a book deleted
+        // elsewhere, e.g. by an earlier upload test, is gone) before a test selects or counts.
+        let synced = XCTWaiter().wait(for: [
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Updated just now"), object: element("sync.status")),
+        ], timeout: 120)
+        XCTAssertEqual(synced, .completed, "launch sync finished", file: file, line: line)
         if element("library.grid").exists {
             element("library.layoutToggle").tap()
         }

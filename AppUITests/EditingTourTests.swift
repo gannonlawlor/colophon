@@ -38,6 +38,7 @@ final class EditingTourTests: XCTestCase {
             }
             XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")
             waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            app.dismissEarlierJobReport()
             if app.element("library.grid").exists {
                 app.element("library.layoutToggle").tap()
             }

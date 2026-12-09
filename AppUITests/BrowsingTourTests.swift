@@ -30,6 +30,7 @@ final class BrowsingTourTests: XCTestCase {
             }
             XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")
             waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            app.dismissEarlierJobReport()
             XCTAssertTrue(app.element("sync.status").exists, "sync status line")
         }
 
