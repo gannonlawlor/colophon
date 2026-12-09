@@ -152,7 +152,7 @@ extension LibraryStore {
     // MARK: - Writing
 
     /// Adds an item; an item with the same ISBN already listed is returned unchanged. The new
-    /// item is marked acquired at once when the library already has it.
+    /// item is marked acquired at once when the library already has it (see `libraryMatch`).
     @discardableResult
     public func addToWishlist(_ input: WishlistInput, now: Date = Date()) throws -> WishlistAddResult {
         let title = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -272,9 +272,18 @@ extension LibraryStore {
         }
     }
 
+    /// The library book that fulfils a wish. An ISBN match always counts. A title-and-author
+    /// match counts for an item without an ISBN; for an item with one, it counts only when the
+    /// book entered the library after the wish was made (a new arrival whose ISBN the library
+    /// does not record), because an older same-title book is likely the other edition the user
+    /// was warned about when adding it.
     static func libraryMatch(_ db: Database, for item: WishlistItem) throws -> Int? {
         if let isbn = item.isbn, let id = try libraryBooks(db, isbn: isbn).first { return id }
-        return try libraryBooks(db, title: item.title, authors: item.authors).first
+        let byTitle = try libraryBooks(db, title: item.title, authors: item.authors)
+        guard item.isbn != nil, !byTitle.isEmpty else { return byTitle.first }
+        let marks = byTitle.map { _ in "?" }.joined(separator: ",")
+        return try Int.fetchOne(db, sql: "SELECT id FROM book WHERE id IN (\(marks)) AND dateAdded >= ? ORDER BY id LIMIT 1",
+                                arguments: StatementArguments(byTitle) + [item.addedAt])
     }
 }
 

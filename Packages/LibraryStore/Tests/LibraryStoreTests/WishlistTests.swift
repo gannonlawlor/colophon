@@ -108,8 +108,18 @@ struct WishlistStoreTests {
         #expect(result.item.acquiredAt == Sample.day(9))
     }
 
+    @Test func anISBNWishIsNotFulfilledByAnOlderSameTitleBook() throws {
+        // The user saw "possibly in your library" and still wants this edition.
+        let item = try store.addToWishlist(input(Self.unknown, "A Study in Scarlet", "Arthur Conan Doyle"), now: Sample.day(9)).item
+        #expect(!item.isAcquired)
+        #expect(try store.updateWishlistAcquisitions(now: Sample.day(10)).isEmpty)
+        // The library's ISBN for it does count.
+        try store.setIdentifiers([(type: "isbn", value: Self.unknown.isbn13)], bookID: 6)
+        #expect(try store.updateWishlistAcquisitions(now: Sample.day(11)).first?.acquiredBookID == 6)
+    }
+
     @Test func syncMarksItemsAcquiredWhenTheirBookArrives() throws {
-        let item = try store.addToWishlist(input(Self.unknown, "Brand New Novel", "New Author")).item
+        let item = try store.addToWishlist(input(Self.unknown, "Brand New Novel", "New Author"), now: Sample.day(5)).item
         #expect(try store.updateWishlistAcquisitions().isEmpty)
         try store.upsertBooks([BookInput(id: 99, uuid: "u99", title: "Brand New Novel", titleSort: "Brand New Novel",
                                          authors: ["New Author"], authorSort: "Author, New", dateAdded: Sample.day(10))])
