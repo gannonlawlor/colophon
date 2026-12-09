@@ -1,0 +1,163 @@
+{
+  "_section_seconds": {
+    "note": 1.01
+  },
+  "download_missing_source": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "error": "source is required",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/releases/download",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 400
+  },
+  "download_missing_source_id": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "error": "source_id is required",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/releases/download",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 400
+  },
+  "download_no_body": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "error": "No data provided",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/releases/download",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 400
+  },
+  "download_requester_policy": {
+    "body_kind": "dict",
+    "code": "policy_requires_request",
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "error": "Download not allowed by policy",
+    "keys": [
+      "code",
+      "error",
+      "required_mode"
+    ],
+    "request": "POST /api/releases/download",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 403
+  },
+  "download_unconfigured_source": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.003,
+    "error": "Prowlarr is unavailable. Enable and configure the source in Settings.",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/releases/download",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 500
+  },
+  "releases_audiobook": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "keys": [
+      "book",
+      "column_config",
+      "releases",
+      "search_info",
+      "sources_searched"
+    ],
+    "request": "GET /api/releases",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "releases_missing_params": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "error": "Parameters 'provider' and 'book_id' are required",
+    "keys": [
+      "error"
+    ],
+    "request": "GET /api/releases",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 400
+  },
+  "releases_no_sources": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.006,
+    "keys": [
+      "book",
+      "column_config",
+      "releases",
+      "search_info",
+      "sources_searched"
+    ],
+    "request": "GET /api/releases",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "releases_requester_request_book": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "keys": [
+      "book",
+      "column_config",
+      "releases",
+      "search_info",
+      "sources_searched"
+    ],
+    "request": "GET /api/releases",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "releases_unknown_provider": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "error": "Unknown metadata provider: nope",
+    "keys": [
+      "error"
+    ],
+    "request": "GET /api/releases",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 10:49:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 400
+  }
+}

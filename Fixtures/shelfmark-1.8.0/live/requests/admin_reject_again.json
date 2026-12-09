@@ -1,0 +1,4 @@
+{
+  "code": "stale_transition",
+  "error": "Request is already in a terminal state"
+}

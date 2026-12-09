@@ -1,0 +1,42 @@
+{
+  "_fixture": "source-derived from Shelfmark v1.8.0; synthetic values; not recorded from a server",
+  "cancelled": {},
+  "complete": {},
+  "downloading": {},
+  "error": {},
+  "locating": {},
+  "queued": {},
+  "resolving": {},
+  "seeding": {
+    "synthetic-f1": {
+      "added_time": 1797000000.0,
+      "author": "Mary Shelley",
+      "brand_new_field": [
+        1,
+        2,
+        3
+      ],
+      "content_type": "ebook",
+      "download_path": null,
+      "downloads": null,
+      "finished_at": null,
+      "format": "epub",
+      "id": "synthetic-f1",
+      "preview": "/api/covers/synthetic-f1?url=aHR0cHM6Ly9leGFtcGxlLmludmFsaWQvY292ZXIuanBn",
+      "priority": 0,
+      "progress": 100.0,
+      "reattached": false,
+      "request_attempt_id": null,
+      "request_id": null,
+      "retry_available": false,
+      "size": "430.2 KB",
+      "source": "direct_download",
+      "source_display_name": "Direct Download",
+      "status": "seeding",
+      "status_message": null,
+      "title": "Frankenstein",
+      "user_id": 2,
+      "username": "reader"
+    }
+  }
+}

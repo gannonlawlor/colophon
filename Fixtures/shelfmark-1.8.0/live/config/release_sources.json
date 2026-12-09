@@ -1,0 +1,98 @@
+[
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "AudiobookBay",
+    "enabled": false,
+    "name": "audiobookbay",
+    "supported_content_types": [
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": true,
+    "can_be_default": true,
+    "display_name": "Direct Download",
+    "enabled": false,
+    "name": "direct_download",
+    "supported_content_types": [
+      "ebook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": false,
+    "display_name": "IRC",
+    "enabled": false,
+    "name": "irc",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "Prowlarr",
+    "enabled": false,
+    "name": "prowlarr",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "Jackett",
+    "enabled": false,
+    "name": "jackett",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": true,
+    "can_be_default": true,
+    "display_name": "Libgen",
+    "enabled": false,
+    "name": "libgen",
+    "supported_content_types": [
+      "ebook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "Newznab",
+    "enabled": false,
+    "name": "newznab",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "Soulseek (slskd)",
+    "enabled": false,
+    "name": "slskd",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  },
+  {
+    "browse_results_are_releases": false,
+    "can_be_default": true,
+    "display_name": "Webshare.cz",
+    "enabled": false,
+    "name": "webshare",
+    "supported_content_types": [
+      "ebook",
+      "audiobook"
+    ]
+  }
+]

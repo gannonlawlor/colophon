@@ -1,0 +1,6 @@
+{
+  "_fixture": "source-derived from Shelfmark v1.8.0; synthetic values; not recorded from a server",
+  "code": "policy_requires_request",
+  "error": "Release listing not allowed by policy",
+  "required_mode": "request_book"
+}

@@ -1,0 +1,8 @@
+{
+  "auth_mode": "builtin",
+  "auth_required": true,
+  "authenticated": false,
+  "display_name": null,
+  "is_admin": false,
+  "username": null
+}

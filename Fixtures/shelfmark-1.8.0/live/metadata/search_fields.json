@@ -1,0 +1,209 @@
+{
+  "books": [
+    {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "cover_aspect": null,
+      "cover_url": "/api/covers/openlibrary_OL262454W?url=aHR0cHM6Ly9jb3ZlcnMub3BlbmxpYnJhcnkub3JnL2IvaWQvODA2MzI2NC1MLmpwZw==",
+      "description": null,
+      "display_fields": [
+        {
+          "icon": "star",
+          "label": "Rating",
+          "value": "4.0 (66)"
+        }
+      ],
+      "genres": [
+        "crime novel",
+        "English Civil War",
+        "mires",
+        "tors",
+        "tombs"
+      ],
+      "isbn_10": "0893754102",
+      "isbn_13": "9798751896485",
+      "language": "may",
+      "library": {
+        "ebook": "owned"
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL262454W",
+      "publish_year": 1900,
+      "publisher": "Phoenix (an Imprint of The Orion Publishing Group Ltd )",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL262454W",
+      "subtitle": null,
+      "title": "The Hound of the Baskervilles",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Arthur Conan Doyle",
+        "Althos Low"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [
+        "England, fiction",
+        "Fiction, mystery & detective, general",
+        "Private investigators, fiction"
+      ],
+      "isbn_10": "1548368636",
+      "isbn_13": "9781546502067",
+      "language": "eng",
+      "library": {
+        "ebook": "owned"
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL37844349W",
+      "publish_year": 1902,
+      "publisher": "Publishers of the Valley",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL37844349W",
+      "subtitle": null,
+      "title": "Hound of the Baskervilles",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "cover_aspect": null,
+      "cover_url": "/api/covers/openlibrary_OL1518223W?url=aHR0cHM6Ly9jb3ZlcnMub3BlbmxpYnJhcnkub3JnL2IvaWQvMTUyNzc3MzMtTC5qcGc=",
+      "description": null,
+      "display_fields": [
+        {
+          "icon": "star",
+          "label": "Rating",
+          "value": "4.3 (27)"
+        }
+      ],
+      "genres": [
+        "Private investigators",
+        "Fiction",
+        "British and irish fiction (fictional works by one author)",
+        "Holmes, sherlock (fictitious character), fiction",
+        "Watson, john h. (fictitious character), fiction"
+      ],
+      "isbn_10": "0192123173",
+      "isbn_13": "9780192123138",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL1518223W",
+      "publish_year": 1993,
+      "publisher": "Oxford University Press",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL1518223W",
+      "subtitle": null,
+      "title": "The Oxford Sherlock Holmes (Adventures of Sherlock Holmes / Case-Book of Sherlock Holmes / His Last Hour / Hound of the Baskervilles / Memoirs of Sherlock Holmes / Return of Sherlock Holmes / Sign of Four / Study in Scarlet / Valley of Fear)",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "cover_aspect": null,
+      "cover_url": "/api/covers/openlibrary_OL262490W?url=aHR0cHM6Ly9jb3ZlcnMub3BlbmxpYnJhcnkub3JnL2IvaWQvMTI1MzE3MTgtTC5qcGc=",
+      "description": null,
+      "display_fields": [
+        {
+          "icon": "star",
+          "label": "Rating",
+          "value": "3.5 (2)"
+        }
+      ],
+      "genres": [
+        "British and irish fiction (fictional works by one author)",
+        "Fiction, mystery & detective, traditional",
+        "Fiction, mystery & detective, collections & anthologies",
+        "Private investigators, fiction",
+        "England, fiction"
+      ],
+      "isbn_10": "1984043560",
+      "isbn_13": "9780143107132",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL262490W",
+      "publish_year": 1929,
+      "publisher": "North Books",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL262490W",
+      "subtitle": null,
+      "title": "Sherlock Holmes (Hound of the Baskervilles / Sign of Four / Study in Scarlet / Valley of Fear)",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [
+        "British and irish fiction (fictional works by one author)",
+        "Fiction, mystery & detective, traditional",
+        "England, fiction"
+      ],
+      "isbn_10": "0850466768",
+      "isbn_13": "9781492856245",
+      "language": "eng",
+      "library": {
+        "ebook": "owned"
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL37814958W",
+      "publish_year": 1902,
+      "publisher": "Chancerel International Publishers, Limited",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL37814958W",
+      "subtitle": null,
+      "title": "Hound of the Baskervilles",
+      "titles_by_language": {}
+    }
+  ],
+  "has_more": true,
+  "page": 1,
+  "provider": "openlibrary",
+  "query": "",
+  "total_found": 0
+}

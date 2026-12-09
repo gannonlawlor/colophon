@@ -1,0 +1,173 @@
+{
+  "books": [
+    {
+      "authors": [
+        "Christopher Sequeira"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [
+        "Comics & graphic novels, general",
+        "Fiction, historical, general"
+      ],
+      "isbn_10": "192338239X",
+      "isbn_13": "9781923382398",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL45153365W",
+      "publish_year": 2026,
+      "publisher": "SQ Mag Pty Ltd",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL45153365W",
+      "subtitle": null,
+      "title": "Sherlock Holmes Dark Detective",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Christopher Taylor"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [
+        "Fiction, religious"
+      ],
+      "isbn_10": "1969924993",
+      "isbn_13": "9781969924996",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL45156153W",
+      "publish_year": 2026,
+      "publisher": "Wise Path Books",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL45156153W",
+      "subtitle": null,
+      "title": "Judge Frankenstein",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Mary Shelley"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [],
+      "isbn_10": "1840229519",
+      "isbn_13": "9781840229516",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL45608891W",
+      "publish_year": 2026,
+      "publisher": "Wordsworth Editions, Limited",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL45608891W",
+      "subtitle": null,
+      "title": "Frankenstein",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Timothy Ruppert",
+        "Danette DiMarco"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [],
+      "isbn_10": null,
+      "isbn_13": "9798216368632",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL45608822W",
+      "publish_year": 2026,
+      "publisher": "Bloomsbury Publishing Plc",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL45608822W",
+      "subtitle": null,
+      "title": "Mary Shelley Today",
+      "titles_by_language": {}
+    },
+    {
+      "authors": [
+        "Clay Adams"
+      ],
+      "cover_aspect": null,
+      "cover_url": null,
+      "description": null,
+      "display_fields": [],
+      "genres": [
+        "Comics & graphic novels, general",
+        "Fiction, fantasy, epic"
+      ],
+      "isbn_10": "173636264X",
+      "isbn_13": "9781736362648",
+      "language": "eng",
+      "library": {
+        "ebook": null
+      },
+      "provider": "openlibrary",
+      "provider_display_name": "Open Library",
+      "provider_id": "OL45630550W",
+      "publish_year": 2026,
+      "publisher": "Adams, Clay",
+      "search_author": null,
+      "search_title": null,
+      "series_count": null,
+      "series_id": null,
+      "series_name": null,
+      "series_position": null,
+      "source_url": "https://openlibrary.org/works/OL45630550W",
+      "subtitle": null,
+      "title": "BLAZING BLADE of FRANKENSTEIN Volume 1",
+      "titles_by_language": {}
+    }
+  ],
+  "has_more": true,
+  "page": 1,
+  "provider": "openlibrary",
+  "query": "frankenstein",
+  "total_found": 0
+}

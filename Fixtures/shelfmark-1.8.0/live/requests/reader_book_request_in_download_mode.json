@@ -1,0 +1,5 @@
+{
+  "code": "policy_requires_download",
+  "error": "Download policy requires a concrete release",
+  "required_mode": "download"
+}

@@ -1,0 +1,13 @@
+{
+  "dismissed": [],
+  "requests": [],
+  "status": {
+    "cancelled": {},
+    "complete": {},
+    "downloading": {},
+    "error": {},
+    "locating": {},
+    "queued": {},
+    "resolving": {}
+  }
+}

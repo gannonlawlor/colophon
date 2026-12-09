@@ -1,0 +1,5 @@
+{
+  "code": "policy_requires_request",
+  "error": "Policy requires book-level requests",
+  "required_mode": "request_book"
+}

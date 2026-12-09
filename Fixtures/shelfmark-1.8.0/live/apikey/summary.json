@@ -1,0 +1,126 @@
+{
+  "_section_seconds": {
+    "note": 0.02
+  },
+  "activity_snapshot_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "dismissed",
+      "requests",
+      "status"
+    ],
+    "request": "GET /api/activity/snapshot",
+    "set_cookie": [],
+    "status": 200
+  },
+  "admin_users_with_key": {
+    "body_kind": "list",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "request": "GET /api/admin/users",
+    "set_cookie": [],
+    "status": 200
+  },
+  "auth_check_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "auth_mode",
+      "auth_required",
+      "authenticated",
+      "display_name",
+      "is_admin",
+      "username"
+    ],
+    "request": "GET /api/auth/check",
+    "set_cookie": [],
+    "status": 200
+  },
+  "request_policy_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "allow_book_request_with_download",
+      "allow_notes",
+      "defaults",
+      "is_admin",
+      "requests_enabled",
+      "rules",
+      "source_modes"
+    ],
+    "request": "GET /api/request-policy",
+    "set_cookie": [],
+    "status": 200
+  },
+  "status_bearer": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "error": {},
+    "keys": [
+      "cancelled",
+      "complete",
+      "downloading",
+      "error",
+      "locating",
+      "queued",
+      "resolving"
+    ],
+    "request": "GET /api/status",
+    "set_cookie": [],
+    "status": 200
+  },
+  "status_wrong_key": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "error": "Unauthorized",
+    "keys": [
+      "error"
+    ],
+    "request": "GET /api/status",
+    "set_cookie": [],
+    "status": 401
+  },
+  "status_x_api_key": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "error": {},
+    "keys": [
+      "cancelled",
+      "complete",
+      "downloading",
+      "error",
+      "locating",
+      "queued",
+      "resolving"
+    ],
+    "request": "GET /api/status",
+    "set_cookie": [],
+    "status": 200
+  },
+  "users_me_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.007,
+    "keys": [
+      "deliveryPreferences",
+      "notificationPreferences",
+      "searchPreferences",
+      "user",
+      "userOverridableKeys",
+      "visibleUserSettingsSections"
+    ],
+    "request": "GET /api/users/me/edit-context",
+    "set_cookie": [],
+    "status": 200
+  }
+}

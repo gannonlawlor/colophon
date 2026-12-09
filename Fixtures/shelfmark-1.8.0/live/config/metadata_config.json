@@ -1,0 +1,38 @@
+{
+  "available": true,
+  "capabilities": [],
+  "default_sort": "relevance",
+  "display_name": "Open Library",
+  "enabled": true,
+  "provider": "openlibrary",
+  "search_fields": [
+    {
+      "description": "Search by author name",
+      "key": "author",
+      "label": "Author",
+      "placeholder": "",
+      "type": "TextSearchField"
+    },
+    {
+      "description": "Search by book title",
+      "key": "title",
+      "label": "Title",
+      "placeholder": "",
+      "type": "TextSearchField"
+    }
+  ],
+  "sort_options": [
+    {
+      "label": "Most relevant",
+      "value": "relevance"
+    },
+    {
+      "label": "Newest",
+      "value": "newest"
+    },
+    {
+      "label": "Oldest",
+      "value": "oldest"
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "_fixture": "source-derived from Shelfmark v1.8.0; synthetic values; not recorded from a server",
+  "book": {
+    "authors": [
+      "Mary Shelley"
+    ],
+    "cover_aspect": null,
+    "cover_url": "/api/covers/openlibrary_OL450063W?url=aHR0cHM6Ly9leGFtcGxlLmludmFsaWQvY292ZXIuanBn",
+    "description": "A synthetic description.",
+    "display_fields": [],
+    "genres": [
+      "Fiction"
+    ],
+    "isbn_10": null,
+    "isbn_13": "9780141439471",
+    "language": "eng",
+    "library": {
+      "ebook": null
+    },
+    "provider": "openlibrary",
+    "provider_display_name": "Open Library",
+    "provider_id": "OL450063W",
+    "publish_year": 1818,
+    "publisher": null,
+    "search_author": null,
+    "search_title": null,
+    "series_count": null,
+    "series_id": null,
+    "series_name": null,
+    "series_position": null,
+    "source_url": "https://openlibrary.org/works/OL450063W",
+    "subtitle": null,
+    "title": "Frankenstein",
+    "titles_by_language": {}
+  },
+  "column_config": {
+    "cache_ttl_seconds": 300,
+    "columns": [
+      {
+        "align": "center",
+        "hide_mobile": false,
+        "key": "extra.language",
+        "label": "Language",
+        "render_type": "badge",
+        "sortable": true,
+        "width": "60px"
+      },
+      {
+        "align": "center",
+        "hide_mobile": false,
+        "key": "format",
+        "label": "Format",
+        "render_type": "badge",
+        "sortable": true,
+        "width": "80px"
+      },
+      {
+        "align": "center",
+        "hide_mobile": false,
+        "key": "size",
+        "label": "Size",
+        "render_type": "size",
+        "sort_key": "size_bytes",
+        "sortable": true,
+        "width": "80px"
+      }
+    ],
+    "grid_template": "minmax(0,2fr) 60px 80px 80px",
+    "supported_filters": [
+      "format",
+      "language"
+    ]
+  },
+  "releases": [
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/p1",
+      "extra": {
+        "categories": [
+          7020
+        ],
+        "freeleech": false,
+        "grabs": 40,
+        "indexer_id": 1,
+        "publish_date": "2024-01-01T00:00:00Z"
+      },
+      "format": "epub",
+      "indexer": "Synthetic Indexer",
+      "info_url": "https://example.invalid/info/p1",
+      "language": "en",
+      "peers": "12/1",
+      "protocol": "torrent",
+      "seeders": 12,
+      "size": "512.0 KB",
+      "size_bytes": 524288,
+      "source": "prowlarr",
+      "source_id": "synthetic-p1",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/p2",
+      "extra": {
+        "grabs": 3
+      },
+      "format": "pdf",
+      "indexer": "Synthetic Usenet",
+      "info_url": "https://example.invalid/info/p2",
+      "language": "en",
+      "peers": null,
+      "protocol": "nzb",
+      "seeders": null,
+      "size": "3.1 MB",
+      "size_bytes": 3250585,
+      "source": "prowlarr",
+      "source_id": "synthetic-p2",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/d1",
+      "extra": {
+        "preview": null,
+        "year": "1818"
+      },
+      "format": "epub",
+      "indexer": null,
+      "info_url": "https://example.invalid/info/d1",
+      "language": "en",
+      "peers": null,
+      "protocol": "http",
+      "seeders": null,
+      "size": "430.2 KB",
+      "size_bytes": 440524,
+      "source": "direct_download",
+      "source_id": "synthetic-d1",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/d2",
+      "extra": {},
+      "format": "mobi",
+      "indexer": null,
+      "info_url": "https://example.invalid/info/d2",
+      "language": "en",
+      "peers": null,
+      "protocol": "http",
+      "seeders": null,
+      "size": "601.0 KB",
+      "size_bytes": 615424,
+      "source": "direct_download",
+      "source_id": "synthetic-d2",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/d3",
+      "extra": {},
+      "format": "azw3",
+      "indexer": null,
+      "info_url": "https://example.invalid/info/d3",
+      "language": "de",
+      "peers": null,
+      "protocol": "http",
+      "seeders": null,
+      "size": "590.0 KB",
+      "size_bytes": 604160,
+      "source": "direct_download",
+      "source_id": "synthetic-d3",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/n1",
+      "extra": {
+        "future_field": {
+          "nested": true
+        }
+      },
+      "format": "epub",
+      "indexer": "Synthetic Newznab",
+      "info_url": "https://example.invalid/info/n1",
+      "language": "fr",
+      "peers": null,
+      "protocol": "nzb",
+      "seeders": null,
+      "size": "1.2 MB",
+      "size_bytes": 1258291,
+      "source": "newznab",
+      "source_id": "synthetic-n1",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/p3",
+      "extra": {},
+      "format": null,
+      "indexer": "Synthetic Indexer",
+      "info_url": "https://example.invalid/info/p3",
+      "language": "en",
+      "peers": "0/0",
+      "protocol": "torrent",
+      "seeders": 0,
+      "size": "8.0 MB",
+      "size_bytes": null,
+      "source": "prowlarr",
+      "source_id": "synthetic-p3",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/x1",
+      "extra": {},
+      "format": "fb2",
+      "indexer": null,
+      "info_url": "https://example.invalid/info/x1",
+      "language": "en",
+      "peers": null,
+      "protocol": "carrier-pigeon",
+      "seeders": null,
+      "size": "700 KB",
+      "size_bytes": 716800,
+      "source": "someNewSource",
+      "source_id": "synthetic-x1",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    }
+  ],
+  "search_info": {
+    "direct_download": {
+      "search_type": "isbn",
+      "total_results": 5
+    },
+    "prowlarr": {
+      "search_type": "title_author",
+      "total_results": "3"
+    }
+  },
+  "sources_searched": [
+    "direct_download",
+    "prowlarr",
+    "newznab"
+  ]
+}

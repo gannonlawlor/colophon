@@ -1,0 +1,91 @@
+{
+  "_fixture": "source-derived from Shelfmark v1.8.0; synthetic values; not recorded from a server",
+  "book": {
+    "authors": [
+      "Mary Shelley"
+    ],
+    "cover_aspect": null,
+    "cover_url": "/api/covers/openlibrary_OL450063W?url=aHR0cHM6Ly9leGFtcGxlLmludmFsaWQvY292ZXIuanBn",
+    "description": "A synthetic description.",
+    "display_fields": [],
+    "genres": [
+      "Fiction"
+    ],
+    "isbn_10": null,
+    "isbn_13": "9780141439471",
+    "language": "eng",
+    "library": {
+      "ebook": null
+    },
+    "provider": "openlibrary",
+    "provider_display_name": "Open Library",
+    "provider_id": "OL450063W",
+    "publish_year": 1818,
+    "publisher": null,
+    "search_author": null,
+    "search_title": null,
+    "series_count": null,
+    "series_id": null,
+    "series_name": null,
+    "series_position": null,
+    "source_url": "https://openlibrary.org/works/OL450063W",
+    "subtitle": null,
+    "title": "Frankenstein",
+    "titles_by_language": {}
+  },
+  "column_config": null,
+  "errors": [
+    "Newznab: Connection refused"
+  ],
+  "releases": [
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/p1",
+      "extra": {
+        "categories": [
+          7020
+        ],
+        "freeleech": false,
+        "grabs": 40,
+        "indexer_id": 1,
+        "publish_date": "2024-01-01T00:00:00Z"
+      },
+      "format": "epub",
+      "indexer": "Synthetic Indexer",
+      "info_url": "https://example.invalid/info/p1",
+      "language": "en",
+      "peers": "12/1",
+      "protocol": "torrent",
+      "seeders": 12,
+      "size": "512.0 KB",
+      "size_bytes": 524288,
+      "source": "prowlarr",
+      "source_id": "synthetic-p1",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    },
+    {
+      "content_type": "ebook",
+      "download_url": "https://example.invalid/p2",
+      "extra": {
+        "grabs": 3
+      },
+      "format": "pdf",
+      "indexer": "Synthetic Usenet",
+      "info_url": "https://example.invalid/info/p2",
+      "language": "en",
+      "peers": null,
+      "protocol": "nzb",
+      "seeders": null,
+      "size": "3.1 MB",
+      "size_bytes": 3250585,
+      "source": "prowlarr",
+      "source_id": "synthetic-p2",
+      "title": "Frankenstein; or, The Modern Prometheus"
+    }
+  ],
+  "search_info": {},
+  "sources_searched": [
+    "prowlarr",
+    "newznab"
+  ]
+}

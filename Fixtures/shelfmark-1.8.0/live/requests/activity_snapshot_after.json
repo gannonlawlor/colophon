@@ -1,0 +1,18 @@
+{
+  "dismissed": [
+    {
+      "item_key": "request:1",
+      "item_type": "request"
+    }
+  ],
+  "requests": [],
+  "status": {
+    "cancelled": {},
+    "complete": {},
+    "downloading": {},
+    "error": {},
+    "locating": {},
+    "queued": {},
+    "resolving": {}
+  }
+}

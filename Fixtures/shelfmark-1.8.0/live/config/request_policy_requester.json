@@ -1,0 +1,115 @@
+{
+  "allow_book_request_with_download": false,
+  "allow_notes": true,
+  "defaults": {
+    "audiobook": "request_book",
+    "ebook": "request_book"
+  },
+  "is_admin": false,
+  "requests_enabled": true,
+  "rules": [],
+  "source_modes": [
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book"
+      },
+      "source": "audiobookbay",
+      "supported_content_types": [
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": true,
+      "modes": {
+        "ebook": "request_release"
+      },
+      "source": "direct_download",
+      "supported_content_types": [
+        "ebook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "irc",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "jackett",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": true,
+      "modes": {
+        "ebook": "request_release"
+      },
+      "source": "libgen",
+      "supported_content_types": [
+        "ebook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "newznab",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "prowlarr",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "slskd",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    },
+    {
+      "browse_results_are_releases": false,
+      "modes": {
+        "audiobook": "request_book",
+        "ebook": "request_book"
+      },
+      "source": "webshare",
+      "supported_content_types": [
+        "ebook",
+        "audiobook"
+      ]
+    }
+  ]
+}
