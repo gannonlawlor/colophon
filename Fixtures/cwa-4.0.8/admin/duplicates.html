@@ -1,0 +1,1228 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Calibre-Web Automated | Duplicate Books</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Bootstrap -->
+    <link rel="apple-touch-icon" sizes="140x140" href="/static/favicon.ico">
+    <link rel="shortcut icon" href="/static/favicon.ico">
+    <link href="/static/css/libs/bootstrap.min.css" rel="stylesheet" media="screen">
+    
+<style>
+  .duplicate-group {
+      margin-bottom: 35px;
+      border: none;
+      border-radius: 12px;
+      padding: 25px;
+      background: #1c28328a;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.08);
+      transition: all 0.3s ease;
+  }
+  .duplicate-group:hover {
+      box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1), 0 3px 6px rgba(0, 0, 0, 0.08);
+      transform: translateY(-2px);
+  }
+  .duplicate-header {
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 3px solid #e74c3c;
+      background: linear-gradient(90deg, rgba(231, 76, 60, 0.2) 0%, rgba(231, 76, 60, 0.04) 100%);
+      border-radius: 8px;
+      padding: 3rem;
+      margin: -10px -10px 25px -10px;
+  }
+  .duplicate-title {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: white;
+      text-shadow: 0 1px 3px rgba(44, 62, 80, 0.1);
+  }
+  .duplicate-author {
+      font-size: 16px;
+      color: var(--color-primary);
+      margin-bottom: 8px;
+      font-weight: 500;
+  }
+  .duplicate-count {
+      color: white;
+      font-weight: 700;
+      background: linear-gradient(135deg, rgb(231 76 60 / 51%) 0%, rgb(231 76 60 / 42%) 100%);
+      padding: 6px 12px;
+      border-radius: 6px;
+      display: inline-block;
+      border: 1px solid rgba(231, 76, 60, 0.2);
+      text-transform: capitalize;
+  }
+  .books-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+  }
+  .book-item {
+      display: flex;
+      max-width: 450px;
+      padding: 20px;
+      border: none;
+      border-radius: 10px;
+      background: #34455185;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.06);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+  }
+  .book-item::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #3498db, #2ecc71, #f39c12, #e74c3c);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+  }
+  .book-item:hover {
+      box-shadow: 0 6px 12px rgba(0,0,0,0.15), 0 3px 6px rgba(0,0,0,0.1);
+      transform: translateY(-3px);
+      border-color: #3498db;
+  }
+  .book-item:hover::before {
+      opacity: 1;
+  }
+  .book-item.selected {
+      border-color: #e74c3c;
+      background: #64859d78;
+      box-shadow: 0 4px 8px rgba(231, 76, 60, 0.15), 0 2px 4px rgba(231, 76, 60, 0.1);
+  }
+  .book-item.selected::before {
+      background: #e74c3c;
+      opacity: 1;
+  }
+  .book-cover {
+      flex-shrink: 0;
+      margin-right: 18px;
+      margin-left: 18px;
+      position: relative;
+  }
+  .book-cover img {
+      width: 85px;
+      height: 125px;
+      object-fit: cover;
+      border-radius: 6px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.2), 0 1px 3px rgba(0,0,0,0.1);
+      transition: all 0.3s ease;
+      border: 1px solid rgba(0,0,0,0.1);
+  }
+  .book-item:hover .book-cover img {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25), 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .book-details {
+      flex: 1;
+      min-width: 0;
+  }
+  .book-checkbox {
+      margin-right: 20px;
+      margin-top: 8px;
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+      accent-color: #e74c3c;
+      transform: scale(1.2);
+  }
+    .book-title {
+        font-weight: 600;
+        margin-bottom: 12px;
+        line-height: 1.3;
+        color: white;
+        font-size: 15px;
+        text-shadow: 0 1px 2px rgba(44, 62, 80, 0.1);
+    }
+  .book-title-link {
+      color: white;
+      text-decoration: none;
+      transition: color 0.2s ease;
+  }
+  .book-title-link:hover {
+      color: #3498db;
+      text-decoration: none;
+  }
+  .book-cover a {
+      display: block;
+      text-decoration: none;
+  }
+  .book-actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+  }
+  .book-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      background: rgba(52, 152, 219, 0.2);
+      border: 1px solid rgba(52, 152, 219, 0.4);
+      border-radius: 4px;
+      color: #3498db;
+      font-size: 12px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      cursor: pointer;
+  }
+  .book-action-btn:hover {
+      background: rgba(52, 152, 219, 0.3);
+      border-color: #3498db;
+      color: #5dade2;
+      text-decoration: none;
+      transform: translateY(-1px);
+  }
+  .book-action-btn .glyphicon {
+      font-size: 11px;
+  }
+  .book-meta {
+      color: white;
+      font-size: 13px;
+      line-height: 1.5;
+      font-weight: 400;
+  }
+  .book-meta div {
+      margin-bottom: 6px;
+      color: white !important;
+  }
+.book-meta strong {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+.no-duplicates {
+    text-align: center;
+    padding: 60px 20px;
+    color: #f9be03;
+    background: linear-gradient(135deg, #3e474c 0%, #00101a 100%);
+    border-radius: 10px;
+    border: 0px solid #dee2e6;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+  .no-duplicates h3 {
+      color: whitesmoke;
+      margin-bottom: 15px;
+  }
+  h2 {
+      color: #2c3e50;
+      font-weight: 600;
+      margin-bottom: 20px;
+      text-shadow: 0 1px 3px rgba(44, 62, 80, 0.1);
+  }
+  .text-muted {
+      color: whitesmoke !important;
+  }
+  #success_modal .modal-content {
+      background: #252525;
+      border: 1px solid rgba(46, 204, 113, 0.45);
+      border-radius: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      color: #f4f4f4;
+      overflow: hidden;
+  }
+  #success_modal .modal-header {
+      background: linear-gradient(135deg, #1f8f46 0%, #28a745 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+      padding: 18px 24px;
+  }
+  #success_modal .modal-header span {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+  }
+  #success_modal .modal-body {
+      color: #f4f4f4;
+      padding: 26px 30px 22px;
+  }
+  #success_modal .success-icon {
+      animation: success-bounce 0.6s ease-out;
+      color: #2ecc71;
+      font-size: 52px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 22px rgba(46, 204, 113, 0.28);
+  }
+  #success_modal .modal-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 18px 30px;
+  }
+  #success_modal .modal-footer .btn {
+      margin: 0;
+      min-height: 46px;
+      min-width: 76px;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+  }
+  #success_modal .resolution-success-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+  }
+  #success_modal .resolution-success-stat {
+      background: rgba(46, 204, 113, 0.09);
+      border: 1px solid rgba(46, 204, 113, 0.22);
+      border-radius: 5px;
+      padding: 14px 10px;
+      text-align: center;
+  }
+  #success_modal .resolution-success-value {
+      color: #8af0ad;
+      display: block;
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.1;
+  }
+  #success_modal .resolution-success-label {
+      color: #d7d7d7;
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      margin-top: 7px;
+      text-transform: uppercase;
+  }
+  @keyframes success-bounce {
+      0% { transform: scale(0.3); opacity: 0; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+      100% { transform: scale(1); opacity: 1; }
+  }
+  /* Error Modal Styling */
+  #error_modal .modal-header {
+      background-color: #dc3545;
+      color: white;
+      border-radius: 6px 6px 0 0;
+  }
+  #error_modal .modal-content {
+      border-radius: 6px;
+      border: none;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2), 0 3px 6px rgba(0,0,0,0.1);
+  }
+  #error_modal .modal-body {
+      padding: 30px;
+  }
+  #error_modal .error-icon {
+      animation: error-shake 0.6s ease-out;
+  }
+  @keyframes error-shake {
+      0%, 100% { transform: translateX(0); }
+      10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+      20%, 40%, 60%, 80% { transform: translateX(5px); }
+  }
+  #execute_resolution_modal .modal-content {
+      background: #252525;
+      border: 1px solid rgba(229, 144, 41, 0.55);
+      border-radius: 6px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+      color: #f4f4f4;
+      overflow: hidden;
+  }
+  #execute_resolution_modal .modal-header {
+      background: linear-gradient(135deg, #8f2f24 0%, #c9512c 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff;
+      padding: 18px 24px;
+  }
+  #execute_resolution_modal .modal-header span {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+  }
+  #execute_resolution_modal .modal-body {
+      color: #f4f4f4;
+      font-size: 15px;
+      line-height: 1.55;
+      padding: 24px;
+  }
+  #execute_resolution_modal .strategy-summary {
+      background: rgba(229, 144, 41, 0.12);
+      border-left: 4px solid #e59029;
+      border-radius: 4px;
+      margin: 18px 0;
+      padding: 12px 14px;
+  }
+  #execute_resolution_modal .danger-note {
+      color: #ffcfbf;
+      font-weight: 700;
+      margin-bottom: 0;
+  }
+  #execute_resolution_modal .modal-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 30px;
+  }
+  #execute_resolution_modal .modal-footer .btn,
+  #execute_resolution_modal .modal-footer input.btn {
+      margin: 0;
+      min-height: 46px;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+  }
+  .bulk-actions {
+      margin-bottom: 30px;
+      padding: 20px;
+      background: #1c2832;
+      border-radius: 10px;
+      border: none;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  }
+  .btn {
+      display: inline-block;
+      padding: 6px 16px;
+      font-family: Open Sans Bold, Helvetica Neue, Helvetica, Arial, sans-serif;
+      border: 0;
+      margin-bottom: 0;
+      line-height: 1.71428571;
+      text-align: center;
+      border-radius: 3px;
+      white-space: nowrap;
+      user-select: none;
+      transition: background-color .1s;
+  }
+  .btn-default {
+      border-color: #CC7B19;
+      color: #fff;
+      background-color: #CC7B19;
+  }
+  .btn-default:hover {
+      border-color: #E59029;
+      color: #fff;
+      background-color: #E59029;
+  }
+  .btn-danger {
+      color: #fff;
+      background-color: #ac3323;
+      border-color: #ac3323;
+      margin-left: 10px;
+  }
+  .btn-danger:hover:not(.disabled) {
+      background-color: #ce3d2a;
+      border-color: #641e14;
+  }
+  .btn-danger.disabled {
+      background-color: #6c757d;
+      opacity: 0.65;
+      cursor: not-allowed;
+  }
+    .btn-primary {
+      color: #fff;
+      background-color: #3498db;
+      border-color: #3498db;
+    }
+    .btn-primary:hover:not(.disabled) {
+      background-color: #2980b9;
+      border-color: #2471a3;
+    }
+    .btn-primary.disabled {
+      background-color: #6c757d;
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+  .selection-info {
+      font-weight: 600;
+      color: white;
+      text-shadow: 0 1px 2px rgba(40, 167, 69, 0.1);
+      background: #cc7b1969;
+      padding: 1rem;
+      max-height: 37px;
+      border-radius: 4px;
+      text-transform: capitalize;
+      line-height: normal;
+      padding-inline: 1.5rem;
+  }
+  div.bulk-actions > div.form-inline {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 1rem;
+  }
+  .glyphicon.glyphicon-refresh {
+      font-size: smaller !important;
+      margin-right: 6px;
+  }
+  .container-fluid img {
+      display: block;
+      width: max(10vw,120px) !important;
+      height: auto;
+      max-width: 26rem;
+      margin: auto;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+  }
+  @media (max-width: 768px) {
+    .books-grid {
+      flex-direction: column;
+    }
+    .book-item {
+      max-width: 100%;
+    }
+  }
+  #duplicate_scan_results_status {
+      display: none;
+  }
+  #duplicate_scan_task_notice {
+      max-width: 720px;
+      margin: 0 auto;
+      color: #ddd;
+  }
+  #duplicate_scan_task_notice .duplicate-scan-progress-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      color: #8bd8ef;
+      font-weight: 600;
+  }
+  #duplicate_scan_task_notice .duplicate-scan-progress {
+      display: block;
+      width: 100%;
+      height: 20px;
+      margin: 6px 0 6px 0;
+      overflow: hidden;
+  }
+</style>
+
+    <link href="/static/css/style.css" rel="stylesheet" media="screen">
+    <link href="/static/css/upload.css" rel="stylesheet" media="screen">
+    
+      <link href="/static/css/caliBlur.css" rel="stylesheet" media="screen">
+      <link href="/static/css/caliBlur_override.css" rel="stylesheet" media="screen">
+      <link href="/static/css/layout-refresh.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/cwa.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/duplicates-notifications.css" rel="stylesheet" media="screen">
+    
+    <script>
+      let checkMessagesInterval = null; // Store interval ID
+
+      function refreshLibrary() {
+          fetch("/cwa-library-refresh", {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json"
+              }
+          })
+          .then(response => response.json())
+          .then(data => {
+            updateLibraryRefreshMessage(data.message);  // Show immediate confirmation
+            startCheckingMessages(); // Start checking for messages
+          })
+          .catch(error => console.error("Error:", error));
+      }
+
+      function checkLibraryMessages() {
+          fetch("/cwa-library-refresh/messages")
+              .then(response => response.json())
+              .then(data => {
+                  if (data.messages.length > 0) {
+                    updateLibraryRefreshMessage(data.messages.join("<br>")); // Show messages
+                      stopCheckingMessages(); // Stop checking once we get a message
+                  }
+              })
+              .catch(error => console.error("Error fetching messages:", error));
+      }
+
+      function startCheckingMessages() {
+          if (!checkMessagesInterval) { // Prevent multiple intervals
+              checkMessagesInterval = setInterval(checkLibraryMessages, 500);
+          }
+      }
+
+      function stopCheckingMessages() {
+          if (checkMessagesInterval) {
+              clearInterval(checkMessagesInterval);
+              checkMessagesInterval = null;
+          }
+      }
+
+      function updateLibraryRefreshMessage(message) {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = message; // Set the message inside the div
+            messageDiv.style.display = "inline-flex"; // Make sure it's visible
+        }
+      }
+
+    function dismissLibraryRefreshMessage() {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = ""; // Set the message inside the div
+            messageDiv.style.display = "none"; // Make sure it's visible
+        }
+      }
+
+    </script>
+  </head>
+  <body class="duplicates  blur" data-text="Home" data-textback="Back">
+    <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+    <!-- Static navbar -->
+    <div class="navbar navbar-default navbar-static-top" role="navigation">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+            <span class="sr-only">Toggle Navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="/">Calibre-Web Automated</a>
+        </div>
+        
+            <div class="home-btn"><a class="home-btn-tooltip" href="/" data-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
+            <div class="plexBack"><a href="/"></a></div>
+        
+        
+          <form class="navbar-form navbar-left" role="search" action="/search" method="GET">
+            <div class="form-group input-group input-group-sm">
+              <label for="query" class="sr-only">Search</label>
+              <input type="text" class="form-control" id="query" name="query" placeholder="Search Library" value="">
+              <span class="input-group-btn">
+                <button type="submit" id="query_submit" class="btn btn-default">Search</button>
+              </span>
+            </div>
+          </form>
+        
+        <div class="navbar-collapse collapse">
+          
+          <ul class="nav navbar-nav ">
+            <li><a href="/advsearch" id="advanced_search"><span class="glyphicon glyphicon-search" style="padding-left: 10px; padding-right: 6px;"></span><span class="hidden-sm"> Advanced Search</span></a></li>
+          </ul>
+          
+          <ul class="nav navbar-nav navbar-right" id="main-nav">
+            
+              
+              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span class="glyphicon glyphicon-user"></span></a>
+                <ul class="dropdown-menu profileDropli">
+                    <li><a id="top_user" data-text="Account" href="/me"><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">admin</span></a></li>
+                    
+                    
+                    <li><a id="logout" href="/logout?next=/duplicates"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">Logout</span></a></li>
+                    
+                </ul>
+              </li>
+              
+              <li class="cwa-switch-theme">
+                <a id="cwa-switch-theme" href="#" class="disabled" style="opacity: 0.5; cursor: not-allowed;" title="Temporarily disabled until v5.0.0" data-toggle="tooltip" data-placement="bottom" onclick="return false;">
+                  <span class="glyphicon glyphicon-sunglasses"></span>
+                  <span class="hidden-sm">Switch Theme</span>
+                </a>
+              </li>
+              
+                  <li>
+                    <form id="form-upload" class="navbar-form" action="/upload" data-title="Uploading..." data-footer="Close" data-failed="Error" data-message="Upload done, processing, please wait..." method="post" enctype="multipart/form-data">
+                      <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+                      <div class="form-group">
+                        <span class="btn btn-default btn-file">Upload<input id="btn-upload" name="btn-upload"
+                        type="file" accept=".cbr,.djv,.ogg,.djvu,.prc,.kfx-zip,.m4b,.docx,.opus,.html,.mp3,.m4a,.kepub,.lit,.rtf,.epub,.mobi,.kfx,.acsm,.azw,.cbt,.txt,.doc,.odt,.cb7,.fb2,.azw3,.wav,.pdf,.flac,.mp4,.cbz" multiple></span>
+                        <input class="hide" id="btn-upload2" name="btn-upload2" type="file" accept=".cbr,.djv,.ogg,.djvu,.prc,.kfx-zip,.m4b,.docx,.opus,.html,.mp3,.m4a,.kepub,.lit,.rtf,.epub,.mobi,.kfx,.acsm,.azw,.cbt,.txt,.doc,.odt,.cb7,.fb2,.azw3,.wav,.pdf,.flac,.mp4,.cbz">
+                      </div>
+                    </form>
+                  </li>
+              
+              
+                <li class="top_tasks"><a id="top_tasks" href="/tasks"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">Tasks</span></a></li>
+              
+              
+                <li><a id="top_admin" data-text="Settings" href="/admin/view"><span class="glyphicon glyphicon-dashboard"></span> <span class="hidden-sm">Admin</span></a></li>
+              
+              <li><a id="refresh-library" style="cursor: pointer;" data-text="Refresh Library" onclick="refreshLibrary()"><span class="glyphicon glyphicon-refresh"></span> <span class="hidden-sm">Refresh Library</span></a></li>
+              
+            
+            
+          </ul>
+        </div><!--/.nav-collapse -->
+      </div>
+    </div>
+    
+    <div class="row-fluid text-center">
+      <div id="message_library_refresh" style="display: none;" class="alert alert-info refresh-cwa">
+        <p id="library_refresh_message"></p>
+        <button id="refresh_message_dismiss_btn" type="button" class="close" onclick="dismissLibraryRefreshMessage()" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+    </div>
+
+    
+      
+      
+      <div id="messageContainer"></div>
+      
+      
+      
+      
+      
+      
+      <div class="row-fluid text-center">
+        <div id="flash_success" class="alert alert-info refresh-cwa">
+          ✅ All Monitoring Services are running as intended! 👍
+          <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+      
+      
+      
+    
+      
+      
+      <div id="messageContainer"></div>
+      
+      
+      <div class="row-fluid text-center">
+        <div id="flash_info" class="alert alert-info alert-cwa">
+          Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes.  <a href="/duplicates">Open Duplicates</a>
+          <button type="button" class="close duplicate-scan-setup-dismiss"
+                  data-dismiss-url="/duplicates/dismiss-setup-notice"
+                  data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+      
+      
+      
+      
+      
+      
+      
+    
+    
+    
+      <div id="loader" hidden="true">
+        <center>
+          <h3>Uploading...</h3>
+          <span>Please do not refresh the page</span>.
+        </center>
+      </div>
+    
+    <div class="container-fluid">
+      <div class="row-fluid">
+        
+        <div class="col-sm-2">
+          <nav class="navigation">
+            <ul class="list-unstyled" id="scnd-nav" intent in-standard-append="nav.navigation" in-mobile-after="#main-nav" in-mobile-class="nav navbar-nav">
+              <li class="nav-head hidden-xs">Browse</li>
+              
+                
+                    <li id="nav_new"  style="">
+                      <a href="/?data=root&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-book"></span> Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_hot"  style="">
+                      <a href="/hot/stored/">
+                        <span class="glyphicon glyphicon-fire"></span> Hot Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_download"  style="">
+                      <a href="/downloadlist?data=download&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-download"></span> Downloaded Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rated"  style="">
+                      <a href="/rated/stored/">
+                        <span class="glyphicon glyphicon-star"></span> Top Rated Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_read"  style="">
+                      <a href="/read/stored/">
+                        <span class="glyphicon glyphicon-eye-open"></span> Read Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_unread"  style="">
+                      <a href="/unread/stored/">
+                        <span class="glyphicon glyphicon-eye-close"></span> Unread Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rand"  style="">
+                      <a href="/discover/stored/">
+                        <span class="glyphicon glyphicon-random"></span> Discover
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_cat"  style="">
+                      <a href="/category?data=category&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-inbox"></span> Categories
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_serie"  style="">
+                      <a href="/series?data=series&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-bookmark"></span> Series
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_author"  style="">
+                      <a href="/author?data=author&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-user"></span> Authors
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_publisher"  style="">
+                      <a href="/publisher?data=publisher&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-text-size"></span> Publishers
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_lang"  style="">
+                      <a href="/language?data=language&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-flag"></span> Languages
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rate"  style="">
+                      <a href="/ratings?data=rating&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-star-empty"></span> Ratings
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_format"  style="">
+                      <a href="/formats?data=format&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-file"></span> File formats
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_archived"  style="">
+                      <a href="/archived/stored/">
+                        <span class="glyphicon glyphicon-trash"></span> Archived Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_list"  style="">
+                      <a href="/table?data=list&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-th-list"></span> Books List
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_duplicates" class="active" style="position: relative;">
+                      <a href="/duplicates?data=duplicates&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-copy"></span> Duplicates
+                        
+                          
+                          <span id="duplicate-count-badge" class="duplicate-badge" style="display: none;">
+                            0
+                          </span>
+                        
+                      </a>
+                    </li>
+                
+              
+              
+                <li class="nav-head hidden-xs public-shelves">Shelves</li>
+                
+                  
+                  <li><a href="/shelf/1" title="Detective Fiction (6)"><span class="glyphicon glyphicon-list shelf"></span> Detective Fiction (Public) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/3" title="Favourites (3)"><span class="glyphicon glyphicon-list shelf"></span> Favourites <span style="font-size: 80%; color: #888;">(3)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/2" title="To Read (3)"><span class="glyphicon glyphicon-list shelf"></span> To Read <span style="font-size: 80%; color: #888;">(3)</span></a></li>
+                
+              
+                <li id="nav_createshelf" class="create-shelf"><a href="/shelf/create">Create Shelf</a></li>
+              
+              
+              
+                <li class="nav-head hidden-xs" style="margin-top: 1rem;">Magic Shelves ✨</li>
+                  
+                    <li><a href="/magicshelf/3" title="Currently Reading (0)"><span style="font-size: 14px;">📖</span> Currently Reading <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/6" title="Doyle (magic) (6)"><span style="font-size: 14px;">🔮</span> Doyle (magic) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                  
+                    <li><a href="/magicshelf/2" title="Highly Rated (4)"><span style="font-size: 14px;">⭐</span> Highly Rated <span style="font-size: 80%; color: #888;">(4)</span></a></li>
+                  
+                    <li><a href="/magicshelf/5" title="Recent Publications (0)"><span style="font-size: 14px;">🌱</span> Recent Publications <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/1" title="Recently Added (33)"><span style="font-size: 14px;">⏰</span> Recently Added <span style="font-size: 80%; color: #888;">(33)</span></a></li>
+                  
+                    <li><a href="/magicshelf/4" title="Yet to Read (28)"><span style="font-size: 14px;">📚</span> Yet to Read <span style="font-size: 80%; color: #888;">(28)</span></a></li>
+                  
+                
+                  <li id="nav_createmagicshelf" class="create-shelf"><a href="/magicshelf" style="display: flex; align-items: center;">Create Magic Shelf</a></li>
+                
+              
+              <!-- 
+                <li id="nav_about" ><a href="/package-versions"><span class="glyphicon glyphicon-info-sign"></span> About</a></li>
+               -->
+            </ul>
+          </nav>
+        </div>
+        
+        <div class="col-sm-10">
+          
+<div class="discover">
+  <h2>Duplicate Books</h2>
+  <div class="settings-container" style="margin-top: 3rem; max-width: none; justify-self: auto;">
+    <h2>CWA Duplicates Manager</h2>
+      <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+      <p style="color: whitesmoke; margin-bottom: 2rem;" class="text-muted">Books with matching titles, authors, and languages. Books in different languages are not considered duplicates.</p>
+      
+      <!-- Action bar - always show for manual scan trigger -->
+      <div class="bulk-actions" style="margin-bottom: 20px;">
+        <div class="form-inline">
+          <button type="button" class="btn btn-sm btn-default" id="trigger_scan">
+            <span class="glyphicon glyphicon-refresh"></span>
+            
+              Scan for Duplicates Now
+            
+          </button>
+          
+        </div>
+
+        
+      </div>
+
+      
+
+      <div id="duplicate_scan_results_status" class="no-duplicates">
+        <div id="duplicate_scan_task_notice">
+          <h3 id="duplicate_scan_task_title" style="color: #8bd8ef;">Duplicate scan is running.</h3>
+          <p id="duplicate_scan_task_message">You can keep using CWA while it runs.</p>
+          <div id="duplicate_scan_task_progress_container">
+            <div class="duplicate-scan-progress-header">
+              <span>Progress</span>
+              <span id="duplicate_scan_task_progress_label">0%</span>
+            </div>
+            <div class="progress duplicate-scan-progress">
+              <div id="duplicate_scan_task_progress" class="progress-bar progress-bar-info progress-bar-striped active"
+                   role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+                   style="width: 0%;"></div>
+            </div>
+          </div>
+          <a id="duplicate_scan_task_link" href="/tasks">View Background Tasks</a>
+        </div>
+      </div>
+      
+      
+        <div id="no_duplicate_books_message" class="no-duplicates">
+            <h3>No Duplicate Books Found</h3>
+            <p>Your library has no books with duplicate title and author combinations.</p>
+            <p class="text-muted">This search looks for books with identical titles AND authors to avoid false positives.</p>
+        </div>
+      
+</div>
+
+<!-- Execute Resolution Confirmation Modal -->
+<div class="modal fade" id="execute_resolution_modal" role="dialog" aria-labelledby="executeResolutionLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <span>Execute Auto-Resolution</span>
+      </div>
+      <div class="modal-body">
+        <div class="text-left">CWA will resolve duplicate groups using the selected strategy and permanently delete duplicate books.</div>
+        <div class="text-left strategy-summary">
+          Selected strategy: <strong id="execute_resolution_strategy_name"></strong>
+        </div>
+        <div class="text-left danger-note">This action cannot be undone!</div>
+      </div>
+      <div class="modal-footer">
+        <input id="execute_resolution_confirm" type="button" class="btn btn-danger" value="Execute Resolution" name="execute_resolution_confirm" data-dismiss="modal">
+        <button id="execute_resolution_abort" type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="delete_selected_modal" role="dialog" aria-labelledby="deleteSelectedLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-center">
+        <span>Are you really sure?</span>
+      </div>
+      <div class="modal-body">
+        <p></p>
+        <div class="text-left">The following books will be permanently deleted:</div>
+        <p></p>
+        <div class="text-left" id="display-delete-selected-books"></div>
+        <p></p>
+        <div class="text-left"><strong>This action cannot be undone!</strong></div>
+      </div>
+      <div class="modal-footer">
+        <input id="delete_selected_confirm" type="button" class="btn btn-danger" value="Delete" name="delete_selected_confirm" data-dismiss="modal">
+        <button id="delete_selected_abort" type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Merge Confirmation Modal -->
+<div class="modal fade" id="merge_selected_modal" role="dialog" aria-labelledby="mergeSelectedLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-center">
+        <span>Merge Books</span>
+      </div>
+      <div class="modal-body">
+        <p></p>
+        <div class="text-left">The following book will be kept:</div>
+        <p></p>
+        <div class="text-left" id="display-merge-target-book" style="font-weight: bold; color: #28a745;"></div>
+        <p></p>
+        <div class="text-left">The following books will be merged into it (and then deleted):</div>
+        <p></p>
+        <div class="text-left" id="display-merge-source-books"></div>
+        <p></p>
+        <div class="text-left"><strong>Note: File formats from source books will be added to the target book.</strong></div>
+      </div>
+      <div class="modal-footer">
+        <input id="merge_selected_confirm" type="button" class="btn btn-primary" value="Merge" name="merge_selected_confirm" data-dismiss="modal">
+        <button id="merge_selected_abort" type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Resolution Preview Modal -->
+<div class="modal fade" id="resolution_preview_modal" role="dialog">
+  <div class="modal-dialog modal-lg" style="width: 50%; max-width: 1200px;">
+    <div class="modal-content">
+      <div class="modal-header" style="background: #e59029; color: white;">
+        <button type="button" class="close" data-dismiss="modal" style="color: white;">&times;</button>
+        <h4 class="modal-title">
+          <span class="glyphicon glyphicon-eye-open"></span> Resolution Preview
+        </h4>
+      </div>
+      <div class="modal-body" id="resolution_preview_body" style="max-height: 600px; overflow-y: auto; padding: 3rem;">
+        <!-- Preview content will be injected here -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="success_modal" role="dialog" aria-labelledby="successModalLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <span id="success_modal_title">Success</span>
+      </div>
+      <div class="modal-body">
+        <div class="text-center">
+          <div class="success-icon">
+            <i class="glyphicon glyphicon-ok-circle"></i>
+          </div>
+          <div id="success_modal_message">Selected duplicate books have been deleted successfully!</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="success_modal_ok" type="button" class="btn btn-default" data-dismiss="modal">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Error Modal -->
+<div class="modal fade" id="error_modal" role="dialog" aria-labelledby="errorModalLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-center">
+        <span id="error_modal_title">Error</span>
+      </div>
+      <div class="modal-body">
+        <div class="text-center">
+          <div class="error-icon" style="font-size: 48px; color: #dc3545; margin-bottom: 20px;">
+            <i class="glyphicon glyphicon-remove-circle"></i>
+          </div>
+          <p id="error_modal_message">An error occurred while processing your request.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="error_modal_ok" type="button" class="btn btn-default" data-dismiss="modal">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+          
+      </div>
+    </div>
+  </div>
+    <div class="modal fade" id="bookDetailsModal" tabindex="-1" role="dialog" aria-labelledby="bookDetailsModalLabel">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="bookDetailsModalLabel">Book Details</h4>
+          </div>
+          <div class="modal-body">...</div>
+          <div class="modal-footer">
+            <button type="button" id="details_close" class="btn btn-default" data-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <script src="/static/js/libs/jquery.min.js"></script>
+    <script src="/static/js/libs/bootstrap.min.js"></script>
+
+  <!-- Patch: Define global bootstrap object for plugins expecting Bootstrap 5+ -->
+  <script>window.bootstrap = window.bootstrap || {};</script>
+    <!-- Include all compiled plugins (below), or include individual files as needed -->
+    <script src="/static/js/libs/underscore-umd-min.js"></script>
+    <script src="/static/js/libs/intention.min.js"></script>
+    <script src="/static/js/libs/context.min.js"></script>
+    <script src="/static/js/libs/plugins.js"></script>
+    <script src="/static/js/libs/jquery.form.min.js"></script>
+    <script src="/static/js/uploadprogress.js"> </script>
+    <script src="/static/js/main.js"></script>
+    
+      <script src="/static/js/libs/jquery.visible.min.js"></script>
+      <script src="/static/js/libs/compromise.min.js"></script>
+      <script src="/static/js/libs/readmore.min.js"></script>
+      <script>
+        // Make script root available for JS
+        window.scriptRoot = "";
+        // Make user email data available for quick actions
+        window.cwaUserData = {};
+        
+        window.cwaUserData.primaryEmail = null;
+        
+        // Add user permissions
+        window.cwaUserData.canEditBooks = true;
+      </script>
+      <script src="/static/js/caliBlur.js"></script>
+    
+    
+<script src="/static/js/duplicates.js"></script>
+
+    
+    <script src="/static/user-profile-data/CWA-profile-updater.js"></script>
+    
+    <!-- Makes sure filter buttons are only on the title bar of the page when there is no pagination -->
+    <script>
+      function updateFilterHeaderFixed() {
+        document.querySelectorAll('.row-fluid').forEach(function(row) {
+          var filterheader = row.querySelector('.filterheader');
+          if (!filterheader) return;
+          var hasPagination = !!row.querySelector('.pagination');
+          if (window.innerWidth >= 915 && !hasPagination) {
+            filterheader.classList.add('filterheader-fixed');
+          } else {
+            filterheader.classList.remove('filterheader-fixed');
+          }
+        });
+      }
+      window.addEventListener('DOMContentLoaded', updateFilterHeaderFixed);
+      window.addEventListener('resize', updateFilterHeaderFixed);
+      </script>
+    
+    <!-- Duplicate Notification Modal -->
+    <div id="duplicate-notification-backdrop" class="duplicate-notification-backdrop"></div>
+    <div id="duplicate-notification-modal" class="duplicate-notification-modal" tabindex="-1" role="dialog" aria-labelledby="duplicate-notification-title">
+      <div class="duplicate-notification-header">
+        <button id="duplicate-notification-close" class="duplicate-notification-close" aria-label="Close">&times;</button>
+        <h2 id="duplicate-notification-title">Duplicate Books Detected</h2>
+        <p>You have unresolved duplicate books in your library</p>
+      </div>
+      <div class="duplicate-notification-body">
+        <div class="duplicate-count-section">
+          <div class="duplicate-count-badge" id="duplicate-notification-count">0</div>
+          <h3>Duplicate Groups Found</h3>
+        </div>
+        <ul id="duplicate-notification-preview" class="duplicate-preview-list">
+          <!-- Preview items will be inserted here by JavaScript -->
+        </ul>
+      </div>
+      <div class="duplicate-notification-footer">
+        <button id="duplicate-notification-remind" class="duplicate-notification-btn duplicate-notification-btn-secondary">
+          Remind Me Later
+        </button>
+        <a href="/duplicates" class="duplicate-notification-btn duplicate-notification-btn-primary">
+          View & Resolve Duplicates
+        </a>
+      </div>
+    </div>
+    <script>
+      window.cwaDuplicateBootstrap = {"cached": false, "count": 0, "enabled": true, "preview": [], "stale": true};
+    </script>
+    <script src="/static/js/duplicate-notifier.js"></script>
+    
+  </body>
+</html>

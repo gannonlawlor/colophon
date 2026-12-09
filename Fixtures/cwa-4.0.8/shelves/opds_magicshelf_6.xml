@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
+  <icon>/static/favicon.ico</icon>
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <updated>2026-12-09T02:04:04+00:00</updated>
+  <link rel="self"
+        href="/opds/magicshelf/6?"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="start"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="up"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+
+
+
+    <link rel="search"
+      href="/opds/osd"
+      type="application/opensearchdescription+xml"/>
+  <link type="application/atom+xml" rel="search" title="Search" href="/opds/search/{searchTerms}" />
+  <title>Calibre-Web Automated</title>
+  <author>
+    <name>Calibre-Web Automated</name>
+    <uri>https://github.com/crocodilestick/calibre-web-automated</uri>
+  </author>
+
+  
+  
+  <entry>
+    <title>The Return of Sherlock Holmes</title>
+    <id>urn:uuid:fa252e74-852a-4ed7-978b-c25d36af024f</id>
+    <updated>2026-12-09T01:51:19+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>2006-03-08T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/11" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/11" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/11/epub/"
+          length="658186" mtime="2026-12-09T01:51:19+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Memoirs of Sherlock Holmes</title>
+    <id>urn:uuid:e8388a90-b021-4a0a-b68c-a2af4081254c</id>
+    <updated>2026-12-09T01:51:18+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1997-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/9" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/9" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/9/epub/"
+          length="766288" mtime="2026-12-09T01:51:18+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Hound of the Baskervilles</title>
+    <id>urn:uuid:2190eb67-d998-4d44-b73d-0363cc1079f8</id>
+    <updated>2026-12-09T01:51:18+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+      <publisher>
+        <name>George Newnes</name>
+      </publisher>
+    
+    <published>1902-04-01T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective"
+              label="Detective"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes; Sherlock (Fictitious character)"
+              label="Holmes; Sherlock (Fictitious character)"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mystery"
+              label="Mystery"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock"
+              label="Sherlock"/>
+    
+    
+    <summary>A spectral hound, a moor, and a detective who is not where he seems to be.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/10" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/10" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/10/epub/"
+          length="318238" mtime="2026-12-09T01:51:18+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Adventures of Sherlock Holmes</title>
+    <id>urn:uuid:46f0c613-9643-4598-b2c0-b9f1c8175fbd</id>
+    <updated>2026-12-09T01:51:17+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1999-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/8" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/8" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/8/epub/"
+          length="380820" mtime="2026-12-09T01:51:17+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Sign of the Four</title>
+    <id>urn:uuid:b4718000-7539-4783-a3cb-285c0b5b39fa</id>
+    <updated>2026-12-09T01:51:16+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>2000-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/7" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/7" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/7/epub/"
+          length="363871" mtime="2026-12-09T01:51:16+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>A Study in Scarlet</title>
+    <id>urn:uuid:62d64f11-2f45-42a3-a511-87bd3b55013b</id>
+    <updated>2026-12-09T01:51:15+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1995-04-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    <summary>The first meeting of Holmes and Watson.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/6" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/6" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/6/epub/"
+          length="383256" mtime="2026-12-09T01:51:15+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  
+  
+  
+</feed>

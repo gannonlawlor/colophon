@@ -14,7 +14,7 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:55 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
         "elapsed_s": 0.019,
         "length": 17,
@@ -59,9 +59,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:55 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.007,
+        "elapsed_s": 0.006,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -104,9 +104,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:30 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:55 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.008,
+        "elapsed_s": 0.007,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -149,9 +149,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:56 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.007,
+        "elapsed_s": 0.006,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -194,9 +194,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:56 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.015,
+        "elapsed_s": 0.012,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -239,7 +239,7 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:57 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
         "elapsed_s": 0.008,
         "length": 17,
@@ -284,9 +284,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:57 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.005,
+        "elapsed_s": 0.004,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -329,9 +329,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:32 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:58 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.005,
+        "elapsed_s": 0.004,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -374,7 +374,7 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:33 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:58 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
         "elapsed_s": 0.011,
         "length": 17,
@@ -419,9 +419,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:33 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:58 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.01,
+        "elapsed_s": 0.009,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -457,9 +457,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.005,
+        "elapsed_s": 0.004,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -474,7 +474,7 @@
       "content_type": "text/html; charset=utf-8",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
       "elapsed_s": 0.002,
       "length": 17,
@@ -486,7 +486,7 @@
       "content_type": "text/html; charset=utf-8",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
       "elapsed_s": 0.001,
       "length": 0,
@@ -498,9 +498,9 @@
       "content_type": "text/html; charset=utf-8",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
-      "elapsed_s": 0.002,
+      "elapsed_s": 0.001,
       "length": 1326,
       "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 415)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, i",
       "body_truncated": true
@@ -518,9 +518,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.004,
+        "elapsed_s": 0.003,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -536,9 +536,9 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.004,
+        "elapsed_s": 0.003,
         "length": 17,
         "body": "{\"success\": true}"
       },
@@ -554,7 +554,7 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
         "elapsed_s": 0.004,
         "length": 17,
@@ -572,7 +572,7 @@
         "content_type": "text/html; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:34 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:59 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
         "elapsed_s": 0.003,
         "length": 17,
@@ -585,14 +585,14 @@
     }
   },
   "ajax_delete": {
-    "book_id": 36,
+    "book_id": 3040,
     "response": {
       "status": 200,
-      "url": "/ajax/delete/36",
+      "url": "/ajax/delete/3040",
       "content_type": "application/json",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:01 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
       "elapsed_s": 0.016,
       "length": 96,
@@ -614,7 +614,7 @@
     "content_type": "application/json",
     "location": null,
     "set_cookie": [
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:01 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
     "elapsed_s": 0.002,
     "length": 96,
@@ -635,9 +635,9 @@
       "content_type": "application/json",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:36 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:01 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
-      "elapsed_s": 0.001,
+      "elapsed_s": 0.002,
       "length": 119,
       "json": {
         "location": "/admin/book/3",
@@ -649,16 +649,16 @@
     "emma_still_there": true
   },
   "deleteselectedbooks": {
-    "book_id": 37,
+    "book_id": 3041,
     "response": {
       "status": 200,
       "url": "/ajax/deleteselectedbooks",
       "content_type": "text/html; charset=utf-8",
       "location": null,
       "set_cookie": [
-        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:38 GMT; HttpOnly; Path=/; SameSite=Lax"
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:03 GMT; HttpOnly; Path=/; SameSite=Lax"
       ],
-      "elapsed_s": 0.017,
+      "elapsed_s": 0.015,
       "length": 17,
       "body": "{\"success\": true}"
     }

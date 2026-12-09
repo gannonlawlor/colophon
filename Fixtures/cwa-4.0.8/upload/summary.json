@@ -1,0 +1,256 @@
+{
+  "new_book_response": {
+    "status": 200,
+    "url": "/upload",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:18 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 22,
+    "json": {
+      "location": "/tasks"
+    }
+  },
+  "seconds_until_in_listbooks": 1.1,
+  "new_row": {
+    "DEFAULT_PUBDATE": "",
+    "atom_timestamp": "2026-12-09T02:04:19+00:00",
+    "author_sort": "Author, Upload Probe",
+    "authors": "Upload Probe Author",
+    "comments": "",
+    "custom_column_1": "",
+    "custom_column_2": "",
+    "custom_column_3": "",
+    "custom_extra_fill": [],
+    "data": "Colophon Upload Probe 1796781858 - Upload Probe Author",
+    "has_cover": 1,
+    "id": 3042,
+    "identifiers": "",
+    "is_archived": false,
+    "isbn": "",
+    "languages": "English",
+    "last_modified": "",
+    "path": "Upload Probe Author/Colophon Upload Probe 1796781858 (3042)",
+    "pubdate": "",
+    "publishers": "",
+    "ratings": "",
+    "read_status": false,
+    "registry": "",
+    "series": "",
+    "series_index": 1.0,
+    "sort": "Colophon Upload Probe 1796781858",
+    "tags": "",
+    "timestamp": "",
+    "title": "Colophon Upload Probe 1796781858",
+    "uuid": "599cfb6b-27e7-4c86-b9b3-96b71fc527a4"
+  },
+  "emailstat_after_upload": {
+    "status": 200,
+    "url": "/ajax/emailstat",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:19 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 785,
+    "json": [
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:03",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "fb38a372-11c9-4d57-bc88-254fc4c9d1dc",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "2863919d-a9f1-4146-81e2-ccf795f2a300",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "5850e6e4-958c-4a5a-98b5-321c38796650",
+        "user": "admin"
+      }
+    ]
+  },
+  "add_format_response": {
+    "status": 200,
+    "url": "/upload",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:19 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.007,
+    "length": 32,
+    "json": {
+      "location": "/admin/book/3042"
+    }
+  },
+  "seconds_until_format_visible": 0.6,
+  "formats_after": [
+    "EPUB",
+    "PDF"
+  ],
+  "add_existing_format_again_response": {
+    "status": 200,
+    "url": "/upload",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:20 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.004,
+    "length": 32,
+    "json": {
+      "location": "/admin/book/3042"
+    }
+  },
+  "formats_after_duplicate_format": {
+    "PDF": {
+      "mtime": "2026-12-09 02:04:20.769372+00:00",
+      "size": 819,
+      "path": ""
+    },
+    "EPUB": {
+      "mtime": "2026-12-09 02:04:20.769372+00:00",
+      "size": 1478,
+      "path": ""
+    }
+  },
+  "delete_format_pdf": {
+    "status": 302,
+    "url": "/delete/3042/PDF",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/admin/book/3042",
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.006,
+    "length": 219
+  },
+  "delete_format_ajax_style": {
+    "status": 302,
+    "url": "/delete/3042/EPUB",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/admin/book/3042",
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.005,
+    "length": 219,
+    "body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/admin/book/3042\">/admin/book/3042</a>. If not, click the link.\n"
+  },
+  "delete_book": {
+    "status": 200,
+    "url": "/ajax/delete/3042",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.026,
+    "length": 96,
+    "json": [
+      {},
+      {
+        "location": "/",
+        "type": "success",
+        "format": "",
+        "message": "Book Successfully Deleted"
+      }
+    ]
+  },
+  "disallowed_extension": {
+    "status": 200,
+    "url": "/upload",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.004,
+    "length": 17,
+    "json": {
+      "location": "/"
+    },
+    "flash_on_next_page": [
+      "success: Book Format Successfully Deleted",
+      "success: Book Format Successfully Deleted",
+      "danger: File extension 'exe' is not allowed to be uploaded to this server",
+      "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+    ]
+  },
+  "format_for_missing_book": {
+    "status": 200,
+    "url": "/upload",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 17,
+    "json": {
+      "location": "/"
+    },
+    "flash_on_next_page": [
+      "danger: Cannot upload format: Book no longer exists in library",
+      "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+    ]
+  },
+  "no_file_field": {
+    "status": 400,
+    "url": "/upload",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 1315,
+    "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 400)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, i",
+    "body_truncated": true
+  },
+  "probe_without_upload_role": {
+    "status": 403,
+    "url": "/upload",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:28 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 1313,
+    "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (Error 403)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, i",
+    "body_truncated": true
+  },
+  "new_pdf_upload": {
+    "seconds": 1.1,
+    "formats": [
+      "EPUB"
+    ]
+  }
+}

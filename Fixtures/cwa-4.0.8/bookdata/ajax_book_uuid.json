@@ -4,19 +4,19 @@
   "content_type": "application/json; charset=utf-8",
   "location": null,
   "set_cookie": [],
-  "elapsed_s": 0.05,
+  "elapsed_s": 0.051,
   "length": 1486,
   "json": {
     "pubdate": "1813-01-28 00:00:00",
     "title": "Pride and Prejudice",
     "format_metadata": {
       "EPUB": {
-        "mtime": "2026-12-09 01:52:48.684436",
+        "mtime": "2026-12-09 01:58:24.195561",
         "size": 608641,
         "path": ""
       },
       "TXT": {
-        "mtime": "2026-12-09 01:52:48.684436",
+        "mtime": "2026-12-09 01:58:24.195561",
         "size": 772386,
         "path": ""
       }
@@ -42,7 +42,7 @@
     ],
     "application_id": 2,
     "series_index": null,
-    "last_modified": "2026-12-09 01:52:48.684436",
+    "last_modified": "2026-12-09 01:58:24.195561",
     "author_sort": "Austen, Jane",
     "uuid": "126d40a1-acac-4e85-b6b5-5e046f89c9a4",
     "timestamp": "2026-12-09 01:51:12+00:00",

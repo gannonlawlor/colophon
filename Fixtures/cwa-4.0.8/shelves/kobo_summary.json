@@ -1,0 +1,139 @@
+{
+  "enable_kobo": {
+    "status": 200,
+    "url": "/admin/ajaxconfig",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:45 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.119,
+    "length": 270,
+    "json": {
+      "result": [
+        {
+          "type": "success",
+          "message": "Calibre-Web Automated configuration updated"
+        }
+      ],
+      "reboot": true,
+      "config_upload": "cbr,djv,ogg,djvu,prc,kfx-zip,m4b,docx,opus,html,mp3,m4a,kepub,lit,rtf,epub,mobi,kfx,acsm,azw,cbt,txt,doc,odt,cb7,fb2,azw3,wav,pdf,flac,mp4,cbz"
+    },
+    "seconds_until_back": 1.0,
+    "session_still_valid_after_restart": true
+  },
+  "shelf_create_form_with_kobo": [
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "query",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "btn-upload",
+      "control": "input",
+      "type": "file"
+    },
+    {
+      "name": "btn-upload2",
+      "control": "input",
+      "type": "file"
+    },
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "title",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "is_public",
+      "control": "input",
+      "type": "checkbox"
+    }
+  ],
+  "create_kobo_shelf": {
+    "status": 302,
+    "url": "/shelf/create",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/shelf/5",
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:47 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.006,
+    "length": 203
+  },
+  "kobo_shelf_edit_form": {
+    "title": [
+      "Spike Kobo Shelf",
+      false
+    ],
+    "is_public": [
+      "",
+      false
+    ]
+  },
+  "sidebar_markup_for_kobo_shelf": [
+    "<a href=\"/shelf/5\" title=\"Spike Kobo Shelf (0)\"><span class=\"glyphicon glyphicon-list shelf\"></span> Spike Kobo Shelf <span style=\"font-size: 80%; color: #888;\">(0)</span></a>"
+  ],
+  "opds_shelfindex_entry": [
+    {
+      "title": "Spike Kobo Shelf",
+      "id": "/opds/shelf/5",
+      "links": [
+        "/opds/shelf/5"
+      ],
+      "content": null
+    }
+  ],
+  "shelf_page_mentions_kobo": [
+    "Calibre-Web Automated | Shelf: 'Spike Kobo Shelf'",
+    "a href=\"/shelf/5\" title=\"Spike Kobo Shelf (0)\"",
+    " Spike Kobo Shelf ",
+    "Shelf: &#39;Spike Kobo Shelf&#39;"
+  ],
+  "me_kobo_fields": {
+    "kobo_only_shelves_sync": [
+      "",
+      false
+    ]
+  },
+  "restore_kobo_off": {
+    "status": 200,
+    "url": "/admin/ajaxconfig",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:47 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.117,
+    "length": 270,
+    "json": {
+      "result": [
+        {
+          "type": "success",
+          "message": "Calibre-Web Automated configuration updated"
+        }
+      ],
+      "reboot": true,
+      "config_upload": "cbr,djv,ogg,djvu,prc,kfx-zip,m4b,docx,opus,html,mp3,m4a,kepub,lit,rtf,epub,mobi,kfx,acsm,azw,cbt,txt,doc,odt,cb7,fb2,azw3,wav,pdf,flac,mp4,cbz"
+    },
+    "seconds_until_back": 1.0,
+    "session_still_valid_after_restart": true
+  },
+  "kobo_after_restore": {
+    "config_kobo_sync": false
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "status": 200,
+  "url": "/duplicates/status",
+  "content_type": "application/json",
+  "location": null,
+  "set_cookie": [
+    "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+  ],
+  "elapsed_s": 0.003,
+  "length": 125,
+  "json": {
+    "cached": true,
+    "count": 0,
+    "enabled": true,
+    "needs_full_scan": false,
+    "needs_scan": false,
+    "preview": [],
+    "stale": true,
+    "success": true
+  }
+}

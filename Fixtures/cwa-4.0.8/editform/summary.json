@@ -322,7 +322,13 @@
         "tags",
         "title"
       ],
-      "changes": []
+      "changes": [
+        {
+          "field": "companion.rating",
+          "before": "7.0",
+          "after": "6.0"
+        }
+      ]
     },
     "federalist": {
       "status": 200,
@@ -350,13 +356,7 @@
         "tags",
         "title"
       ],
-      "changes": [
-        {
-          "field": "companion.pubdate",
-          "before": "1998-07-02 00:00:00+00:00",
-          "after": "1998-07-02 00:00:00"
-        }
-      ]
+      "changes": []
     },
     "candide": {
       "status": 200,
@@ -412,23 +412,7 @@
         "tags",
         "title"
       ],
-      "changes": [
-        {
-          "field": "companion.author_sort",
-          "before": "Wells, H. G. (Herbert George)",
-          "after": "Wells, H. G."
-        },
-        {
-          "field": "companion.pubdate",
-          "before": "2004-10-02 00:00:00+00:00",
-          "after": "2004-10-02 00:00:00"
-        },
-        {
-          "field": "listbooks.author_sort",
-          "before": "Wells, H. G. (Herbert George)",
-          "after": "Wells, H. G."
-        }
-      ]
+      "changes": []
     }
   },
   "after_noop_hound_tags": {
@@ -449,29 +433,19 @@
         "success: Metadata successfully updated",
         "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
       ],
-      "diff": [
-        {
-          "field": "companion.pubdate",
-          "before": "0101-01-01 00:00:00+00:00",
-          "after": "1901-02-03 00:00:00"
-        },
-        {
-          "field": "form.pubdate",
-          "before": "",
-          "after": "1901-02-03"
-        }
-      ]
+      "diff": []
     },
     "add_two_identifiers": {
       "status": 200,
       "flash": [
+        "warning: Identifiers are not Case Sensitive, Overwriting Old Identifier",
         "success: Metadata successfully updated",
         "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
       ],
       "diff": [
         {
           "field": "form.identifier-type-40",
-          "before": null,
+          "before": "ISBN",
           "after": "isbn"
         },
         {
@@ -481,7 +455,7 @@
         },
         {
           "field": "form.identifier-val-40",
-          "before": null,
+          "before": "9782222222224",
           "after": "9780000000002"
         },
         {
@@ -491,7 +465,7 @@
         },
         {
           "field": "listbooks.isbn",
-          "before": "",
+          "before": "9782222222224",
           "after": "9780000000002"
         }
       ]
@@ -559,7 +533,7 @@
       "diff": [
         {
           "field": "companion.comments",
-          "before": null,
+          "before": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <i>it</i> &lt;u&gt;u&lt;/u&gt; </p><h2>h2</h2> <ul><li>li</li></ul> <blockquote>q</blockquote> <a>js</a> <a href=\"https://e.org\">ok</a> &lt;img src=\"x\" onerror=\"y()\"&gt; <span>red</span> &lt;table&gt;&lt;tr&gt;&lt;td&gt;td&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt; &amp; &lt;x&gt;<p></p>",
           "after": "None"
         },
         {
@@ -568,8 +542,13 @@
           "after": "0101-01-01 00:00:00"
         },
         {
+          "field": "companion.rating",
+          "before": "6.0",
+          "after": 0.0
+        },
+        {
           "field": "form.comments",
-          "before": "",
+          "before": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <i>it</i> &lt;u&gt;u&lt;/u&gt; </p><h2>h2</h2> <ul><li>li</li></ul> <blockquote>q</blockquote> <a>js</a> <a href=\"https://e.org\">ok</a> &lt;img src=\"x\" onerror=\"y()\"&gt; <span>red</span> &lt;table&gt;&lt;tr&gt;&lt;td&gt;td&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt; &amp; &lt;x&gt;<p></p>",
           "after": "None"
         },
         {
@@ -578,8 +557,13 @@
           "after": ""
         },
         {
+          "field": "form.rating",
+          "before": "3",
+          "after": ""
+        },
+        {
           "field": "listbooks.comments",
-          "before": "",
+          "before": "<p>Hi &lt;script&gt;alert(1)&lt;/script&gt;<b>bold</b> <i>it</i> &lt;u&gt;u&lt;/u&gt; </p><h2>h2</h2> <ul><li>li</li></ul> <blockquote>q</blockquote> <a>js</a> <a href=\"https://e.org\">ok</a> &lt;img src=\"x\" onerror=\"y()\"&gt; <span>red</span> &lt;table&gt;&lt;tr&gt;&lt;td&gt;td&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt; &amp; &lt;x&gt;<p></p>",
           "after": "None"
         }
       ]
@@ -627,10 +611,13 @@
   },
   "covers": {
     "file_upload": {
-      "status": 302,
-      "flash": [],
+      "status": 200,
+      "flash": [
+        "success: Metadata successfully updated",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ],
       "has_cover": 1,
-      "cover_bytes_before": 50065,
+      "cover_bytes_before": 8595,
       "cover_bytes_after": 3099,
       "content_type_after": "image/jpeg"
     },
@@ -677,9 +664,9 @@
         "content_type": "image/svg+xml; charset=utf-8",
         "location": null,
         "set_cookie": [
-          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+          "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:54 GMT; HttpOnly; Path=/; SameSite=Lax"
         ],
-        "elapsed_s": 0.004,
+        "elapsed_s": 0.003,
         "length": 8595
       }
     }
@@ -690,10 +677,10 @@
     "content_type": "text/html; charset=utf-8",
     "location": null,
     "set_cookie": [
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:54 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
     "elapsed_s": 0.007,
-    "length": 37099
+    "length": 38184
   },
   "probe_get_form": {
     "status": 403,
@@ -701,7 +688,7 @@
     "content_type": "text/html; charset=utf-8",
     "location": null,
     "set_cookie": [
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:58:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:54 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
     "elapsed_s": 0.001,
     "length": 1313

@@ -1,0 +1,370 @@
+{
+  "get_authors_json": {
+    "(empty)": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 22,
+      "result": [
+        {
+          "name": "Jane Austen"
+        },
+        {
+          "name": "Arthur Conan Doyle"
+        },
+        {
+          "name": "Alexander Hamilton"
+        },
+        {
+          "name": "John Jay"
+        },
+        {
+          "name": "James Madison"
+        },
+        {
+          "name": "Mark Twain"
+        },
+        {
+          "name": "Charles Dudley Warner"
+        },
+        {
+          "name": "Lewis Carroll"
+        }
+      ]
+    },
+    "a": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 21,
+      "result": [
+        {
+          "name": "Jane Austen"
+        },
+        {
+          "name": "Arthur Conan Doyle"
+        },
+        {
+          "name": "Alexander Hamilton"
+        },
+        {
+          "name": "John Jay"
+        },
+        {
+          "name": "James Madison"
+        },
+        {
+          "name": "Mark Twain"
+        },
+        {
+          "name": "Charles Dudley Warner"
+        },
+        {
+          "name": "Lewis Carroll"
+        }
+      ]
+    },
+    "doyle": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 1,
+      "result": [
+        {
+          "name": "Arthur Conan Doyle"
+        }
+      ]
+    },
+    "Twain": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 1,
+      "result": [
+        {
+          "name": "Mark Twain"
+        }
+      ]
+    },
+    "zzz": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 0,
+      "result": []
+    }
+  },
+  "get_tags_json": {
+    "(empty)": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 120,
+      "result": [
+        {
+          "name": "1789-1799 -- Fiction"
+        },
+        {
+          "name": "Adventure stories"
+        },
+        {
+          "name": "Africa -- Fiction"
+        },
+        {
+          "name": "Ahab"
+        },
+        {
+          "name": "Alice (Fictitious character from Carroll) -- Juvenile fiction"
+        },
+        {
+          "name": "American Literature"
+        },
+        {
+          "name": "Benefactors -- Fiction"
+        },
+        {
+          "name": "Bildungsromans"
+        }
+      ]
+    },
+    "fic": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 88,
+      "result": [
+        {
+          "name": "1789-1799 -- Fiction"
+        },
+        {
+          "name": "Africa -- Fiction"
+        },
+        {
+          "name": "Alice (Fictitious character from Carroll) -- Juvenile fiction"
+        },
+        {
+          "name": "Benefactors -- Fiction"
+        },
+        {
+          "name": "Boys -- Fiction"
+        },
+        {
+          "name": "British -- France -- Paris -- Fiction"
+        },
+        {
+          "name": "Businessmen -- Fiction"
+        },
+        {
+          "name": "Captain (Fictitious character) -- Fiction"
+        }
+      ]
+    },
+    "Holmes": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 2,
+      "result": [
+        {
+          "name": "Holmes"
+        },
+        {
+          "name": "Holmes; Sherlock (Fictitious character)"
+        }
+      ]
+    },
+    "zzz": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 0,
+      "result": []
+    }
+  },
+  "get_series_json": {
+    "(empty)": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 3,
+      "result": [
+        {
+          "name": "Sherlock Holmes"
+        },
+        {
+          "name": "Alice"
+        },
+        {
+          "name": "Wells Scientific Romances"
+        }
+      ]
+    },
+    "s": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 2,
+      "result": [
+        {
+          "name": "Sherlock Holmes"
+        },
+        {
+          "name": "Wells Scientific Romances"
+        }
+      ]
+    },
+    "holmes": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 1,
+      "result": [
+        {
+          "name": "Sherlock Holmes"
+        }
+      ]
+    }
+  },
+  "get_publishers_json": {
+    "(empty)": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 6,
+      "result": [
+        {
+          "name": "T. Egerton, Whitehall"
+        },
+        {
+          "name": "Archibald Constable and Company"
+        },
+        {
+          "name": "George Newnes"
+        },
+        {
+          "name": "Charles Scribner's Sons"
+        },
+        {
+          "name": "Macmillan"
+        },
+        {
+          "name": "John Murray"
+        }
+      ]
+    },
+    "o": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 5,
+      "result": [
+        {
+          "name": "T. Egerton, Whitehall"
+        },
+        {
+          "name": "Archibald Constable and Company"
+        },
+        {
+          "name": "George Newnes"
+        },
+        {
+          "name": "Charles Scribner's Sons"
+        },
+        {
+          "name": "John Murray"
+        }
+      ]
+    },
+    "Smith": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 0,
+      "result": []
+    }
+  },
+  "get_languages_json": {
+    "(empty)": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 5,
+      "result": [
+        {
+          "name": "Afar"
+        },
+        {
+          "name": "Abkhazian"
+        },
+        {
+          "name": "Achinese"
+        },
+        {
+          "name": "Acoli"
+        },
+        {
+          "name": "Adangme"
+        }
+      ]
+    },
+    "en": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 4,
+      "result": [
+        {
+          "name": "English; Middle (1100-1500)"
+        },
+        {
+          "name": "Enu"
+        },
+        {
+          "name": "English"
+        },
+        {
+          "name": "English; Old (ca. 450-1100)"
+        }
+      ]
+    },
+    "fr": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 5,
+      "result": [
+        {
+          "name": "French"
+        },
+        {
+          "name": "French; Middle (ca. 1400-1600)"
+        },
+        {
+          "name": "French; Old (842-ca. 1400)"
+        },
+        {
+          "name": "Frisian; Northern"
+        },
+        {
+          "name": "Frisian; Eastern"
+        }
+      ]
+    },
+    "Fre": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 3,
+      "result": [
+        {
+          "name": "French; Old (842-ca. 1400)"
+        },
+        {
+          "name": "French"
+        },
+        {
+          "name": "French; Middle (ca. 1400-1600)"
+        }
+      ]
+    },
+    "deu": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "count": 0,
+      "result": []
+    }
+  },
+  "get_matching_tags": {
+    "status": 200,
+    "url": "/get_matching_tags?title=&authors=&include_tag=&exclude_tag=",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 12,
+    "body": "{\"tags\": []}"
+  }
+}

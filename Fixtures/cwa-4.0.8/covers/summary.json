@@ -1,0 +1,292 @@
+{
+  "hound": {
+    "(none)": {
+      "status": 200,
+      "ct": "image/jpeg",
+      "bytes": 150686,
+      "size": [
+        445,
+        700
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781078.8290048-150686-2373917775\"",
+      "last_modified": "Wed, 09 Dec 2026 01:51:18 GMT"
+    },
+    "og": {
+      "status": 200,
+      "ct": "image/jpeg",
+      "bytes": 150686,
+      "size": [
+        445,
+        700
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781078.8290048-150686-2373917775\"",
+      "last_modified": "Wed, 09 Dec 2026 01:51:18 GMT"
+    },
+    "sm": {
+      "status": 200,
+      "ct": "image/webp",
+      "bytes": 12180,
+      "size": [
+        162,
+        255
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781658.0444324-12180-3734834308\"",
+      "last_modified": "Wed, 09 Dec 2026 02:00:58 GMT"
+    },
+    "md": {
+      "status": 200,
+      "ct": "image/webp",
+      "bytes": 38294,
+      "size": [
+        324,
+        510
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781658.0714324-38294-3735227525\"",
+      "last_modified": "Wed, 09 Dec 2026 02:00:58 GMT"
+    },
+    "lg": {
+      "status": 200,
+      "ct": "image/webp",
+      "bytes": 76684,
+      "size": [
+        445,
+        700
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781658.1104324-76684-3736013959\"",
+      "last_modified": "Wed, 09 Dec 2026 02:00:58 GMT"
+    },
+    "xl": {
+      "status": 200,
+      "ct": "image/jpeg",
+      "bytes": 150686,
+      "size": [
+        445,
+        700
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781078.8290048-150686-2373917775\"",
+      "last_modified": "Wed, 09 Dec 2026 01:51:18 GMT"
+    },
+    "thumb": {
+      "status": 200,
+      "ct": "image/jpeg",
+      "bytes": 150686,
+      "size": [
+        445,
+        700
+      ],
+      "cache_control": "no-cache",
+      "etag": "\"1796781078.8290048-150686-2373917775\"",
+      "last_modified": "Wed, 09 Dec 2026 01:51:18 GMT"
+    },
+    "sm (second request)": {
+      "ct": "image/webp",
+      "size": [
+        162,
+        255
+      ]
+    }
+  },
+  "modest": {
+    "(none)": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "og": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "sm": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "md": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "lg": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "xl": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "thumb": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "bytes": 8595,
+      "size": null,
+      "cache_control": "no-cache",
+      "etag": "\"1790508431.0-8595-1080169730\"",
+      "last_modified": "Sun, 27 Sep 2026 11:27:11 GMT"
+    },
+    "sm (second request)": {
+      "ct": "image/svg+xml; charset=utf-8",
+      "size": null
+    }
+  },
+  "accept_webp_md": {
+    "ct": "image/webp",
+    "size": [
+      324,
+      510
+    ]
+  },
+  "nonexistent_book": {
+    "status": 200,
+    "url": "/cover/999999",
+    "content_type": "image/svg+xml; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:29 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 8595
+  },
+  "opds_covers": {
+    "/opds/cover/10": {
+      "status": 200,
+      "ct": "image/webp",
+      "size": [
+        324,
+        510
+      ]
+    },
+    "/opds/cover_240_240/10": {
+      "status": 200,
+      "ct": "image/webp",
+      "size": [
+        324,
+        510
+      ]
+    },
+    "/opds/cover_90_90/10": {
+      "status": 200,
+      "ct": "image/webp",
+      "size": [
+        324,
+        510
+      ]
+    },
+    "/opds/thumb_240_240/10": {
+      "status": 200,
+      "ct": "image/webp",
+      "size": [
+        324,
+        510
+      ]
+    },
+    "/opds/cover/26": {
+      "status": 200,
+      "ct": "image/svg+xml; charset=utf-8",
+      "size": null
+    }
+  },
+  "series_cover": {
+    "status": 200,
+    "ct": "image/webp"
+  },
+  "downloads": {
+    "/download/2/epub": {
+      "status": 200,
+      "ct": "application/epub+zip",
+      "bytes": 1588169,
+      "content_disposition": "attachment; filename=Pride%20and%20Prejudice%20-%20Jane%20Austen.epub; filename*=UTF-8''Pride%20and%20Prejudice%20-%20Jane%20Austen.epub",
+      "location": null
+    },
+    "/download/2/txt": {
+      "status": 200,
+      "ct": "text/plain",
+      "bytes": 772386,
+      "content_disposition": "attachment; filename=Pride%20and%20Prejudice%20-%20Jane%20Austen.txt; filename*=UTF-8''Pride%20and%20Prejudice%20-%20Jane%20Austen.txt",
+      "location": null
+    },
+    "/download/2/EPUB": {
+      "status": 404,
+      "ct": "text/html; charset=utf-8",
+      "bytes": 1313,
+      "content_disposition": null,
+      "location": null
+    },
+    "/download/2/pdf": {
+      "status": 404,
+      "ct": "text/html; charset=utf-8",
+      "bytes": 1313,
+      "content_disposition": null,
+      "location": null
+    },
+    "/download/2/epub/anyname.epub": {
+      "status": 200,
+      "ct": "application/epub+zip",
+      "bytes": 1588169,
+      "content_disposition": "attachment; filename=Pride%20and%20Prejudice%20-%20Jane%20Austen.epub; filename*=UTF-8''Pride%20and%20Prejudice%20-%20Jane%20Austen.epub",
+      "location": null
+    },
+    "/download/34/pdf": {
+      "status": 200,
+      "ct": "application/pdf",
+      "bytes": 8512,
+      "content_disposition": "attachment; filename=The%20Gettysburg%20Address%20-%20Abraham%20Lincoln.pdf; filename*=UTF-8''The%20Gettysburg%20Address%20-%20Abraham%20Lincoln.pdf",
+      "location": null
+    },
+    "/download/999999/epub": {
+      "status": 404,
+      "ct": "text/html; charset=utf-8",
+      "bytes": 1313,
+      "content_disposition": null,
+      "location": null
+    },
+    "/opds/download/<id>/epub/ (basic)": {
+      "status": 200,
+      "ct": "application/epub+zip",
+      "bytes": 1588169,
+      "content_disposition": "attachment; filename=Pride%20and%20Prejudice%20-%20Jane%20Austen.epub; filename*=UTF-8''Pride%20and%20Prejudice%20-%20Jane%20Austen.epub"
+    },
+    "probe (download role)": {
+      "status": 200,
+      "bytes": 1588169
+    },
+    "range_request": {
+      "status": 206,
+      "bytes": 100,
+      "accept_ranges": "bytes",
+      "content_range": "bytes 0-99/1588169"
+    }
+  }
+}

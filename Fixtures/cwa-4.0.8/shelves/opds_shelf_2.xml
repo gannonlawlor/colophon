@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
+  <icon>/static/favicon.ico</icon>
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <updated>2026-12-09T02:04:04+00:00</updated>
+  <link rel="self"
+        href="/opds/shelf/2?"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="start"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="up"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+
+
+
+    <link rel="search"
+      href="/opds/osd"
+      type="application/opensearchdescription+xml"/>
+  <link type="application/atom+xml" rel="search" title="Search" href="/opds/search/{searchTerms}" />
+  <title>Calibre-Web Automated</title>
+  <author>
+    <name>Calibre-Web Automated</name>
+    <uri>https://github.com/crocodilestick/calibre-web-automated</uri>
+  </author>
+
+  
+  
+  <entry>
+    <title>Dracula</title>
+    <id>urn:uuid:8f9fb4dd-212b-45b7-8921-ed8f18e3eb5d</id>
+    <updated>2026-12-09T01:51:27+00:00</updated>
+    
+      <author>
+        <name>Bram Stoker</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Archibald Constable and Company</name>
+      </publisher>
+    
+    <published>1897-05-26T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Gothic"
+              label="Gothic"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Horror"
+              label="Horror"/>
+    
+    
+    <category scheme="custom_column:Mood"
+              term="Mood"
+              label="Tense"/>
+    
+    <category scheme="custom_column:Times Read"
+              term="Times Read"
+              label="2"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Horror"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Epistolary"/>
+    
+    <summary>An epistolary novel about a Transylvanian count&#39;s move to England.LettersDiaries</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/19" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/19" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/19/epub/"
+          length="604454" mtime="2026-12-09T01:51:27+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Frankenstein; or, The modern Prometheus</title>
+    <id>urn:uuid:8a8b1632-9961-4b85-a35a-6033471e44bd</id>
+    <updated>2026-12-09T01:51:26+00:00</updated>
+    
+      <author>
+        <name>Mary Wollstonecraft Shelley</name>
+      </author>
+    
+    
+    <published>1993-10-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Frankenstein"
+              label="Frankenstein"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Frankenstein&#39;s monster (Fictitious character) -- Fiction"
+              label="Frankenstein&#39;s monster (Fictitious character) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Gothic fiction"
+              label="Gothic fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Horror tales"
+              label="Horror tales"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Monsters -- Fiction"
+              label="Monsters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Science fiction"
+              label="Science fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Scientists -- Fiction"
+              label="Scientists -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Victor (Fictitious character) -- Fiction"
+              label="Victor (Fictitious character) -- Fiction"/>
+    
+    
+    <summary>A scientist builds a creature and then abandons it.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/18" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/18" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/18/epub/"
+          length="410799" mtime="2026-12-09T01:51:26+00:00" type="application/epub+zip"/>
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/18/pdf/"
+          length="1021" mtime="2026-12-09T01:51:26+00:00" type="application/pdf"/>
+    
+  </entry>
+  
+  
+  
+  
+</feed>

@@ -1,0 +1,861 @@
+{
+  "opds_shelfindex_admin": {
+    "status": 200,
+    "ct": "application/atom+xml; charset=utf-8",
+    "entries": [
+      {
+        "title": "Detective Fiction (Public)",
+        "id": "/opds/shelf/1",
+        "links": [
+          "/opds/shelf/1"
+        ],
+        "content": null
+      },
+      {
+        "title": "Favourites",
+        "id": "/opds/shelf/3",
+        "links": [
+          "/opds/shelf/3"
+        ],
+        "content": null
+      },
+      {
+        "title": "To Read",
+        "id": "/opds/shelf/2",
+        "links": [
+          "/opds/shelf/2"
+        ],
+        "content": null
+      }
+    ]
+  },
+  "opds_shelfindex_editor": {
+    "status": 200,
+    "entries": [
+      {
+        "title": "Detective Fiction (Public)",
+        "id": "/opds/shelf/1",
+        "links": [
+          "/opds/shelf/1"
+        ],
+        "content": null
+      },
+      {
+        "title": "Editor Picks",
+        "id": "/opds/shelf/4",
+        "links": [
+          "/opds/shelf/4"
+        ],
+        "content": null
+      }
+    ]
+  },
+  "sidebar_admin": [
+    {
+      "id": 1,
+      "title_attr": "Detective Fiction (6)",
+      "text": "Detective Fiction (Public) (6)"
+    },
+    {
+      "id": 3,
+      "title_attr": "Favourites (3)",
+      "text": "Favourites (3)"
+    },
+    {
+      "id": 2,
+      "title_attr": "To Read (3)",
+      "text": "To Read (3)"
+    },
+    {
+      "magic_id": 3,
+      "text": "📖 Currently Reading (0)"
+    },
+    {
+      "magic_id": 6,
+      "text": "🔮 Doyle (magic) (6)"
+    },
+    {
+      "magic_id": 2,
+      "text": "⭐ Highly Rated (4)"
+    },
+    {
+      "magic_id": 5,
+      "text": "🌱 Recent Publications (0)"
+    },
+    {
+      "magic_id": 1,
+      "text": "⏰ Recently Added (33)"
+    },
+    {
+      "magic_id": 4,
+      "text": "📚 Yet to Read (28)"
+    }
+  ],
+  "sidebar_editor": [
+    {
+      "id": 1,
+      "title_attr": "Detective Fiction (6)",
+      "text": "Detective Fiction (Public) (6)"
+    },
+    {
+      "id": 4,
+      "title_attr": "Editor Picks (3)",
+      "text": "Editor Picks (3)"
+    },
+    {
+      "magic_id": 9,
+      "text": "📖 Currently Reading (0)"
+    },
+    {
+      "magic_id": 8,
+      "text": "⭐ Highly Rated (4)"
+    },
+    {
+      "magic_id": 11,
+      "text": "🌱 Recent Publications (0)"
+    },
+    {
+      "magic_id": 7,
+      "text": "⏰ Recently Added (34)"
+    },
+    {
+      "magic_id": 10,
+      "text": "📚 Yet to Read (32)"
+    }
+  ],
+  "opds_shelf": {
+    "Detective Fiction": {
+      "id": 1,
+      "status": 200,
+      "titles": [
+        "A Study in Scarlet",
+        "The Sign of the Four",
+        "The Adventures of Sherlock Holmes",
+        "The Memoirs of Sherlock Holmes",
+        "The Hound of the Baskervilles",
+        "The Return of Sherlock Holmes"
+      ]
+    },
+    "Favourites": {
+      "id": 3,
+      "status": 200,
+      "titles": [
+        "Pride and Prejudice",
+        "The Great Gatsby",
+        "Alice&#39;s Adventures in Wonderland"
+      ]
+    },
+    "To Read": {
+      "id": 2,
+      "status": 200,
+      "titles": [
+        "Dracula",
+        "Frankenstein; or, The modern Prometheus"
+      ]
+    }
+  },
+  "shelf_html_book_ids": {
+    "Detective Fiction": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "Favourites": [
+      2,
+      16,
+      25
+    ],
+    "To Read": [
+      18,
+      19
+    ]
+  },
+  "shelf_edit_form": {
+    "Detective Fiction": {
+      "query": [
+        "",
+        false
+      ],
+      "btn-upload": [
+        "",
+        false
+      ],
+      "btn-upload2": [
+        "",
+        false
+      ],
+      "title": [
+        "Detective Fiction",
+        false
+      ],
+      "is_public": [
+        "",
+        true
+      ]
+    },
+    "Favourites": {
+      "query": [
+        "",
+        false
+      ],
+      "btn-upload": [
+        "",
+        false
+      ],
+      "btn-upload2": [
+        "",
+        false
+      ],
+      "title": [
+        "Favourites",
+        false
+      ],
+      "is_public": [
+        "",
+        false
+      ]
+    },
+    "To Read": {
+      "query": [
+        "",
+        false
+      ],
+      "btn-upload": [
+        "",
+        false
+      ],
+      "btn-upload2": [
+        "",
+        false
+      ],
+      "title": [
+        "To Read",
+        false
+      ],
+      "is_public": [
+        "",
+        false
+      ]
+    }
+  },
+  "opds_shelf_nonexistent": {
+    "status": 200,
+    "entries": 0
+  },
+  "opds_private_shelf_as_other_user": {
+    "status": 200,
+    "entries": 0
+  },
+  "opds_magicshelfindex": {
+    "status": 200,
+    "entries": [
+      {
+        "title": "📖 Currently Reading (Magic)",
+        "id": "/opds/magicshelf/3",
+        "links": [
+          "/opds/magicshelf/3"
+        ],
+        "content": null
+      },
+      {
+        "title": "🔮 Doyle (magic) (Magic)",
+        "id": "/opds/magicshelf/6",
+        "links": [
+          "/opds/magicshelf/6"
+        ],
+        "content": null
+      },
+      {
+        "title": "⭐ Highly Rated (Magic)",
+        "id": "/opds/magicshelf/2",
+        "links": [
+          "/opds/magicshelf/2"
+        ],
+        "content": null
+      },
+      {
+        "title": "🌱 Recent Publications (Magic)",
+        "id": "/opds/magicshelf/5",
+        "links": [
+          "/opds/magicshelf/5"
+        ],
+        "content": null
+      },
+      {
+        "title": "⏰ Recently Added (Magic)",
+        "id": "/opds/magicshelf/1",
+        "links": [
+          "/opds/magicshelf/1"
+        ],
+        "content": null
+      },
+      {
+        "title": "📚 Yet to Read (Magic)",
+        "id": "/opds/magicshelf/4",
+        "links": [
+          "/opds/magicshelf/4"
+        ],
+        "content": null
+      }
+    ]
+  },
+  "opds_magicshelf": {
+    "📖 Currently Reading (Magic)": {
+      "status": 200,
+      "titles": []
+    },
+    "🔮 Doyle (magic) (Magic)": {
+      "status": 200,
+      "titles": [
+        "The Return of Sherlock Holmes",
+        "The Memoirs of Sherlock Holmes",
+        "The Hound of the Baskervilles",
+        "The Adventures of Sherlock Holmes",
+        "The Sign of the Four",
+        "A Study in Scarlet"
+      ]
+    },
+    "⭐ Highly Rated (Magic)": {
+      "status": 200,
+      "titles": [
+        "Dracula",
+        "Alice&#39;s Adventures in Wonderland",
+        "The Hound of the Baskervilles",
+        "Pride and Prejudice"
+      ]
+    },
+    "🌱 Recent Publications (Magic)": {
+      "status": 200,
+      "titles": []
+    },
+    "⏰ Recently Added (Magic)": {
+      "status": 200,
+      "titles": [
+        "Colophon Spike Throwaway",
+        "The Gettysburg Address",
+        "The war of the worlds",
+        "The Time Machine",
+        "A Christmas Carol in Prose; Being a Ghost Story of Christmas",
+        "Great Expectations",
+        "A Tale of Two Cities",
+        "Heart of Darkness",
+        "The Yellow Wallpaper",
+        "The Great Gatsby",
+        "A Modest Proposal / For preventing the children of poor people in Ireland, from being a burden on their parents or country, and for making them beneficial to the publick",
+        "Metamorphosis",
+        "Candide, ou l&#39;optimisme",
+        "Die Verwandlung",
+        "Don Quijote",
+        "Dracula",
+        "Frankenstein; or, The modern Prometheus",
+        "Through the Looking-Glass",
+        "Alice&#39;s Adventures in Wonderland",
+        "The Adventures of Tom Sawyer, Complete",
+        "Adventures of Huckleberry Finn",
+        "The Gilded Age: A Tale of Today",
+        "The Federalist Papers",
+        "The Return of Sherlock Holmes",
+        "The Memoirs of Sherlock Holmes",
+        "The Hound of the Baskervilles",
+        "The Adventures of Sherlock Holmes",
+        "The Sign of the Four",
+        "Persuasion",
+        "A Study in Scarlet",
+        "Sense and Sensibility",
+        "Emma",
+        "Pride and Prejudice"
+      ]
+    },
+    "📚 Yet to Read (Magic)": {
+      "status": 200,
+      "titles": [
+        "Colophon Spike Throwaway",
+        "The Gettysburg Address",
+        "The war of the worlds",
+        "The Time Machine",
+        "A Christmas Carol in Prose; Being a Ghost Story of Christmas",
+        "Great Expectations",
+        "A Tale of Two Cities",
+        "Heart of Darkness",
+        "The Yellow Wallpaper",
+        "A Modest Proposal / For preventing the children of poor people in Ireland, from being a burden on their parents or country, and for making them beneficial to the publick",
+        "Metamorphosis",
+        "Candide, ou l&#39;optimisme",
+        "Die Verwandlung",
+        "Don Quijote",
+        "Dracula",
+        "Frankenstein; or, The modern Prometheus",
+        "Through the Looking-Glass",
+        "The Adventures of Tom Sawyer, Complete",
+        "Adventures of Huckleberry Finn",
+        "The Gilded Age: A Tale of Today",
+        "The Federalist Papers",
+        "The Return of Sherlock Holmes",
+        "The Memoirs of Sherlock Holmes",
+        "The Adventures of Sherlock Holmes",
+        "The Sign of the Four",
+        "Persuasion",
+        "Sense and Sensibility",
+        "Emma"
+      ]
+    }
+  },
+  "magicshelf_html": {
+    "📖 Currently Reading (Magic)": {
+      "status": 200,
+      "book_ids": []
+    },
+    "🔮 Doyle (magic) (Magic)": {
+      "status": 200,
+      "book_ids": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "⭐ Highly Rated (Magic)": {
+      "status": 200,
+      "book_ids": [
+        2,
+        10,
+        16,
+        19
+      ]
+    },
+    "🌱 Recent Publications (Magic)": {
+      "status": 200,
+      "book_ids": []
+    },
+    "⏰ Recently Added (Magic)": {
+      "status": 200,
+      "book_ids": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ]
+    },
+    "📚 Yet to Read (Magic)": {
+      "status": 200,
+      "book_ids": [
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        18,
+        19,
+        21,
+        22,
+        23,
+        24,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ]
+    }
+  },
+  "magicshelf_edit_page_has_rules_json": {
+    "📖 Currently Reading (Magic)": true,
+    "🔮 Doyle (magic) (Magic)": true,
+    "⭐ Highly Rated (Magic)": true,
+    "🌱 Recent Publications (Magic)": true,
+    "⏰ Recently Added (Magic)": true,
+    "📚 Yet to Read (Magic)": true
+  },
+  "writes": {
+    "create": {
+      "status": 302,
+      "url": "/shelf/create",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/shelf/5",
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 203
+    },
+    "created_id_from_location": 5,
+    "create_duplicate_public_name": {
+      "status": 200,
+      "flash": [
+        "success: Shelf Spike Shelf created",
+        "danger: A public shelf with the name 'Spike Shelf' already exists.",
+        "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+      ]
+    },
+    "add_xhr": {
+      "status": 204,
+      "url": "/shelf/add/5/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.007,
+      "length": 0,
+      "body": ""
+    },
+    "add_xhr_again": {
+      "status": 400,
+      "url": "/shelf/add/5/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 46,
+      "body": "Book is already part of the shelf: Spike Shelf"
+    },
+    "add_non_xhr": {
+      "status": 302,
+      "url": "/shelf/add/5/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/",
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.005,
+      "length": 189
+    },
+    "add_bad_book_xhr": {
+      "status": 400,
+      "url": "/shelf/add/5/999999",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 56,
+      "body": "999999 is a invalid Book Id. Could not be added to Shelf"
+    },
+    "add_bad_shelf_xhr": {
+      "status": 400,
+      "url": "/shelf/add/999999/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.001,
+      "length": 23,
+      "body": "Invalid shelf specified"
+    },
+    "add_selected": {
+      "status": 207,
+      "url": "/shelf/add_selected_to_shelf",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.005,
+      "length": 199,
+      "json": {
+        "added_count": 1,
+        "errors": [
+          "Book 'Emma' (ID: 3) is already in shelf 'Spike Shelf'.",
+          "Book with ID 999999 not found."
+        ],
+        "message": "Added 1 books, but some errors occurred.",
+        "status": "partial_success"
+      }
+    },
+    "add_selected_all_new": {
+      "status": 200,
+      "url": "/shelf/add_selected_to_shelf",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.004,
+      "length": 98,
+      "json": {
+        "added_count": 1,
+        "message": "Successfully added 1 books to shelf Spike Shelf.",
+        "status": "success"
+      }
+    },
+    "add_selected_empty": {
+      "status": 400,
+      "url": "/shelf/add_selected_to_shelf",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 49,
+      "json": {
+        "message": "No books selected",
+        "status": "error"
+      }
+    },
+    "opds_after_adds": [
+      "Emma",
+      "Sense and Sensibility",
+      "Persuasion",
+      "Adventures of Huckleberry Finn"
+    ],
+    "remove_xhr": {
+      "status": 204,
+      "url": "/shelf/remove/5/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.006,
+      "length": 0,
+      "body": ""
+    },
+    "remove_xhr_again": {
+      "status": 410,
+      "url": "/shelf/remove/5/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 31,
+      "body": "Book already removed from shelf"
+    },
+    "editor_add_to_admin_public_shelf": {
+      "status": 204,
+      "url": "/shelf/add/5/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.005,
+      "length": 0,
+      "body": ""
+    },
+    "editor_add_to_admin_private_shelf": {
+      "status": 403,
+      "url": "/shelf/add/2/3",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 57,
+      "body": "Sorry you are not allowed to add a book to the that shelf"
+    },
+    "probe_add_to_admin_public_shelf": {
+      "status": 403,
+      "url": "/shelf/add/5/4",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 57,
+      "body": "Sorry you are not allowed to add a book to the that shelf"
+    },
+    "edit_rename_make_private": {
+      "status": 302,
+      "url": "/shelf/edit/5",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/shelf/5",
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 203,
+      "form_after": {
+        "query": [
+          "",
+          false
+        ],
+        "btn-upload": [
+          "",
+          false
+        ],
+        "btn-upload2": [
+          "",
+          false
+        ],
+        "title": [
+          "Spike Shelf Renamed",
+          false
+        ],
+        "is_public": [
+          "",
+          false
+        ]
+      }
+    },
+    "edit_kobo_sync_on_when_kobo_disabled": {
+      "status": 302,
+      "form_after": {
+        "query": [
+          "",
+          false
+        ],
+        "btn-upload": [
+          "",
+          false
+        ],
+        "btn-upload2": [
+          "",
+          false
+        ],
+        "title": [
+          "Spike Shelf Renamed",
+          false
+        ],
+        "is_public": [
+          "",
+          false
+        ]
+      }
+    },
+    "shelf_order_page": {
+      "status": 200,
+      "url": "/shelf/order/5",
+      "content_type": "text/html; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.01,
+      "length": 26829
+    },
+    "delete": {
+      "status": 302,
+      "url": "/shelf/delete/5",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/",
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:04 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.004,
+      "length": 189
+    },
+    "delete_again": {
+      "status": 302,
+      "url": "/shelf/delete/5",
+      "content_type": "text/html; charset=utf-8",
+      "location": "/",
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 189
+    },
+    "sidebar_after_delete": [
+      "Detective Fiction (6)",
+      "Favourites (3)",
+      "To Read (3)"
+    ]
+  },
+  "magic_writes": {
+    "create": {
+      "status": 200,
+      "url": "/magicshelf",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 31,
+      "json": {
+        "shelf_id": 17,
+        "success": true
+      }
+    },
+    "opds_feed": [
+      "Dracula",
+      "Alice&#39;s Adventures in Wonderland",
+      "The Hound of the Baskervilles",
+      "Pride and Prejudice"
+    ],
+    "delete": {
+      "status": 200,
+      "url": "/magicshelf/17/delete",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 17,
+      "json": {
+        "success": true
+      }
+    },
+    "create_missing_rules": {
+      "status": 400,
+      "url": "/magicshelf",
+      "content_type": "application/json",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.002,
+      "length": 58,
+      "json": {
+        "message": "Name and rules are required",
+        "success": false
+      }
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "definitions_from_db": [
+    [
+      1,
+      "mood",
+      "Mood",
+      "enumeration",
+      0,
+      "{\"enum_values\": [\"Happy\", \"Sad\", \"Tense\"]}"
+    ],
+    [
+      2,
+      "readcount",
+      "Times Read",
+      "int",
+      0,
+      "{}"
+    ],
+    [
+      3,
+      "genre",
+      "Genre",
+      "text",
+      1,
+      "{}"
+    ]
+  ],
+  "getcustomenum": {
+    "1": {
+      "status": 200,
+      "ct": "text/html; charset=utf-8",
+      "body": "[{\"value\": \"\", \"text\": \"\"}, {\"value\": \"Happy\", \"text\": \"Happy\"}, {\"value\": \"Sad\", \"text\": \"Sad\"}, {\"value\": \"Tense\", \"text\": \"Tense\"}]"
+    },
+    "2": {
+      "status": 500,
+      "ct": "text/html; charset=utf-8",
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\""
+    },
+    "3": {
+      "status": 500,
+      "ct": "text/html; charset=utf-8",
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\""
+    },
+    "99": {
+      "status": 500,
+      "ct": "text/html; charset=utf-8",
+      "body": "<!DOCTYPE html>\n<html class=\"http-error\">\n  <head>\n    <title>Calibre-Web Automated | HTTP Error (500 Internal Server Error)</title>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\""
+    }
+  },
+  "edit_form_custom_column_markup": [
+    "<label for=\"custom_column_1\">Mood</label> <select class=\"form-control\" name=\"custom_column_1\" id=\"custom_column_1\"> <option></option> <option >Happy</option> <option >Sad</option> <option selected=\"selected\" >Tense</option> </select> </div>",
+    "<label for=\"custom_column_2\">Times Read</label> <input type=\"number\" step=\"1\" class=\"form-control\" name=\"custom_column_2\" id=\"custom_column_2\" value=\"2\"> </div>",
+    "<label for=\"custom_column_3\">Genre</label> <input type=\"text\" class=\"form-control\" name=\"custom_column_3\" id=\"custom_column_3\" value=\"Horror, Epistolary\"> </div>"
+  ],
+  "listbooks_dracula": {
+    "custom_column_1": "Tense",
+    "custom_column_2": "2",
+    "custom_column_3": "Horror,Epistolary",
+    "custom_extra_fill": [
+      {
+        "name": "Mood",
+        "value": "Tense"
+      },
+      {
+        "name": "Times Read",
+        "value": 2
+      },
+      {
+        "name": "Genre",
+        "value": "Horror"
+      },
+      {
+        "name": "Genre",
+        "value": "Epistolary"
+      }
+    ]
+  },
+  "table_page_columns": [
+    [
+      "custom_column_1",
+      "Mood"
+    ],
+    [
+      "custom_column_2",
+      "Times Read"
+    ],
+    [
+      "custom_column_3",
+      "Genre"
+    ]
+  ]
+}

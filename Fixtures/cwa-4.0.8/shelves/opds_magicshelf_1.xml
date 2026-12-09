@@ -1,0 +1,1675 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
+  <icon>/static/favicon.ico</icon>
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <updated>2026-12-09T02:04:04+00:00</updated>
+  <link rel="self"
+        href="/opds/magicshelf/1?"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="start"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="up"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+
+
+
+    <link rel="search"
+      href="/opds/osd"
+      type="application/opensearchdescription+xml"/>
+  <link type="application/atom+xml" rel="search" title="Search" href="/opds/search/{searchTerms}" />
+  <title>Calibre-Web Automated</title>
+  <author>
+    <name>Calibre-Web Automated</name>
+    <uri>https://github.com/crocodilestick/calibre-web-automated</uri>
+  </author>
+
+  
+  
+  <entry>
+    <title>Colophon Spike Throwaway</title>
+    <id>urn:uuid:b9b43c2e-e9c4-4cad-b640-5c79adcfe5cf</id>
+    <updated>2026-12-09T01:58:01+00:00</updated>
+    
+      <author>
+        <name>Spike Author</name>
+      </author>
+    
+    
+    <published>1901-02-03T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    
+    <summary>Hi &lt;script&gt;alert(1)&lt;/script&gt;bold it &lt;u&gt;u&lt;/u&gt; h2 li q js ok &lt;img src=&#34;x&#34; onerror=&#34;y()&#34;&gt; red &lt;table&gt;&lt;tr&gt;&lt;td&gt;td&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt; &amp; &lt;x&gt;</summary>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/35/epub/"
+          length="1478" mtime="2026-12-09T01:58:01+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Gettysburg Address</title>
+    <id>urn:uuid:cf8300a4-cdb1-494c-89f0-f02bbc927367</id>
+    <updated>2026-12-09T01:51:40+00:00</updated>
+    
+      <author>
+        <name>Abraham Lincoln</name>
+      </author>
+    
+    
+    <published>101-01-01T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/34" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/34" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/34/pdf/"
+          length="2372" mtime="2026-12-09T01:51:40+00:00" type="application/pdf"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The war of the worlds</title>
+    <id>urn:uuid:07ba79b4-8690-44e9-a0ad-4feb2e102522</id>
+    <updated>2026-12-09T01:51:39+00:00</updated>
+    
+      <author>
+        <name>H. G. Wells</name>
+      </author>
+    
+    
+    <published>2004-10-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Imaginary wars and battles -- Fiction"
+              label="Imaginary wars and battles -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Life on other planets -- Fiction"
+              label="Life on other planets -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mars (Planet) -- Fiction"
+              label="Mars (Planet) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Martians -- Fiction"
+              label="Martians -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Science fiction"
+              label="Science fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Space warfare -- Fiction"
+              label="Space warfare -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="War stories"
+              label="War stories"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/32" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/32" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/32/epub/"
+          length="293465" mtime="2026-12-09T01:51:39+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Time Machine</title>
+    <id>urn:uuid:c248d4c9-fffd-4f44-9ef8-ce8dd17ee8cf</id>
+    <updated>2026-12-09T01:51:39+00:00</updated>
+    
+      <author>
+        <name>H. G. Wells</name>
+      </author>
+    
+    
+    <published>2004-10-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Dystopias -- Fiction"
+              label="Dystopias -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Science fiction"
+              label="Science fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Time travel -- Fiction"
+              label="Time travel -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/33" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/33" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/33/epub/"
+          length="307693" mtime="2026-12-09T01:51:39+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>A Christmas Carol in Prose; Being a Ghost Story of Christmas</title>
+    <id>urn:uuid:f6f4885a-1f63-4276-81e4-ce0355639269</id>
+    <updated>2026-12-09T01:51:38+00:00</updated>
+    
+      <author>
+        <name>Charles Dickens</name>
+      </author>
+    
+    
+    <published>2004-08-11T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Christmas stories"
+              label="Christmas stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Ebenezer (Fictitious character) -- Fiction"
+              label="Ebenezer (Fictitious character) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Ghost stories"
+              label="Ghost stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="London (England) -- Fiction"
+              label="London (England) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Misers -- Fiction"
+              label="Misers -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Poor families -- Fiction"
+              label="Poor families -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Scrooge"
+              label="Scrooge"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sick children -- Fiction"
+              label="Sick children -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/31" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/31" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/31/epub/"
+          length="636426" mtime="2026-12-09T01:51:38+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Great Expectations</title>
+    <id>urn:uuid:2ad6873b-b2a9-4319-8634-50f181e7aebb</id>
+    <updated>2026-12-09T01:51:37+00:00</updated>
+    
+      <author>
+        <name>Charles Dickens</name>
+      </author>
+    
+    
+    <published>1998-07-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Benefactors -- Fiction"
+              label="Benefactors -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Bildungsromans"
+              label="Bildungsromans"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Ex-convicts -- Fiction"
+              label="Ex-convicts -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Man-woman relationships -- Fiction"
+              label="Man-woman relationships -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Orphans -- Fiction"
+              label="Orphans -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Revenge -- Fiction"
+              label="Revenge -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young men -- Fiction"
+              label="Young men -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/30" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/30" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/30/epub/"
+          length="14382757" mtime="2026-12-09T01:51:37+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>A Tale of Two Cities</title>
+    <id>urn:uuid:f77c6c6d-b7ba-4a2e-9aa3-93df4f8882f7</id>
+    <updated>2026-12-09T01:51:36+00:00</updated>
+    
+      <author>
+        <name>Charles Dickens</name>
+      </author>
+    
+    
+    <published>1994-01-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="1789-1799 -- Fiction"
+              label="1789-1799 -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="British -- France -- Paris -- Fiction"
+              label="British -- France -- Paris -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Executions and executioners -- Fiction"
+              label="Executions and executioners -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="France -- History -- Revolution"
+              label="France -- History -- Revolution"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="French -- England -- London -- Fiction"
+              label="French -- England -- London -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Historical fiction"
+              label="Historical fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="London (England) -- History -- 18th century -- Fiction"
+              label="London (England) -- History -- 18th century -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Lookalikes -- Fiction"
+              label="Lookalikes -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Paris (France) -- History -- 1789-1799 -- Fiction"
+              label="Paris (France) -- History -- 1789-1799 -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="War stories"
+              label="War stories"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/29" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/29" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/29/epub/"
+          length="7854734" mtime="2026-12-09T01:51:36+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Heart of Darkness</title>
+    <id>urn:uuid:0bee5ae2-03b8-4661-a714-fe27cfb81fa8</id>
+    <updated>2026-12-09T01:51:35+00:00</updated>
+    
+      <author>
+        <name>Joseph Conrad</name>
+      </author>
+    
+    
+    <published>2006-01-09T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Africa -- Fiction"
+              label="Africa -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Degeneration -- Fiction"
+              label="Degeneration -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Europeans -- Africa -- Fiction"
+              label="Europeans -- Africa -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Imperialism -- Fiction"
+              label="Imperialism -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Psychological fiction"
+              label="Psychological fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Trading posts -- Fiction"
+              label="Trading posts -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/28" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/28" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/28/epub/"
+          length="182976" mtime="2026-12-09T01:51:35+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Yellow Wallpaper</title>
+    <id>urn:uuid:7991aa7a-f0ad-41ad-8a2d-46fb6f37c536</id>
+    <updated>2026-12-09T01:51:34+00:00</updated>
+    
+      <author>
+        <name>Charlotte Perkins Gilman</name>
+      </author>
+    
+    
+    <published>1999-11-01T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    
+    
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/27/epub/"
+          length="87765" mtime="2026-12-09T01:51:34+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Great Gatsby</title>
+    <id>urn:uuid:ee19b658-1f49-4926-bf19-980dd0d53728</id>
+    <updated>2026-12-09T01:51:33+00:00</updated>
+    
+      <author>
+        <name>F. Scott Fitzgerald</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Charles Scribner&#39;s Sons</name>
+      </publisher>
+    
+    <published>1925-04-10T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="American Literature"
+              label="American Literature"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Jazz Age"
+              label="Jazz Age"/>
+    
+    
+    <summary>Long Island, 1922. Parties, a green light, and a narrator who mostly watches.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/25" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/25" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/25/epub/"
+          length="352787" mtime="2026-12-09T01:51:33+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>A Modest Proposal / For preventing the children of poor people in Ireland, from being a burden on their parents or country, and for making them beneficial to the publick</title>
+    <id>urn:uuid:f754bb10-b81d-4322-8844-7629a87b57f4</id>
+    <updated>2026-12-09T01:51:33+00:00</updated>
+    
+      <author>
+        <name>Jonathan Swift</name>
+      </author>
+    
+    
+    <published>1997-10-01T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    
+    
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/26/epub/"
+          length="66917" mtime="2026-12-09T01:51:33+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Metamorphosis</title>
+    <id>urn:uuid:e07a45c9-e7d9-436c-bf4c-5653a6cfbb30</id>
+    <updated>2026-12-09T01:51:32+00:00</updated>
+    
+      <author>
+        <name>Franz Kafka</name>
+      </author>
+    
+    
+    <published>2005-08-17T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Metamorphosis -- Fiction"
+              label="Metamorphosis -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Psychological fiction"
+              label="Psychological fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/24" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/24" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/24/epub/"
+          length="279345" mtime="2026-12-09T01:51:32+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Candide, ou l&#39;optimisme</title>
+    <id>urn:uuid:4c73e2f1-b85e-448e-9600-602fd44e289f</id>
+    <updated>2026-12-09T01:51:31+00:00</updated>
+    
+      <author>
+        <name>Voltaire</name>
+      </author>
+    
+    
+    <published>2003-11-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+      <dcterms:language>fra</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Optimism -- Fiction"
+              label="Optimism -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Satire"
+              label="Satire"/>
+    
+    
+    <summary>Tout est pour le mieux dans le meilleur des mondes possibles.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/23" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/23" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/23/epub/"
+          length="182195" mtime="2026-12-09T01:51:31+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Die Verwandlung</title>
+    <id>urn:uuid:f10f6a18-9735-4200-8624-0be6b617aa8e</id>
+    <updated>2026-12-09T01:51:30+00:00</updated>
+    
+      <author>
+        <name>Franz Kafka</name>
+      </author>
+    
+    
+    <published>1915-10-01T00:00:00+00:00</published>
+    
+      <dcterms:language>deu</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Metamorphosis -- Fiction"
+              label="Metamorphosis -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Psychological fiction"
+              label="Psychological fiction"/>
+    
+    
+    <summary>Gregor Samsa erwacht eines Morgens als Ungeziefer.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/22" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/22" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/22/epub/"
+          length="98554" mtime="2026-12-09T01:51:30+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Don Quijote</title>
+    <id>urn:uuid:9fa0ea87-e1cd-48a8-bdaf-caad649a344c</id>
+    <updated>2026-12-09T01:51:29+00:00</updated>
+    
+      <author>
+        <name>Miguel de Cervantes Saavedra</name>
+      </author>
+    
+    
+    <published>1999-12-02T00:00:00+00:00</published>
+    
+      <dcterms:language>spa</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Knights and knighthood -- Spain -- Fiction"
+              label="Knights and knighthood -- Spain -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Picaresque literature"
+              label="Picaresque literature"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Romances"
+              label="Romances"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Spain -- Social life and customs -- 16th century -- Fiction"
+              label="Spain -- Social life and customs -- 16th century -- Fiction"/>
+    
+    
+    <summary>Un hidalgo lee demasiados libros de caballerías.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/21" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/21" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/21/epub/"
+          length="1109698" mtime="2026-12-09T01:51:29+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Dracula</title>
+    <id>urn:uuid:8f9fb4dd-212b-45b7-8921-ed8f18e3eb5d</id>
+    <updated>2026-12-09T01:51:27+00:00</updated>
+    
+      <author>
+        <name>Bram Stoker</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Archibald Constable and Company</name>
+      </publisher>
+    
+    <published>1897-05-26T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Gothic"
+              label="Gothic"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Horror"
+              label="Horror"/>
+    
+    
+    <category scheme="custom_column:Mood"
+              term="Mood"
+              label="Tense"/>
+    
+    <category scheme="custom_column:Times Read"
+              term="Times Read"
+              label="2"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Horror"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Epistolary"/>
+    
+    <summary>An epistolary novel about a Transylvanian count&#39;s move to England.LettersDiaries</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/19" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/19" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/19/epub/"
+          length="604454" mtime="2026-12-09T01:51:27+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Frankenstein; or, The modern Prometheus</title>
+    <id>urn:uuid:8a8b1632-9961-4b85-a35a-6033471e44bd</id>
+    <updated>2026-12-09T01:51:26+00:00</updated>
+    
+      <author>
+        <name>Mary Wollstonecraft Shelley</name>
+      </author>
+    
+    
+    <published>1993-10-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Frankenstein"
+              label="Frankenstein"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Frankenstein&#39;s monster (Fictitious character) -- Fiction"
+              label="Frankenstein&#39;s monster (Fictitious character) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Gothic fiction"
+              label="Gothic fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Horror tales"
+              label="Horror tales"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Monsters -- Fiction"
+              label="Monsters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Science fiction"
+              label="Science fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Scientists -- Fiction"
+              label="Scientists -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Victor (Fictitious character) -- Fiction"
+              label="Victor (Fictitious character) -- Fiction"/>
+    
+    
+    <summary>A scientist builds a creature and then abandons it.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/18" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/18" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/18/epub/"
+          length="410799" mtime="2026-12-09T01:51:26+00:00" type="application/epub+zip"/>
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/18/pdf/"
+          length="1021" mtime="2026-12-09T01:51:26+00:00" type="application/pdf"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Through the Looking-Glass</title>
+    <id>urn:uuid:ed5418c1-21c2-40bc-9812-088f8b14ddd9</id>
+    <updated>2026-12-09T01:51:25+00:00</updated>
+    
+      <author>
+        <name>Lewis Carroll</name>
+      </author>
+    
+    
+    <published>2008-06-25T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Alice (Fictitious character from Carroll) -- Juvenile fiction"
+              label="Alice (Fictitious character from Carroll) -- Juvenile fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Children&#39;s stories"
+              label="Children&#39;s stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Fantasy fiction"
+              label="Fantasy fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Imaginary places -- Juvenile fiction"
+              label="Imaginary places -- Juvenile fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/17" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/17" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/17/epub/"
+          length="519989" mtime="2026-12-09T01:51:25+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Alice&#39;s Adventures in Wonderland</title>
+    <id>urn:uuid:b9a40d50-1503-4aac-a5dc-1f734fd55cfa</id>
+    <updated>2026-12-09T01:51:24+00:00</updated>
+    
+      <author>
+        <name>Lewis Carroll</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Macmillan</name>
+      </publisher>
+    
+    <published>1865-11-26T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Alice (Fictitious character from Carroll) -- Juvenile fiction"
+              label="Alice (Fictitious character from Carroll) -- Juvenile fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Children&#39;s stories"
+              label="Children&#39;s stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Fantasy fiction"
+              label="Fantasy fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Imaginary places -- Juvenile fiction"
+              label="Imaginary places -- Juvenile fiction"/>
+    
+    
+    <summary>A girl follows a rabbit down a hole.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/16" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/16" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/16/epub/"
+          length="186784" mtime="2026-12-09T01:51:24+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Adventures of Tom Sawyer, Complete</title>
+    <id>urn:uuid:2c5d79fd-3db5-4e86-b9f1-200270b86b60</id>
+    <updated>2026-12-09T01:51:23+00:00</updated>
+    
+      <author>
+        <name>Mark Twain</name>
+      </author>
+    
+    
+    <published>2004-07-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Adventure stories"
+              label="Adventure stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Bildungsromans"
+              label="Bildungsromans"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Boys -- Fiction"
+              label="Boys -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Child witnesses -- Fiction"
+              label="Child witnesses -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Humorous stories"
+              label="Humorous stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Male friendship -- Fiction"
+              label="Male friendship -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mississippi River Valley -- Fiction"
+              label="Mississippi River Valley -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Missouri -- Fiction"
+              label="Missouri -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Runaway children -- Fiction"
+              label="Runaway children -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sawyer"
+              label="Sawyer"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Tom (Fictitious character) -- Fiction"
+              label="Tom (Fictitious character) -- Fiction"/>
+    
+    
+    <summary></summary>
+    
+    <link type="image/jpeg" href="/opds/cover/15" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/15" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/15/epub/"
+          length="16642240" mtime="2026-12-09T01:51:23+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Adventures of Huckleberry Finn</title>
+    <id>urn:uuid:5bc8e1b0-5812-4ab8-af3e-36685fc96605</id>
+    <updated>2026-12-09T01:51:22+00:00</updated>
+    
+      <author>
+        <name>Mark Twain</name>
+      </author>
+    
+    
+    <published>2004-06-29T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Adventure stories"
+              label="Adventure stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Bildungsromans"
+              label="Bildungsromans"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Boys -- Fiction"
+              label="Boys -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Finn"
+              label="Finn"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Fugitive slaves -- Fiction"
+              label="Fugitive slaves -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Huckleberry (Fictitious character) -- Fiction"
+              label="Huckleberry (Fictitious character) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Humorous stories"
+              label="Humorous stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Male friendship -- Fiction"
+              label="Male friendship -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mississippi River -- Fiction"
+              label="Mississippi River -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Missouri -- Fiction"
+              label="Missouri -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Race relations -- Fiction"
+              label="Race relations -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Runaway children -- Fiction"
+              label="Runaway children -- Fiction"/>
+    
+    
+    <summary></summary>
+    
+    <link type="image/jpeg" href="/opds/cover/14" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/14" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/14/epub/"
+          length="15991218" mtime="2026-12-09T01:51:22+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Gilded Age: A Tale of Today</title>
+    <id>urn:uuid:63f8768b-d52b-4a6c-8eff-c0c851ff0b61</id>
+    <updated>2026-12-09T01:51:21+00:00</updated>
+    
+      <author>
+        <name>Mark Twain</name>
+      </author>
+    
+      <author>
+        <name>Charles Dudley Warner</name>
+      </author>
+    
+    
+    <published>2004-06-21T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Businessmen -- Fiction"
+              label="Businessmen -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Legislators -- Fiction"
+              label="Legislators -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Political corruption -- Fiction"
+              label="Political corruption -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Political fiction"
+              label="Political fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Satire"
+              label="Satire"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Speculation -- Fiction"
+              label="Speculation -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Washington (D.C.) -- Fiction"
+              label="Washington (D.C.) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/13" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/13" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/13/epub/"
+          length="8396430" mtime="2026-12-09T01:51:21+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Federalist Papers</title>
+    <id>urn:uuid:c58ab74e-3bbe-4a57-9366-6d0c3c128a8b</id>
+    <updated>2026-12-09T01:51:20+00:00</updated>
+    
+      <author>
+        <name>Alexander Hamilton</name>
+      </author>
+    
+      <author>
+        <name>John Jay</name>
+      </author>
+    
+      <author>
+        <name>James Madison</name>
+      </author>
+    
+    
+    <published>1998-07-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Constitutional history -- United States -- Sources"
+              label="Constitutional history -- United States -- Sources"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Constitutional law -- United States"
+              label="Constitutional law -- United States"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/12" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/12" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/12/epub/"
+          length="487235" mtime="2026-12-09T01:51:20+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Return of Sherlock Holmes</title>
+    <id>urn:uuid:fa252e74-852a-4ed7-978b-c25d36af024f</id>
+    <updated>2026-12-09T01:51:19+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>2006-03-08T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/11" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/11" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/11/epub/"
+          length="658186" mtime="2026-12-09T01:51:19+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Memoirs of Sherlock Holmes</title>
+    <id>urn:uuid:e8388a90-b021-4a0a-b68c-a2af4081254c</id>
+    <updated>2026-12-09T01:51:18+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1997-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/9" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/9" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/9/epub/"
+          length="766288" mtime="2026-12-09T01:51:18+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Hound of the Baskervilles</title>
+    <id>urn:uuid:2190eb67-d998-4d44-b73d-0363cc1079f8</id>
+    <updated>2026-12-09T01:51:18+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+      <publisher>
+        <name>George Newnes</name>
+      </publisher>
+    
+    <published>1902-04-01T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective"
+              label="Detective"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes; Sherlock (Fictitious character)"
+              label="Holmes; Sherlock (Fictitious character)"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mystery"
+              label="Mystery"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock"
+              label="Sherlock"/>
+    
+    
+    <summary>A spectral hound, a moor, and a detective who is not where he seems to be.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/10" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/10" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/10/epub/"
+          length="318238" mtime="2026-12-09T01:51:18+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Adventures of Sherlock Holmes</title>
+    <id>urn:uuid:46f0c613-9643-4598-b2c0-b9f1c8175fbd</id>
+    <updated>2026-12-09T01:51:17+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1999-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="English"
+              label="English"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/8" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/8" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/8/epub/"
+          length="380820" mtime="2026-12-09T01:51:17+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Sign of the Four</title>
+    <id>urn:uuid:b4718000-7539-4783-a3cb-285c0b5b39fa</id>
+    <updated>2026-12-09T01:51:16+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>2000-03-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/7" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/7" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/7/epub/"
+          length="363871" mtime="2026-12-09T01:51:16+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Persuasion</title>
+    <id>urn:uuid:d167d57b-1bd1-45dd-9f82-e8db323b7024</id>
+    <updated>2026-12-09T01:51:15+00:00</updated>
+    
+      <author>
+        <name>Jane Austen</name>
+      </author>
+    
+    
+    <published>1994-02-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Dysfunctional families -- Fiction"
+              label="Dysfunctional families -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Social life and customs -- 19th century -- Fiction"
+              label="England -- Social life and customs -- 19th century -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="First loves -- Fiction"
+              label="First loves -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Love stories"
+              label="Love stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Motherless families -- Fiction"
+              label="Motherless families -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Psychological fiction"
+              label="Psychological fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Regency fiction"
+              label="Regency fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Rejection (Psychology) -- Fiction"
+              label="Rejection (Psychology) -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Ship captains -- Fiction"
+              label="Ship captains -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young women -- Fiction"
+              label="Young women -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/5" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/5" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/5/epub/"
+          length="461357" mtime="2026-12-09T01:51:15+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>A Study in Scarlet</title>
+    <id>urn:uuid:62d64f11-2f45-42a3-a511-87bd3b55013b</id>
+    <updated>2026-12-09T01:51:15+00:00</updated>
+    
+      <author>
+        <name>Arthur Conan Doyle</name>
+      </author>
+    
+    
+    <published>1995-04-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Detective and mystery stories"
+              label="Detective and mystery stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Holmes"
+              label="Holmes"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Private investigators -- England -- Fiction"
+              label="Private investigators -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sherlock (Fictitious character) -- Fiction"
+              label="Sherlock (Fictitious character) -- Fiction"/>
+    
+    
+    <summary>The first meeting of Holmes and Watson.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/6" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/6" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/6/epub/"
+          length="383256" mtime="2026-12-09T01:51:15+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Sense and Sensibility</title>
+    <id>urn:uuid:4cdb8f77-b70c-44b4-a2c3-22dfa052e979</id>
+    <updated>2026-12-09T01:51:14+00:00</updated>
+    
+      <author>
+        <name>Jane Austen</name>
+      </author>
+    
+    
+    <published>1994-09-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Domestic fiction"
+              label="Domestic fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Social life and customs -- 19th century -- Fiction"
+              label="England -- Social life and customs -- 19th century -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Gentry -- England -- Fiction"
+              label="Gentry -- England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Inheritance and succession -- Fiction"
+              label="Inheritance and succession -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Love stories"
+              label="Love stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mate selection -- Fiction"
+              label="Mate selection -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Regency fiction"
+              label="Regency fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sisters -- Fiction"
+              label="Sisters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Social classes -- Fiction"
+              label="Social classes -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young women -- Fiction"
+              label="Young women -- Fiction"/>
+    
+    
+    
+    
+    <link type="image/jpeg" href="/opds/cover/4" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/4" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/4/epub/"
+          length="581982" mtime="2026-12-09T01:51:14+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Emma</title>
+    <id>urn:uuid:b2f72b74-d029-4f30-b760-589cdab84ef1</id>
+    <updated>2026-12-09T01:51:13+00:00</updated>
+    
+      <author>
+        <name>Jane Austen</name>
+      </author>
+    
+    
+      <publisher>
+        <name>John Murray</name>
+      </publisher>
+    
+    <published>1994-08-02T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Bildungsromans"
+              label="Bildungsromans"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Fathers and daughters -- Fiction"
+              label="Fathers and daughters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Female friendship -- Fiction"
+              label="Female friendship -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Humorous stories"
+              label="Humorous stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Love stories"
+              label="Love stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Mate selection -- Fiction"
+              label="Mate selection -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young women -- Fiction"
+              label="Young women -- Fiction"/>
+    
+    
+    <summary></summary>
+    
+    <link type="image/jpeg" href="/opds/cover/3" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/3" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/3/epub/"
+          length="689837" mtime="2026-12-09T01:51:13+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Pride and Prejudice</title>
+    <id>urn:uuid:126d40a1-acac-4e85-b6b5-5e046f89c9a4</id>
+    <updated>2026-12-09T01:51:12+00:00</updated>
+    
+      <author>
+        <name>Jane Austen</name>
+      </author>
+    
+    
+      <publisher>
+        <name>T. Egerton, Whitehall</name>
+      </publisher>
+    
+    <published>1813-01-28T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Courtship -- Fiction"
+              label="Courtship -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Domestic fiction"
+              label="Domestic fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Love stories"
+              label="Love stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sisters -- Fiction"
+              label="Sisters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Social classes -- Fiction"
+              label="Social classes -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young women -- Fiction"
+              label="Young women -- Fiction"/>
+    
+    
+    <category scheme="custom_column:Mood"
+              term="Mood"
+              label="Happy"/>
+    
+    <category scheme="custom_column:Times Read"
+              term="Times Read"
+              label="5"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Romance"/>
+    
+    <summary>Elizabeth Bennet and Mr Darcy misjudge each other, at length.Test note: this description has inline formatting and two paragraphs.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/2" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/2" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/epub/"
+          length="608641" mtime="2026-12-09T01:51:12+00:00" type="application/epub+zip"/>
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/txt/"
+          length="772386" mtime="2026-12-09T01:51:12+00:00" type="text/plain"/>
+    
+  </entry>
+  
+  
+  
+  
+</feed>

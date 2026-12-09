@@ -296,7 +296,7 @@
     "custom_column_3": "",
     "custom_extra_fill": [],
     "data": "A Modest Proposal _ For preventing the chi - Jonathan Swift",
-    "has_cover": 1,
+    "has_cover": 0,
     "id": 26,
     "identifiers": "",
     "is_archived": false,
@@ -320,7 +320,7 @@
   "worlds": {
     "DEFAULT_PUBDATE": "",
     "atom_timestamp": "2026-12-09T01:51:39+00:00",
-    "author_sort": "Wells, H. G. (Herbert George)",
+    "author_sort": "Wells, H. G.",
     "authors": "H. G. Wells",
     "comments": "",
     "custom_column_1": "",

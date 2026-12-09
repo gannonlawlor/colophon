@@ -30,7 +30,7 @@ import gen  # noqa: E402
 
 ENV = load_env()
 BASE = ENV["CWA_URL"]
-PROBE_USER, PROBE_PASS = "probe", "Probe-Password-1"
+PROBE_USER, PROBE_PASS = ENV.get("CWA_PROBE_USER", "probe"), ENV["CWA_PROBE_PASSWORD"]
 XHR = {"X-Requested-With": "XMLHttpRequest"}
 
 
@@ -859,6 +859,633 @@ def section_bulk() -> None:
     say("bulk done")
 
 
+# =========================================================================== 10 shelves
+def opds_entries(xml: str) -> list[dict]:
+    out = []
+    for e in re.findall(r"<entry>(.*?)</entry>", xml, re.S):
+        title = re.search(r"<title>(.*?)</title>", e, re.S)
+        out.append({"title": title.group(1).strip() if title else None,
+                    "id": (re.search(r"<id>(.*?)</id>", e) or [None, None])[1],
+                    "links": re.findall(r'<link [^>]*href="([^"]+)"', e)[:3],
+                    "content": (re.search(r"<content[^>]*>(.*?)</content>", e, re.S) or [None, None])[1]})
+    return out
+
+
+def sidebar_shelves(c: CWA) -> list[dict]:
+    html = c.get("/", csrf=None).text
+    out = []
+    for sid, title, inner in re.findall(r'<a href="/shelf/(\d+)" title="([^"]*)">(.*?)</a>', html, re.S):
+        out.append({"id": int(sid), "title_attr": title,
+                    "text": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()})
+    magic = re.findall(r'<a href="/magicshelf/(\d+)"[^>]*>(.*?)</a>', html, re.S)
+    return out + [{"magic_id": int(i), "text": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t)).strip()}
+                  for i, t in magic]
+
+
+def section_shelves() -> None:
+    c = A()
+    k = ids()
+    out: dict = {}
+    basic = basic_client("admin")
+    r = basic.get("/opds/shelfindex", csrf=None)
+    save_fixture("shelves/opds_shelfindex_admin.xml", r.text)
+    out["opds_shelfindex_admin"] = {"status": r.status, "ct": r.content_type, "entries": opds_entries(r.text)}
+    r = basic_client("editor").get("/opds/shelfindex", csrf=None)
+    save_fixture("shelves/opds_shelfindex_editor.xml", r.text)
+    out["opds_shelfindex_editor"] = {"status": r.status, "entries": opds_entries(r.text)}
+    side = sidebar_shelves(c)
+    out["sidebar_admin"] = side
+    out["sidebar_editor"] = sidebar_shelves(E())
+    shelves = {s["title_attr"].rsplit(" (", 1)[0]: s["id"] for s in side if "id" in s}
+    for name, sid in shelves.items():
+        r = basic.get(f"/opds/shelf/{sid}", csrf=None)
+        save_fixture(f"shelves/opds_shelf_{sid}.xml", r.text)
+        out.setdefault("opds_shelf", {})[name] = {"id": sid, "status": r.status,
+                                                  "titles": [e["title"] for e in opds_entries(r.text)]}
+        h = c.get(f"/shelf/{sid}", csrf=None)
+        out.setdefault("shelf_html_book_ids", {})[name] = sorted({int(x) for x in re.findall(r'href="/book/(\d+)"', h.text)})
+        if name == "To Read":
+            save_fixture(f"shelves/shelf_{sid}.html", h.text)
+        ef = c.get(f"/shelf/edit/{sid}", csrf=None)
+        p = parse_form(ef.text)
+        out.setdefault("shelf_edit_form", {})[name] = {f["name"]: (f["value"], f.get("checked")) for f in p.fields
+                                                       if f["name"] != "csrf_token"}
+    r = basic.get("/opds/shelf/999999", csrf=None)
+    out["opds_shelf_nonexistent"] = {"status": r.status, "entries": len(opds_entries(r.text))}
+    # editor cannot see admin's private shelf
+    priv = shelves.get("To Read")
+    r = basic_client("editor").get(f"/opds/shelf/{priv}", csrf=None)
+    out["opds_private_shelf_as_other_user"] = {"status": r.status, "entries": len(opds_entries(r.text))}
+    # magic shelves
+    r = basic.get("/opds/magicshelfindex", csrf=None)
+    save_fixture("shelves/opds_magicshelfindex.xml", r.text)
+    out["opds_magicshelfindex"] = {"status": r.status, "entries": opds_entries(r.text)}
+    for e in opds_entries(r.text):
+        m = re.search(r"/opds/magicshelf/(\d+)", " ".join(e["links"]) + (e["id"] or ""))
+        if m:
+            rr = basic.get(f"/opds/magicshelf/{m.group(1)}", csrf=None)
+            save_fixture(f"shelves/opds_magicshelf_{m.group(1)}.xml", rr.text)
+            out.setdefault("opds_magicshelf", {})[e["title"]] = {"status": rr.status,
+                                                                 "titles": [x["title"] for x in opds_entries(rr.text)]}
+            h = c.get(f"/magicshelf/{m.group(1)}", csrf=None)
+            out.setdefault("magicshelf_html", {})[e["title"]] = {
+                "status": h.status, "book_ids": sorted({int(x) for x in re.findall(r'href="/book/(\d+)"', h.text)})}
+            g = c.get(f"/magicshelf/{m.group(1)}/edit", csrf=None)
+            out.setdefault("magicshelf_edit_page_has_rules_json", {})[e["title"]] = bool(re.search(r'"condition"', g.text))
+    # write operations on a scratch shelf
+    w: dict = {}
+    r = c.post("/shelf/create", data={"csrf_token": c.csrf_token(), "title": "Spike Shelf", "is_public": "on"})
+    w["create"] = resp_summary(r, body=None)
+    sid = int(re.search(r"/shelf/(\d+)", r.location or "").group(1)) if r.location else None
+    w["created_id_from_location"] = sid
+    r = c.post("/shelf/create", data={"csrf_token": c.csrf_token(), "title": "Spike Shelf", "is_public": "on"})
+    w["create_duplicate_public_name"] = {"status": r.status, "flash": flash_messages(r.text)}
+    b1, b2, b3 = k["emma"], k["sense"], k["persuasion"]
+    w["add_xhr"] = resp_summary(c.post(f"/shelf/add/{sid}/{b1}", headers=XHR))
+    w["add_xhr_again"] = resp_summary(c.post(f"/shelf/add/{sid}/{b1}", headers=XHR))
+    w["add_non_xhr"] = resp_summary(c.post(f"/shelf/add/{sid}/{b2}", data={}), body=None)
+    w["add_bad_book_xhr"] = resp_summary(c.post(f"/shelf/add/{sid}/999999", headers=XHR))
+    w["add_bad_shelf_xhr"] = resp_summary(c.post(f"/shelf/add/999999/{b1}", headers=XHR))
+    w["add_selected"] = resp_summary(c.post("/shelf/add_selected_to_shelf",
+                                            json_body={"shelf_id": sid, "book_ids": [b1, b3, 999999]}))
+    w["add_selected_all_new"] = resp_summary(c.post("/shelf/add_selected_to_shelf",
+                                                    json_body={"shelf_id": sid, "book_ids": [k["huck"]]}))
+    w["add_selected_empty"] = resp_summary(c.post("/shelf/add_selected_to_shelf",
+                                                  json_body={"shelf_id": sid, "book_ids": []}))
+    w["opds_after_adds"] = [e["title"] for e in opds_entries(basic.get(f"/opds/shelf/{sid}", csrf=None).text)]
+    w["remove_xhr"] = resp_summary(c.post(f"/shelf/remove/{sid}/{b1}", headers=XHR))
+    w["remove_xhr_again"] = resp_summary(c.post(f"/shelf/remove/{sid}/{b1}", headers=XHR))
+    w["editor_add_to_admin_public_shelf"] = resp_summary(E().post(f"/shelf/add/{sid}/{b1}", headers=XHR))
+    w["editor_add_to_admin_private_shelf"] = resp_summary(E().post(f"/shelf/add/{priv}/{b1}", headers=XHR))
+    w["probe_add_to_admin_public_shelf"] = resp_summary(probe_client().post(f"/shelf/add/{sid}/{b2}", headers=XHR))
+    r = c.post(f"/shelf/edit/{sid}", data={"csrf_token": c.csrf_token(), "title": "Spike Shelf Renamed"})
+    w["edit_rename_make_private"] = {**resp_summary(r, body=None),
+                                     "form_after": {f["name"]: (f["value"], f.get("checked")) for f in
+                                                    parse_form(c.get(f"/shelf/edit/{sid}", csrf=None).text).fields
+                                                    if f["name"] != "csrf_token"}}
+    r = c.post(f"/shelf/edit/{sid}", data={"csrf_token": c.csrf_token(), "title": "Spike Shelf Renamed",
+                                           "kobo_sync": "on"})
+    w["edit_kobo_sync_on_when_kobo_disabled"] = {"status": r.status, "form_after": {
+        f["name"]: (f["value"], f.get("checked")) for f in parse_form(c.get(f"/shelf/edit/{sid}", csrf=None).text).fields
+        if f["name"] != "csrf_token"}}
+    w["shelf_order_page"] = resp_summary(c.get(f"/shelf/order/{sid}", csrf=None), body=None)
+    w["delete"] = resp_summary(c.post(f"/shelf/delete/{sid}", data={}), body=None)
+    w["delete_again"] = resp_summary(c.post(f"/shelf/delete/{sid}", data={}), body=None)
+    w["sidebar_after_delete"] = [s.get("title_attr") for s in sidebar_shelves(c) if "id" in s]
+    out["writes"] = w
+    # magic shelf JSON create/delete
+    m: dict = {}
+    r = c.post("/magicshelf", json_body={"name": "Spike Magic", "icon": "📚", "rules": {
+        "condition": "AND", "rules": [{"id": "rating", "field": "rating", "type": "integer", "input": "select",
+                                       "operator": "greater_or_equal", "value": 8}]}})
+    m["create"] = resp_summary(r)
+    msid = r.json().get("shelf_id") if r.status == 200 else None
+    if msid:
+        m["opds_feed"] = [e["title"] for e in opds_entries(basic.get(f"/opds/magicshelf/{msid}", csrf=None).text)]
+        m["delete"] = resp_summary(c.post(f"/magicshelf/{msid}/delete", json_body={}))
+    m["create_missing_rules"] = resp_summary(c.post("/magicshelf", json_body={"name": "x"}))
+    out["magic_writes"] = m
+    save_fixture("shelves/summary.json", out)
+    say("shelves done")
+
+
+# =========================================================================== 11 metadata providers
+def section_metadata() -> None:
+    c = A()
+    out: dict = {}
+    r = c.get("/metadata/provider", csrf=None)
+    out["providers"] = resp_summary(r)
+    t0 = time.time()
+    r = c.post("/metadata/search", data={"query": "Hound of the Baskervilles Doyle"}, timeout=180)
+    out["search_elapsed_s"] = round(time.time() - t0, 1)
+    out["search_status"] = r.status
+    try:
+        res = r.json()
+    except ValueError:
+        res = None
+    out["search_result_count"] = len(res) if isinstance(res, list) else None
+    if isinstance(res, list):
+        out["by_source"] = {}
+        for x in res:
+            src = (x.get("source") or {}).get("id") if isinstance(x.get("source"), dict) else str(x.get("source"))
+            out["by_source"][src] = out["by_source"].get(src, 0) + 1
+        out["result_keys"] = sorted({kk for x in res for kk in x})
+        out["example_per_source"] = {}
+        for x in res:
+            src = (x.get("source") or {}).get("id")
+            out["example_per_source"].setdefault(src, x)
+        save_fixture("metadata/search_hound.json", res)
+    r = c.post("/metadata/search", data={"query": ""})
+    out["empty_query"] = resp_summary(r)
+    r = c.post("/metadata/search", data={"query": "9780141439518"}, timeout=180)
+    try:
+        out["isbn_query_count"] = len(r.json())
+        out["isbn_query_sources"] = sorted({(x.get("source") or {}).get("id") for x in r.json()})
+    except ValueError:
+        out["isbn_query"] = r.status
+    save_fixture("metadata/summary.json", out)
+    say("metadata done")
+
+
+# =========================================================================== 12 upload
+def section_upload() -> None:
+    c = A()
+    out: dict = {}
+    title = f"Colophon Upload Probe {int(time.time())}"
+    data = gen.make_epub(title, "Upload Probe Author", body="Upload timing probe.")
+    t0 = time.time()
+    r = c.post("/upload", files={"btn-upload": ("upload-probe.epub", data, "application/epub+zip")}, headers=XHR)
+    out["new_book_response"] = resp_summary(r)
+    appeared = None
+    for _ in range(300):
+        rows = c.get("/ajax/listbooks", params={"limit": 50}, csrf=None).json()["rows"]
+        hit = [x for x in rows if x["title"] == title]
+        if hit:
+            appeared = hit[0]
+            break
+        time.sleep(0.5)
+    out["seconds_until_in_listbooks"] = round(time.time() - t0, 1)
+    out["new_row"] = appeared
+    r = c.get("/ajax/emailstat", csrf=None)
+    out["emailstat_after_upload"] = resp_summary(r)
+    if appeared:
+        bid = appeared["id"]
+        t0 = time.time()
+        r = c.post("/upload", data={"book_id": str(bid)},
+                   files={"btn-upload-format": ("probe.pdf", gen.make_pdf(title, "Upload Probe Author", ["PDF format"]),
+                                                "application/pdf")}, headers=XHR)
+        out["add_format_response"] = resp_summary(r)
+        fmts = None
+        basic = basic_client("admin")
+        for _ in range(240):
+            fmts = basic.get(f"/ajax/book/{appeared['uuid']}", csrf=None).json()["formats"]
+            if "PDF" in fmts:
+                break
+            time.sleep(0.5)
+        out["seconds_until_format_visible"] = round(time.time() - t0, 1)
+        out["formats_after"] = fmts
+        r = c.post("/upload", data={"book_id": str(bid)},
+                   files={"btn-upload-format": ("probe.epub", gen.make_epub(title, "X"), None)}, headers=XHR)
+        out["add_existing_format_again_response"] = resp_summary(r)
+        time.sleep(8)
+        out["formats_after_duplicate_format"] = basic.get(f"/ajax/book/{appeared['uuid']}", csrf=None).json()["formats_metadata"] \
+            if False else basic.get(f"/ajax/book/{appeared['uuid']}", csrf=None).json()["format_metadata"]
+        out["delete_format_pdf"] = resp_summary(c.post(f"/delete/{bid}/PDF", data={}), body=None)
+        out["delete_format_ajax_style"] = resp_summary(c.post(f"/delete/{bid}/EPUB", data={}, headers=XHR))
+        out["delete_book"] = resp_summary(c.post(f"/ajax/delete/{bid}", headers=XHR))
+    # multiple files in one request + disallowed extension + bad book id
+    r = c.post("/upload", files={"btn-upload": ("evil.exe", b"MZ", None)}, headers=XHR)
+    out["disallowed_extension"] = {**resp_summary(r), "flash_on_next_page": flash_messages(c.get("/", csrf=None).text)}
+    r = c.post("/upload", data={"book_id": "999999"}, files={"btn-upload-format": ("x.pdf", b"%PDF-1.4", None)}, headers=XHR)
+    out["format_for_missing_book"] = {**resp_summary(r), "flash_on_next_page": flash_messages(c.get("/", csrf=None).text)}
+    r = c.post("/upload", data={}, files={}, headers=XHR)
+    out["no_file_field"] = resp_summary(r, max_body=200)
+    r = probe_client().post("/upload", files={"btn-upload": ("x.epub", b"PK", None)}, headers=XHR)
+    out["probe_without_upload_role"] = resp_summary(r, max_body=200)
+    pdf_title = f"Colophon PDF Probe {int(time.time())}"
+    t0 = time.time()
+    c.post("/upload", files={"btn-upload": ("pdf-probe.pdf", gen.make_pdf(pdf_title, "PDF Probe", ["x"]), None)},
+           headers=XHR)
+    hit = None
+    for _ in range(240):
+        rows = c.get("/ajax/listbooks", params={"limit": 50}, csrf=None).json()["rows"]
+        hit = [x for x in rows if x["title"] == pdf_title]
+        if hit:
+            break
+        time.sleep(0.5)
+    if hit:
+        out["new_pdf_upload"] = {"seconds": round(time.time() - t0, 1),
+                                 "formats": basic_client("admin").get(f"/ajax/book/{hit[0]['uuid']}", csrf=None).json()["formats"]}
+        c.post(f"/ajax/delete/{hit[0]['id']}", headers=XHR)
+    else:
+        out["new_pdf_upload"] = "did not appear within 120s"
+    save_fixture("upload/summary.json", out)
+    say("upload done")
+
+
+# =========================================================================== 13 covers + downloads
+def image_size(b: bytes):
+    import struct
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return struct.unpack(">II", b[16:24])
+    if b[:2] == b"\xff\xd8":
+        i = 2
+        while i < len(b):
+            if b[i] != 0xFF:
+                i += 1
+                continue
+            marker = b[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2):
+                h, w = struct.unpack(">HH", b[i + 5:i + 9])
+                return (w, h)
+            seg = struct.unpack(">H", b[i + 2:i + 4])[0]
+            i += 2 + seg
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        if b[12:16] == b"VP8 ":
+            w, h = struct.unpack("<HH", b[26:30])
+            return (w & 0x3FFF, h & 0x3FFF)
+        if b[12:16] == b"VP8L":
+            bits = int.from_bytes(b[21:25], "little")
+            return ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
+        if b[12:16] == b"VP8X":
+            return (int.from_bytes(b[24:27], "little") + 1, int.from_bytes(b[27:30], "little") + 1)
+    return None
+
+
+def section_covers() -> None:
+    c = A()
+    k = ids()
+    out: dict = {}
+    for name in ("hound", "modest"):
+        bid = k[name]
+        for res in (None, "og", "sm", "md", "lg", "xl", "thumb"):
+            path = f"/cover/{bid}" + (f"/{res}" if res else "")
+            r = c.get(path, csrf=None)
+            if r.status == 200 and r.content_type.startswith("image/"):
+                save_fixture(f"covers/{name}_{res or 'default'}.{r.content_type.split('/')[1].split(';')[0].replace('svg+xml', 'svg')}", r.body)
+            out.setdefault(name, {})[res or "(none)"] = {
+                "status": r.status, "ct": r.content_type, "bytes": len(r.body), "size": image_size(r.body),
+                "cache_control": r.headers.get("cache-control"), "etag": r.headers.get("etag"),
+                "last_modified": r.headers.get("last-modified")}
+        # second request: thumbnails generated on demand?
+        r = c.get(f"/cover/{bid}/sm", csrf=None)
+        out[name]["sm (second request)"] = {"ct": r.content_type, "size": image_size(r.body)}
+    r = c.get(f"/cover/{k['hound']}/md", csrf=None, headers={"Accept": "image/webp,image/*"})
+    out["accept_webp_md"] = {"ct": r.content_type, "size": image_size(r.body)}
+    r = c.get("/cover/999999", csrf=None)
+    out["nonexistent_book"] = resp_summary(r, body=None)
+    basic = basic_client("admin")
+    for path in (f"/opds/cover/{k['hound']}", f"/opds/cover_240_240/{k['hound']}", f"/opds/cover_90_90/{k['hound']}",
+                 f"/opds/thumb_240_240/{k['hound']}", f"/opds/cover/{k['modest']}"):
+        r = basic.get(path, csrf=None)
+        out.setdefault("opds_covers", {})[path] = {"status": r.status, "ct": r.content_type, "size": image_size(r.body)}
+    r = c.get(f"/series_cover/1/md", csrf=None)
+    out["series_cover"] = {"status": r.status, "ct": r.content_type}
+    # downloads
+    d = {}
+    for path in (f"/download/{k['pride']}/epub", f"/download/{k['pride']}/txt", f"/download/{k['pride']}/EPUB",
+                 f"/download/{k['pride']}/pdf", f"/download/{k['pride']}/epub/anyname.epub",
+                 f"/download/{k['gettysburg']}/pdf", f"/download/999999/epub"):
+        r = c.get(path, csrf=None)
+        d[path] = {"status": r.status, "ct": r.content_type, "bytes": len(r.body),
+                   "content_disposition": r.headers.get("content-disposition"), "location": r.location}
+    r = basic.get(f"/opds/download/{k['pride']}/epub/", csrf=None)
+    d["/opds/download/<id>/epub/ (basic)"] = {"status": r.status, "ct": r.content_type, "bytes": len(r.body),
+                                              "content_disposition": r.headers.get("content-disposition")}
+    r = probe_client().get(f"/download/{k['pride']}/epub", csrf=None)
+    d["probe (download role)"] = {"status": r.status, "bytes": len(r.body)}
+    r = c.get(f"/download/{k['pride']}/epub", csrf=None, headers={"Range": "bytes=0-99"})
+    d["range_request"] = {"status": r.status, "bytes": len(r.body), "accept_ranges": r.headers.get("accept-ranges"),
+                          "content_range": r.headers.get("content-range")}
+    out["downloads"] = d
+    save_fixture("covers/summary.json", out)
+    say("covers done")
+
+
+# =========================================================================== 14 send
+def section_send() -> None:
+    c = A()
+    k = ids()
+    b = k["pride"]
+    out: dict = {}
+    me = E().get("/me", csrf=None)
+    save_fixture("send/me_editor.html", me.text)
+    p = parse_form(me.text)
+    out["me_form_fields_editor"] = {f["name"]: f["value"] for f in p.fields
+                                    if f["name"] in ("kindle_mail", "kindle_mail_subject", "email", "name",
+                                                     "allow_additional_ereader_emails", "auto_send_enabled")}
+    out["primaryEmail_js_editor"] = re.findall(r"window\.cwaUserData\.primaryEmail = ([^;]+);", E().get("/", csrf=None).text)
+    out["book_detail_send_markup"] = re.findall(r'<[^>]+(?:send_selected|data-email|sendbtn|send-to)[^>]*>',
+                                                E().get(f"/book/{b}", csrf=None).text)[:12]
+    save_fixture("send/book_detail_editor.html", E().get(f"/book/{b}", csrf=None).text)
+    out["send_smtp_unconfigured"] = resp_summary(E().post(f"/send/{b}/epub/0", headers=XHR))
+    out["send_selected_smtp_unconfigured"] = resp_summary(E().post(
+        f"/send_selected/{b}", data={"selected_emails": "a@example.invalid", "book_format": "epub", "convert": "0"},
+        headers=XHR))
+    out["emailstat_before"] = resp_summary(c.get("/ajax/emailstat", csrf=None))
+    # configure an SMTP server that does not exist (inside the container nothing listens on 2525)
+    mp = c.get("/admin/mailsettings", csrf=None)
+    mform = parse_form(mp.text)
+    out["mailsettings_fields"] = form_names(mp.text)
+    orig = form_payload(mform.fields)
+    payload = dict(orig)
+    payload.update({"mail_server_type": "0", "mail_server": "127.0.0.1", "mail_port": "2525", "mail_use_ssl": "0",
+                    "mail_login": "", "mail_from": "colophon-test <cwa@example.invalid>", "mail_size": "25"})
+    payload.pop("test", None)
+    payload.pop("gmail", None)
+    payload.pop("invalidate", None)
+    r = c.post("/admin/mailsettings", data=payload)
+    out["configure_fake_smtp"] = {"status": r.status, "flash": flash_messages(r.text)}
+    out["send_with_fake_smtp"] = resp_summary(E().post(f"/send/{b}/epub/0", headers=XHR))
+    out["send_selected_with_fake_smtp"] = resp_summary(E().post(
+        f"/send_selected/{b}", data={"selected_emails": "editor-reader@example.invalid, other@example.invalid",
+                                     "book_format": "epub", "convert": "0"}, headers=XHR))
+    out["send_selected_invalid_email"] = resp_summary(E().post(
+        f"/send_selected/{b}", data={"selected_emails": "not-an-email", "book_format": "epub", "convert": "0"},
+        headers=XHR))
+    out["send_convert_1"] = resp_summary(E().post(f"/send/{k['frankenstein']}/pdf/1", headers=XHR))
+    out["send_probe_without_ereader_address"] = resp_summary(probe_client().post(f"/send/{b}/epub/0", headers=XHR))
+    time.sleep(8)
+    out["emailstat_editor_after"] = resp_summary(E().get("/ajax/emailstat", csrf=None))
+    out["emailstat_admin_after"] = resp_summary(c.get("/ajax/emailstat", csrf=None))
+    # restore: back to the unconfigured default server name
+    payload["mail_server"] = "mail.example.org"
+    payload["mail_port"] = "25"
+    r = c.post("/admin/mailsettings", data=payload)
+    out["restore_mail_settings"] = {"status": r.status, "flash": flash_messages(r.text)}
+    out["send_after_restore"] = resp_summary(E().post(f"/send/{b}/epub/0", headers=XHR))
+    save_fixture("send/summary.json", out)
+    say("send done")
+
+
+# =========================================================================== 15 autocomplete
+def section_autocomplete() -> None:
+    c = A()
+    out = {}
+    for route, qs in (("get_authors_json", ["", "a", "doyle", "Twain", "zzz"]),
+                      ("get_tags_json", ["", "fic", "Holmes", "zzz"]),
+                      ("get_series_json", ["", "s", "holmes"]),
+                      ("get_publishers_json", ["", "o", "Smith"]),
+                      ("get_languages_json", ["", "en", "fr", "Fre", "deu"])):
+        for q in qs:
+            r = c.get(f"/{route}", params={"q": q} if q is not None else None, csrf=None)
+            try:
+                j = json.loads(r.text)
+            except ValueError:
+                j = r.text[:200]
+            out.setdefault(route, {})[q or "(empty)"] = {"status": r.status, "ct": r.content_type,
+                                                         "count": len(j) if isinstance(j, list) else None,
+                                                         "result": j[:8] if isinstance(j, list) else j}
+    r = c.get("/get_matching_tags", params={"title": "", "authors": "", "include_tag": "", "exclude_tag": ""}, csrf=None)
+    out["get_matching_tags"] = resp_summary(r)
+    save_fixture("autocomplete/summary.json", out)
+    say("autocomplete done")
+
+
+# =========================================================================== 16 version + roles
+def section_identity() -> None:
+    out: dict = {}
+    for label, cl in (("admin", A()), ("editor", E()), ("probe", probe_client())):
+        h = cl.get("/", csrf=None).text
+        bd = cl.get(f"/book/{ids()['pride']}", csrf=None).text
+        out[label] = {
+            "nav_admin_link(top_admin)": 'id="top_admin"' in h,
+            "nav_upload_input(btn-upload)": 'id="btn-upload"' in h,
+            "canEditBooks_js": (re.search(r"canEditBooks = (\w+)", h) or [None, None])[1],
+            "book_detail_edit_link": f'/admin/book/{ids()["pride"]}' in bd,
+            "book_detail_download_links": len(re.findall(r'href="/download/', bd)),
+            "book_detail_delete_button": "delete_confirm" in bd or 'id="delete_confirm"' in bd,
+            "book_detail_send_button": "send_selected" in bd or "/send/" in bd,
+            "create_shelf_link": "/shelf/create" in h,
+            "admin_book_form_status": cl.get(f"/admin/book/{ids()['pride']}", csrf=None).status,
+            "listusers_status": cl.get("/ajax/listusers", params={"limit": 5}, csrf=None).status,
+            "me_status": cl.get("/me", csrf=None).status,
+        }
+    r = A().get("/package-versions", csrf=None)
+    save_fixture("identity/package_versions.html", r.text)
+    rows = re.findall(r"<tr>\s*<th[^>]*>(.*?)</th>\s*<td[^>]*>(.*?)</td>", r.text, re.S) or \
+        re.findall(r"<td[^>]*>([^<]+)</td>\s*<td[^>]*>([^<]+)</td>", r.text)
+    out["package_versions_status"] = r.status
+    out["package_versions_rows"] = [(a.strip(), b.strip()) for a, b in rows][:12]
+    r = probe_client().get("/package-versions", csrf=None)
+    out["package_versions_probe"] = {"status": r.status, "has_cwa_version": "v4.0.8" in r.text}
+    h = A().get("/", csrf=None).text
+    out["version_strings_in_index_html"] = sorted(set(re.findall(r"v\d+\.\d+\.\d+", h)))[:10]
+    out["login_page_version_strings"] = sorted(set(re.findall(r"v\d+\.\d+\.\d+",
+                                                          CWA(BASE, "x", "", jar_name="anon").get("/login", csrf=None).text)))
+    r = A().get("/ajax/listusers", params={"limit": 10}, csrf=None)
+    lu = r.json()
+    out["listusers_keys"] = sorted(lu.keys())
+    out["listusers_row_keys"] = sorted(lu["rows"][0].keys()) if lu.get("rows") else []
+    out["listusers_roles"] = {u["name"]: {"role": u.get("role"), "kindle_mail": u.get("kindle_mail")} for u in lu["rows"]}
+    out["health"] = resp_summary(CWA(BASE, "x", "", jar_name="anon").get("/health", csrf=None))
+    out["opds_root_basic"] = {"status": basic_client("editor").get("/opds", csrf=None).status}
+    out["opds_stats"] = resp_summary(basic_client("admin").get("/opds/stats", csrf=None))
+    save_fixture("identity/summary.json", out)
+    say("identity done")
+
+
+# =========================================================================== 17 custom columns
+def section_customcols() -> None:
+    c = A()
+    k = ids()
+    out: dict = {}
+    out["definitions_from_db"] = docker_sql("select id,label,name,datatype,is_multiple,display from custom_columns")
+    for cid in (1, 2, 3, 99):
+        r = c.get(f"/ajax/getcustomenum/{cid}", csrf=None)
+        out.setdefault("getcustomenum", {})[cid] = {"status": r.status, "ct": r.content_type,
+                                                    "body": r.text[:300]}
+    page = c.get(f"/admin/book/{k['dracula']}", csrf=None).text
+    blocks = re.findall(r'(<label for="custom_column_\d+">.*?</div>)', page, re.S)
+    out["edit_form_custom_column_markup"] = [re.sub(r"\s+", " ", b)[:600] for b in blocks]
+    out["listbooks_dracula"] = {kk: v for kk, v in row(c, k["dracula"]).items() if kk.startswith("custom")}
+    out["table_page_columns"] = re.findall(r'data-field="(custom_column_\d+)"[^>]*>([^<]*)<', c.get("/table", csrf=None).text)
+    save_fixture("customcols/summary.json", out)
+    say("customcols done")
+
+
+def docker_sql(q: str):
+    import subprocess
+    code = ("import sqlite3,json,sys;c=sqlite3.connect('file:/calibre-library/metadata.db?mode=ro',uri=True);"
+            "print(json.dumps(c.execute(sys.argv[1]).fetchall()))")
+    return json.loads(subprocess.check_output(["docker", "exec", "colophon-cwa-test", "python3", "-c", code, q]))
+
+
+# =========================================================================== 18 admin / CWA routes (read-only)
+def section_admin() -> None:
+    c = A()
+    out: dict = {}
+    for path in ("/duplicates/status", "/convert-library-status", "/epub-fixer-status", "/cwa-library-refresh/messages",
+                 "/cwa-scheduled/upcoming", "/cwa-scheduled/upcoming-ops", "/cwa-check-monitoring",
+                 "/user_profiles.json", "/admin/alive"):
+        r = c.get(path, csrf=None)
+        out[path] = resp_summary(r, max_body=1500)
+        if r.content_type.startswith("application/json") or path.endswith("status"):
+            save_fixture("admin/" + path.strip("/").replace("/", "_") + ".json", resp_summary(r, max_body=20000))
+    r = c.get("/duplicates", csrf=None)
+    save_fixture("admin/duplicates.html", r.text)
+    out["/duplicates"] = {"status": r.status, "ct": r.content_type, "length": len(r.body),
+                          "group_markers": len(re.findall(r'data-group-hash="', r.text))}
+    for path in ("/cwa-convert-library-overview", "/cwa-epub-fixer-overview", "/cwa-settings", "/admin/view",
+                 "/cwa-stats-show"):
+        r = c.get(path, csrf=None)
+        out[path] = {"status": r.status, "ct": r.content_type, "length": len(r.body)}
+    # editor (non-admin)
+    for path in ("/duplicates/status", "/convert-library-status", "/cwa-library-refresh/messages"):
+        r = E().get(path, csrf=None)
+        out[f"editor {path}"] = resp_summary(r, body=None)
+    # library refresh: safe on the test server (re-scans the ingest folder, which is empty)
+    r = c.post("/cwa-library-refresh", json_body={}, csrf=None)
+    out["POST /cwa-library-refresh (no csrf; route is csrf-exempt)"] = resp_summary(r)
+    time.sleep(6)
+    out["/cwa-library-refresh/messages after"] = resp_summary(c.get("/cwa-library-refresh/messages", csrf=None))
+    r = E().post("/cwa-library-refresh", json_body={}, csrf=None)
+    out["editor POST /cwa-library-refresh"] = resp_summary(r)
+    # kobo settings visibility on shelves
+    out["kobo_sync_enabled_in_config"] = "config_kobo_sync" in c.get("/admin/config", csrf=None).text
+    cfg = parse_form(c.get("/admin/config", csrf=None).text)
+    out["admin_config_feature_flags"] = {f["name"]: (f["value"], f.get("checked")) for f in cfg.fields
+                                         if f["name"] in ("config_kobo_sync", "config_uploading", "config_anonbrowse",
+                                                          "config_public_reg", "config_remote_login",
+                                                          "config_kobo_proxy", "config_session",
+                                                          "config_ratelimiter", "config_upload_formats",
+                                                          "config_hardcover_sync", "config_books_per_page")}
+    save_fixture("admin/summary.json", out)
+    say("admin done")
+
+
+# =========================================================================== perf: large listbooks pages
+def section_perf() -> None:
+    """Temporarily add N empty records with calibredb, time listbooks, then remove them."""
+    import subprocess
+    n = int(os.environ.get("SPIKE_PERF_BOOKS", "3000"))
+    c = A()
+    before_ids = {x["id"] for x in c.get("/ajax/listbooks", params={"limit": 100000}, csrf=None).json()["rows"]}
+    say(f"perf: adding {n} empty records")
+    script = ("import sys\nfrom calibre.library import db\nfrom calibre.ebooks.metadata.book.base import Metadata\n"
+              "d=db('/calibre-library').new_api\nn=int(sys.argv[1]) if len(sys.argv)>1 else 0\n"
+              f"for i in range({n}):\n"
+              "    mi=Metadata('Perf Record %05d' % i, ['Perf Author %03d' % (i % 400)])\n"
+              "    mi.tags=['perf','perf-%d' % (i % 50)]\n"
+              "    mi.series='Perf Series %d' % (i % 100); mi.series_index=(i % 7)+1\n"
+              "    mi.comments='<p>Synthetic record %d for timing.</p>' % i\n"
+              "    mi.publisher='Perf House'; mi.languages=['eng']\n"
+              "    d.create_book_entry(mi)\n")
+    subprocess.run(["docker", "exec", "-u", "abc", "colophon-cwa-test", "calibre-debug", "-c", script], check=True,
+                   capture_output=True)
+    out = {"records_added": n}
+    total = c.get("/ajax/listbooks", params={"limit": 1}, csrf=None).json()["total"]
+    out["total_after_add"] = total
+    timings = {}
+    for lim in (100, 500, 1000, 2000, 5000):
+        r = c.get("/ajax/listbooks", params={"offset": 0, "limit": lim}, csrf=None, timeout=300)
+        timings[lim] = {"status": r.status, "rows": len(r.json()["rows"]), "seconds": round(r.elapsed, 2),
+                        "bytes": len(r.body)}
+    out["listbooks_timings"] = timings
+    t0 = time.time()
+    seen = 0
+    off = 0
+    while True:
+        r = c.get("/ajax/listbooks", params={"offset": off, "limit": 500}, csrf=None, timeout=300)
+        rows = r.json()["rows"]
+        seen += len(rows)
+        off += 500
+        if len(rows) < 500:
+            break
+    out["full_sync_500_per_page"] = {"seconds": round(time.time() - t0, 2), "rows": seen}
+    r = basic_client("admin").get("/opds/new", csrf=None, timeout=300)
+    out["opds_new_page_seconds"] = round(r.elapsed, 2)
+    out["opds_new_entries_per_page"] = r.text.count("<entry>")
+    # clean up: remove exactly the records that were added
+    after = c.get("/ajax/listbooks", params={"limit": 100000}, csrf=None, timeout=300).json()["rows"]
+    added = sorted(x["id"] for x in after if x["id"] not in before_ids and x["title"].startswith("Perf Record "))
+    rm = ("from calibre.library import db\nd=db('/calibre-library').new_api\n"
+          f"d.remove_books({added!r}, permanent=True)\n")
+    subprocess.run(["docker", "exec", "-u", "abc", "colophon-cwa-test", "calibre-debug", "-c", rm], check=True,
+                   capture_output=True)
+    out["removed"] = len(added)
+    out["total_after_cleanup"] = c.get("/ajax/listbooks", params={"limit": 1}, csrf=None).json()["total"]
+    save_fixture("perf/summary.json", out)
+    say("perf done")
+
+
+# =========================================================================== Kobo shelf flag (temporarily enables Kobo sync)
+def post_config_and_wait(c: CWA, payload: dict) -> dict:
+    """/admin/ajaxconfig restarts the web server in-process when Kobo settings change."""
+    try:
+        r = c.post("/admin/ajaxconfig", data=payload, headers=XHR)
+        res = resp_summary(r, max_body=400)
+    except OSError as e:  # connection dropped by the restart
+        res = {"error": repr(e)}
+    t0 = time.time()
+    for _ in range(120):
+        time.sleep(1)
+        try:
+            if c.get("/login", csrf=None).status in (200, 302):
+                break
+        except OSError:
+            pass
+    res["seconds_until_back"] = round(time.time() - t0, 1)
+    res["session_still_valid_after_restart"] = c.session_ok()
+    return res
+
+
+def section_kobo() -> None:
+    c = A()
+    out: dict = {}
+    page = c.get("/admin/config", csrf=None)
+    form = parse_form(page.text)
+    orig = form_payload(form.fields)
+    for junk in ("query", "btn-upload", "btn-upload2"):
+        orig.pop(junk, None)
+    on = dict(orig)
+    on["config_kobo_sync"] = "on"
+    out["enable_kobo"] = post_config_and_wait(c, on)
+    ef = c.get("/shelf/create", csrf=None)
+    out["shelf_create_form_with_kobo"] = form_names(ef.text.split('<form', 2)[-1] if False else ef.text)
+    r = c.post("/shelf/create", data={"csrf_token": c.csrf_token(), "title": "Spike Kobo Shelf", "kobo_sync": "on"})
+    sid = int(re.search(r"/shelf/(\d+)", r.location or "/shelf/0").group(1))
+    out["create_kobo_shelf"] = resp_summary(r, body=None)
+    f = parse_form(c.get(f"/shelf/edit/{sid}", csrf=None).text)
+    out["kobo_shelf_edit_form"] = {x["name"]: (x["value"], x.get("checked")) for x in f.fields if x["name"] in ("title", "is_public", "kobo_sync")}
+    side = c.get("/", csrf=None).text
+    out["sidebar_markup_for_kobo_shelf"] = re.findall(rf'<a href="/shelf/{sid}"[^>]*>.*?</a>', side, re.S)[:1]
+    out["opds_shelfindex_entry"] = [e for e in opds_entries(basic_client("admin").get("/opds/shelfindex", csrf=None).text)
+                                    if e["id"] == f"/opds/shelf/{sid}"]
+    shelf_page = c.get(f"/shelf/{sid}", csrf=None).text
+    out["shelf_page_mentions_kobo"] = re.findall(r"[^<>]*[Kk]obo[^<>]*", shelf_page)[:6]
+    me = parse_form(c.get("/me", csrf=None).text)
+    out["me_kobo_fields"] = {x["name"]: (x["value"], x.get("checked")) for x in me.fields if "kobo" in x["name"]}
+    c.post(f"/shelf/delete/{sid}", data={})
+    off = dict(orig)
+    off.pop("config_kobo_sync", None)
+    out["restore_kobo_off"] = post_config_and_wait(c, off)
+    out["kobo_after_restore"] = {x["name"]: x.get("checked") for x in parse_form(c.get("/admin/config", csrf=None).text).fields
+                                 if x["name"] == "config_kobo_sync"}
+    save_fixture("shelves/kobo_summary.json", out)
+    say("kobo done")
+
+
 SECTIONS = {
     "auth": section_auth,
     "csrf": section_csrf,
@@ -868,6 +1495,17 @@ SECTIONS = {
     "editform": section_editform,
     "toggles": section_toggles,
     "bulk": section_bulk,
+    "shelves": section_shelves,
+    "metadata": section_metadata,
+    "upload": section_upload,
+    "covers": section_covers,
+    "send": section_send,
+    "autocomplete": section_autocomplete,
+    "identity": section_identity,
+    "customcols": section_customcols,
+    "admin": section_admin,
+    "kobo": section_kobo,
+    "perf": section_perf,
 }
 
 if __name__ == "__main__":

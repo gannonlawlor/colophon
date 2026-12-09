@@ -1,0 +1,499 @@
+{
+  "me_form_fields_editor": {
+    "email": "editor@example.invalid",
+    "kindle_mail": "editor-reader@example.invalid",
+    "kindle_mail_subject": "",
+    "allow_additional_ereader_emails": "",
+    "auto_send_enabled": ""
+  },
+  "primaryEmail_js_editor": [
+    "\"editor-reader@example.invalid\""
+  ],
+  "book_detail_send_markup": [],
+  "send_smtp_unconfigured": {
+    "status": 200,
+    "url": "/send/2/epub/0",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 83,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Please configure the SMTP mail settings first..."
+      }
+    ]
+  },
+  "send_selected_smtp_unconfigured": {
+    "status": 200,
+    "url": "/send_selected/2",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 83,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Please configure the SMTP mail settings first..."
+      }
+    ]
+  },
+  "emailstat_before": {
+    "status": 200,
+    "url": "/ajax/emailstat",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 1568,
+    "json": [
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:03",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "fb38a372-11c9-4d57-bc88-254fc4c9d1dc",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "2863919d-a9f1-4146-81e2-ccf795f2a300",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "5850e6e4-958c-4a5a-98b5-321c38796650",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "ca55548f-be2c-4902-a092-3d9b218387ae",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "5929dcd6-0aa0-468a-b470-090bfcf4520b",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "a96a43fb-9a06-458b-b27e-3949d8c1210d",
+        "user": "admin"
+      }
+    ]
+  },
+  "mailsettings_fields": [
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "query",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "btn-upload",
+      "control": "input",
+      "type": "file"
+    },
+    {
+      "name": "btn-upload2",
+      "control": "input",
+      "type": "file"
+    },
+    {
+      "name": "csrf_token",
+      "control": "input",
+      "type": "hidden"
+    },
+    {
+      "name": "mail_server_type",
+      "control": "select",
+      "type": "select",
+      "options": [
+        "0",
+        "1"
+      ]
+    },
+    {
+      "name": "mail_server",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "mail_port",
+      "control": "input",
+      "type": "number"
+    },
+    {
+      "name": "mail_use_ssl",
+      "control": "select",
+      "type": "select",
+      "options": [
+        "0",
+        "1",
+        "2"
+      ]
+    },
+    {
+      "name": "mail_login",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "mail_password_e",
+      "control": "input",
+      "type": "password"
+    },
+    {
+      "name": "mail_from",
+      "control": "input",
+      "type": "text"
+    },
+    {
+      "name": "mail_size",
+      "control": "input",
+      "type": "number"
+    }
+  ],
+  "configure_fake_smtp": {
+    "status": 200,
+    "flash": [
+      "success: Email Server Settings updated",
+      "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+    ]
+  },
+  "send_with_fake_smtp": {
+    "status": 200,
+    "url": "/send/2/epub/0",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.006,
+    "length": 101,
+    "json": [
+      {
+        "type": "success",
+        "message": "Success! Book queued for sending to editor-reader@example.invalid"
+      }
+    ]
+  },
+  "send_selected_with_fake_smtp": {
+    "status": 200,
+    "url": "/send_selected/2",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.005,
+    "length": 97,
+    "json": [
+      {
+        "type": "success",
+        "message": "Success! Book queued for sending to the selected address(es)!"
+      }
+    ]
+  },
+  "send_selected_invalid_email": {
+    "status": 200,
+    "url": "/send_selected/2",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 63,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Invalid Email address format"
+      }
+    ]
+  },
+  "send_convert_1": {
+    "status": 200,
+    "url": "/send/18/pdf/1",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 111,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Oops! There was an error sending book: mobi format not found for book id: 18"
+      }
+    ]
+  },
+  "send_probe_without_ereader_address": {
+    "status": 200,
+    "url": "/send/2/epub/0",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:31 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 95,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Oops! Please update your profile with a valid eReader Email."
+      }
+    ]
+  },
+  "emailstat_editor_after": {
+    "status": 200,
+    "url": "/ajax/emailstat",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.012,
+    "length": 977,
+    "json": [
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "a395b32f-e0a8-43d7-a903-0cdb7b39670c",
+        "user": "editor"
+      },
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "40a4b62f-1983-4e59-866e-a4373cb992bf",
+        "user": "editor"
+      },
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "8be9124c-d86e-4f54-8e81-c48f6add79e7",
+        "user": "editor"
+      }
+    ]
+  },
+  "emailstat_admin_after": {
+    "status": 200,
+    "url": "/ajax/emailstat",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.007,
+    "length": 2543,
+    "json": [
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:03",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "fb38a372-11c9-4d57-bc88-254fc4c9d1dc",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "2863919d-a9f1-4146-81e2-ccf795f2a300",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "5850e6e4-958c-4a5a-98b5-321c38796650",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "ca55548f-be2c-4902-a092-3d9b218387ae",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "5929dcd6-0aa0-468a-b470-090bfcf4520b",
+        "user": "admin"
+      },
+      {
+        "error": null,
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 3,
+        "status": "Finished",
+        "taskMessage": "Upload: Upload done, processing, please wait...",
+        "task_id": "a96a43fb-9a06-458b-b27e-3949d8c1210d",
+        "user": "admin"
+      },
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "a395b32f-e0a8-43d7-a903-0cdb7b39670c",
+        "user": "editor"
+      },
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "40a4b62f-1983-4e59-866e-a4373cb992bf",
+        "user": "editor"
+      },
+      {
+        "error": "Socket Error sending e-mail: Connection refused",
+        "is_cancellable": false,
+        "progress": "100 %",
+        "runtime": " 0s",
+        "starttime": "2026-12-09 02:04",
+        "stat": 1,
+        "status": "Failed",
+        "taskMessage": "E-mail: <a href=\"/book/2\">Pride and Prejudice</a> send to eReader",
+        "task_id": "8be9124c-d86e-4f54-8e81-c48f6add79e7",
+        "user": "editor"
+      }
+    ]
+  },
+  "restore_mail_settings": {
+    "status": 200,
+    "flash": [
+      "success: Email Server Settings updated",
+      "info: Duplicate scanning needs a one-time full scan before fast duplicate checks can run after imports and metadata changes. Open Duplicates"
+    ]
+  },
+  "send_after_restore": {
+    "status": 200,
+    "url": "/send/2/epub/0",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.004,
+    "length": 83,
+    "json": [
+      {
+        "type": "danger",
+        "message": "Please configure the SMTP mail settings first..."
+      }
+    ]
+  }
+}

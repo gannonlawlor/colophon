@@ -1,0 +1,295 @@
+{
+  "providers": {
+    "status": 200,
+    "url": "/metadata/provider",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:05 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 984,
+    "json": [
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "amazon",
+        "initial": true,
+        "name": "Amazon"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "amazonjp",
+        "initial": true,
+        "name": "AmazonJp"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "comicvine",
+        "initial": true,
+        "name": "ComicVine"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "dnb",
+        "initial": true,
+        "name": "Deutsche Nationalbibliothek"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "douban",
+        "initial": true,
+        "name": "豆瓣"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "google",
+        "initial": true,
+        "name": "Google"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "hardcover",
+        "initial": true,
+        "name": "Hardcover"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "ibdb",
+        "initial": true,
+        "name": "IBDb"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "kobo",
+        "initial": true,
+        "name": "Kobo"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "litres",
+        "initial": true,
+        "name": "Litres"
+      },
+      {
+        "active": true,
+        "globally_enabled": true,
+        "id": "lubimyczytac",
+        "initial": true,
+        "name": "LubimyCzytac.pl"
+      }
+    ]
+  },
+  "search_elapsed_s": 9.2,
+  "search_status": 200,
+  "search_result_count": 42,
+  "by_source": {
+    "comicvine": 10,
+    "ibdb": 18,
+    "amazon": 2,
+    "litres": 7,
+    "kobo": 5
+  },
+  "result_keys": [
+    "authors",
+    "confidence_score",
+    "cover",
+    "description",
+    "format",
+    "id",
+    "identifiers",
+    "languages",
+    "match_reason",
+    "publishedDate",
+    "publisher",
+    "rating",
+    "series",
+    "series_index",
+    "source",
+    "tags",
+    "title",
+    "url"
+  ],
+  "example_per_source": {
+    "comicvine": {
+      "authors": [],
+      "confidence_score": null,
+      "cover": "https://comicvine.gamespot.com/a/uploads/original/0/3125/9934184-hou1.jpg",
+      "description": null,
+      "format": null,
+      "id": 1147857,
+      "identifiers": {
+        "comicvine": 1147857
+      },
+      "languages": [],
+      "match_reason": "",
+      "publishedDate": null,
+      "publisher": null,
+      "rating": 0,
+      "series": "The Hound of the Baskervilles",
+      "series_index": "1",
+      "source": {
+        "description": "ComicVine Books",
+        "id": "comicvine",
+        "link": "https://comicvine.gamespot.com/"
+      },
+      "tags": [
+        "Comics",
+        "The Hound of the Baskervilles"
+      ],
+      "title": "The Hound of the Baskervilles#1 - None",
+      "url": "https://comicvine.gamespot.com/the-hound-of-the-baskervilles-1/4000-1147857/"
+    },
+    "ibdb": {
+      "authors": [
+        "Sir Arthur Conan Doyle"
+      ],
+      "confidence_score": null,
+      "cover": "https://images.isbndb.com/covers/25295803482693.jpg",
+      "description": "When Sir Charles Baskerville is found suspiciously dead, his friend, Dr. James Mortimer asks Sherlock Holmes to look into the death. While the cause of death is determined to be a heart attack, Mortimer suspects foul play and fears that Sir Charles’s nephew and sole heir, Sir Henry Baskerville, may be in danger next. At the center of the investigation is the curse of the Baskervilles, which dates back to the time of the English Civil War. Supposedly the family’s ancestor, Hugo Baskerville, sold his soul to the devil, and the family has been haunted by a large spectral hound ever since. Because Sir Charles was found with a look of horror on his face when he died, appeared to be running away from something, and large paw prints had been found near his body, there is reason to believe that the “Hound” may have returned. The details of the case spark the interest of Sherlock and he agrees to take up the case. “The Hound of the Baskervilles,” is the third of Sir Arthur Conan Doyle’s Sherlock Holmes novels and is widely regarded as one of his best. This edition is printed on premium acid-free paper.",
+      "format": null,
+      "id": "0c17ca43-9466-45a0-af55-199d74174cdb",
+      "identifiers": {
+        "ibdb": "0c17ca43-9466-45a0-af55-199d74174cdb",
+        "isbn": "9781420952827"
+      },
+      "languages": [],
+      "match_reason": "",
+      "publishedDate": "",
+      "publisher": "Digireads.com",
+      "rating": 0,
+      "series": "",
+      "series_index": 1,
+      "source": {
+        "description": "Internet Book Database",
+        "id": "ibdb",
+        "link": "https://ibdb.dev/"
+      },
+      "tags": [],
+      "title": "The Hound of the Baskervilles",
+      "url": "https://ibdb.dev/book/0c17ca43-9466-45a0-af55-199d74174cdb"
+    },
+    "amazon": {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "confidence_score": null,
+      "cover": "https://m.media-amazon.com/images/I/71LPciNsk6L._SL1500_.jpg",
+      "description": "<div> \n<span>The Hound of the Baskervilles is the third of the four crime novels by British writer Arthur Conan Doyle featuring the detective Sherlock Holmes. Originally serialised in The Strand Magazine from August 1901 to April 1902, it is set in 1889 largely on Dartmoor in Devon in England's West Country and tells the story of an attempted murder inspired by the legend of a fearsome, diabolical hound of supernatural origin. Holmes and Watson investigate the case. This was the first appearance of Holmes since his apparent death in \"The Final Problem\", and the success of The Hound of the Baskervilles led to the character's eventual revival.<br/><br/>One of the most famous stories ever written, in 2003, the book was listed as number 128 of 200 on the BBC's The Big Read poll of the UK's \"best-loved novel\". In 1999, a poll of \"Sherlockians\" ranked it as the best of the four Holmes novels.</span>\n </div>",
+      "format": null,
+      "id": null,
+      "identifiers": {
+        "amazon": "B0CFQ86S3P",
+        "mobi-asin": "B0CFQ86S3P"
+      },
+      "languages": [],
+      "match_reason": "",
+      "publishedDate": "",
+      "publisher": "",
+      "rating": 4,
+      "series": null,
+      "series_index": null,
+      "source": {
+        "description": "Amazon Books",
+        "id": "amazon",
+        "link": "https://amazon.com/"
+      },
+      "tags": [],
+      "title": "        the hound of the baskervilles: The Original 1902 Unabridged and Complete Edition (Arthur Conan Doyle Classics)       ",
+      "url": "https://www.amazon.com/hound-baskervilles-Original-Unabridged-Complete-ebook/dp/B0CFQ86S3P/ref=sr_1_1"
+    },
+    "litres": {
+      "authors": [
+        "Артур Конан Дойл"
+      ],
+      "confidence_score": null,
+      "cover": "https://www.litres.ru/pub/c/cover/67008100.jpg",
+      "description": "<p>Вересковые пустоши и торфяные болота Дартмура много веков служили ареной мрачных событий, связанных с Баскервилями. Вот и очередной глава некогда славного рода расстался с жизнью при весьма зловещих обстоятельствах. Сможет ли новый владелец поместья сэр Генри избежать этой печальной участи – стать следующей жертвой рокового проклятья, тяготевшего над его предками?</p><p>Пожалуй, наиболее известная история о Шерлоке Холмсе и его друге докторе Ватсоне адаптирована в настоящем издании по методу Ильи Франка: снабжена дословным переводом на русский язык и необходимым лексико-грамматическим комментарием (без упрощения текста оригинала). Уникальность метода заключается в том, что запоминание слов и выражений происходит за счет их повторяемости, без заучивания и необходимости использовать словарь. Кроме того, читатель привыкает к логике английского языка, начинает его «чувствовать».</p><p>Для широкого круга лиц, изучающих английский язык и интересующихся английской культурой.</p>",
+      "format": null,
+      "id": "67008100",
+      "identifiers": {
+        "litres": "67008100"
+      },
+      "languages": [
+        "Russian"
+      ],
+      "match_reason": "",
+      "publishedDate": "2019-01-01",
+      "publisher": "",
+      "rating": 0,
+      "series": null,
+      "series_index": 0,
+      "source": {
+        "description": "LitRes",
+        "id": "litres",
+        "link": "https://www.litres.ru"
+      },
+      "tags": [
+        "лексический материал",
+        "текстовый материал",
+        "английские детективы",
+        "авторские методики",
+        "метод комментированного чтения",
+        "адаптированный текст"
+      ],
+      "title": "Английский с Шерлоком Холмсом. Собака Баскервилей = Conan Doyle. The Hound of the Baskervilles",
+      "url": "https://www.litres.ru/book/arthur-konan-doyle/angliyskiy-s-sherlokom-holmsom-sobaka-baskerviley-conan-67008100/"
+    },
+    "kobo": {
+      "authors": [
+        "Arthur Conan Doyle"
+      ],
+      "confidence_score": null,
+      "cover": "/static/generic_cover.svg",
+      "description": "Read \"The Hound of the Baskervilles\" by Arthur Conan Doyle available from Rakuten Kobo. An ancient family curse, a terrifying legend, and a mysterious death create a chilling mystery on the lonely moors of En...",
+      "format": null,
+      "id": "the-hound-of-the-baskervilles-450",
+      "identifiers": {
+        "kobo": "the-hound-of-the-baskervilles-450"
+      },
+      "languages": [
+        "English"
+      ],
+      "match_reason": "",
+      "publishedDate": "",
+      "publisher": "",
+      "rating": 0,
+      "series": "",
+      "series_index": 0,
+      "source": {
+        "description": "Kobo Books",
+        "id": "kobo",
+        "link": "https://www.kobo.com/"
+      },
+      "tags": [],
+      "title": "The Hound of the Baskervilles",
+      "url": "https://www.kobo.com/us/en/ebook/the-hound-of-the-baskervilles-450?sId=c70aae8c-84f3-4a5d-b5b7-da5653e92491&ssId=PA6y3kT4duRoYm39EvOFN&cPos=1"
+    }
+  },
+  "empty_query": {
+    "status": 200,
+    "url": "/metadata/search",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:14 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.005,
+    "length": 3,
+    "json": []
+  },
+  "isbn_query_count": 4,
+  "isbn_query_sources": [
+    "amazon",
+    "douban"
+  ]
+}

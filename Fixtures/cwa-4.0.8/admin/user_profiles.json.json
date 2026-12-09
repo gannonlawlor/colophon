@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "url": "/user_profiles.json",
+  "content_type": "application/json",
+  "location": null,
+  "set_cookie": [
+    "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+  ],
+  "elapsed_s": 0.001,
+  "length": 3,
+  "json": {}
+}

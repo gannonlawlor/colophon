@@ -1,0 +1,276 @@
+{
+  "/duplicates/status": {
+    "status": 200,
+    "url": "/duplicates/status",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 125,
+    "json": {
+      "cached": true,
+      "count": 0,
+      "enabled": true,
+      "needs_full_scan": false,
+      "needs_scan": false,
+      "preview": [],
+      "stale": true,
+      "success": true
+    }
+  },
+  "/convert-library-status": {
+    "status": 200,
+    "url": "/convert-library-status",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 54,
+    "body": "{\"status\": \"\", \"progress\": {\"current\": 0, \"total\": 0}}"
+  },
+  "/epub-fixer-status": {
+    "status": 200,
+    "url": "/epub-fixer-status",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 54,
+    "body": "{\"status\": \"\", \"progress\": {\"current\": 0, \"total\": 0}}"
+  },
+  "/cwa-library-refresh/messages": {
+    "status": 200,
+    "url": "/cwa-library-refresh/messages",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 16,
+    "json": {
+      "messages": []
+    }
+  },
+  "/cwa-scheduled/upcoming": {
+    "status": 200,
+    "url": "/cwa-scheduled/upcoming",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 13,
+    "json": {
+      "items": []
+    }
+  },
+  "/cwa-scheduled/upcoming-ops": {
+    "status": 200,
+    "url": "/cwa-scheduled/upcoming-ops",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.002,
+    "length": 13,
+    "json": {
+      "items": []
+    }
+  },
+  "/cwa-check-monitoring": {
+    "status": 302,
+    "url": "/cwa-check-monitoring",
+    "content_type": "text/html; charset=utf-8",
+    "location": "/admin/view",
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 209,
+    "body": "<!doctype html>\n<html lang=en>\n<title>Redirecting...</title>\n<h1>Redirecting...</h1>\n<p>You should be redirected automatically to the target URL: <a href=\"/admin/view\">/admin/view</a>. If not, click the link.\n"
+  },
+  "/user_profiles.json": {
+    "status": 200,
+    "url": "/user_profiles.json",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 3,
+    "json": {}
+  },
+  "/admin/alive": {
+    "status": 200,
+    "url": "/admin/alive",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 0,
+    "body": ""
+  },
+  "/duplicates": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 45067,
+    "group_markers": 0
+  },
+  "/cwa-convert-library-overview": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 28735
+  },
+  "/cwa-epub-fixer-overview": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 34134
+  },
+  "/cwa-settings": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 146309
+  },
+  "/admin/view": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 38521
+  },
+  "/cwa-stats-show": {
+    "status": 200,
+    "ct": "text/html; charset=utf-8",
+    "length": 190824
+  },
+  "editor /duplicates/status": {
+    "status": 200,
+    "url": "/duplicates/status",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 125
+  },
+  "editor /convert-library-status": {
+    "status": 403,
+    "url": "/convert-library-status",
+    "content_type": "text/html; charset=utf-8",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 1313
+  },
+  "editor /cwa-library-refresh/messages": {
+    "status": 200,
+    "url": "/cwa-library-refresh/messages",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 16
+  },
+  "POST /cwa-library-refresh (no csrf; route is csrf-exempt)": {
+    "status": 200,
+    "url": "/cwa-library-refresh",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.001,
+    "length": 108,
+    "json": {
+      "message": "Library Refresh 🔄 Checking for any books that may have been missed, please wait..."
+    }
+  },
+  "/cwa-library-refresh/messages after": {
+    "status": 200,
+    "url": "/cwa-library-refresh/messages",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:45 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.005,
+    "length": 98,
+    "json": {
+      "messages": [
+        "Library Refresh 🔄 Library refreshed & ingest process complete! ✅"
+      ]
+    }
+  },
+  "editor POST /cwa-library-refresh": {
+    "status": 200,
+    "url": "/cwa-library-refresh",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:45 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "elapsed_s": 0.003,
+    "length": 108,
+    "json": {
+      "message": "Library Refresh 🔄 Checking for any books that may have been missed, please wait..."
+    }
+  },
+  "kobo_sync_enabled_in_config": true,
+  "admin_config_feature_flags": {
+    "config_uploading": [
+      "",
+      true
+    ],
+    "config_upload_formats": [
+      "cbr,djv,ogg,djvu,prc,kfx-zip,m4b,docx,opus,html,mp3,m4a,kepub,lit,rtf,epub,mobi,kfx,acsm,azw,cbt,txt,doc,odt,cb7,fb2,azw3,wav,pdf,flac,mp4,cbz",
+      false
+    ],
+    "config_anonbrowse": [
+      "",
+      false
+    ],
+    "config_public_reg": [
+      "",
+      false
+    ],
+    "config_remote_login": [
+      "",
+      false
+    ],
+    "config_kobo_sync": [
+      "",
+      false
+    ],
+    "config_kobo_proxy": [
+      "",
+      false
+    ],
+    "config_hardcover_sync": [
+      "",
+      false
+    ],
+    "config_ratelimiter": [
+      "",
+      true
+    ],
+    "config_session": [
+      "1",
+      null
+    ]
+  }
+}

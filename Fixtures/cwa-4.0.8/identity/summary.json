@@ -1,0 +1,201 @@
+{
+  "admin": {
+    "nav_admin_link(top_admin)": true,
+    "nav_upload_input(btn-upload)": true,
+    "canEditBooks_js": "true",
+    "book_detail_edit_link": true,
+    "book_detail_download_links": 4,
+    "book_detail_delete_button": true,
+    "book_detail_send_button": false,
+    "create_shelf_link": true,
+    "admin_book_form_status": 200,
+    "listusers_status": 200,
+    "me_status": 200
+  },
+  "editor": {
+    "nav_admin_link(top_admin)": false,
+    "nav_upload_input(btn-upload)": true,
+    "canEditBooks_js": "true",
+    "book_detail_edit_link": true,
+    "book_detail_download_links": 4,
+    "book_detail_delete_button": false,
+    "book_detail_send_button": false,
+    "create_shelf_link": true,
+    "admin_book_form_status": 200,
+    "listusers_status": 403,
+    "me_status": 200
+  },
+  "probe": {
+    "nav_admin_link(top_admin)": false,
+    "nav_upload_input(btn-upload)": false,
+    "canEditBooks_js": "false",
+    "book_detail_edit_link": false,
+    "book_detail_download_links": 4,
+    "book_detail_delete_button": false,
+    "book_detail_send_button": false,
+    "create_shelf_link": true,
+    "admin_book_form_status": 403,
+    "listusers_status": 403,
+    "me_status": 200
+  },
+  "package_versions_status": 200,
+  "package_versions_rows": [
+    [
+      "34",
+      "Books in this Library"
+    ],
+    [
+      "22",
+      "Authors in this Library"
+    ],
+    [
+      "120",
+      "Categories in this Library"
+    ],
+    [
+      "3",
+      "Series in this Library"
+    ],
+    [
+      "Program</th>\n      <th>Installed Version</th>\n    </tr>\n  </thead>\n  <tbody>\n  \n  \n    <tr>\n      <th>Calibre-Web Automated",
+      "v4.0.8"
+    ],
+    [
+      "Python",
+      "3.13.15 (main, Aug  6 2026, 11:06:22) [GCC 13.3.0]"
+    ],
+    [
+      "Platform",
+      "Linux 6.8.0-117-generic #117-Ubuntu SMP PREEMPT_DYNAMIC Thu May  7 17:26:37 UTC 2026 aarch64 aarch64"
+    ],
+    [
+      "Unrar",
+      "UNRAR 7.23 freeware      Copyright (c) 1993-2026 Alexander Roshal"
+    ],
+    [
+      "Ebook converter",
+      "ebook-convert (calibre 9.1.0)"
+    ],
+    [
+      "Kepubify",
+      "kepubify v4.0.4"
+    ],
+    [
+      "Image Magick",
+      "ImageMagick 6.9.12-98 Q16 aarch64 18038 https://legacy.imagemagick.org"
+    ],
+    [
+      "APScheduler",
+      "3.11.3"
+    ]
+  ],
+  "package_versions_probe": {
+    "status": 200,
+    "has_cwa_version": false
+  },
+  "version_strings_in_index_html": [
+    "v5.0.0"
+  ],
+  "login_page_version_strings": [],
+  "listusers_keys": [
+    "rows",
+    "total",
+    "totalNotFiltered"
+  ],
+  "listusers_row_keys": [
+    "allow_additional_ereader_emails",
+    "allowed_column_value",
+    "allowed_tags",
+    "auto_send_enabled",
+    "check_visibility",
+    "default",
+    "default_language",
+    "denied_column_value",
+    "denied_tags",
+    "downloads",
+    "email",
+    "filter_language",
+    "get_id",
+    "get_view_property",
+    "hardcover_token",
+    "id",
+    "is_active",
+    "is_anonymous",
+    "is_authenticated",
+    "kindle_mail",
+    "kindle_mail_subject",
+    "kobo_only_shelves_sync",
+    "list_allowed_column_values",
+    "list_allowed_tags",
+    "list_denied_column_values",
+    "list_denied_tags",
+    "locale",
+    "magic_shelf",
+    "name",
+    "opds_only_shelves_sync",
+    "registry",
+    "remote_auth_token",
+    "role",
+    "role_admin",
+    "role_anonymous",
+    "role_delete_books",
+    "role_download",
+    "role_edit",
+    "role_edit_shelfs",
+    "role_passwd",
+    "role_upload",
+    "role_viewer",
+    "set_view_property",
+    "shelf",
+    "show_detail_random",
+    "sidebar_view",
+    "theme",
+    "view_settings"
+  ],
+  "listusers_roles": {
+    "admin": {
+      "role": 479,
+      "kindle_mail": ""
+    },
+    "editor": {
+      "role": 350,
+      "kindle_mail": "editor-reader@example.invalid"
+    },
+    "probe": {
+      "role": 258,
+      "kindle_mail": ""
+    }
+  },
+  "health": {
+    "status": 200,
+    "url": "/health",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [],
+    "elapsed_s": 0.001,
+    "length": 66,
+    "json": {
+      "status": "ok",
+      "uptime": 69.08239889144897,
+      "version": "CWA/v4.0.8"
+    }
+  },
+  "opds_root_basic": {
+    "status": 200
+  },
+  "opds_stats": {
+    "status": 200,
+    "url": "/opds/stats",
+    "content_type": "application/json",
+    "location": null,
+    "set_cookie": [],
+    "elapsed_s": 0.049,
+    "length": 60,
+    "json": {
+      "books": 34,
+      "authors": 22,
+      "categories": 120,
+      "series": 3
+    }
+  }
+}

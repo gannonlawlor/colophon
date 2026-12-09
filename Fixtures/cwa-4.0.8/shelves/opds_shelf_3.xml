@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
+  <icon>/static/favicon.ico</icon>
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <updated>2026-12-09T02:04:04+00:00</updated>
+  <link rel="self"
+        href="/opds/shelf/3?"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="start"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="up"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+
+
+
+    <link rel="search"
+      href="/opds/osd"
+      type="application/opensearchdescription+xml"/>
+  <link type="application/atom+xml" rel="search" title="Search" href="/opds/search/{searchTerms}" />
+  <title>Calibre-Web Automated</title>
+  <author>
+    <name>Calibre-Web Automated</name>
+    <uri>https://github.com/crocodilestick/calibre-web-automated</uri>
+  </author>
+
+  
+  
+  <entry>
+    <title>Pride and Prejudice</title>
+    <id>urn:uuid:126d40a1-acac-4e85-b6b5-5e046f89c9a4</id>
+    <updated>2026-12-09T01:51:12+00:00</updated>
+    
+      <author>
+        <name>Jane Austen</name>
+      </author>
+    
+    
+      <publisher>
+        <name>T. Egerton, Whitehall</name>
+      </publisher>
+    
+    <published>1813-01-28T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Courtship -- Fiction"
+              label="Courtship -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Domestic fiction"
+              label="Domestic fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="England -- Fiction"
+              label="England -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Love stories"
+              label="Love stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Sisters -- Fiction"
+              label="Sisters -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Social classes -- Fiction"
+              label="Social classes -- Fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Young women -- Fiction"
+              label="Young women -- Fiction"/>
+    
+    
+    <category scheme="custom_column:Mood"
+              term="Mood"
+              label="Happy"/>
+    
+    <category scheme="custom_column:Times Read"
+              term="Times Read"
+              label="5"/>
+    
+    <category scheme="custom_column:Genre"
+              term="Genre"
+              label="Romance"/>
+    
+    <summary>Elizabeth Bennet and Mr Darcy misjudge each other, at length.Test note: this description has inline formatting and two paragraphs.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/2" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/2" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/epub/"
+          length="608641" mtime="2026-12-09T01:51:12+00:00" type="application/epub+zip"/>
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/txt/"
+          length="772386" mtime="2026-12-09T01:51:12+00:00" type="text/plain"/>
+    
+  </entry>
+  
+  <entry>
+    <title>The Great Gatsby</title>
+    <id>urn:uuid:ee19b658-1f49-4926-bf19-980dd0d53728</id>
+    <updated>2026-12-09T01:51:33+00:00</updated>
+    
+      <author>
+        <name>F. Scott Fitzgerald</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Charles Scribner&#39;s Sons</name>
+      </publisher>
+    
+    <published>1925-04-10T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="American Literature"
+              label="American Literature"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Classics"
+              label="Classics"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Jazz Age"
+              label="Jazz Age"/>
+    
+    
+    <summary>Long Island, 1922. Parties, a green light, and a narrator who mostly watches.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/25" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/25" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/25/epub/"
+          length="352787" mtime="2026-12-09T01:51:33+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  <entry>
+    <title>Alice&#39;s Adventures in Wonderland</title>
+    <id>urn:uuid:b9a40d50-1503-4aac-a5dc-1f734fd55cfa</id>
+    <updated>2026-12-09T01:51:24+00:00</updated>
+    
+      <author>
+        <name>Lewis Carroll</name>
+      </author>
+    
+    
+      <publisher>
+        <name>Macmillan</name>
+      </publisher>
+    
+    <published>1865-11-26T00:00:00+00:00</published>
+    
+      <dcterms:language>eng</dcterms:language>
+    
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Alice (Fictitious character from Carroll) -- Juvenile fiction"
+              label="Alice (Fictitious character from Carroll) -- Juvenile fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Children&#39;s stories"
+              label="Children&#39;s stories"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Fantasy fiction"
+              label="Fantasy fiction"/>
+    
+    <category scheme="http://www.bisg.org/standards/bisac_subject/index.html"
+              term="Imaginary places -- Juvenile fiction"
+              label="Imaginary places -- Juvenile fiction"/>
+    
+    
+    <summary>A girl follows a rabbit down a hole.</summary>
+    
+    <link type="image/jpeg" href="/opds/cover/16" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/16" rel="http://opds-spec.org/image/thumbnail"/>
+    
+    
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/16/epub/"
+          length="186784" mtime="2026-12-09T01:51:24+00:00" type="application/epub+zip"/>
+    
+  </entry>
+  
+  
+  
+  
+</feed>

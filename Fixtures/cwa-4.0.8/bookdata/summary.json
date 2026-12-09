@@ -5,9 +5,9 @@
     "content_type": "text/html; charset=utf-8",
     "location": null,
     "set_cookie": [
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:55:11 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:45 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
-    "elapsed_s": 0.003,
+    "elapsed_s": 0.004,
     "length": 19
   },
   "ajax_book_basic": {

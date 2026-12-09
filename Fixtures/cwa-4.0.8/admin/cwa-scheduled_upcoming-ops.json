@@ -1,0 +1,14 @@
+{
+  "status": 200,
+  "url": "/cwa-scheduled/upcoming-ops",
+  "content_type": "application/json",
+  "location": null,
+  "set_cookie": [
+    "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+  ],
+  "elapsed_s": 0.002,
+  "length": 13,
+  "json": {
+    "items": []
+  }
+}

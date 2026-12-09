@@ -1,0 +1,44 @@
+{
+  "records_added": 3000,
+  "total_after_add": 3034,
+  "listbooks_timings": {
+    "100": {
+      "status": 200,
+      "rows": 100,
+      "seconds": 0.06,
+      "bytes": 77021
+    },
+    "500": {
+      "status": 200,
+      "rows": 500,
+      "seconds": 0.26,
+      "bytes": 384901
+    },
+    "1000": {
+      "status": 200,
+      "rows": 1000,
+      "seconds": 0.53,
+      "bytes": 769751
+    },
+    "2000": {
+      "status": 200,
+      "rows": 2000,
+      "seconds": 1.04,
+      "bytes": 1539451
+    },
+    "5000": {
+      "status": 200,
+      "rows": 3034,
+      "seconds": 1.55,
+      "bytes": 2340233
+    }
+  },
+  "full_sync_500_per_page": {
+    "seconds": 1.61,
+    "rows": 3034
+  },
+  "opds_new_page_seconds": 0.09,
+  "opds_new_entries_per_page": 60,
+  "removed": 3000,
+  "total_after_cleanup": 34
+}

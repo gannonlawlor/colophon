@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "url": "/epub-fixer-status",
+  "content_type": "text/html; charset=utf-8",
+  "location": null,
+  "set_cookie": [
+    "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:04:39 GMT; HttpOnly; Path=/; SameSite=Lax"
+  ],
+  "elapsed_s": 0.001,
+  "length": 54,
+  "body": "{\"status\": \"\", \"progress\": {\"current\": 0, \"total\": 0}}"
+}

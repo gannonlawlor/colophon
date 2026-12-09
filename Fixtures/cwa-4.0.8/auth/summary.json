@@ -65,7 +65,7 @@
     "content_type": "text/html; charset=utf-8",
     "location": null,
     "set_cookie": [],
-    "elapsed_s": 0.001,
+    "elapsed_s": 0.002,
     "length": 1232,
     "body_excerpt": " Calibre-Web Automated | HTTP Error (Error 400) Calibre-Web Automated Error 400 Bad Request Return to Home "
   },
@@ -75,20 +75,20 @@
     "content_type": "text/html; charset=utf-8",
     "location": "/",
     "set_cookie": [
-      "remember_token=<REDACTED>; Expires=Thu, 09 Dec 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Strict",
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "remember_token=<REDACTED>; Expires=Thu, 09 Dec 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Strict",
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
-    "elapsed_s": 0.049,
+    "elapsed_s": 0.05,
     "length": 189,
     "cookies_in_jar": {
       "session": {
-        "expires": 1799459689,
+        "expires": 1799460224,
         "lifetime_days": 31.0,
         "httponly": true,
         "path": "/"
       },
       "remember_token": {
-        "expires": 1828317289,
+        "expires": 1828317824,
         "lifetime_days": 365.0,
         "httponly": true,
         "path": "/"
@@ -110,10 +110,10 @@
     "content_type": "application/json; charset=utf-8",
     "location": null,
     "set_cookie": [
-      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 01:54:49 GMT; HttpOnly; Path=/; SameSite=Lax"
+      "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Lax"
     ],
     "elapsed_s": 0.005,
-    "length": 793
+    "length": 1143
   },
   "remember_token_only": {
     "status": 200,
@@ -123,8 +123,8 @@
     "set_cookie": [
       "session=<REDACTED>; HttpOnly; Path=/; SameSite=Lax"
     ],
-    "elapsed_s": 0.003,
-    "length": 793,
+    "elapsed_s": 0.005,
+    "length": 1143,
     "note": "session cookie removed, remember_token kept"
   },
   "different_user_agent": {
@@ -153,6 +153,46 @@
     "elapsed_s": 0.001,
     "length": 273,
     "cookies_after": [
+      "session"
+    ]
+  },
+  "client_ip_change": {
+    "login": 302,
+    "same_ip": {
+      "status": 200,
+      "url": "/ajax/listbooks?limit=1",
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.005,
+      "length": 1143
+    },
+    "different_ip": {
+      "status": 200,
+      "url": "/ajax/listbooks?limit=1",
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 1143
+    },
+    "back_to_first_ip": {
+      "status": 200,
+      "url": "/ajax/listbooks?limit=1",
+      "content_type": "application/json; charset=utf-8",
+      "location": null,
+      "set_cookie": [
+        "session=<REDACTED>; Expires=Sat, 09 Jan 2027 02:03:44 GMT; HttpOnly; Path=/; SameSite=Lax"
+      ],
+      "elapsed_s": 0.003,
+      "length": 1143
+    },
+    "cookies_after": [
+      "remember_token",
       "session"
     ]
   },
@@ -302,7 +342,7 @@
       "ratelimit_headers": {
         "x-ratelimit-limit": "3",
         "x-ratelimit-remaining": "2",
-        "x-ratelimit-reset": "1796781350",
+        "x-ratelimit-reset": "1796781885",
         "retry-after": "60"
       }
     },
@@ -315,7 +355,7 @@
       "ratelimit_headers": {
         "x-ratelimit-limit": "3",
         "x-ratelimit-remaining": "1",
-        "x-ratelimit-reset": "1796781350",
+        "x-ratelimit-reset": "1796781885",
         "retry-after": "60"
       }
     },
@@ -328,7 +368,7 @@
       "ratelimit_headers": {
         "x-ratelimit-limit": "3",
         "x-ratelimit-remaining": "0",
-        "x-ratelimit-reset": "1796781350",
+        "x-ratelimit-reset": "1796781885",
         "retry-after": "60"
       }
     },
@@ -341,7 +381,7 @@
       "ratelimit_headers": {
         "x-ratelimit-limit": "3",
         "x-ratelimit-remaining": "0",
-        "x-ratelimit-reset": "1796781350",
+        "x-ratelimit-reset": "1796781885",
         "retry-after": "60"
       }
     }
