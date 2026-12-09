@@ -6,7 +6,7 @@
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
-| 4 Differentiators | in progress | Fetch metadata (4a), needs-attention (4b) and bulk edit (4c) done. Details below. |
+| 4 Differentiators | in progress | Fetch metadata (4a), needs-attention (4b), bulk edit (4c) and Send To (4e) done. Details below. |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
 
@@ -272,6 +272,21 @@ Decisions (4c):
 - **Range selection** is "Select Through Here" in the context menu rather than a drag gesture: dragging conflicts with scrolling in a lazy grid, and the menu works the same in grid and list and with VoiceOver.
 - **Select** sits at the leading edge of the Library toolbar (only when the query has books); Recently Added has its own.
 - UI tests dismiss a job report left by an earlier interrupted run (`openLibraryList`). `uitest_cleanup.py` removes the bulk test tag using the exact tag list and leaves (and reports) any book with a comma tag.
+
+### 4e Send To: done
+
+- **Where**: book detail (Send), every book row's context menu (Send To…), and the bulk Actions menu (first item). One sheet lists the destinations; those that cannot be used are shown disabled with the reason; Kobo is hidden when the server has no Kobo sync.
+- **Apple Books or another app**: downloads the best format (EPUB, then PDF, then the rest in a fixed order) and opens the system share sheet (Apple Books is one of its targets). Several books: at most 10 at a time ("Share up to 10 books at a time" otherwise), and a confirmation when the total is over 100 MB. Temporary files are removed when the share sheet closes; a completed share is recorded.
+- **E-reader** (e-mail through the server): `POST /send/<id>/<format>/<convert>` with the best option the book page offers (a file as it is before a conversion; EPUB first). The server either refuses at once (reason shown: SMTP not set up, no e-reader address) or queues a task; the app then follows `/ajax/emailstat` (every 3 s for up to 3 minutes, and again on each foreground) and shows "Queued…", "Sent by the server" or "Failed: <server error>". Never retried. Several books run as a bulk job (one at a time) with the usual confirmation, progress and summary.
+- **Kobo**: adding to a shelf that syncs to Kobo (`ShelfEditor.add`). The profile (`/me`) says whether Kobo sync exists and whether it is for the whole library ("Your whole library already syncs to your Kobo", disabled) or selected shelves (each own shelf's edit form says whether it syncs; none → disabled with how to turn it on; one → that shelf; several → a menu). **Unverified**: the test server has Kobo sync off; covered by stubbed app tests and parser tests only.
+- **Recent Sends**: a local history (newest 50, JSON file in the App Group, erased at sign-out), the latest five in the sheet and all in Settings → Recent Sends.
+
+Decisions (4e):
+
+- **SMTP state is learned from a refusal.** CWA 4.0.8 shows the send dialog (and its formats) whether or not SMTP is configured (checked with fake SMTP on and off), and a non-admin cannot read the mail settings. A send with SMTP unset is refused at once and queues nothing, so the first attempt is harmless; after it the e-reader destination is disabled with the reason for the session, with "Check Again". A bulk send stops contacting the server after the first such refusal (the remaining books are reported refused with the same reason).
+- The format is chosen automatically; a menu of the server's options appears only when there is a real choice (no EPUB as-is, and more than one option, e.g. PDF or a MOBI conversion).
+- The plain `/send/…` route sends to every address on the profile; `/send_selected` (choose addresses, add one-off addresses) is not used.
+- E-mail tasks are matched to sends by book id and account, excluding tasks already on the list before the send and tasks claimed by another send (oldest first).
 
 ## Open questions for the owner
 

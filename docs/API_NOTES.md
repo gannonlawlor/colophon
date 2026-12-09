@@ -320,7 +320,8 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 
 ## 9. Send to e-reader
 
-- `POST /send/<id>/<format>/<convert>`: `convert` 0 = send as is, 1 = convert to MOBI first, 2 = convert to AZW3 first. Sends to the profile's e-reader address(es).
+- `POST /send/<id>/<format>/<convert>`: `convert` 0 = send the `<format>` file as is; 1 = convert the book's MOBI into `<format>` first; 2 = convert its AZW3 (the error "mobi format not found" for `convert=1` confirms the source is MOBI; corrected from the Phase 0 reading). Sends to the profile's e-reader address(es). Format must be lower case.
+- **The book page shows the send dialog whether or not SMTP is configured** (verified on 4.0.8 with fake SMTP on and off): `#sendToEReaderBtn` and `select#format_selection` with `<option value="Epub" data-convert="0">Send Epub to eReader</option>` per sendable format, plus the profile addresses as `#emailSelectForm input[name=selected_emails]`. Older Calibre-Web uses `data-href="/send/<id>/<fmt>/<convert>"` links instead; the app reads both. Only a send attempt tells whether SMTP is set up; without it the route refuses at once and queues nothing. Fixtures: `send/book_detail_editor_smtp_{2,18}.html`.
 - `POST /send_selected/<id>`: form `selected_emails` (comma-separated), `book_format`, `convert`.
 - Response: JSON list `[{"type": "success"|"danger", "message": "…"}]`. Messages seen: "Success! Book queued for sending to <address>", "Please configure the SMTP mail settings first...", "Oops! Please update your profile with a valid eReader Email.", "Invalid Email address format".
 - The user's e-reader addresses: `GET /me`, `<input name="kindle_mail">` (comma-separated), or `window.cwaUserData.primaryEmail` in any page's script.
@@ -328,7 +329,7 @@ A user with the edit-shelf role can add books to another user's public shelf; a 
 
 ## 10. Task status
 
-`GET /ajax/emailstat` → JSON list of tasks `{"task_id", "user", "taskMessage" (HTML), "status", "stat" (1 = failed, 3 = finished; other values running/queued **(source)**), "progress" ("100 %"), "runtime", "starttime", "error", "is_cancellable"}`.
+`GET /ajax/emailstat` → JSON list of tasks `{"task_id", "user", "taskMessage" (HTML), "status", "stat" (1 = failed, 3 = finished; other values running/queued **(source)**), "progress" ("100 %"), "runtime", "starttime", "error", "is_cancellable"}`. `stat`: 0 waiting, 1 failed, 2 started, 3 finished, 4 ending, 5 cancelled **(source)**. An e-mail task's `taskMessage` is `E-mail: <a href="/book/<id>">Title</a> send to eReader`; the app matches tasks to sends by that book id and `user`. Kobo sync: `/me` has `input[name=kobo_only_shelves_sync]` only when the server's Kobo sync is on (checked = selected shelves only) **(source; unverified)**.
 
 ## 11. Roles and permissions
 

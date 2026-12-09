@@ -81,6 +81,12 @@ struct BulkActionBar: View {
 
     @ViewBuilder
     private func actions(_ selected: [Int]) -> some View {
+        // First: the menu opens upwards from the bar, so the first items sit next to the button
+        // and stay visible when the menu has to scroll.
+        Section {
+            Button { sending = true } label: { Label("Send To…", systemImage: "paperplane") }
+                .accessibilityIdentifier("bulk.sendTo")
+        }
         if app.mayEditBooks, app.editor != nil {
             Section("Metadata") {
                 Button { input = .addTags } label: { Label("Add Tags…", systemImage: "tag") }
@@ -100,10 +106,6 @@ struct BulkActionBar: View {
             Button { confirming = .setRead(false) } label: { Label("Mark as Unread", systemImage: "circle") }
             Button { confirming = .setArchived(true) } label: { Label("Archive", systemImage: "archivebox") }
             Button { confirming = .setArchived(false) } label: { Label("Unarchive", systemImage: "tray.and.arrow.up") }
-        }
-        Section {
-            Button { sending = true } label: { Label("Send To…", systemImage: "paperplane") }
-                .accessibilityIdentifier("bulk.sendTo")
         }
     }
 
