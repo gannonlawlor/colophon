@@ -1,0 +1,84 @@
+# Local CWA test server
+
+A disposable Calibre-Web-Automated **v4.0.8** server (`crocodilestick/calibre-web-automated:v4.0.8`) for the API spike, fixture recording and the contract suite. It is the only CWA server development may touch: never point scripts or the app at the owner's real server.
+
+## At a glance
+
+| | |
+|---|---|
+| URL | `http://127.0.0.1:18083` (loopback only) |
+| Managed by | `devctl` (mac-mini-dev), service `colophon-cwa-test`, namespace `colophon`, opt-in |
+| Container | `colophon-cwa-test`, label `com.jackabee.colophon=cwa-test`, no `--rm`, no restart policy |
+| Data | Docker named volumes `colophon-cwa-config` (`/config`, app.db and settings), `colophon-cwa-library` (`/calibre-library`, metadata.db and book files), `colophon-cwa-ingest` (`/cwa-book-ingest`) |
+| Docker | colima (`colima start`; do not change its configuration) |
+| Credentials | untracked `.env.test` at the repo root |
+| Settings | `test-server/cwa.env` (image, container, port, volume names) |
+
+## Everyday use
+
+```sh
+colima status || colima start
+devctl start colophon-cwa-test     # or: devctl start colophon
+devctl status                      # colophon-cwa-test should read Running / Ready
+devctl logs colophon-cwa-test      # container log
+devctl stop colophon-cwa-test      # docker stop with a 45 s grace period; data kept
+```
+
+`devctl` runs `mac-mini-dev/bin/colophon-cwa.sh`, which only starts and stops the existing container. Readiness is "container running and `GET /login` returns 200", with up to ten minutes allowed for a cold start (the first boot of a fresh volume takes about a minute while CWA initialises the library). Start, stop and restart never delete volumes, reset data or seed.
+
+## Accounts
+
+All passwords are in `.env.test` (`CWA_*` variables).
+
+| User | Roles | Purpose |
+|---|---|---|
+| `admin` | admin (all roles; bitmask 479) | Seeding, admin routes, owner of the seed shelves |
+| `editor` | download, upload, edit, edit shelves, change password, viewer (350); no delete, no admin | The account the app should normally be tested with. E-reader address `editor-reader@example.invalid` |
+| `probe` | download, viewer (258) | Created by the spike to test role denials and session behaviour |
+
+**Login budget.** CWA rate-limits `POST /login` to 3 per minute and 40 per day per username. Scripts log in at most once per run, persist cookies in `.cache/cookies-<name>.txt` (MozillaCookieJar format) and record attempts in `.cache/login-attempts.json`; the shared helper (`spike/cwa.py`) refuses a third attempt in a minute or a 31st in a day. A successful login resets the server's counter. If the session cookies are deleted, the next run logs in once and saves new ones. Keep the User-Agent fixed: the server runs in "strong" session protection and a different User-Agent or client IP logs the session out and invalidates the remember-me cookie.
+
+## The seed library
+
+`test-server/seed.sh` (stdlib Python under `mise exec`) builds the library through the server's own routes, so the server state matches what real use produces. It is safe to re-run: it skips books, users, shelves and columns that already exist and re-applies all metadata, read state and shelf membership. It takes a few minutes on a fresh server.
+
+Book files go to `test-server/books/` (gitignored; untrusted downloaded data, never commit). Sources: Project Gutenberg EPUBs and one TXT, plus generated files from `test-server/gen.py` (a PDF with a known text, minimal EPUBs).
+
+34 books, chosen for variety:
+
+- **Authors:** multiple books per author (Austen ×4, Doyle ×6, Twain ×3, Dickens ×3, Carroll ×2, Wells ×2, Kafka ×2), multiple authors on one book (The Federalist Papers; The Gilded Age), one lower-case Gutenberg title ("The war of the worlds"), the same work in two languages (Die Verwandlung / Metamorphosis).
+- **Ingest routes:** 24 books uploaded through `/upload`, 8 dropped into the ingest folder (as the owner's Shelfmark would), the PDF uploaded and then reduced to PDF only.
+- **Series:** Sherlock Holmes 1–6, Alice 1–2, a fractional index (Wells, "Scientific Romances" 1 and 1.5).
+- **Formats:** EPUB everywhere; EPUB + TXT (Pride and Prejudice); EPUB + PDF (Frankenstein); PDF only (The Gettysburg Address).
+- **Languages:** English, French (Candide is French + English), German (Die Verwandlung), Spanish (Don Quijote).
+- **Metadata gaps:** two books without covers (A Modest Proposal, The Yellow Wallpaper), books without description, tags, publisher or identifiers.
+- **Ratings:** whole and half stars (Gatsby 3.5). **Identifiers:** ISBN, goodreads, amazon, google on some books.
+- **Tags:** many Gutenberg subject tags; one tag that contains a comma (`Holmes, Sherlock`, written directly into metadata.db because calibre's own API turns commas in tags into `;`).
+- **Custom columns:** `#mood` (enumeration Happy/Sad/Tense), `#readcount` (integer), `#genre` (text, multiple values); values set on Dracula and Pride and Prejudice.
+- **Per-user state:** admin has read five books and archived Moby Dick; editor has read two.
+- **Shelves:** admin's `Detective Fiction` (public, 6 books), `To Read`, `Favourites` (Kobo sync flag); editor's `Editor Picks`; magic shelf `Doyle (magic)` plus five system magic shelves CWA creates itself.
+
+Book ids are written to `.cache/seed-book-ids.json`. A book titled **"Colophon Spike Throwaway"** may also exist: the spike creates it for upload, delete and cover tests. Ignore or delete it.
+
+**The spike changes the library** (edits, toggles, shelves, deletions, uploads). It restores what it touches where it can, but run `test-server/seed.sh` after a spike run before recording anything that depends on the seed state.
+
+## Reset and reseed
+
+```sh
+test-server/reset.sh --yes          # stop, remove container and the three volumes, recreate empty container
+devctl start colophon-cwa-test      # first boot initialises the library (about a minute)
+test-server/seed.sh                 # users, columns, books, metadata, shelves
+```
+
+`reset.sh` refuses to act on a container that does not carry the `com.jackabee.colophon=cwa-test` label. It also clears the cookie jars in `.cache/`. A fresh server starts with CWA's published default admin login; `.env.test` holds it.
+
+`test-server/create-container.sh` creates the container once (`docker create`, port `127.0.0.1:18083:8083`, `PUID/PGID=1000`, `TZ=Etc/UTC`, the three named volumes). Run it only when the container does not exist.
+
+## Spike and fixtures
+
+```sh
+mise exec -- python spike/run_spike.py                 # all sections, about 80 s
+mise exec -- python spike/run_spike.py auth shelves    # selected sections
+```
+
+Sections: auth, csrf, listbooks, bookdata, editbooks, editform, toggles, bulk, shelves, metadata, upload, covers, send, autocomplete, identity, customcols, admin, kobo, perf. Each writes redacted, pretty-printed responses and a `summary.json` to `Fixtures/cwa-4.0.8/<section>/`. Scratch output goes to `spike/out/` (gitignored). The `metadata` section calls the real metadata providers through the test server (outbound internet); the others stay local. The `auth` section deliberately trips the login rate limit for the `probe` user only.

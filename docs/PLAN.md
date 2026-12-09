@@ -2,7 +2,7 @@
 
 Written 2026-12-08. Target server: Calibre-Web-Automated (CWA) v4.0.8.
 
-**Status of the facts in this plan.** Every route below was read in the CWA source on GitHub. None has been run against a live server yet. Items marked **(verify)** are things the source did not settle and Phase 0 must confirm.
+**Status of the facts in this plan.** Phase 0 (2026-12-09) ran every route below against a local CWA v4.0.8 server. The precise, verified reference is `docs/API_NOTES.md`; where this plan and that file disagree, the notes win. What Phase 0 changed is listed in `docs/STATUS.md`.
 
 ## 1. Product scope
 
@@ -16,15 +16,17 @@ Out of scope for every phase: in-app reading, reading-progress sync, user/server
 
 `/ajax/listbooks` supports only free-text search, sort and paging. It has no filters for author, series, tag, format or read state, and no "missing cover" query. The web UI's filtered views return HTML.
 
-So the app keeps a local SQLite copy of every book's metadata, synced from `/ajax/listbooks`, and runs all filtering, search and the "needs attention" queue locally. This changes the earlier tiering: **offline browsing comes almost free in Phase 1**, instead of being a late add-on. Edits stay online-only.
+So the app keeps a local SQLite copy of every book's metadata, synced from `/ajax/listbooks`, and runs all filtering, search and the "needs attention" queue locally.
+
+listbooks rows have no publication date, rating, identifiers, formats or file sizes (those fields are always empty), and no last-modified time. The index therefore fills them in a second pass: formats, sizes and publication date from the paged OPDS feed, rating per book from `/ajax/book/<uuid>` (HTTP Basic), identifiers per book from the edit form when the book is opened or edited. This changes the earlier tiering: **offline browsing comes almost free in Phase 1**, instead of being a late add-on. Edits stay online-only.
 
 ### 2.2 Three transport surfaces, one client
 
 | Surface | Auth | Used for |
 |---|---|---|
 | Internal web routes (`/ajax/*`, `/admin/book/*`, `/shelf/*`, `/metadata/*`) | Session cookie + CSRF token | Reading the library, all writes |
-| OPDS (`/opds/*`) | HTTP Basic | Shelf lists and shelf contents, which have no JSON route |
-| HTML scraping | Session cookie | CSRF token, the full edit form, custom column definitions |
+| OPDS (`/opds/*`), `/ajax/book/<uuid>` | HTTP Basic | Shelf lists and contents; formats, sizes, publication date and rating, which listbooks lacks |
+| HTML scraping | Session cookie | CSRF token, the full edit form (identifiers), custom column definitions, the account's roles |
 
 HTML scraping is the fragile part. Keep it in one module, cover it with fixture tests, and fail with a clear "server version not supported" error rather than a crash.
 
@@ -60,9 +62,12 @@ Fixtures/               Recorded server responses for tests
 ### 3.1 Authentication
 
 - `GET /login` to obtain the CSRF token from the page, then `POST /login` with form fields `username`, `password`, `remember_me`, `csrf_token`.
-- CSRF is Flask-WTF `CSRFProtect`. Every POST needs the token, as an `X-CSRFToken` header or `csrf_token` form field **(verify which the JSON routes accept)**.
+- CSRF is Flask-WTF `CSRFProtect`. Every POST needs the token. Send it as the `X-CSRFToken` header: form posts also accept a `csrf_token` field, JSON posts accept only the header. The token lives in any HTML page (`/me`).
 - **Login is rate-limited to 3 per minute and 40 per day per username.** The client must reuse the session and the remember-me cookie, re-authenticate at most once per failure, and never retry login in a loop.
-- Session expiry shows up as a redirect to `/login` or HTML where JSON was expected. Detect both.
+- Session expiry shows up as a 302 to `/login?next=…` on every route, JSON ones included. A POST with a missing or stale CSRF token gets 400 HTML.
+- The remember-me cookie alone restores a session, for up to a year.
+- **Session protection defaults to "strong":** a changed User-Agent or client IP logs the session out and invalidates the remember-me cookie. The client sends one fixed User-Agent everywhere and treats an IP change (Wi-Fi to cellular) as a likely re-login. See STATUS.md open questions.
+- `GET /health` (no auth) returns the server version (`CWA/v4.0.8`).
 - Custom headers (for a reverse proxy or SSO gateway) must be attached to every request, including cover image loads.
 
 ### 3.2 Reading
@@ -70,48 +75,50 @@ Fixtures/               Recorded server responses for tests
 | Route | Returns | Notes |
 |---|---|---|
 | `GET /ajax/listbooks?offset&limit&sort&order&search` | `{totalNotFiltered, total, rows[]}` | Requires login only. Includes archived books. Default order is date added, newest first. |
-| `GET /get_authors_json?q=`, `/get_tags_json`, `/get_series_json`, `/get_publishers_json`, `/get_languages_json` | Up to 5 name matches | Server autocomplete. The local index gives better autocomplete; these are a fallback. |
-| `GET /cover/<id>/<resolution>` | Image | Resolution names **(verify)** |
-| `GET /download/<id>/<format>` | File | |
+| `GET /get_authors_json?q=`, `/get_tags_json`, `/get_series_json`, `/get_publishers_json`, `/get_languages_json` | All substring matches (languages: up to 5) | Server autocomplete. The local index gives better autocomplete; these are a fallback. |
+| `GET /ajax/book/<uuid>` | JSON, HTTP Basic | Formats with sizes, publication date, rating (0–10), last modified. No identifiers. About 50 ms each. |
+| `GET /cover/<id>/<resolution>` | Image | `sm` 162×255, `md` 324×510, `lg` 445×700 (WebP), `og` original. No cover: 200 with an SVG placeholder. |
+| `GET /download/<id>/<format>` | File | Format in lower case; supports Range |
 | `GET /opds/shelfindex`, `/opds/shelf/<id>` | Atom XML | Only source of shelf lists and membership |
 | `GET /opds/magicshelfindex`, `/opds/magicshelf/<id>` | Atom XML | Magic Shelves |
 | `GET /ajax/emailstat` | Task list JSON | Server task queue: sends, conversions |
 
-Row shape from `/ajax/listbooks`: `id, title, sort, author_sort, timestamp, pubdate, series_index, last_modified, path, has_cover, uuid, authors, tags, comments, data, series, ratings, languages, publishers, identifiers`, plus `is_archived`, `read_status` and any custom columns.
+Useful fields in a `/ajax/listbooks` row: `id, uuid, title, sort, authors, author_sort, series, series_index, tags, publishers, languages, comments, has_cover, atom_timestamp` (date added), `is_archived, read_status`, custom columns. Full shape in `docs/API_NOTES.md` §4.1.
 
 Caveats in that shape:
-- `authors` is one string joined with `" & "`; other lists are joined with `","`. A tag containing a comma is ambiguous **(verify how common this is in your library)**.
-- How `data` (formats and sizes) and `identifiers` serialise is unclear from the source **(verify)**. If they are unusable, fetch them from the book's edit form or OPDS entry on demand.
+- `authors` is one string joined with `" & "`; other lists are joined with `","`. A tag containing a comma cannot be split correctly. Calibre's own tools turn commas in tags into `;`, so such tags are rare; how common they are in the owner's library is still open.
+- `timestamp`, `pubdate`, `last_modified`, `ratings` and `identifiers` are always empty. `data` holds file base names, not formats. `series_index` is 1.0 for books without a series. `languages` are display names, not codes.
+- Its `sort` parameter is buggy (title sort returns no rows); sort locally.
 
 ### 3.3 Writing
 
 | Route | Body | Covers |
 |---|---|---|
-| `POST /ajax/editbooks/<field>` | form `pk`, `value` (+ `checkA` for authors) | `title`, `sort`, `authors`, `author_sort`, `series`, `series_index`, `tags`, `publishers`, `languages`, `comments`, `rating`, `is_archived`, `read_status`, custom columns |
+| `POST /ajax/editbooks/<field>` | form `pk`, `value` (+ `checkA` for authors) | `title`, `sort`, `authors`, `author_sort`, `series`, `series_index`, `tags`, `publishers`, `languages` (display names), `comments`, `rating` (stars, halves allowed), custom columns. `is_archived` and `read_status` exist but do not take an explicit value reliably (they toggle). `comments` returns 500 on a book that had no description, although it saves. |
 | `POST /admin/book/<id>` | multipart form | Everything, including `pubdate`, identifiers, `cover_url`, and file field `btn-upload-cover` |
 | `POST /ajax/toggleread/<id>`, `/ajax/togglearchived/<id>` | none | Toggle only |
-| `POST /ajax/editselectedbooks` | JSON `selections[]` + any of `title, title_sort, author_sort, authors, categories, series, languages, publishers, comments` | Bulk edit |
-| `POST /ajax/readselectedbooks`, `/ajax/archiveselectedbooks`, `/ajax/deleteselectedbooks` | JSON selections | Bulk state |
+| `POST /ajax/editselectedbooks` | JSON `selections[]` + any of `title, title_sort, author_sort, authors, categories, series, languages, publishers, comments` | Bulk edit. `categories` replaces tags; empty values are ignored. |
+| `POST /ajax/readselectedbooks`, `/ajax/archiveselectedbooks`, `/ajax/deleteselectedbooks` | JSON selections (+ `markAsRead` / `archive`) | Bulk state. "false" is only safe on books whose current state is true (see API notes §5.1). |
 | `POST /ajax/delete/<id>` | | Delete book |
 | `POST /shelf/add/<shelf>/<book>`, `/shelf/remove/<shelf>/<book>` | | Shelf membership |
 | `POST /shelf/add_selected_to_shelf` | JSON | Bulk shelf add |
 | `POST /shelf/create`, `/shelf/edit/<id>`, `/shelf/delete/<id>` | form incl. `is_public`, `kobo_sync` | Shelf management |
 | `POST /metadata/search` | form `query` | JSON list of provider results |
-| `POST /upload` | multipart | New book; file field name **(verify)**. Adding a format to an existing book uses field `btn-upload-format` + `book_id`. |
+| `POST /upload` | multipart | New book: file field `btn-upload`. Adding a format to an existing book: `btn-upload-format` + `book_id`. Asynchronous; the server may convert the file (a PDF became EPUB). |
 | `POST /send/<id>/<format>/<convert>` | | Email to the profile's e-reader address |
 | `POST /send_selected/<id>` | form `selected_emails` | Email to chosen addresses |
 
 Editing permissions: the edit routes need the account's "edit" role; upload needs "upload"; delete needs "delete".
 
-**Two write paths, by design.** `/ajax/editbooks/<field>` changes one field and nothing else, so it is the default. `POST /admin/book/<id>` replaces the whole record, so use it only for what the single-field route cannot do (publication date, identifiers, cover), and always load the current form first and send every field back.
+**Two write paths, by design.** `/ajax/editbooks/<field>` changes one field and nothing else, so it is the default. `POST /admin/book/<id>` replaces the whole record, so use it only for what the single-field route cannot do (publication date, identifiers, cover, a description on a book that has none), and always load the current form first and send every field back. Even an unchanged round trip splits tags containing commas, recomputes author sort and truncates half-star ratings; an omitted `pubdate` resets the date and an omitted `comments` stores the text "None". The app restores a half-star rating through the single-field route afterwards.
 
 ## 4. Phases
 
 Each phase ends with something usable. Phases 0 to 3 are the first version.
 
-### Phase 0: API spike and fixtures
+### Phase 0: API spike and fixtures (done 2026-12-09)
 
-No app code. A script that exercises the server and records responses.
+Done against a local test server instead of the owner's server; see `docs/STATUS.md`. No app code. A script that exercises the server and records responses.
 
 1. Log in, capture cookies and CSRF token; confirm the header vs form-field question.
 2. Page through `/ajax/listbooks`; record the row shape, especially `data`, `identifiers`, custom columns, and the largest workable `limit`.
@@ -137,7 +144,8 @@ No app code. A script that exercises the server and records responses.
 
 **Local index and sync**
 - Schema: `books`, `authors`, `tags`, `series`, `publishers`, `languages`, `formats`, `identifiers`, link tables, `shelves`, `shelf_books`, an FTS5 table over title/authors/series/tags/description, and `sync_state`.
-- **Full sync:** page through `/ajax/listbooks` in large pages, upsert, then delete local rows not seen. Runs on first launch, pull-to-refresh, and when the app has been away for a day.
+- **Full sync:** page through `/ajax/listbooks` in pages of 500, upsert, then delete local rows not seen. Runs on first launch, pull-to-refresh, and when the app has been away for a day. 3,000 books take under 2 s.
+- **Enrichment:** after a full sync, page through an OPDS feed for formats, sizes and publication date, and fetch `/ajax/book/<uuid>` for ratings (Basic auth, about 50 ms per book, a few in parallel, only for new books or on full sync). Identifiers load from the edit form when a book is opened. File sizes are approximate: CWA rewrites files after edits without updating the recorded size.
 - **Quick sync:** fetch the newest page (date-added order) on every foreground to pick up newly ingested books; stop at the first known id.
 - **Write-through:** after any successful edit, update the local row immediately rather than waiting for a sync.
 - Shelves sync from OPDS on foreground and after any shelf change.
@@ -172,7 +180,7 @@ No app code. A script that exercises the server and records responses.
 - Authors and tags are token fields: type to autocomplete from the local index, with an explicit "create new" row so a typo cannot silently create a near-duplicate.
 - Save sends only changed fields: single-field route where it exists, full form for publication date and identifiers.
 - Failed fields are reported individually and stay dirty; succeeded fields are committed.
-- Description edited as plain text with basic formatting preserved **(verify how the server sanitises HTML)**.
+- Description edited as plain text with basic formatting preserved. The server keeps `p`, `b`, `i`, `h2`, lists, `blockquote` and http(s) links, and turns `u`, `img`, `table` and `script` into visible escaped text, so the editor emits only the kept tags.
 
 **Cover replacement**
 - Sources: photo library (`PhotosPicker`), camera, pasted or typed URL.
@@ -181,7 +189,7 @@ No app code. A script that exercises the server and records responses.
 
 **Read and archive**
 - Buttons on detail; leading/trailing swipe actions in lists. Optimistic update, rolled back with an error message on failure.
-- Use `/ajax/editbooks/read_status` with an explicit value rather than the toggle route, so a stale local state cannot flip it the wrong way.
+- No route sets read or archive state reliably: "false" toggles, and a never-read book becomes read whatever is sent. So every change first re-reads the book's current state from the server and sends a toggle only when it differs; a stale local state then cannot flip it the wrong way.
 
 **Shelves**
 - Shelves tab listing shelves with counts; shelf contents view.
@@ -207,7 +215,7 @@ No app code. A script that exercises the server and records responses.
 **4c. Bulk edit**
 - Multi-select mode in any list, with "select all in current filter".
 - Actions: add/remove tags, set series, set author, set publisher, set language, add to shelf, mark read/unread, archive, send to.
-- **(verify)** whether `/ajax/editselectedbooks` replaces or appends for tags. If it replaces, "add tag" runs as per-book edits with a progress sheet.
+- `/ajax/editselectedbooks` replaces tags, so "add tag" and "remove tag" run as per-book `/ajax/editbooks/tags` edits with a progress sheet. "Set series/author/publisher/language" can use the bulk route.
 - Always show a confirmation summarising the change and the number of books; report per-book failures.
 
 **4d. Share sheet upload**
@@ -291,7 +299,8 @@ Shelfmark is a separate server with a documented JSON API under `/api/`, so this
 | Login rate limit locks the account | Session reuse, one re-auth attempt, local counter |
 | List serialisation loses information (commas in tags, formats, identifiers) | Phase 0 measures it; fall back to per-book fetch for the affected fields |
 | Bulk actions do something unintended to many books | Confirmation with counts, per-book result report, no bulk delete in the app |
-| Reverse proxy or SSO in front of the server breaks cookie login | Custom headers from Phase 1; test against your actual setup in Phase 0 |
+| Reverse proxy or SSO in front of the server breaks cookie login | Custom headers from Phase 1; test against the owner's actual setup once he allows it |
+| "Strong" session protection logs the app out when the phone's IP changes | Fixed User-Agent; remember-me plus one silent re-login; recommend Tailscale or "basic" protection to the owner |
 
 ## 7. Decisions still open
 

@@ -1,0 +1,362 @@
+# CWA v4.0.8 API notes
+
+Measured against the local test server (`docs/TEST_SERVER.md`) on 2026-12-08/09 with `spike/run_spike.py`. Every statement here was observed live unless marked **(source)** (read in the CWA source, not exercised) or **(unverified)**. Recorded responses are in `Fixtures/cwa-4.0.8/<section>/`; each section's `summary.json` holds the exact status codes and bodies behind these notes.
+
+Conventions below: "session" means the `session` + `remember_token` cookies from a form login; "CSRF" means the `X-CSRFToken` header; "Basic" means HTTP Basic auth with the same username and password. "Flash" means a message the server renders into the next HTML page as `<div id="flash_<category>">…</div>` (categories `success`, `info`, `warning`, `danger`).
+
+## 1. Cross-cutting behaviour
+
+### 1.1 Logged-out and error responses
+
+| Situation | Response |
+|---|---|
+| No or expired session, any route (JSON or HTML, GET or POST with a valid CSRF token) | `302`, `Location: /login?next=<url-encoded path>`, small HTML body. Never JSON. Detect by status 302 + Location path `/login`, not by content type. |
+| POST without a CSRF token, or with an invalid or other session's token | `400`, generic HTML error page ("Bad Request"). The CSRF check runs before the login check, so a logged-out POST without a token also gets 400. |
+| Missing role | `403` HTML error page for most routes; some JSON routes return a JSON error with 200 (noted per route). |
+| Unexpected server exception | `500` HTML error page. Several routes return 500 for bad input (noted per route). |
+| OPDS or `/ajax/book` without credentials | `401` with `WWW-Authenticate: Basic`. |
+| Unknown route | `404` HTML. |
+
+The client should treat "HTML where JSON was expected" as an error too.
+
+Cookie names are `session` and `remember_token` by default, but the server's `COOKIE_PREFIX` environment variable prefixes both **(source)**. Use the cookie store; do not hardcode names.
+
+### 1.2 Server identity
+
+- `GET /health`: no auth. `200 {"status": "ok", "uptime": 206.47, "version": "CWA/v4.0.8"}`. Use this for the "supported server version" check before login.
+- `GET /package-versions` (admin): HTML table of component versions. Not needed.
+
+### 1.3 Performance
+
+With 3,034 books: `/ajax/listbooks` costs about 0.5 ms per row (limit 100: 0.06 s/77 KB; 1000: 0.53 s/770 KB; all 3034: 1.55 s/2.3 MB). A full sync in pages of 500 took 1.61 s. One OPDS page of 60 entries: 0.09 s. `/ajax/book/<uuid>`: about 50 ms each, almost all of it password hashing for Basic auth. `/metadata/search`: about 16 s.
+
+## 2. Authentication
+
+### 2.1 Login
+
+1. `GET /login` → 200 HTML. Sets a `session` cookie. Contains the CSRF token in `<input name="csrf_token" value="…">` (twice). Form fields: `next`, `csrf_token`, `username`, `password`, `remember_me` (checkbox, value `on`).
+2. `POST /login`, form-encoded, with `csrf_token` (field or header), `username`, `password`, `remember_me=on`, `next=/`.
+
+| Result | Response |
+|---|---|
+| Success | `302`, `Location: /` (or `next`). Sets `remember_token` (365 days, HttpOnly, SameSite=Strict) and a new `session` (31 days, HttpOnly, SameSite=Lax). |
+| Wrong username or password | `200` HTML, flash `danger`: "Wrong Username or Password" |
+| No CSRF token | `400` HTML |
+| Rate limited (4th attempt in a minute for that username) | `200` HTML, flash "Please wait one minute before next login". Headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After: 60`. |
+
+Rate limit: 3 per minute and 40 per day per username (the per-minute limit was observed; the daily limit is **(source)** and was not exhausted). A successful login clears the counters **(source)**. The limiter is on by default.
+
+After login, fetch a CSRF token for API calls from any HTML page: `GET /me` and read `input[name=csrf_token]`. The token in the login page also works for the same session.
+
+### 2.2 Session lifetime and protection
+
+- The `session` cookie is a Flask signed cookie (not encrypted) holding `_user_id`, `_id`, `_fresh`, `csrf_token` and others; server-side sessions are also recorded in the `User_Sessions` table.
+- **Remember-me works**: a request carrying only `remember_token` gets 200 and a fresh `session` cookie. So a client that keeps both cookies stays logged in for up to a year without re-entering credentials.
+- **Session protection is "strong" by default** (admin setting "Session protection", `config_session=1`). The session is bound to a hash of client IP and User-Agent. When either changes:
+  - the request gets `302 /login?next=…`, and
+  - the response deletes `remember_token` (`Max-Age=0`).
+  - Recovery needs a full login (one rate-limited attempt).
+  - Observed for a changed User-Agent and for a changed IP (simulated with `X-Forwarded-For`; the server trusts one proxy hop via ProxyFix).
+- Consequences for the app: send one fixed User-Agent on every request (including cover loads and background uploads), and expect a re-login whenever the phone's public IP changes (Wi-Fi to cellular) unless the server is reached through a stable address (Tailscale) or the admin sets session protection to "basic". See STATUS.md open questions.
+
+### 2.3 Logout
+
+`GET /logout` (a GET, not a POST) → 302 to `/login`.
+
+### 2.4 Basic auth
+
+OPDS routes and `/ajax/book/<uuid>` accept Basic auth with the account's password. Basic auth does not create a session and is not rate limited like `/login` **(source)**, but every request costs a password hash (about 50 ms). Other routes ignore Basic auth.
+
+## 3. CSRF
+
+Flask-WTF `CSRFProtect`, on every POST except `/cwa-library-refresh`.
+
+| Body type | Accepted token locations |
+|---|---|
+| Form-encoded or multipart | `X-CSRFToken` header, `X-CSRF-Token` header, or `csrf_token` field |
+| JSON | header only. A `csrf_token` key inside the JSON body is ignored (400). |
+
+Recommendation: always send the `X-CSRFToken` header.
+
+The token is bound to the session and reusable for many requests. It expires after 3600 s by default (`WTF_CSRF_TIME_LIMIT`) **(source; unverified live)**. On a 400 from a POST, fetch a new token from `/me` once and retry once.
+
+## 4. Reading the library
+
+### 4.1 `GET /ajax/listbooks`
+
+Login only (no role). Query: `offset`, `limit`, `sort`, `order` (`asc`/`desc`), `search`. Response JSON `{"totalNotFiltered": int, "total": int, "rows": [...]}`; `total` is the filtered count.
+
+Paging: any `limit ≥ 1` works and there is no server cap (a limit of 100000 returned every row). `limit=0` → 500. A negative offset is treated as 0. An offset past the end returns `rows: []`. Recommended page size: 500.
+
+Row fields (types as observed):
+
+| Field | Type | Meaning / caveat |
+|---|---|---|
+| `id` | int | calibre book id |
+| `uuid` | str | calibre uuid |
+| `title`, `sort` | str | title and title sort |
+| `authors` | str | names joined with `" & "` |
+| `author_sort` | str | calibre author sort |
+| `series` | str | series name, `""` if none |
+| `series_index` | float | **1.0 even when the book has no series** |
+| `tags` | str | names joined with `","`, no space. A tag containing a comma cannot be split correctly. |
+| `publishers` | str | joined with `","` |
+| `languages` | str | display names in the server's locale ("English", "French"), joined with `","` |
+| `comments` | str | description, sanitised HTML, `""` if none |
+| `has_cover` | int | 0/1 |
+| `isbn` | str | calibre's `books.isbn` column, usually `""`; **not** the `isbn` identifier |
+| `atom_timestamp` | str | **date added**, ISO 8601 with offset (`2026-12-09T01:51:12+00:00`). The only date in the row. |
+| `path` | str | relative folder in the library |
+| `data` | str | **file base names** of the book's formats joined with `","` (e.g. `"Pride and Prejudice - Jane Austen,Pride and Prejudice - Jane Austen"`). No format names, no sizes. Unusable for formats beyond "number of files". |
+| `is_archived`, `read_status` | bool | per requesting user |
+| `custom_column_<N>` | str | one per custom column; multi-value columns joined with `","` |
+| `custom_extra_fill` | list | `[{"name": "<column label>", "value": <typed value>}]`: the same custom columns, typed (int as int) |
+| `timestamp`, `pubdate`, `last_modified`, `ratings`, `identifiers`, `registry`, `DEFAULT_PUBDATE` | str | **always `""`** |
+
+So listbooks lacks **publication date, rating, identifiers, formats, file sizes and last-modified**. See 4.3 for where to get them.
+
+Sorting (`sort` + `order`):
+
+| `sort` value | Behaviour |
+|---|---|
+| none | date added, newest first (default) |
+| `authors`, `author_sort`, `series`, `tags`, `publishers`, `languages`, `state` (read state) | work, honour `order`, no duplicated rows |
+| `title`, `sort`, `authors_sort`, `series_index` with an `order` | **return 0 rows** (server bug) |
+| `id`, `timestamp`, `pubdate`, `rating`, anything else | ignored: default order, `order` ignored |
+
+The app sorts locally, so it should not send `sort` at all.
+
+Search (`search=`): case-insensitive substring over title, authors, series and tags (a tag with a comma matched). Not over ISBN, identifiers, publisher or description. A non-ASCII query (`ñ`) returned every book. Do server-side search only as a fallback.
+
+### 4.2 Autocomplete
+
+`GET /get_authors_json?q=`, `/get_tags_json?q=`, `/get_series_json?q=`, `/get_publishers_json?q=`, `/get_languages_json?q=`. Login only. Body is a JSON array `[{"name": "…"}]` served as `text/html`. Matching is case-insensitive substring. **Authors, tags, series and publishers return every match (no limit of 5)**; only languages is capped at 5 and returns locale names. The local index makes these unnecessary.
+
+### 4.3 Per-book data that listbooks does not carry
+
+| Need | Source | Notes |
+|---|---|---|
+| Formats, file sizes, pubdate, rating, last_modified | `GET /ajax/book/<uuid>` with **Basic auth** | A session cookie gets 401. JSON: `title`, `authors[]`, `author_sort`, `title_sort`, `uuid`, `application_id` (= book id), `pubdate` (`"1813-01-28 00:00:00"`), `timestamp`, `last_modified`, `rating` (**string** `"8.0"` on a 0–10 scale when set, float `0.0` when not), `tags[]`, `publishers[]`, `languages[]` (ISO 639-2 codes, `"eng"`), `comments`, `series` (**always null**), `series_index` (null when no series), `formats[]` (upper case), `format_metadata{FMT: {mtime, size, path}}`, `main_format{fmt: url}`, `other_formats{fmt: url}`, `cover`, `thumbnail`. No identifiers. The uuid is matched with SQL LIKE, so a prefix matches; an unknown uuid returns 200 with an empty body. |
+| Formats, sizes, pubdate in bulk | OPDS feeds (`/opds/new?offset=N`, 60 per page) | Each `<entry>` has `published` (pubdate), `updated`, `<category>` per tag and per custom-column value, a plain-text `summary`, and one acquisition link per format with `type`, `length` (bytes) and `mtime`. No series, rating or identifiers. Archived books are omitted. |
+| Identifiers | Edit form `GET /admin/book/<id>` (edit role) or detail page `GET /book/<id>` | Form: pairs `identifier-type-<rowid>` / `identifier-val-<rowid>`, all types. Detail page: links only for types it knows (`goodreads`, `isbn` → worldcat, `amazon`, `google`…); others such as `uri` are not shown. |
+| Shelves a book is on | not available per book | Build from shelf contents (section 8). |
+
+**File sizes are stale.** CWA's metadata enforcer rewrites the EPUB after every metadata edit, but calibre's recorded size is not updated: a downloaded EPUB was 1,588,167 bytes while OPDS and `/ajax/book` reported 608,641. Show sizes as approximate or omit them.
+
+### 4.4 Covers
+
+`GET /cover/<id>/<res>` (session). `<res>`: `sm`, `md`, `lg`, `og`. Any other value (or none) returns the original.
+
+- Thumbnails are generated on demand. The first request for a size may return the original JPEG; later requests return WebP: `sm` 162×255, `md` 324×510, `lg` 445×700 (never larger than the original). `og` is the original JPEG.
+- Headers: `Cache-Control: no-cache`, plus `ETag` and `Last-Modified`. Use conditional requests; key the cache by id + `has_cover` + date the app last edited the cover.
+- Book without a cover, or nonexistent id: **200 with the generic SVG placeholder** (`image/svg+xml`), not 404. Check `has_cover` before requesting.
+- Logged out: 302 to `/login`.
+- `/opds/cover/<id>`, `/opds/cover_240_240/<id>`, `/opds/cover_90_90/<id>` (Basic) all returned the `md` WebP.
+
+### 4.5 Downloads
+
+- `GET /download/<id>/<format>` (session, download role). **Format must be lower case** (`epub`); upper case → 404. An optional trailing file name is accepted (`/download/2/epub/2.epub`, which the web UI uses). Sends `Content-Disposition` with the file name; supports `Range` (206 Partial Content).
+- `GET /opds/download/<id>/<format>/` (Basic): same file.
+
+### 4.6 Custom columns
+
+- Definitions: from the edit form (`custom_column_<N>` controls; label from `<label for="custom_column_N">`; enum → `<select>`, int/float → `<input type="number">`, text/multiple → text input with values joined by `", "`). The `/table` page lists columns as `data-field` attributes.
+- Enum values: `GET /ajax/getcustomenum/<N>` → `[{"value": "", "text": ""}, {"value": "Happy", "text": "Happy"}, …]`. Non-enum columns → 500.
+- Values per book: `custom_column_<N>` (string) and `custom_extra_fill` (typed) in listbooks.
+- Write: `/ajax/editbooks/custom_column_<N>` (5.1). **No validation**: an invalid enum value, a non-integer for an int column, even a nonexistent column number all return `success: true`. Validate in the app.
+
+## 5. Editing books
+
+All need the edit role; a user without it gets 403 HTML. Each successful edit also makes CWA rewrite the book's EPUB (metadata enforcer), which changes the file size and modification time.
+
+### 5.1 `POST /ajax/editbooks/<field>` (single field)
+
+Form-encoded: `pk=<book id>`, `value=<new value>`, plus CSRF header. Response JSON `{"success": true, "newValue": <value as stored>}` or `{"success": false, "msg": "…"}`.
+
+| `field` | `value` | Observed behaviour |
+|---|---|---|
+| `title` | text | Empty → "Unknown". Unchanged value → **200 with an empty body** (not JSON). Extra form field `checkT=false` keeps the existing title sort; default recomputes it. |
+| `sort` | text | title sort |
+| `authors` | names joined with `" & "` | Empty → "Unknown". `checkA=true` recomputes author sort; otherwise kept. |
+| `author_sort` | text | |
+| `series` | name or `""` | |
+| `series_index` | number | Invalid ("abc") or negative → `success: true` but **unchanged**. Check `newValue`. |
+| `tags`, `publishers` | joined with `","` | Replaces the whole list. |
+| `languages` | **display names** joined with `","` (`"French, English"`) | ISO codes are rejected: `{success: false, msg: "Invalid languages in request: fr"}` |
+| `comments` | HTML | **Returns 500 (IndexError) when the book had no description, although the new value is saved.** Use the full form for a book with no description, or treat 500 here as "re-read and check". |
+| `rating` | stars 0–5, halves allowed (`3.5`) | Stored ×2. Above 5 → `{success: false, msg: "Database error: CHECK constraint failed…"}`. Non-numeric → 500. |
+| `is_archived` | `True` | **Any value other than `True` toggles**, so `False` flips the state instead of clearing it. 200, empty body. |
+| `read_status` | `True` / `False` | **`False` on a book with no read record marks it read.** 200, empty body. |
+| `custom_column_<N>` | per type | no validation (4.6) |
+| anything else | | 400 "Parameter not found" |
+
+Missing or nonexistent `pk` → 500.
+
+**Setting read/archive state explicitly is not reliable on any route.** In the source, "archive = false" means "toggle" (`state if state else not current`), and a read change on a book with no read record always creates it as *read*, whatever value was sent. The bulk routes (5.6) share these helpers. Safe pattern for every read/archive change: re-read the book's current `read_status`/`is_archived` (a fresh listbooks row) and send a change only when it differs from the desired state; then "set true" and "set false" both behave. If the admin maps read state to a custom column (`config_read_column`) a different code path applies **(source; unverified)**.
+
+### 5.2 `POST /admin/book/<id>` (full form)
+
+`GET /admin/book/<id>` (edit role; others 403) returns the form `id="book_edit_frm"`. Fields:
+
+`csrf_token`, `title`, `authors` (joined with `" & "`), `tags` (`", "`), `series`, `series_index`, `pubdate` (`YYYY-MM-DD`), `publisher`, `languages` (display names), `rating` (whole stars only), `comments` (textarea, HTML), `identifier-type-<k>` / `identifier-val-<k>` pairs, `cover_url`, `btn-upload-cover` (file), `custom_column_<N>`, `detail_view` (checkbox).
+
+The same page also has `form-upload-format` (`book_id`, `btn-upload-format`; see 7) and `book_convert_frm` (`book_format_from`, `book_format_to`; posts to `/admin/book/convert/<id>`, not exercised).
+
+POST as multipart with every field from the GET. Response: with `detail_view=on`, 302 to `/book/<id>`; without it, 200 HTML with flash `success`: "Metadata successfully updated" or a `danger` flash. Check the flash, not the status.
+
+**Round-trip hazards** (a GET followed by an unchanged POST):
+
+- Unchanged: title, authors, series, publisher, languages, identifiers, description on the tested books.
+- **Tags containing commas are split** ("Holmes, Sherlock" becomes two tags).
+- **Author sort is recomputed** ("Wells, H. G. (Herbert George)" became "Wells, H. G.").
+- **Half-star ratings are truncated** (3.5 → 3).
+- Pubdate loses its time-zone suffix (same date).
+
+**Omitted fields are not "unchanged":**
+
+| Omitted | Effect |
+|---|---|
+| `pubdate` | reset to `0101-01-01` (calibre's "undefined") |
+| `comments` | description becomes the literal text `None` |
+| `authors` | 302 and **nothing saved** |
+| `tags`, `series`, `publisher`, `languages` | unchanged |
+
+Other behaviour: a malformed `pubdate` → flash "time data … does not match format '%Y-%m-%d'". Identifier rows: a new pair can use any key suffix; omitting a pair deletes that identifier; types are case-insensitive and a duplicate type overwrites with the warning flash "Identifiers are not Case Sensitive, Overwriting Old Identifier".
+
+Use the full form only for pubdate, identifiers, description on a book without one, and covers, and always send back every field from a fresh GET. Re-send the half-star rating through 5.1 afterwards if it had one; avoid the full form for books with comma tags.
+
+### 5.3 Covers
+
+| Method | Result |
+|---|---|
+| `btn-upload-cover` file in the full form | 302, `has_cover` 1. Types jpg/jpeg/png/webp/bmp; anything else → flash "Only jpg/jpeg/png/webp/bmp files are supported as coverfile". |
+| `cover_url=<public http(s) URL>` | server downloads it |
+| `cover_url` pointing at localhost or a private address | flash "You are not allowed to access localhost or the local network for cover uploads" |
+| unresolvable URL | flash "Error Downloading Cover" |
+| `cover_url` ending in `/static/generic_cover.svg` | cover removed, `has_cover` 0 (undocumented trick) |
+
+### 5.4 Description HTML sanitising
+
+The server sanitises `comments` on save:
+
+- Kept: `p`, `b`, `i`, `h2`, `ul`/`li`, `blockquote`, `span` (with `style` removed), `a` with an `http(s)` `href` (with `target` removed).
+- Removed: event-handler attributes and `javascript:` links.
+- **Escaped into visible text:** `script`, `u`, `img`, `table`. For example `<u>x</u>` is stored as `&lt;u&gt;x&lt;/u&gt;`.
+
+The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
+
+### 5.5 Toggles
+
+`POST /ajax/toggleread/<id>`, `POST /ajax/togglearchived/<id>`: no body, 200 with an empty body, flips the requesting user's state. A nonexistent id also returns 200.
+
+### 5.6 Bulk routes (edit role, JSON body)
+
+| Route | Body | Response / behaviour |
+|---|---|---|
+| `POST /ajax/editselectedbooks` | `{"selections": ["2","3"], "title": "", "title_sort": "", "author_sort": "", "authors": "", "categories": "", "series": "", "languages": "", "publishers": "", "comments": "", "checkA": "false"}` | `{"success": true}` (also for unknown ids). Empty `selections` → empty body. Form-encoded → 415. **`categories` (tags) replaces each book's tags.** Empty strings mean "leave unchanged", so a field can never be cleared in bulk. |
+| `POST /ajax/readselectedbooks` | `{"selections": [...], "markAsRead": true}` | `{"success": true}`; needs the edit role. Observed: `true` then `false` set and cleared read on two books. **`false` on a book that was never read marks it read** (source, same helper as 5.1). |
+| `POST /ajax/archiveselectedbooks` | `{"selections": [...], "archive": true}` | `{"success": true}`. Observed: `true` then `false` archived and un-archived. **`false` on a book that is not archived archives it** (toggle; source). |
+| `POST /ajax/deleteselectedbooks` | `{"selections": [...]}` | `{"success": true}` (delete role) |
+
+"Add a tag to many books" therefore has to be done per book: `/ajax/editbooks/tags` with each book's current tags plus the new one.
+
+### 5.7 Deleting
+
+- `POST /ajax/delete/<id>` (delete role) → `[{}, {"location": "/", "type": "success", "format": "", "message": "Book Successfully Deleted"}]`. A nonexistent id returns the same success. Without the delete role: **200** `{"type": "danger", "message": "You are missing permissions to delete books", "location": "/admin/book/<id>"}`.
+- `POST /delete/<id>/<FORMAT>` (upper case) deletes one format → 302 to `/admin/book/<id>`.
+
+## 6. Metadata providers
+
+- `GET /metadata/provider` → `[{"name", "active", "initial", "id", "globally_enabled"}]` (11 providers on the test server).
+- `POST /metadata/search`, form `query=<text>` → JSON list. One query took **15.8 s** and returned 34 results (ibdb 20, kobo 5, litres 7, amazon 2). An empty query → `[]`. Result keys: `title`, `authors[]`, `description`, `publisher`, `publishedDate`, `series`, `series_index`, `tags[]`, `rating`, `languages[]`, `identifiers{}`, `cover` (URL), `url`, `format`, `id`, `source{id, description, link}`, `confidence_score`, `match_reason`. Show a progress state and allow cancel; consider a long timeout (60 s).
+- Applying a result is done by the client through the edit routes (cover via `cover_url`).
+
+## 7. Upload
+
+| Route | Body | Response |
+|---|---|---|
+| `POST /upload` | multipart, file field **`btn-upload`** (multiple files allowed) | `200 {"location": "/tasks"}`. The book appeared in listbooks about 1.1 s later on the test server. |
+| `POST /upload` | multipart, `btn-upload-format` file + `book_id` | `200 {"location": "/admin/book/<id>"}`; the format appeared after about 0.6 s. |
+
+- Needs the upload role (403 otherwise) and uploads enabled on the server (on by default). No file field → 400.
+- A disallowed extension still returns `200 {"location": "/"}`; the error is a flash on the next HTML page. Check the result by polling listbooks, not by the response.
+- **CWA auto-converts on ingest:** a PDF uploaded as a new book ended up as an EPUB-only book. Formats in the "ignore" list and the server's auto-convert settings decide this; the app cannot rely on the uploaded format surviving.
+- Ingest is asynchronous: poll the newest listbooks page.
+
+## 8. Shelves
+
+### 8.1 Reading
+
+- `GET /opds/shelfindex` (Basic): the user's own shelves plus every public shelf. Entry `title` is the shelf name, **with a ` (Public)` suffix for public shelves**; `id` is `/opds/shelf/<id>`. No counts, no owner, no Kobo flag.
+- `GET /opds/shelf/<id>` (Basic): Atom entries, 60 per page, `offset` parameter. **Archived books are omitted** (the sidebar count includes them). A nonexistent shelf or another user's private shelf returns 200 with no entries.
+- HTML alternative: the sidebar on any page lists `<a href="/shelf/<id>" title="<name> (<count>)">` (text includes "(Public)"), and magic shelves as `/magicshelf/<id>` with an emoji icon and count.
+- `GET /shelf/edit/<id>`: form with `title`, `is_public`, and `kobo_sync` only when the server has Kobo sync enabled **and** the user has "sync only selected shelves" switched on (absence verified; presence **(source)**).
+
+### 8.2 Writing (session + CSRF; edit-shelf role for public shelves)
+
+| Route | Body | Response |
+|---|---|---|
+| `POST /shelf/create` | form `title`, `is_public=on` (optional), `kobo_sync=on` (optional) | 302 to `/shelf/<new id>`. Duplicate name → flash `danger`. |
+| `POST /shelf/edit/<id>` | same fields | 302. Omitting `is_public` makes the shelf private. |
+| `POST /shelf/delete/<id>` | | 302 to `/` (also for an already deleted shelf) |
+| `POST /shelf/add/<shelf>/<book>` with `X-Requested-With: XMLHttpRequest` | | `204`. Errors (plain-text bodies): 400 "Book is already part of the shelf: <name>", 400 "<id> is a invalid Book Id. Could not be added to Shelf", 400 "Invalid shelf specified", 403 "Sorry you are not allowed to add a book to the that shelf". Without the XHR header: 302. |
+| `POST /shelf/remove/<shelf>/<book>` (XHR) | | `204`; 410 "Book already removed from shelf" |
+| `POST /shelf/add_selected_to_shelf` | JSON `{"shelf_id": 1, "book_ids": [2, 3]}` | 200 `{"status": "success", "added_count", "message"}`; 207 `{"status": "partial_success", …, "errors"}`; 400 "No books selected" |
+
+A user with the edit-shelf role can add books to another user's public shelf; a user without it gets 403.
+
+### 8.3 Magic shelves (CWA feature)
+
+- `GET /opds/magicshelfindex`, `/opds/magicshelf/<id>` (Basic). Titles carry a "(Magic)" suffix.
+- CWA creates five system magic shelves per user on first use ("Recently Added", "Highly Rated", "Currently Reading", "Yet to Read", "Recent Publications"), so ids are per user.
+- `POST /magicshelf` JSON `{"name", "icon", "rules": {"condition": "AND", "rules": [{"id": "author", "field": "author", "operator": "contains", "value": "Doyle", …}]}, "is_public", "kobo_sync"}` → `{"success": true, "shelf_id": N}`; missing rules → 400 `{"success": false, "message": "Name and rules are required"}`. `POST /magicshelf/<id>/delete` → `{"success": true}`. The app shows magic shelves read-only.
+
+## 9. Send to e-reader
+
+- `POST /send/<id>/<format>/<convert>`: `convert` 0 = send as is, 1 = convert to MOBI first, 2 = convert to AZW3 first. Sends to the profile's e-reader address(es).
+- `POST /send_selected/<id>`: form `selected_emails` (comma-separated), `book_format`, `convert`.
+- Response: JSON list `[{"type": "success"|"danger", "message": "…"}]`. Messages seen: "Success! Book queued for sending to <address>", "Please configure the SMTP mail settings first...", "Oops! Please update your profile with a valid eReader Email.", "Invalid Email address format".
+- The user's e-reader addresses: `GET /me`, `<input name="kindle_mail">` (comma-separated), or `window.cwaUserData.primaryEmail` in any page's script.
+- Server SMTP is unconfigured by default. Actual delivery was not tested: the test server's SMTP host is fake, and the task failed with "Socket Error sending e-mail: Connection refused" **(real delivery unverified)**.
+
+## 10. Task status
+
+`GET /ajax/emailstat` → JSON list of tasks `{"task_id", "user", "taskMessage" (HTML), "status", "stat" (1 = failed, 3 = finished; other values running/queued **(source)**), "progress" ("100 %"), "runtime", "starttime", "error", "is_cancellable"}`.
+
+## 11. Roles and permissions
+
+`/ajax/listusers` (admin only) exposes the role bitmask: ADMIN 1, DOWNLOAD 2, UPLOAD 4, EDIT 8, PASSWD 16, ANONYMOUS 32, EDIT_SHELFS 64, DELETE 128, VIEWER 256. A non-admin client must infer its roles from HTML:
+
+| Role | Marker |
+|---|---|
+| admin | `id="top_admin"` in the layout |
+| upload | `id="btn-upload"` in the layout |
+| edit | `window.cwaUserData.canEditBooks` in the layout script |
+| delete | `delete_confirm` button on `/book/<id>` |
+| download | download links on `/book/<id>` |
+
+`GET /admin/book/<id>` returning 403 also confirms "no edit role". Hide actions rather than probing with writes.
+
+## 12. CWA admin routes (admin only unless noted)
+
+| Route | Response |
+|---|---|
+| `GET /duplicates/status` | `{"success", "enabled", "count", "cached", "stale", "needs_scan", "needs_full_scan", "preview"}` |
+| `GET /duplicates` | HTML only |
+| `GET /convert-library-status`, `/epub-fixer-status` | `{"status": "", "progress": {"current", "total"}}` served as `text/html`; editor gets 403 |
+| `POST /cwa-library-refresh` | CSRF-exempt; `{"message": "…"}`. **The editor can call it too.** |
+| `GET /cwa-library-refresh/messages` | `{"messages": [...]}` |
+| `GET /cwa-scheduled/upcoming` | `{"items": []}` |
+| `GET /cwa-convert-library-start`, `/cwa-epub-fixer-start` | **Start library-wide jobs on a GET.** Never call; not exercised. |
+
+Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web server restart (about 1 s; sessions survive). Kobo sync is off by default. Defaults on a fresh server: session protection strong, login limiter on, uploads on, SMTP unconfigured.
+
+## 13. Not verified
+
+- CSRF token expiry (3600 s from source).
+- The 40-per-day login limit.
+- Kobo shelf flag when the user's "sync only selected shelves" is on; Kobo sync itself.
+- Real e-mail delivery.
+- Behaviour behind a reverse proxy, SSO/header auth, LDAP or OAuth logins.
+- Book conversion (`/admin/book/convert/<id>`) and the duplicate-resolution routes.
+- Behaviour with thousands of shelves or very long descriptions; listbooks was timed only up to 3,034 books.
