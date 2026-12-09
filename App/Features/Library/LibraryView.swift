@@ -73,6 +73,7 @@ private struct CollectionContent: View {
 
     @Environment(AppModel.self) private var app
     @State private var showsFilters = false
+    @State private var searchPresented = false
     @State private var totalBooks = LiveQuery(-1)
 
     var body: some View {
@@ -80,7 +81,8 @@ private struct CollectionContent: View {
             header
         }
         .overlay { emptyState }
-        .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
+        .searchable(text: $model.searchText, isPresented: $searchPresented,
+                    placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .toolbar { toolbar }
@@ -97,6 +99,17 @@ private struct CollectionContent: View {
         VStack(alignment: .leading, spacing: 8) {
             if showsSyncStatus {
                 SyncStatusLine()
+            }
+            if searchPresented {
+                // The navigation bar hides its buttons while the search field is active; keep
+                // sort and filters reachable so they compose with the search.
+                HStack(spacing: 12) {
+                    sortMenu
+                    filterButton
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             if let note {
                 Label(note, systemImage: "sparkles")
@@ -153,31 +166,38 @@ private struct CollectionContent: View {
             }
             .accessibilityIdentifier("library.layoutToggle")
 
-            Menu {
-                Picker("Sort By", selection: $model.sort) {
-                    ForEach(BookSort.allCases, id: \.self) { sort in
-                        Text(sort.title).tag(sort)
-                    }
-                }
-                Picker("Order", selection: $model.ascending) {
-                    Text(model.sort.directionTitle(ascending: model.sort.defaultAscending)).tag(model.sort.defaultAscending)
-                    Text(model.sort.directionTitle(ascending: !model.sort.defaultAscending)).tag(!model.sort.defaultAscending)
-                }
-            } label: {
-                Label("Sort", systemImage: "arrow.up.arrow.down")
-            }
-            .accessibilityIdentifier("library.sortMenu")
-
-            Button {
-                showsFilters = true
-            } label: {
-                Label("Filters", systemImage: model.filters.isEmpty
-                      ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-            }
-            .badge(model.filters.activeCount)
-            .accessibilityIdentifier("library.filters")
-            .accessibilityValue(model.filters.isEmpty ? "None" : "\(model.filters.activeCount) active")
+            sortMenu
+            filterButton
         }
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            Picker("Sort By", selection: $model.sort) {
+                ForEach(BookSort.allCases, id: \.self) { sort in
+                    Text(sort.title).tag(sort)
+                }
+            }
+            Picker("Order", selection: $model.ascending) {
+                Text(model.sort.directionTitle(ascending: model.sort.defaultAscending)).tag(model.sort.defaultAscending)
+                Text(model.sort.directionTitle(ascending: !model.sort.defaultAscending)).tag(!model.sort.defaultAscending)
+            }
+        } label: {
+            Label("Sort", systemImage: "arrow.up.arrow.down")
+        }
+        .accessibilityIdentifier("library.sortMenu")
+    }
+
+    private var filterButton: some View {
+        Button {
+            showsFilters = true
+        } label: {
+            Label("Filters", systemImage: model.filters.isEmpty
+                  ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .badge(model.filters.activeCount)
+        .accessibilityIdentifier("library.filters")
+        .accessibilityValue(model.filters.isEmpty ? "None" : "\(model.filters.activeCount) active")
     }
 }
 
