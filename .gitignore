@@ -5,3 +5,7 @@ DerivedData/
 .DS_Store
 xcuserdata/
 test-server/data/
+.cache/
+test-server/books/
+spike/out/
+__pycache__/
