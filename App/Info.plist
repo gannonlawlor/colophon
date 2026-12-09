@@ -35,6 +35,8 @@
 	<string>group.com.jackabee.colophon</string>
 	<key>ColophonKeychainAccessGroup</key>
 	<string>$(AppIdentifierPrefix)com.jackabee.colophon.shared</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
