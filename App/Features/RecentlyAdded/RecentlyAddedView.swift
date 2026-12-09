@@ -30,6 +30,10 @@ private struct RecentlyAddedList: View {
     let model: RecentlyAddedViewModel
     let visits: RecentlyAddedVisits
     @Environment(AppModel.self) private var app
+    @State private var selection = BookSelection()
+
+    /// The loaded books in list order.
+    private var order: [Int] { model.sections.flatMap { $0.entries.map(\.id) } }
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -41,11 +45,19 @@ private struct RecentlyAddedList: View {
                 ForEach(model.sections) { section in
                     Section {
                         ForEach(section.entries) { entry in
-                            NavigationLink(value: BrowseRoute.book(entry.id)) {
-                                RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
+                            Group {
+                                if selection.isActive {
+                                    SelectableCell(id: entry.id, selection: selection, order: order) {
+                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
+                                    }
+                                } else {
+                                    NavigationLink(value: BrowseRoute.book(entry.id)) {
+                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
+                                    }
+                                    .accessibilityIdentifier("recent.book")
+                                    .bookRowActions(entry.item)
+                                }
                             }
-                            .accessibilityIdentifier("recent.book")
-                            .bookRowActions(entry.item)
                             .onAppear {
                                 if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
                             }
@@ -57,6 +69,23 @@ private struct RecentlyAddedList: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .environment(\.startSelection) { id in selection.begin(with: id) }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if selection.isActive {
+                BulkActionBar(selection: selection, order: order)
+            }
+        }
+        .toolbar(selection.isActive ? .hidden : .automatic, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if !model.sections.isEmpty {
+                    Button(selection.isActive ? "Cancel" : "Select") {
+                        if selection.isActive { selection.end() } else { selection.begin() }
+                    }
+                    .accessibilityIdentifier("recent.select")
+                }
+            }
         }
         .overlay {
             if model.hasLoaded, model.sections.isEmpty {

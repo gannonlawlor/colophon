@@ -22,6 +22,8 @@ struct AppDependencies: Sendable {
     /// `UserDefaults` suite for per-device browsing preferences (layout, sort, Recently Added
     /// visits); `nil` for the standard defaults.
     var preferencesSuite: String?
+    /// Where bulk jobs are journaled (temporary for tests).
+    var bulkJournalDirectory: URL = BulkJobCenter.defaultJournalDirectory()
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {

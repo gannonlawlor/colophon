@@ -51,6 +51,8 @@ final class LibraryViewModel {
     }
 
     let collection: BookCollectionModel
+    /// Selection mode for bulk actions.
+    let selection = BookSelection()
     private let preferences: BrowsingPreferences
     private let debouncer: Debouncer<String>
 

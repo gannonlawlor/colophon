@@ -51,6 +51,8 @@ final class AppModel {
     let dependencies: AppDependencies
     /// Which needs-attention rules count (per device).
     let attention: AttentionSettings
+    /// Bulk jobs (set up in `init`).
+    private(set) var bulk: BulkJobCenter!
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -111,6 +113,8 @@ final class AppModel {
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
         self.attention = AttentionSettings(defaults: dependencies.preferences)
+        self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
+                                  makeOperation: BulkJobCenter.operations(app: self))
     }
 
     // MARK: - Launch
@@ -121,6 +125,7 @@ final class AppModel {
         if resetFirst {
             await eraseLocalState()
         }
+        bulk.loadJournal()
         let account: StoredAccount?
         do {
             account = try dependencies.accountStore.load()
@@ -225,6 +230,7 @@ final class AppModel {
     /// On every foreground: a full sync when one is due (a day old or interrupted), otherwise a
     /// quick sync; then shelves.
     func syncOnForeground() {
+        if route == .main { bulk.showPendingReport() }
         guard route == .main, session != nil, !isSyncing else { return }
         startQuickSync()
     }

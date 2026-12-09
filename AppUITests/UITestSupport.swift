@@ -67,6 +67,12 @@ extension XCUIApplication {
             signIn(account, file: file, line: line)
         }
         XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync", file: file, line: line)
+        // A bulk job report left unseen by an earlier run (the app reports it on launch) covers the library.
+        let reportDone = buttons["job.done"]
+        if reportDone.waitForExistence(timeout: 2) {
+            reportDone.tap()
+            XCTAssertTrue(reportDone.waitForNonExistence(timeout: 5), "earlier job report dismissed", file: file, line: line)
+        }
         if element("library.grid").exists {
             element("library.layoutToggle").tap()
         }

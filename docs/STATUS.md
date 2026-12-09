@@ -6,7 +6,7 @@
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
-| 4 Differentiators | in progress | Fetch metadata (4a) and needs-attention (4b) done. Details below. |
+| 4 Differentiators | in progress | Fetch metadata (4a), needs-attention (4b) and bulk edit (4c) done. Details below. |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
 
@@ -256,6 +256,22 @@ Decisions (4a):
 - **Inside a rule**: the shared collection screen (search, sort, filters, layout, row actions) with Fix One by One and Dismissed (n). The fix flow shows one book with what is missing (and its other problems), Fetch Metadata, Edit, Cover (for the cover rule), Skip, Dismiss and Open Book. The queue is the rule's books when the flow starts, newest first; books that start matching later join the end. The live query decides what is still open, so a book fixed anywhere (editor, Fetch Metadata, a sync) leaves the flow and it moves on with a "Fixed" note. Skip lasts for the flow; Dismiss is stored (table `attentionDismissal`, schema v2) and undone from the rule's Dismissed list (Restore, or swipe). Dismissals are per rule, survive syncs, are dropped with the book and on sign-out.
 - **Placement**: four tabs kept. Recently Added starts with a "Needs Attention · N books to look at" row (distinct books under the enabled rules) and its missing-metadata legend became links to the matching rules; Settings has a Library → Needs Attention row. Chosen because Recently Added is where new uploads with gaps show up, and Settings is where people look for maintenance tools.
 - Book detail and the fix flow share `EditingPresenter` (editor, Fetch Metadata and cover sheets, with Apply and Review chaining into the editor).
+
+### 4c Bulk edit: done
+
+- **Selection** (`BookSelection`, Library and Recently Added): enter with the Select toolbar button or Select in a row's context menu; tap toggles; "Select Through Here" in a row's context menu selects the range from the last tapped book in the current order; Select All takes the ids of the whole current query (search, filters, sort) from the local index without loading rows. Rows that leave the query (a sync, a filter change) leave the selection. The bottom bar shows the count, Select All / Deselect All, Actions and Done; the tab bar hides while selecting.
+- **Actions**: add tags, remove tags, set series (optionally numbered 1, 2, 3 … in selection order), set author, publisher, language, add to / remove from a shelf, mark read/unread, archive/unarchive, Send To (4e). Each asks for its value, then confirms exactly what will change ("Add tag "X" — 34 Books", with an explanation of what is replaced and what is kept).
+- **Jobs** (`LibrarySync/BulkJob.swift`, `App/Features/Bulk/BulkJobCenter.swift`): one book at a time through the Phase 3 pipelines, bounded concurrency, continuing past failures. Metadata: a fresh snapshot of the book (`/ajax/book/<uuid>` + listing, no form), the change applied, `FullFormProtector`-style preflight, then `BookEditor.save` (single-field routes, verified by re-reading, never retried). Read/archive: `BookEditor.set` (toggle-aware, verified). Shelves: `ShelfEditor.add/remove` (verified via the shelf feed). Outcomes: changed, already set (nothing to do), refused with the reason (the pipeline would damage data, e.g. a comma tag), failed with the message. The job sheet shows progress, Cancel (stops dispatching; books in flight finish), and a summary grouped as "Not Changed, to Protect Data", "Failed" and "Changed", with Retry Failed (failed books only; refused ones are not retried).
+- **Survival**: each job is journaled after every book (App Group `Library/Application Support/Colophon/BulkJobs`, last 20 kept). Hiding the sheet leaves the job running (a background task asks for time when the app goes to the background). A finished job the user has not seen is shown on the next foreground; a job found running at launch (the app was killed) is reported as interrupted with what completed and can be resumed for the books not done.
+
+Decisions (4c):
+
+- **No server bulk routes.** `/ajax/editselectedbooks` replaces tags and cannot clear fields (forbidden for metadata), and the bulk read/archive routes toggle (Phase 0); every action is per book.
+- **Concurrency 2** for metadata and read/archive, **1** for shelves (shelf add/remove re-reads the shelf feed; parallel writes to one shelf would make verification race). Measured on the local test server (Simulator, iPhone 17 Pro): 34 books add tag 9.9 s (3.4 books/s), remove tag 9.2 s (3.7 books/s); 2 books ≈ 0.65 s. Logged under subsystem `com.jackabee.colophon`, category `BulkJob`. Higher concurrency was not tried against the owner's server; 2 keeps the single-worker CWA responsive for other clients.
+- **Remove tag on a book without it** is "already set", not a refusal. Adding a tag to a book with a comma tag is refused (a tags save would split it).
+- **Range selection** is "Select Through Here" in the context menu rather than a drag gesture: dragging conflicts with scrolling in a lazy grid, and the menu works the same in grid and list and with VoiceOver.
+- **Select** sits at the leading edge of the Library toolbar (only when the query has books); Recently Added has its own.
+- UI tests dismiss a job report left by an earlier interrupted run (`openLibraryList`). `uitest_cleanup.py` removes the bulk test tag using the exact tag list and leaves (and reports) any book with a comma tag.
 
 ## Open questions for the owner
 

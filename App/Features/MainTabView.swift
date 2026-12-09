@@ -32,6 +32,7 @@ struct MainTabView: View {
         }
         .environment(\.coverLoader, app.covers)
         .libraryActionPresentation(app.actions)
+        .bulkJobPresentation()
         .onAppear {
             if visits == nil { visits = RecentlyAddedVisits(preferences: app.preferences) }
         }

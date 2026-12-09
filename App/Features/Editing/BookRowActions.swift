@@ -4,6 +4,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// The regular shelf a book list shows, so its rows offer "Remove from this shelf".
     @Entry var shelfContext: ShelfSummary?
+    /// Starts selection mode on the list showing the row (`nil` where lists cannot select).
+    @Entry var startSelection: ((Int) -> Void)?
 }
 
 extension View {
@@ -18,6 +20,7 @@ private struct BookRowActionsModifier: ViewModifier {
     let item: BookListItem?
     @Environment(AppModel.self) private var app
     @Environment(\.shelfContext) private var shelf
+    @Environment(\.startSelection) private var startSelection
 
     func body(content: Content) -> some View {
         if let item, let actions = app.actions {
@@ -49,6 +52,14 @@ private struct BookRowActionsModifier: ViewModifier {
                     .accessibilityIdentifier("row.toggleArchived")
                 }
                 .contextMenu {
+                    if let startSelection {
+                        Button {
+                            startSelection(item.id)
+                        } label: {
+                            Label("Select", systemImage: "checkmark.circle")
+                        }
+                        .accessibilityIdentifier("row.select")
+                    }
                     Button {
                         actions.setRead(!item.isRead, bookID: item.id, title: item.title)
                     } label: {

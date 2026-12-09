@@ -14,11 +14,15 @@ Uses the stored sessions (.cache/cookies-<user>.txt); talks only to the local te
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
-from cwa import CWA  # noqa: E402
+from cwa import CWA, load_env  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(__file__))
+from snapshot import basic  # noqa: E402
 
 MARKER = "Colophon UI Test"
 STUB_PUBLISHER = "Colophon UI Test Press"
@@ -38,15 +42,24 @@ def main() -> None:
     editor.ensure_login()
     rows = editor.get("/ajax/listbooks", params={"offset": 0, "limit": 2000}, csrf=None).json()["rows"]
     fixed = 0
+    skipped = 0
     for row in rows:
         if row.get("publishers") == STUB_PUBLISHER:
             edit(editor, "publishers", row["id"], "")
             print(f"removed the stub publisher from book {row['id']}")
             fixed += 1
-        tags = [t for t in (row.get("tags") or "").split(",") if t]
-        if BULK_TAG in tags:
-            # The single-field route takes the whole list; no tag of these books has a comma
-            # inside it (the list is comma-separated), checked by the snapshot.
+        if BULK_TAG in (row.get("tags") or ""):
+            # The single-field route takes the whole comma-separated list, so read the exact tags
+            # and leave a book alone if one of them has a comma inside it (rewriting would split it).
+            details = json.loads(basic(load_env(), "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD",
+                                       f"/ajax/book/{row['uuid']}") or b"{}")
+            tags = details.get("tags") or []
+            if BULK_TAG not in tags:
+                continue
+            if any("," in t for t in tags):
+                print(f"book {row['id']} has a tag with a comma; remove {BULK_TAG!r} from it by hand")
+                skipped += 1
+                continue
             edit(editor, "tags", row["id"], ",".join(t for t in tags if t != BULK_TAG))
             print(f"removed the bulk test tag from book {row['id']}")
             fixed += 1
@@ -61,6 +74,8 @@ def main() -> None:
             print(f"deleted upload test book {row['id']}")
             fixed += 1
     print("UI test cleanup: nothing left behind" if fixed == 0 else f"UI test cleanup: fixed {fixed}")
+    if skipped:
+        raise SystemExit(f"UI test cleanup: {skipped} book(s) need a hand fix")
 
 
 if __name__ == "__main__":

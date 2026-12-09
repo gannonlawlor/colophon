@@ -80,9 +80,17 @@ private struct CollectionContent: View {
     @State private var totalBooks = LiveQuery(-1)
 
     var body: some View {
-        BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation) {
+        BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation,
+                           selection: model.selection) {
             header
         }
+        .safeAreaInset(edge: .bottom) {
+            if model.selection.isActive {
+                BulkActionBar(selection: model.selection, order: model.collection.ids)
+            }
+        }
+        .toolbar(model.selection.isActive ? .hidden : .automatic, for: .tabBar)
+        .onChange(of: model.collection.ids) { _, ids in model.selection.retain(only: ids) }
         .overlay { emptyState }
         .searchable(text: $model.searchText, isPresented: $searchPresented,
                     placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
@@ -165,6 +173,14 @@ private struct CollectionContent: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if model.collection.count > 0 {
+                Button(model.selection.isActive ? "Cancel" : "Select") {
+                    if model.selection.isActive { model.selection.end() } else { model.selection.begin() }
+                }
+                .accessibilityIdentifier("library.select")
+            }
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
                 model.layout = model.layout == .grid ? .list : .grid

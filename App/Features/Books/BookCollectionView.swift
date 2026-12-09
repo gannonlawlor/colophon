@@ -65,6 +65,8 @@ struct BookCollectionView<Header: View>: View {
     let layout: BookLayout
     /// Scrolls back to the top when this changes (a new sort or filter).
     let scrollResetKey: Int
+    /// Multi-selection for bulk actions (`nil`: the list cannot select).
+    var selection: BookSelection?
     @ViewBuilder var header: () -> Header
 
     @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = 104
@@ -94,15 +96,23 @@ struct BookCollectionView<Header: View>: View {
                 .id(Self.topID)
                 .listRowSeparator(.hidden)
             ForEach(collection.ids, id: \.self) { id in
-                NavigationLink(value: BrowseRoute.book(id)) {
-                    BookListRow(item: collection.item(for: id))
+                if let selection, selection.isActive {
+                    SelectableCell(id: id, selection: selection, order: collection.ids) {
+                        BookListRow(item: collection.item(for: id))
+                    }
+                    .onAppear { collection.willShow(id) }
+                } else {
+                    NavigationLink(value: BrowseRoute.book(id)) {
+                        BookListRow(item: collection.item(for: id))
+                    }
+                    .onAppear { collection.willShow(id) }
+                    .accessibilityIdentifier("library.book")
+                    .bookRowActions(collection.item(for: id))
                 }
-                .onAppear { collection.willShow(id) }
-                .accessibilityIdentifier("library.book")
-                .bookRowActions(collection.item(for: id))
             }
         }
         .listStyle(.plain)
+        .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
         .accessibilityIdentifier("library.list")
     }
 
@@ -116,13 +126,20 @@ struct BookCollectionView<Header: View>: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: max(columns, 1)),
                           alignment: .leading, spacing: 18) {
                     ForEach(collection.ids, id: \.self) { id in
-                        NavigationLink(value: BrowseRoute.book(id)) {
-                            BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
+                        if let selection, selection.isActive {
+                            SelectableCell(id: id, selection: selection, order: collection.ids, overlay: true) {
+                                BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
+                            }
+                            .onAppear { collection.willShow(id) }
+                        } else {
+                            NavigationLink(value: BrowseRoute.book(id)) {
+                                BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
+                            }
+                            .buttonStyle(.plain)
+                            .onAppear { collection.willShow(id) }
+                            .accessibilityIdentifier("library.book")
+                            .bookRowActions(collection.item(for: id))
                         }
-                        .buttonStyle(.plain)
-                        .onAppear { collection.willShow(id) }
-                        .accessibilityIdentifier("library.book")
-                        .bookRowActions(collection.item(for: id))
                     }
                 }
             }
@@ -130,6 +147,7 @@ struct BookCollectionView<Header: View>: View {
             .padding(.bottom, 24)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
         .accessibilityIdentifier("library.grid")
     }
 
@@ -137,5 +155,54 @@ struct BookCollectionView<Header: View>: View {
         guard containerWidth > 0 else { return 0 }
         let usable = containerWidth - padding * 2 + spacing
         return max(1, Int(usable / (minimumCellWidth + spacing)))
+    }
+}
+
+/// A book cell in selection mode: tap toggles, the context menu selects a range. A checkmark
+/// sits at the leading edge (list) or over the cover (grid).
+struct SelectableCell<Content: View>: View {
+    let id: Int
+    let selection: BookSelection
+    let order: [Int]
+    var overlay = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let selected = selection.contains(id)
+        Button {
+            selection.toggle(id)
+        } label: {
+            if overlay {
+                content()
+                    .overlay(alignment: .topTrailing) { checkmark(selected).padding(6) }
+                    .opacity(selected ? 1 : 0.75)
+            } else {
+                HStack(spacing: 12) {
+                    checkmark(selected)
+                    content()
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .contentShape(.rect)
+        .contextMenu {
+            Button {
+                selection.selectRange(to: id, in: order)
+            } label: {
+                Label("Select Through Here", systemImage: "arrow.up.and.down.text.horizontal")
+            }
+        }
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAction(named: "Select Through Here") { selection.selectRange(to: id, in: order) }
+        .accessibilityIdentifier("library.book")
+    }
+
+    private func checkmark(_ selected: Bool) -> some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.title3)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(selected ? Color.white : Color.secondary, selected ? Color.accentColor : Color.clear)
+            .background(Circle().fill(overlay ? Color(.systemBackground).opacity(0.8) : .clear))
+            .accessibilityHidden(true)
     }
 }
