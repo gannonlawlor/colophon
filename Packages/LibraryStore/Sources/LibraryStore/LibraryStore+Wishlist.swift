@@ -289,11 +289,13 @@ extension LibraryStore {
 
 /// Loose title and author keys for matching a wishlist entry to a library book.
 enum TitleKey {
-    /// Lower-cased, diacritics folded, subtitle (after `:`) and a leading article dropped,
+    /// Lower-cased, diacritics folded, subtitle (after `:` or `;`) and a leading article dropped,
     /// punctuation removed, spaces collapsed.
     static func make(_ title: String) -> String {
         var text = title.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-        if let colon = text.firstIndex(of: ":"), colon != text.startIndex { text = String(text[..<colon]) }
+        // A subtitle follows a colon, or a semicolon in older titles ("Frankenstein; or, The
+        // Modern Prometheus").
+        if let colon = text.firstIndex(where: { $0 == ":" || $0 == ";" }), colon != text.startIndex { text = String(text[..<colon]) }
         text = String(text.map { $0.isLetter || $0.isNumber ? $0 : " " })
         var words = text.split(separator: " ").map(String.init)
         if words.count > 1, ["the", "a", "an"].contains(words[0]) { words.removeFirst() }

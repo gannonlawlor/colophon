@@ -29,6 +29,10 @@ struct WishlistList: View {
     @State private var pendingDelete: WishlistItem?
 
     var body: some View {
+        #if SHELFMARK
+        // Read here, in the body, so the toolbar follows the connection being added or removed.
+        let showsShelfmark = app.shelfmark?.isConfigured == true
+        #endif
         List {
             let wanted = items.value.filter { !$0.isAcquired }
             let acquired = items.value.filter(\.isAcquired)
@@ -74,7 +78,7 @@ struct WishlistList: View {
                     .keyboardShortcut("b", modifiers: [.command, .shift])
             }
             #if SHELFMARK
-            if app.shelfmark.isConfigured {
+            if showsShelfmark {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Shelfmark", systemImage: "magnifyingglass.circle") { app.shelfmark.openSearch(nil) }
                         .accessibilityIdentifier("wishlist.shelfmark")

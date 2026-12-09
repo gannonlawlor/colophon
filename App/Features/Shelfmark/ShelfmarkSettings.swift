@@ -108,6 +108,8 @@ struct ShelfmarkConnectionScreen: View {
     @State private var draft = StoredShelfmarkConnection(serverURL: "", method: .apiKey)
     @State private var headers: [HeaderRow] = []
     @State private var phase: Phase = .editing
+    private enum Field: Hashable { case url, apiKey, username, password }
+    @FocusState private var focus: Field?
     @State private var loaded = false
 
     enum Phase {
@@ -134,6 +136,7 @@ struct ShelfmarkConnectionScreen: View {
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($focus, equals: .url)
                     .accessibilityIdentifier("shelfmark.connection.url")
                 Picker("Sign in with", selection: $draft.method) {
                     ForEach(StoredShelfmarkConnection.Method.allCases) { Text($0.label).tag($0) }
@@ -149,7 +152,8 @@ struct ShelfmarkConnectionScreen: View {
                     SecureField("API key", text: $draft.apiKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .accessibilityIdentifier("shelfmark.connection.apiKey")
+                        .focused($focus, equals: .apiKey)
+                    .accessibilityIdentifier("shelfmark.connection.apiKey")
                     Picker("Send as", selection: $draft.apiKeyHeader) {
                         Text("Authorization: Bearer").tag(ShelfmarkAuth.APIKeyHeader.bearer)
                         Text("X-Api-Key").tag(ShelfmarkAuth.APIKeyHeader.xApiKey)
@@ -159,10 +163,12 @@ struct ShelfmarkConnectionScreen: View {
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .accessibilityIdentifier("shelfmark.connection.username")
+                        .focused($focus, equals: .username)
+                    .accessibilityIdentifier("shelfmark.connection.username")
                     SecureField("Password", text: $draft.password)
                         .textContentType(.password)
-                        .accessibilityIdentifier("shelfmark.connection.password")
+                        .focused($focus, equals: .password)
+                    .accessibilityIdentifier("shelfmark.connection.password")
                 }
             } footer: {
                 switch draft.method {
@@ -251,6 +257,8 @@ struct ShelfmarkConnectionScreen: View {
     }
 
     private func validate() async {
+        // The keyboard would cover the result (and the tab bar after saving).
+        focus = nil
         phase = .validating(.reaching)
         do {
             let client = try app.shelfmark.makeClient(for: connection)

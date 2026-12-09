@@ -108,6 +108,7 @@ struct ShelfmarkHomeView: View {
 
     var body: some View {
         let center = app.shelfmark!
+        let showsRequests = center.capabilities?.hasRequests == true || center.capabilities?.canReviewRequests == true
         Group {
             if let model {
                 ShelfmarkSearchResults(model: model)
@@ -134,7 +135,7 @@ struct ShelfmarkHomeView: View {
                 }
                 .accessibilityIdentifier("shelfmark.downloads")
             }
-            if center.capabilities?.hasRequests == true || center.capabilities?.canReviewRequests == true {
+            if showsRequests {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {
                         ShelfmarkRequestsView()
@@ -223,7 +224,7 @@ private struct ShelfmarkSearchResults: View {
                 EmptyView()
             }
         }
-        .searchable(text: $model.text, prompt: "Title, author or ISBN")
+        .searchable(text: $model.text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author or ISBN")
         .onSubmit(of: .search) { model.submit() }
     }
 }

@@ -100,6 +100,7 @@ struct WishlistStoreTests {
         #expect(try store.libraryBooks(title: "Emmanuelle", authors: "").isEmpty, "whole title, not a prefix")
         #expect(try store.libraryBooks(title: "Don Quijote", authors: "Miguel de Cervantes Saavedra") == [21])
         #expect(try store.libraryBooks(title: "Moby Dick; Or, The Whale", authors: "Herman Melville") == [20], "archived counts")
+        #expect(try store.libraryBooks(title: "Moby Dick", authors: "Herman Melville") == [20], "a subtitle after a semicolon is ignored")
     }
 
     @Test func addingABookTheLibraryHasMarksItAcquired() throws {
