@@ -95,7 +95,8 @@ struct MetadataEditorView: View {
 
     private func openFetch() {
         guard let fetch = model.fetch else { return }
-        fetchModel = MetadataSearchModel(subject: model.searchSubject, service: fetch.service, vocabulary: fetch.vocabulary)
+        fetchModel = MetadataSearchModel(subject: model.searchSubject, service: fetch.service, vocabulary: fetch.vocabulary,
+                                         preferences: fetch.providers)
     }
 }
 

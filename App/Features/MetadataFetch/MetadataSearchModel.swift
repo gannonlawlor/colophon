@@ -17,9 +17,10 @@ struct MetadataSearchSubject: Sendable, Equatable {
     }
 }
 
-/// Searches every provider the account has switched on, one request per provider so results
-/// show as each one answers and a slow or failing provider never holds up the others. Results
-/// are normalised for this library and ranked closest-first.
+/// Searches the providers the account has switched on and the user has not skipped
+/// (`ProviderChoice`), one request per provider so results show as each one answers and a slow
+/// or failing provider never holds up the others. Results are normalised for this library and
+/// ranked closest-first, or by the user's provider order when there is one.
 @MainActor
 @Observable
 final class MetadataSearchModel {
@@ -53,6 +54,9 @@ final class MetadataSearchModel {
     private(set) var searchStarted: Date?
     private(set) var searchSeconds: Double?
 
+    /// Which providers are asked and in which order (the same for every book).
+    private(set) var choice: ProviderChoice
+    private let preferences: MetadataProviderPreferences?
     private let service: MetadataFetchService
     private let normaliser: ProviderMetadataNormaliser
     private var task: Task<Void, Never>?
@@ -63,9 +67,13 @@ final class MetadataSearchModel {
     /// the book's title and author, and without it a failed search cannot be traced.
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "MetadataFetch")
 
-    init(subject: MetadataSearchSubject, service: MetadataFetchService, vocabulary: LibraryVocabulary) {
+    /// - Parameter preferences: where the provider choice is kept; `nil` keeps it for this search only.
+    init(subject: MetadataSearchSubject, service: MetadataFetchService, vocabulary: LibraryVocabulary,
+         preferences: MetadataProviderPreferences? = nil) {
         self.subject = subject
         self.service = service
+        self.preferences = preferences
+        self.choice = preferences?.choice ?? ProviderChoice()
         self.normaliser = ProviderMetadataNormaliser(vocabulary: vocabulary)
         self.query = Self.defaultQuery(for: subject)
     }
@@ -81,11 +89,18 @@ final class MetadataSearchModel {
         return options
     }
 
-    /// Providers that are searched (switched on for the account and by the admin).
-    var searchable: [MetadataProvider] { providers.filter(\.isSearchable) }
+    /// Providers that are searched: switched on for the account and by the admin, and not
+    /// skipped in the app; in the user's order.
+    var searchable: [MetadataProvider] { choice.asked(providers) }
 
-    /// Providers that are switched off and therefore not searched.
+    /// Providers the user chose not to ask (they are on for the server).
+    var skipped: [MetadataProvider] { choice.arranged(providers.filter(\.isSearchable)).filter { choice.skipped.contains($0.id) } }
+
+    /// Providers that are switched off on the server and therefore not searched.
     var switchedOff: [MetadataProvider] { providers.filter { !$0.isSearchable } }
+
+    /// The server's providers when last loaded (from the preferences before this search has them).
+    var knownProviders: [MetadataProvider] { providers.isEmpty ? (preferences?.known ?? []) : providers }
 
     var isSearching: Bool {
         states.values.contains { $0 == .waiting || $0 == .searching }
@@ -123,6 +138,7 @@ final class MetadataSearchModel {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         task?.cancel()
+        states = [:]
         lastQuery = text
         proposals = []
         loadError = nil
@@ -143,6 +159,34 @@ final class MetadataSearchModel {
         for (id, state) in states where state == .waiting || state == .searching { states[id] = .failed("Cancelled") }
     }
 
+    // MARK: - Provider choice
+
+    /// Takes a new choice (and stores it). A newly asked provider starts the search again; a
+    /// provider that is no longer asked loses its results; a new order re-sorts what is shown.
+    func setChoice(_ new: ProviderChoice) {
+        guard new != choice else { return }
+        let before = Set(searchable.map(\.id))
+        choice = new
+        preferences?.choice = new
+        let after = Set(searchable.map(\.id))
+        logger.notice("Provider choice changed: order \(new.order.joined(separator: ", "), privacy: .public); skipped \(new.skipped.sorted().joined(separator: ", "), privacy: .public)")
+        providerFilter.formIntersection(after)
+        guard lastQuery != nil else { return }
+        if isSearching || loadError != nil || after.isEmpty || !after.isSubset(of: before) {
+            search()
+        } else {
+            for id in before.subtracting(after) {
+                states[id] = nil
+                seconds[id] = nil
+            }
+            proposals = rank(proposals.filter { after.contains($0.record.providerID) })
+        }
+    }
+
+    private func rank(_ list: [MetadataProposal]) -> [MetadataProposal] {
+        ProviderRanking.rank(list, title: subject.title, authors: subject.authors, providerOrder: choice.hasOrder ? searchable.map(\.id) : [])
+    }
+
     private func run(_ text: String) async {
         let clock = ContinuousClock()
         let started = clock.now
@@ -150,6 +194,7 @@ final class MetadataSearchModel {
         if providers.isEmpty {
             do {
                 providers = try await service.providers()
+                preferences?.known = providers
             } catch is CancellationError {
                 return
             } catch {
@@ -158,17 +203,25 @@ final class MetadataSearchModel {
                 return
             }
         }
+        guard !Task.isCancelled else { return }
         let targets = searchable
         logger.notice("""
             Book \(bookID, privacy: .public): searching for “\(text, privacy: .public)”. \
             Asking \(targets.isEmpty ? "none" : targets.map(\.id).joined(separator: ", "), privacy: .public); \
-            switched off: \(self.switchedOff.isEmpty ? "none" : self.switchedOff.map(\.id).joined(separator: ", "), privacy: .public)
+            skipped in the app: \(self.skipped.isEmpty ? "none" : self.skipped.map(\.id).joined(separator: ", "), privacy: .public); \
+            switched off on the server: \(self.switchedOff.isEmpty ? "none" : self.switchedOff.map(\.id).joined(separator: ", "), privacy: .public)
             """)
         guard !targets.isEmpty else {
-            logger.error("Book \(bookID, privacy: .public): every provider is switched off for this account")
-            loadError = "Every metadata provider is switched off for this account on the server."
+            if providers.contains(where: \.isSearchable) {
+                logger.error("Book \(bookID, privacy: .public): every provider is skipped in the app")
+                loadError = "Every metadata provider is switched off in Colophon. Turn one on under Providers."
+            } else {
+                logger.error("Book \(bookID, privacy: .public): every provider is switched off for this account")
+                loadError = "Every metadata provider is switched off for this account on the server."
+            }
             return
         }
+        states = [:]
         for provider in targets { states[provider.id] = .waiting }
         let service = self.service
         await withTaskGroup(of: ProviderAnswer.self) { group in
@@ -180,7 +233,7 @@ final class MetadataSearchModel {
                 self.states[provider.id] = .searching
                 group.addTask { await Self.answer(from: provider.id, to: text, service: service) }
             }
-            for _ in 0..<Self.concurrency { startNext(&group) }
+            for _ in 0..<(choice.hasOrder ? 1 : Self.concurrency) { startNext(&group) }
             while let answer = await group.next() {
                 guard !Task.isCancelled, lastQuery == text else {
                     logger.notice("Book \(bookID, privacy: .public): search for “\(text, privacy: .public)” stopped (closed or replaced)")
@@ -260,7 +313,7 @@ final class MetadataSearchModel {
         var isFailure: Bool
     }
 
-    /// Every searched provider in the server's order, then the ones that were not asked.
+    /// Every searched provider in the order it is asked, then the ones that were not asked.
     var details: [ProviderDetail] {
         searchable.map { provider in
             let time = seconds[provider.id].map(Self.secondsText)
@@ -272,6 +325,8 @@ final class MetadataSearchModel {
             case .failed(let message): ("Failed\(time.map { " after \($0)" } ?? ""): \(message)", true)
             }
             return ProviderDetail(id: provider.id, name: provider.name, outcome: outcome, isFailure: isFailure)
+        } + skipped.map {
+            ProviderDetail(id: $0.id, name: $0.name, outcome: "Not asked: switched off in Colophon", isFailure: false)
         } + switchedOff.map {
             ProviderDetail(id: $0.id, name: $0.name, outcome: "Not asked: switched off on the server", isFailure: false)
         }
@@ -297,7 +352,6 @@ final class MetadataSearchModel {
     }
 
     private func merge(_ records: [ProviderRecord]) {
-        let new = records.map(normaliser.proposal(from:))
-        proposals = ProviderRanking.rank(proposals + new, title: subject.title, authors: subject.authors)
+        proposals = rank(proposals + records.map(normaliser.proposal(from:)))
     }
 }

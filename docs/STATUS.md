@@ -14,6 +14,10 @@
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
+## Metadata provider preferences
+
+Fetch Metadata starts with IBDb first. Use Rank and Choose on any book or Metadata Providers in Settings to reorder providers and switch individual lookups off for every book on this device. Ranked searches contact providers in order and group their results by provider, with the closest matches first within each group. Reset Order restores best-match sorting while keeping exclusions. ISBN lookup also uses the saved provider choices.
+
 ## Confirmed / changed assumptions from the plan
 
 The plan's **(verify)** items:

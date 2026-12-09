@@ -22,6 +22,7 @@ struct MetadataFetchView: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var queryFocused: Bool
     @State private var showsDetails = false
+    @State private var editingProviders = false
 
     var body: some View {
         NavigationStack {
@@ -46,6 +47,9 @@ struct MetadataFetchView: View {
                     }
                     .accessibilityIdentifier("fetch.close")
                 }
+            }
+            .navigationDestination(isPresented: $editingProviders) {
+                MetadataProvidersScreen(providers: model.knownProviders, initial: model.choice, onDone: { model.setChoice($0) })
             }
             .navigationDestination(for: MetadataProposal.self) { proposal in
                 ProposalComparisonView(
@@ -127,7 +131,7 @@ struct MetadataFetchView: View {
             }
             .scrollClipDisabled()
         } header: {
-            HStack {
+            HStack(spacing: 16) {
                 Text("Providers")
                 Spacer()
                 if !model.providerFilter.isEmpty {
@@ -135,10 +139,19 @@ struct MetadataFetchView: View {
                         .font(.footnote)
                         .textCase(nil)
                 }
+                Button("Rank and Choose") { editingProviders = true }
+                    .font(.footnote)
+                    .textCase(nil)
+                    .accessibilityIdentifier("fetch.editProviders")
             }
         } footer: {
-            if !model.switchedOff.isEmpty {
-                Text("Not searched (switched off on the server): \(model.switchedOff.map(\.name).joined(separator: ", ")).")
+            VStack(alignment: .leading, spacing: 4) {
+                if !model.skipped.isEmpty {
+                    Text("Not asked (switched off in Colophon): \(model.skipped.map(\.name).joined(separator: ", ")).")
+                }
+                if !model.switchedOff.isEmpty {
+                    Text("Not searched (switched off on the server): \(model.switchedOff.map(\.name).joined(separator: ", ")).")
+                }
             }
         }
     }
@@ -210,7 +223,7 @@ struct MetadataFetchView: View {
                     }
                 }
             } header: {
-                Text("Best Matches First")
+                Text(model.choice.hasOrder ? "Your Provider Order, Best Match First" : "Best Matches First")
             }
         }
     }

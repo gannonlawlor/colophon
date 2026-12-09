@@ -313,10 +313,20 @@ public enum ProviderRanking {
     }
 
     /// Best first; ties keep the providers' order.
-    public static func rank(_ proposals: [MetadataProposal], title: String, authors: [String]) -> [MetadataProposal] {
-        proposals.enumerated()
-            .map { (offset: $0.offset, proposal: $0.element, score: score($0.element, title: title, authors: authors)) }
-            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.offset < $1.offset }
+    ///
+    /// With a `providerOrder` (provider ids, preferred first) every result from an earlier
+    /// provider comes before the results of a later one, best first within each provider;
+    /// providers not in the list follow, mixed, best first.
+    public static func rank(_ proposals: [MetadataProposal], title: String, authors: [String],
+                            providerOrder: [String] = []) -> [MetadataProposal] {
+        let place = Dictionary(providerOrder.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        return proposals.enumerated()
+            .map { (offset: $0.offset, proposal: $0.element, score: score($0.element, title: title, authors: authors),
+                    place: place[$0.element.record.providerID] ?? Int.max) }
+            .sorted {
+                if $0.place != $1.place { return $0.place < $1.place }
+                return $0.score != $1.score ? $0.score > $1.score : $0.offset < $1.offset
+            }
             .map(\.proposal)
     }
 }

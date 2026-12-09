@@ -36,6 +36,12 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.needsAttention")
                     NavigationLink {
+                        MetadataProvidersSettingsScreen()
+                    } label: {
+                        Label("Metadata Providers", systemImage: "list.number")
+                    }
+                    .accessibilityIdentifier("settings.metadataProviders")
+                    NavigationLink {
                         RecentSendsScreen()
                     } label: {
                         Label("Recent Sends", systemImage: "paperplane")
@@ -50,7 +56,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Library")
                 } footer: {
-                    Text("Books missing a cover, description, tags and more (also in Recently Added), what you have sent to your devices, and books you have uploaded.")
+                    Text("Books missing a cover, description, tags and more (also in Recently Added), which providers Fetch Metadata asks and in which order, what you have sent to your devices, and books you have uploaded.")
                 }
                 if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
                     Section {

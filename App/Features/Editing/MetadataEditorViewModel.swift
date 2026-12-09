@@ -426,4 +426,6 @@ struct MetadataFetchSetup {
     var service: MetadataFetchService
     var vocabulary: LibraryVocabulary
     var canEdit: Bool
+    /// The provider choice (order, skipped), shared by every book.
+    var providers: MetadataProviderPreferences?
 }

@@ -131,6 +131,95 @@ struct MetadataFetchTests {
         #expect(MetadataSearchModel.secondsText(5.64) == "5.6 s")
     }
 
+    // MARK: - Provider choice
+
+    static let fourProviders = [
+        MetadataProvider(id: "amazon", name: "Amazon", isActive: false, isGloballyEnabled: true),
+        MetadataProvider(id: "dnb", name: "DNB", isActive: true, isGloballyEnabled: true),
+        MetadataProvider(id: "google", name: "Google", isActive: true, isGloballyEnabled: true),
+        MetadataProvider(id: "kobo", name: "Kobo", isActive: true, isGloballyEnabled: true),
+    ]
+
+    @Test func aProviderChoiceOrdersAndSkips() {
+        var choice = ProviderChoice()
+        #expect(!choice.hasOrder)
+        #expect(choice.asked(Self.fourProviders).map(\.id) == ["dnb", "google", "kobo"], "the server's order, without the ones it has off")
+        // Drag Kobo (third of the three the server searches) to the top.
+        choice.move(Self.fourProviders.filter(\.isSearchable), from: IndexSet(integer: 2), to: 0)
+        #expect(choice.order == ["kobo", "dnb", "google"])
+        choice.setAsked("dnb", false)
+        #expect(choice.asked(Self.fourProviders).map(\.id) == ["kobo", "google"])
+        #expect(choice.arranged(Self.fourProviders.filter(\.isSearchable)).map(\.id) == ["kobo", "dnb", "google"], "a skipped provider keeps its place")
+        // A provider the order does not know yet goes last.
+        let newcomer = MetadataProvider(id: "ibdb", name: "IBDb", isActive: true, isGloballyEnabled: true)
+        #expect(choice.asked([newcomer] + Self.fourProviders).map(\.id) == ["kobo", "google", "ibdb"])
+        choice.setAsked("dnb", true)
+        #expect(choice.skipped.isEmpty)
+    }
+
+    @Test func theChoiceDecidesWhoIsAskedAndWhoseResultsComeFirst() async throws {
+        let suite = "colophon-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = MetadataProviderPreferences(defaults: defaults)
+        #expect(preferences.choice.order == ["ibdb"])
+        preferences.choice = ProviderChoice(order: ["kobo", "google", "dnb"], skipped: ["dnb"])
+
+        let recorder = FetchRecorder()
+        let other = ProviderRecord(id: "kobo:9", providerID: "kobo", providerName: "Kobo", title: "Emma: A Graphic Novel", authors: ["Someone Else"])
+        let late = ProviderRecord(id: "dnb:3", providerID: "dnb", providerName: "DNB", title: "Emma", authors: ["Jane Austen"])
+        let service = Self.service(recorder, records: ["google": [Self.record], "kobo": [other], "dnb": [late]], providers: Self.fourProviders)
+        let model = MetadataSearchModel(subject: Self.subject, service: service, vocabulary: LibraryVocabulary(), preferences: preferences)
+        model.search()
+        await waitUntil { model.searchSeconds != nil }
+        #expect(recorder.lock.withLock { recorder.queries.map(\.1) } == ["kobo", "google"], "the skipped provider is not asked")
+        #expect(model.searchable.map(\.id) == ["kobo", "google"])
+        #expect(model.proposals.map(\.id) == ["kobo:9", "google:1"], "the higher provider first, although Google's is the closer match")
+        #expect(model.details.map(\.id) == ["kobo", "google", "dnb", "amazon"])
+        #expect(model.details.first { $0.id == "dnb" }?.outcome == "Not asked: switched off in Colophon")
+        #expect(preferences.known.map(\.id) == ["amazon", "dnb", "google", "kobo"], "remembered for Settings")
+        #expect(preferences.known.first { $0.id == "amazon" }?.isSearchable == false)
+
+        // Skipping one more only drops its results.
+        var choice = model.choice
+        choice.setAsked("kobo", false)
+        model.setChoice(choice)
+        #expect(model.proposals.map(\.id) == ["google:1"])
+        #expect(recorder.lock.withLock { recorder.queries.count } == 2, "nothing is asked again")
+        #expect(preferences.choice == choice, "stored for the next book")
+
+        // Asking a provider that was skipped searches again.
+        choice.skipped = []
+        model.setChoice(choice)
+        await waitUntil { model.searchSeconds != nil && model.proposals.count == 3 }
+        #expect(model.proposals.map(\.id) == ["kobo:9", "google:1", "dnb:3"])
+
+        // Without an order, the closest match is first whichever provider it is from.
+        choice.order = []
+        model.setChoice(choice)
+        #expect(model.proposals.last?.id == "kobo:9")
+
+        // Another book starts from the same choice.
+        preferences.choice = ProviderChoice(order: ["google"], skipped: ["kobo", "dnb"])
+        let next = MetadataSearchModel(subject: Self.subject, service: service, vocabulary: LibraryVocabulary(), preferences: preferences)
+        #expect(next.choice.skipped == ["kobo", "dnb"])
+        #expect(next.knownProviders.count == 4, "the providers screen can open before the first search")
+    }
+
+    @Test func everyProviderSkippedIsExplained() async {
+        var model = MetadataSearchModel(subject: Self.subject, service: Self.service(FetchRecorder()), vocabulary: LibraryVocabulary())
+        model.setChoice(ProviderChoice(skipped: ["google"]))
+        model.search()
+        await waitUntil { model.loadError != nil }
+        #expect(model.loadError?.contains("switched off in Colophon") == true)
+        model.setChoice(ProviderChoice())
+        await waitUntil { model.searchSeconds != nil }
+        #expect(model.loadError == nil)
+        #expect(model.proposals.count == 1)
+        model = MetadataSearchModel(subject: Self.subject, service: Self.service(FetchRecorder()), vocabulary: LibraryVocabulary())
+        #expect(model.choice == ProviderChoice())
+    }
+
     @Test func noProviderSwitchedOnIsExplained() async {
         let providers = [MetadataProvider(id: "google", name: "Google", isActive: false, isGloballyEnabled: true)]
         let model = MetadataSearchModel(subject: Self.subject, service: Self.service(FetchRecorder(), providers: providers),

@@ -82,6 +82,9 @@ final class AppModel {
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
+    /// Which metadata providers Fetch Metadata asks, and in which order (per device, every book).
+    var metadataProviders: MetadataProviderPreferences { MetadataProviderPreferences(defaults: dependencies.preferences) }
+
     /// Network actions for the book detail screen (`nil` when signed out).
     var detailActions: BookDetailActions? {
         session.map { BookDetailActions.live(client: $0.client, engine: $0.engine) }
@@ -457,7 +460,7 @@ final class AppModel {
 
     /// A fresh model for the ISBN scan sheet.
     func makeISBNLookupModel() -> ISBNLookupModel {
-        ISBNLookupModel(service: .live(store: store, fetch: metadataFetch))
+        ISBNLookupModel(service: .live(store: store, fetch: metadataFetch, providers: metadataProviders))
     }
 
     /// Wanted wishlist items whose book is now in the library become acquired.

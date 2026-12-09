@@ -16,24 +16,47 @@ struct ISBNLookupService: Sendable {
     var add: @Sendable (WishlistInput) throws -> WishlistAddResult
 
     /// `fetch` is `nil` when signed out; the lookup then fails and the user can type the title.
-    static func live(store: LibraryStore, fetch: MetadataFetchService?) -> ISBNLookupService {
+    static func live(store: LibraryStore, fetch: MetadataFetchService?, providers: MetadataProviderPreferences? = nil) -> ISBNLookupService {
         ISBNLookupService(
             libraryMatches: { isbn in try store.books(ids: store.libraryBooks(isbn: isbn)) },
             titleMatches: { title, authors in try store.books(ids: store.libraryBooks(title: title, authors: authors)) },
             wishlistItem: { isbn in try store.wishlistItem(isbn: isbn) },
             lookup: { isbn in
                 guard let fetch else { throw CWAError.rejected("Sign in to look books up.") }
-                return try await searchProviders(isbn: isbn, fetch: fetch)
+                return try await searchProviders(isbn: isbn, fetch: fetch, choice: providers?.choice ?? ProviderChoice())
             },
             add: { input in try store.addToWishlist(input) }
         )
     }
 
-    /// Asks every provider the account has switched on, at once; stops as soon as one answers
-    /// with a record carrying this ISBN. Fails only when every provider failed.
-    static func searchProviders(isbn: ISBN, fetch: MetadataFetchService) async throws -> [ProviderRecord] {
-        let providers = try await fetch.providers().filter { $0.isActive && $0.isGloballyEnabled }
-        guard !providers.isEmpty else { throw CWAError.rejected("No metadata providers are switched on for this account.") }
+    /// Asks every provider the account has switched on (and the user has not skipped for Fetch
+    /// Metadata), at once; stops as soon as one answers with a record carrying this ISBN. Fails
+    /// only when every provider failed.
+    static func searchProviders(isbn: ISBN, fetch: MetadataFetchService, choice: ProviderChoice = ProviderChoice()) async throws -> [ProviderRecord] {
+        let switchedOn = try await fetch.providers().filter { $0.isActive && $0.isGloballyEnabled }
+        guard !switchedOn.isEmpty else { throw CWAError.rejected("No metadata providers are switched on for this account.") }
+        let providers = choice.asked(switchedOn)
+        guard !providers.isEmpty else {
+            throw CWAError.rejected("Every metadata provider is switched off in Colophon (Settings, Metadata Providers).")
+        }
+        if choice.hasOrder {
+            var records: [ProviderRecord] = []
+            var firstError: (any Error)?
+            var answered = false
+            for provider in providers {
+                try Task.checkCancellation()
+                do {
+                    let found = try await fetch.search(isbn.isbn13, provider.id)
+                    answered = true
+                    records += found
+                    if found.contains(where: { ISBNLookupModel.carries($0, isbn) }) { break }
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+            }
+            if !answered, let firstError { throw firstError }
+            return records
+        }
         return try await withThrowingTaskGroup(of: Result<[ProviderRecord], any Error>.self) { group in
             for provider in providers {
                 group.addTask {

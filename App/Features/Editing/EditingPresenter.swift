@@ -25,7 +25,9 @@ final class EditingPresenter {
 
     static func fetchSetup(_ app: AppModel) -> MetadataFetchSetup? {
         guard app.mayEditBooks else { return nil }
-        return app.metadataFetch.map { MetadataFetchSetup(service: $0, vocabulary: .load(from: app.store), canEdit: app.mayEditBooks) }
+        return app.metadataFetch.map {
+            MetadataFetchSetup(service: $0, vocabulary: .load(from: app.store), canEdit: app.mayEditBooks, providers: app.metadataProviders)
+        }
     }
 
     func openEditor(_ book: Book, app: AppModel, review: ReviewedProposal? = nil) {
@@ -42,7 +44,7 @@ final class EditingPresenter {
         fetchSetup = setup
         pendingBook = (book.id, book.title)
         let subject = MetadataSearchSubject(bookID: book.id, title: book.title, authors: book.authors, isbn: book.isbn)
-        fetch = MetadataSearchModel(subject: subject, service: setup.service, vocabulary: setup.vocabulary)
+        fetch = MetadataSearchModel(subject: subject, service: setup.service, vocabulary: setup.vocabulary, preferences: setup.providers)
     }
 
     func openCoverEditor(_ book: Book, app: AppModel) {
