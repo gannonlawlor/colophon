@@ -108,7 +108,7 @@ struct BookCollectionView<Header: View>: View {
                     .onAppear { collection.willShow(id) }
                     .accessibilityIdentifier("library.book")
                     .bookRowActions(collection.item(for: id))
-                    .bookDrag(collection.item(for: id))
+                    .bookDrag(id: id, title: collection.item(for: id)?.title)
                 }
             }
         }
@@ -141,7 +141,7 @@ struct BookCollectionView<Header: View>: View {
                             .onAppear { collection.willShow(id) }
                             .accessibilityIdentifier("library.book")
                             .bookRowActions(collection.item(for: id))
-                            .bookDrag(collection.item(for: id))
+                            .bookDrag(id: id, title: collection.item(for: id)?.title)
                         }
                     }
                 }
@@ -211,17 +211,14 @@ struct SelectableCell<Content: View>: View {
 }
 
 extension View {
-    /// Lets a loaded book be dragged (onto a sidebar shelf on iPad, or as its title elsewhere).
-    @ViewBuilder
-    func bookDrag(_ item: BookListItem?) -> some View {
-        if let item {
-            draggable(BookDragItem(id: item.id, title: item.title)) {
-                Label(item.title, systemImage: "book.closed")
-                    .padding(8)
-                    .background(.regularMaterial, in: .rect(cornerRadius: 8))
-            }
-        } else {
-            self
+    /// Lets a book be dragged (onto a sidebar shelf on iPad, or as its title elsewhere). Always
+    /// attached, keyed by id: switching the modifier on when the row loads would replace the
+    /// cell's view mid-touch, and a scroll starting then could land as a tap.
+    func bookDrag(id: Int, title: String?) -> some View {
+        draggable(BookDragItem(id: id, title: title ?? "")) {
+            Label(title ?? "Book", systemImage: "book.closed")
+                .padding(8)
+                .background(.regularMaterial, in: .rect(cornerRadius: 8))
         }
     }
 }
