@@ -15,6 +15,8 @@ import os
 final class LiveQuery<Value: Sendable> {
     private(set) var value: Value
     private(set) var error: (any Error)?
+    /// True once the stream delivered its first value.
+    private(set) var hasReceived = false
 
     init(_ initial: Value) {
         value = initial
@@ -25,6 +27,7 @@ final class LiveQuery<Value: Sendable> {
         do {
             for try await next in stream {
                 value = next
+                hasReceived = true
             }
         } catch is CancellationError {
             return

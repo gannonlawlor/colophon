@@ -31,6 +31,16 @@ struct BrowsingQueryTests {
         #expect(try store.books(ids: [2]).first?.lastModified == Sample.day(0), "last modified from details")
     }
 
+    @Test func filterByExplicitBookIDs() throws {
+        var query = BookQuery(sort: .title, ascending: true)
+        query.filter.bookIDs = [10, 6, 20, 999]
+        #expect(try store.bookIDs(matching: query) == [10, 6], "archived hidden, unknown skipped, sorted")
+        query.filter.bookIDs = []
+        #expect(try store.bookIDs(matching: query).isEmpty)
+        query.filter.bookIDs = nil
+        #expect(try store.bookIDs(matching: query).count == 7)
+    }
+
     @Test func countAddedAfter() throws {
         #expect(try store.bookCount(addedAfter: Sample.day(4)) == 2)
         #expect(try store.bookCount(addedAfter: Sample.day(100)) == 0)

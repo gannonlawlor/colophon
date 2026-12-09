@@ -1,0 +1,152 @@
+import LibraryStore
+import SwiftUI
+
+/// Books by date added, grouped by day, with "new since last visit" markers and per-book
+/// missing-metadata indicators.
+struct RecentlyAddedView: View {
+    let visits: RecentlyAddedVisits
+    @Environment(AppModel.self) private var app
+    @State private var model: RecentlyAddedViewModel?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let model {
+                    RecentlyAddedList(model: model, visits: visits)
+                } else {
+                    Color.clear
+                }
+            }
+            .navigationTitle("Recently Added")
+            .browseDestinations()
+        }
+        .onAppear {
+            if model == nil { model = RecentlyAddedViewModel(store: app.store) }
+        }
+    }
+}
+
+private struct RecentlyAddedList: View {
+    let model: RecentlyAddedViewModel
+    let visits: RecentlyAddedVisits
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            List {
+                Section {
+                    GapLegend()
+                }
+                ForEach(model.sections) { section in
+                    Section {
+                        ForEach(section.entries) { entry in
+                            NavigationLink(value: BrowseRoute.book(entry.id)) {
+                                RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
+                            }
+                            .accessibilityIdentifier("recent.book")
+                            .onAppear {
+                                if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
+                            }
+                        }
+                    } header: {
+                        Text(RecentlyAddedViewModel.header(for: section.day, now: context.date, calendar: model.calendar))
+                            .accessibilityIdentifier("recent.section")
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+        .overlay {
+            if model.hasLoaded, model.sections.isEmpty {
+                ContentUnavailableView("No Books Yet", systemImage: "clock",
+                                       description: Text("Books added to the server show up here after a sync."))
+            }
+        }
+        .refreshable { await app.syncNow() }
+        .task(id: model.limit) { await model.run() }
+        .accessibilityIdentifier("recent.list")
+    }
+}
+
+private struct RecentlyAddedRow: View {
+    let entry: RecentlyAddedEntry
+    let isNew: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let gaps = MetadataGap.gaps(for: entry.facts)
+        HStack(alignment: .top, spacing: 12) {
+            BookCoverView(book: entry.item, width: 40, cornerRadius: 3)
+                .frame(width: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if isNew {
+                        Circle().fill(.blue).frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                    }
+                    Text(entry.item.title)
+                        .font(.headline)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                }
+                Text(entry.item.authors)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                HStack(spacing: 8) {
+                    Text(entry.item.dateAdded.formatted(date: .omitted, time: .shortened))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if !gaps.isEmpty {
+                        GapIcons(gaps: gaps)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            BookStatusIcons(isRead: entry.item.isRead, isArchived: entry.item.isArchived)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([
+            isNew ? "New" : nil,
+            BookText.accessibilityLabel(entry.item),
+            "added \(entry.item.dateAdded.formatted(date: .omitted, time: .shortened))",
+            MetadataGap.accessibilityDescription(gaps),
+        ].compactMap { $0 }.joined(separator: ", "))
+    }
+}
+
+/// Struck-through symbols for what a book lacks.
+private struct GapIcons: View {
+    let gaps: [MetadataGap]
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(gaps) { gap in
+                Image(systemName: gap.systemImage)
+                    .symbolVariant(.slash)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .font(.caption)
+        .accessibilityIdentifier("recent.gaps")
+    }
+}
+
+/// Explains the icons once, at the top.
+private struct GapLegend: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Orange icons mark missing metadata:")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            FlowLayout(spacing: 10) {
+                ForEach(MetadataGap.allCases) { gap in
+                    Label(gap.title, systemImage: gap.systemImage)
+                        .symbolVariant(.slash)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

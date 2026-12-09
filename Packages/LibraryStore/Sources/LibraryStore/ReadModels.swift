@@ -116,6 +116,16 @@ public struct ShelfSummary: Sendable, Hashable, Identifiable {
     public var icon: String?
     /// Books stored on the shelf (archived books are omitted by the server's feed).
     public var bookCount: Int
+
+    public init(id: Int64, serverID: Int, kind: ShelfKind, name: String, isPublic: Bool, icon: String?, bookCount: Int) {
+        self.id = id
+        self.serverID = serverID
+        self.kind = kind
+        self.name = name
+        self.isPublic = isPublic
+        self.icon = icon
+        self.bookCount = bookCount
+    }
 }
 
 /// When each enrichment source last filled a book.
@@ -154,6 +164,12 @@ public struct FacetValue: Sendable, Hashable, Identifiable {
     public var name: String
     public var bookCount: Int
     public var id: String { valueID.map(String.init) ?? name }
+
+    public init(valueID: Int64?, name: String, bookCount: Int) {
+        self.valueID = valueID
+        self.name = name
+        self.bookCount = bookCount
+    }
 }
 
 /// Facets available for filter pickers.

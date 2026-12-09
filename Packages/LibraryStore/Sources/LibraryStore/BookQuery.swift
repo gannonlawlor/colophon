@@ -35,6 +35,8 @@ public struct BookFilter: Sendable, Hashable, Codable {
     public var formats: Set<String> = []
     /// Local shelf id.
     public var shelfID: Int64?
+    /// Only these books (e.g. a magic shelf's contents fetched from the server); `nil` for no limit.
+    public var bookIDs: Set<Int>?
     public var read: ReadFilter?
     public var archived: ArchivedFilter = .hide
 
@@ -83,6 +85,9 @@ public struct BookQuery: Sendable, Hashable, Codable {
         }
         if !f.formats.isEmpty {
             clauses.append("book.id IN (SELECT bookId FROM bookFormat WHERE format IN \(f.formats.map { $0.uppercased() }))")
+        }
+        if let bookIDs = f.bookIDs {
+            clauses.append(bookIDs.isEmpty ? "0" : "book.id IN \(sql: sqlList(Array(bookIDs)))")
         }
         if let shelf = f.shelfID {
             clauses.append("book.id IN (SELECT bookId FROM shelfBook WHERE shelfId = \(shelf))")

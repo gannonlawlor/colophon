@@ -36,11 +36,21 @@ final class AppModel {
     /// Server version and permissions; loaded at connection and refreshed on launch.
     private(set) var serverInfo: ServerInfo?
     private(set) var syncActivity: SyncActivity = .idle
+    /// When the last sync of any kind finished successfully.
+    private(set) var lastSyncDate: Date?
     /// Set when a launch-time problem should be shown on the connection screen.
     private(set) var startupMessage: String?
+    /// Loads covers for the signed-in session (`nil` when signed out).
+    private(set) var covers: CoverLoader?
 
     let dependencies: AppDependencies
     var store: LibraryStore { dependencies.libraryStore }
+    var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
+
+    /// Network actions for the book detail screen (`nil` when signed out).
+    var detailActions: BookDetailActions? {
+        session.map { BookDetailActions.live(client: $0.client, engine: $0.engine) }
+    }
 
     private var syncTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "AppModel")
@@ -69,7 +79,7 @@ final class AppModel {
             route = .signedOut
             return
         }
-        self.session = session
+        adopt(session)
         let hasCompletedSync = (try? store.syncDate(SyncStateKey.lastFullSync)) != nil
         if hasCompletedSync {
             route = .main
@@ -79,6 +89,18 @@ final class AppModel {
             route = .initialSync
             startInitialSync()
         }
+    }
+
+    private func adopt(_ session: AccountSession) {
+        self.session = session
+        covers = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline)
+        lastSyncDate = Self.lastSyncDate(in: store)
+    }
+
+    private static func lastSyncDate(in store: LibraryStore) -> Date? {
+        [SyncStateKey.lastFullSync, SyncStateKey.lastQuickSync, SyncStateKey.lastShelvesSync]
+            .compactMap { try? store.syncDate($0) }
+            .max()
     }
 
     private func makeSession(for account: StoredAccount) -> AccountSession? {
@@ -104,7 +126,7 @@ final class AppModel {
     func completeConnection(account: StoredAccount, serverInfo: ServerInfo) throws {
         try dependencies.accountStore.save(account)
         guard let session = makeSession(for: account) else { return }
-        self.session = session
+        adopt(session)
         self.serverInfo = serverInfo
         startupMessage = nil
         route = .initialSync
@@ -120,7 +142,7 @@ final class AppModel {
         runFullSync()
     }
 
-    /// Pull-to-refresh / "Sync now": a full sync followed by shelves.
+    /// "Sync now" in Settings: a full sync followed by shelves.
     func refresh() {
         guard !isSyncing else { return }
         runFullSync()
@@ -144,7 +166,24 @@ final class AppModel {
     /// On every foreground: a full sync when one is due (a day old or interrupted), otherwise a
     /// quick sync; then shelves.
     func syncOnForeground() {
-        guard route == .main, let session, !isSyncing else { return }
+        guard route == .main, session != nil, !isSyncing else { return }
+        startQuickSync()
+    }
+
+    /// Pull to refresh: the foreground sync (quick unless a full one is due), awaited so the
+    /// refresh indicator stays until it ends. Joins a sync that is already running.
+    func syncNow() async {
+        if isSyncing, let syncTask {
+            await syncTask.value
+            return
+        }
+        guard route == .main, session != nil else { return }
+        startQuickSync()
+        await syncTask?.value
+    }
+
+    private func startQuickSync() {
+        guard let session else { return }
         syncActivity = .running(nil)
         let onProgress = progressHandler()
         syncTask = Task { [weak self] in
@@ -154,7 +193,7 @@ final class AppModel {
                 } else {
                     let quick = try await session.engine.quickSync()
                     if quick.needsFullSync || !quick.reachedKnownBook {
-                        _ = try await session.engine.fullSync()
+                        _ = try await session.engine.fullSync(progress: onProgress)
                     } else {
                         _ = try await session.engine.enrich()
                     }
@@ -190,6 +229,7 @@ final class AppModel {
 
     private func finishSync() {
         syncActivity = .idle
+        lastSyncDate = Self.lastSyncDate(in: store)
         if route == .initialSync { route = .main }
         if serverInfo == nil { refreshServerInfo() }
     }
@@ -219,6 +259,8 @@ final class AppModel {
         if let session { await session.client.logout() }
         await eraseLocalState()
         session = nil
+        covers = nil
+        lastSyncDate = nil
         serverInfo = nil
         syncActivity = .idle
         route = .signedOut
@@ -232,6 +274,8 @@ final class AppModel {
             logger.error("Could not erase the library: \(error.localizedDescription, privacy: .public)")
         }
         await dependencies.transport.clearCookies()
+        dependencies.coverPipeline.cache.removeAll()
+        BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
     }
 
     // MARK: - Messages
@@ -242,6 +286,9 @@ final class AppModel {
             switch error {
             case .network(let failure) where failure.isOffline:
                 return "You appear to be offline. The library is still available."
+            case .network(let failure) where failure.code == URLError.cannotConnectToHost.rawValue
+                || failure.code == URLError.timedOut.rawValue || failure.code == URLError.cannotFindHost.rawValue:
+                return "The server could not be reached. The library is still available."
             default:
                 return error.localizedDescription
             }

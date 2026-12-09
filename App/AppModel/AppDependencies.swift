@@ -1,6 +1,8 @@
 import CWAClient
 import Foundation
 import LibraryStore
+import LibrarySync
+import Nuke
 import os
 
 /// The long-lived objects the app is built from. `live()` wires the real ones; tests pass
@@ -15,11 +17,26 @@ struct AppDependencies: Sendable {
     /// One transport (and so one cookie jar) shared by every client the app creates, so the
     /// session established by the connection screen carries over to the signed-in session.
     let transport: any HTTPTransport
+    /// Cover images: memory cache plus a disk cache (live) or memory only (tests).
+    var coverPipeline: ImagePipeline = CoverLoader.makePipeline(diskCacheName: nil)
+    /// `UserDefaults` suite for per-device browsing preferences (layout, sort, Recently Added
+    /// visits); `nil` for the standard defaults.
+    var preferencesSuite: String?
+
+    /// The browsing preferences' defaults.
+    var preferences: UserDefaults {
+        preferencesSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+    }
 
     private static let logger = Logger(subsystem: "com.jackabee.colophon", category: "AppDependencies")
 
     /// Real dependencies: Keychain, App Group database and cookie storage, persisted login guard.
     static func live() throws -> AppDependencies {
+        #if DEBUG
+        if AppConfiguration.syntheticBookCount > 0 {
+            return try synthetic(count: AppConfiguration.syntheticBookCount)
+        }
+        #endif
         let group = AppConfiguration.appGroup
         let databaseURL = try LibraryStore.defaultDatabaseURL(appGroupIdentifier: group)
         logger.info("Library database at \(databaseURL.path, privacy: .public)")
@@ -28,9 +45,36 @@ struct AppDependencies: Sendable {
             accountStore: KeychainAccountStore(),
             libraryStore: try LibraryStore(url: databaseURL),
             rateLimiter: LoginRateLimiter(store: UserDefaultsLoginAttemptStore(suiteName: group)),
-            transport: URLSessionTransport(cookieStorage: cookies)
+            transport: URLSessionTransport(cookieStorage: cookies),
+            coverPipeline: CoverLoader.makePipeline(diskCacheName: "com.jackabee.colophon.covers")
         )
     }
+
+    #if DEBUG
+    /// Debug stress mode (`-ColophonSyntheticBooks 5000`): a fresh database of synthetic books in
+    /// the temporary directory and an account for an unreachable local address, so every network
+    /// call fails at once (also a quick way to see the offline behaviour). The real database,
+    /// Keychain item and cover cache are not touched.
+    static func synthetic(count: Int) throws -> AppDependencies {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SyntheticLibrary", isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+        let store = try LibraryStore(url: directory.appendingPathComponent("library.sqlite"))
+        let clock = ContinuousClock()
+        let start = clock.now
+        try store.addSyntheticBooks(count: count)
+        try store.setSyncDate(Date(), for: SyncStateKey.lastFullSync)
+        logger.info("Synthetic library: \(count) books in \(clock.now - start, privacy: .public)")
+        let account = StoredAccount(serverURL: "http://127.0.0.1:9", username: "synthetic", password: "synthetic", customHeaders: [])
+        return AppDependencies(
+            accountStore: InMemoryAccountStore(account),
+            libraryStore: store,
+            rateLimiter: LoginRateLimiter(),
+            transport: URLSessionTransport(),
+            coverPipeline: CoverLoader.makePipeline(diskCacheName: nil),
+            preferencesSuite: "com.jackabee.colophon.synthetic"
+        )
+    }
+    #endif
 
     /// A client for a server with the given credential source, on the shared transport.
     func makeClient(configuration: ServerConfiguration, credentials: any CredentialProvider) -> CWAClient {

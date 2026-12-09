@@ -19,6 +19,16 @@ enum AppConfiguration {
         ProcessInfo.processInfo.environment["COLOPHON_UITEST_RESET"] == "1"
     }
 
+    /// Debug launch argument `-ColophonSyntheticBooks <n>`: browse `n` synthetic books instead of
+    /// the real library (stress test for lists and queries). Ignored in release builds.
+    static var syntheticBookCount: Int {
+        #if DEBUG
+        UserDefaults.standard.integer(forKey: "ColophonSyntheticBooks")
+        #else
+        0
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
