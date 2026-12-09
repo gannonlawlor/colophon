@@ -240,7 +240,8 @@ public actor SyncEngine {
     // MARK: - Quick sync
 
     /// Reads the newest pages until a page contains a book that was already stored, upserts
-    /// them, and fetches details for the new books. Returns `needsFullSync` on an empty store.
+    /// them, and fetches details for the new books. Returns `needsFullSync` on an empty store and
+    /// when the server lists fewer books than are stored (deleted elsewhere).
     public func quickSync() async throws -> QuickSyncReport {
         try begin()
         defer { end() }
@@ -251,10 +252,12 @@ public actor SyncEngine {
         }
         var offset = 0
         var newIDs: [Int] = []
+        var serverTotal: Int?
         report.reachedKnownBook = false
         for _ in 0..<configuration.quickMaxPages {
             try Task.checkCancellation()
             let page = try await remote.fetchListPage(offset: offset, limit: configuration.quickPageSize)
+            serverTotal = page.total
             if page.books.isEmpty {
                 report.reachedKnownBook = true
                 break
@@ -269,6 +272,11 @@ public actor SyncEngine {
             }
         }
         report.newBookIDs = newIDs
+        // Quick sync never deletes. If the server now lists fewer books than are stored, some
+        // were deleted elsewhere: ask for a full sync, whose complete pass removes them safely.
+        if let serverTotal, try store.totalBookCount() > serverTotal {
+            report.needsFullSync = true
+        }
         if !newIDs.isEmpty {
             let refs = try store.booksNeedingDetails(refreshBefore: nil).filter { newIDs.contains($0.id) }
             _ = try await detailsPass(refs, progress: { _ in })

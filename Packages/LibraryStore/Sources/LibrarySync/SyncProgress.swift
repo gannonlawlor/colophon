@@ -64,7 +64,8 @@ public struct QuickSyncReport: Sendable, Equatable {
     public var newBookIDs: [Int] = []
     /// False when no known book was reached within the page budget; run a full sync.
     public var reachedKnownBook = true
-    /// True when the store was empty, so a full sync is needed instead.
+    /// True when the store was empty, or the server lists fewer books than are stored (some were
+    /// deleted elsewhere), so a full sync is needed.
     public var needsFullSync = false
 
     public init() {}

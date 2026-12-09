@@ -185,6 +185,21 @@ struct SyncEngineTests {
         #expect(remote.listOffsets.isEmpty)
     }
 
+    @Test func quickSyncAsksForFullSyncWhenBooksWereDeletedElsewhere() async throws {
+        let engine = engine()
+        _ = try await engine.fullSync()
+        remote.books.remove(at: 4)
+        let report = try await engine.quickSync()
+        #expect(report.needsFullSync)
+        #expect(try store.totalBookCount() == 12, "quick sync itself never deletes")
+        let full = try await engine.fullSync()
+        #expect(full.deletionApplied)
+        #expect(try store.totalBookCount() == 11)
+
+        let again = try await engine.quickSync()
+        #expect(!again.needsFullSync)
+    }
+
     @Test func quickSyncPageBudget() async throws {
         let engine = engine()
         _ = try await engine.fullSync()
