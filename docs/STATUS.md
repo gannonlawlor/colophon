@@ -6,7 +6,7 @@
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
-| 4 Differentiators | in progress | Fetch metadata (4a) done. Details below. |
+| 4 Differentiators | in progress | Fetch metadata (4a) and needs-attention (4b) done. Details below. |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
 
@@ -247,6 +247,15 @@ Decisions (4a):
 - Tag names from providers that contain commas get ";" instead (a comma would split them on the server).
 - Covers in the comparison are loaded directly from the provider's public URL by the app for the preview (pixel sizes); the actual replacement is fetched by the server (cover-from-URL path), as in Phase 3.
 - UI tests stub the providers with `COLOPHON_UITEST_METADATA=<json>` (the server's result format; debug builds only); saving still goes to the test server. `test-server/uitest_cleanup.py` (run by `scripts/test-ui.sh` after every run) removes the stub publisher if a run is interrupted.
+
+### 4b Needs-attention queue: done
+
+- **Rules** (`LibraryStore/Attention.swift`, SQL over the local index, so counts work offline and stay live): no cover; no description (empty, or only empty paragraphs/line breaks); no tags; no series; no identifiers; no language; no publisher; no publication date (missing or calibre's placeholder year 101); unknown author (none, or "Unknown", "Unknown Author", "Anonymous Author", "N/A"); title looks like a file name (ends in a book extension, or words joined by underscores with no spaces).
+- **Unknown is not missing.** Identifiers load on demand: a book counts as missing identifiers only when `bookEnrichment.identifiersAt` is set and it has none (an ISBN from the listing counts as an identifier). Publication dates arrive with the details enrichment: a book counts only when `detailsAt` is set. Books not loaded yet are counted separately ("25 not loaded yet" under the rule) and never listed as missing.
+- **Screen** (Settings → Needs Attention, and the top of Recently Added): rules with live counts, dismissed and not-loaded counts; Choose Rules switches rules on or off and includes archived books (off by default), per device in `UserDefaults`. "No series" and "no publisher" are off by default (many books are standalone or have no publisher on purpose).
+- **Inside a rule**: the shared collection screen (search, sort, filters, layout, row actions) with Fix One by One and Dismissed (n). The fix flow shows one book with what is missing (and its other problems), Fetch Metadata, Edit, Cover (for the cover rule), Skip, Dismiss and Open Book. The queue is the rule's books when the flow starts, newest first; books that start matching later join the end. The live query decides what is still open, so a book fixed anywhere (editor, Fetch Metadata, a sync) leaves the flow and it moves on with a "Fixed" note. Skip lasts for the flow; Dismiss is stored (table `attentionDismissal`, schema v2) and undone from the rule's Dismissed list (Restore, or swipe). Dismissals are per rule, survive syncs, are dropped with the book and on sign-out.
+- **Placement**: four tabs kept. Recently Added starts with a "Needs Attention · N books to look at" row (distinct books under the enabled rules) and its missing-metadata legend became links to the matching rules; Settings has a Library → Needs Attention row. Chosen because Recently Added is where new uploads with gaps show up, and Settings is where people look for maintenance tools.
+- Book detail and the fix flow share `EditingPresenter` (editor, Fetch Metadata and cover sheets, with Apply and Review chaining into the editor).
 
 ## Open questions for the owner
 
