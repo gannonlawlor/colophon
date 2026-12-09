@@ -214,7 +214,7 @@ struct MetadataFetchTests {
 
         let editorService = MetadataEditorService(
             load: { _, _ in MetadataEditorTests.snapshot(Self.book) },
-            save: { _, base, edited, _ in
+            save: { _, base, edited, _, _, _ in
                 recorder.lock.withLock { recorder.events.append("editor-save") }
                 return SaveReport(fields: Dictionary(uniqueKeysWithValues: EditableField.changes(from: base, to: edited).map { ($0, .saved) }))
             },
@@ -249,7 +249,7 @@ struct MetadataFetchTests {
         let reviewed = try #require(comparison.reviewed)
         let editorService = MetadataEditorService(
             load: { _, _ in MetadataEditorTests.snapshot(Self.book) },
-            save: { _, _, _, _ in
+            save: { _, _, _, _, _, _ in
                 recorder.lock.withLock { recorder.events.append("editor-save") }
                 return SaveReport()
             },

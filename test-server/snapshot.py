@@ -5,7 +5,7 @@
     mise exec -- python test-server/snapshot.py > after.json
     mise exec -- python test-server/snapshot.py --compare before.json after.json
 
-Records, per book: every listbooks field the app tracks, the exact tag list, rating, publication
+Records, per book: every listbooks field the app tracks (custom column values included), the exact tag list, rating, publication
 date and languages from /ajax/book, identifiers from the edit form, and a hash of the original
 cover; per user (editor and admin): read and archived state; and every shelf with its books.
 Volatile fields (file sizes, modification times, the file path) are left out: CWA rewrites the
@@ -82,6 +82,7 @@ def snapshot() -> dict:
         entry["pubdate"] = details.get("pubdate")
         entry["language_codes"] = details.get("languages")
         entry["identifiers"] = identifiers(editor, row["id"])
+        entry["custom_columns"] = {k: v for k, v in sorted(row.items()) if k.startswith("custom_column_") and v not in ("", None)}
         entry["editor_state"] = {"read": row.get("read_status"), "archived": row.get("is_archived")}
         admin_row = admin_rows.get(row["id"], {})
         entry["admin_state"] = {"read": admin_row.get("read_status"), "archived": admin_row.get("is_archived")}

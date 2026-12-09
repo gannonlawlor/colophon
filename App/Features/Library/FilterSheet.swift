@@ -7,6 +7,21 @@ struct FilterSheet: View {
     let store: LibraryStore
     let resultSummary: String
     @Environment(\.dismiss) private var dismiss
+    @State private var definitions = LiveQuery<[CustomColumnSchema]>([])
+
+    /// Columns with a small set of repeated values; numbers, dates and notes are left out.
+    static func isFilterable(_ column: CustomColumnSchema) -> Bool {
+        ["enumeration", "bool", "text", "rating"].contains(column.kind)
+    }
+
+    private func columnSummary(_ column: CustomColumnSchema) -> String {
+        let values = filters.columnValues(column.key)
+        switch values.count {
+        case 0: return "Any"
+        case 1: return values[0].label
+        default: return "\(values.count) chosen"
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,12 +61,27 @@ struct FilterSheet: View {
                 } footer: {
                     Text("Different filters combine: books must match all of them.")
                 }
+                let filterable = definitions.value.filter(Self.isFilterable)
+                if !filterable.isEmpty {
+                    Section("Custom Columns") {
+                        ForEach(filterable) { column in
+                            NavigationLink(value: column) {
+                                LabeledContent(column.label, value: columnSummary(column))
+                            }
+                            .accessibilityIdentifier("filter.column.\(column.key.dropFirst("custom_column_".count))")
+                        }
+                    }
+                }
             }
             .navigationTitle("Filters")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: FilterFacet.self) { facet in
                 FacetPickerView(facet: facet, store: store, filters: $filters)
             }
+            .navigationDestination(for: CustomColumnSchema.self) { column in
+                ColumnValuePickerView(column: column, store: store, filters: $filters)
+            }
+            .task { await definitions.follow(store.observeCustomColumnDefinitions()) }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Clear All") { filters.clearAll() }
@@ -148,5 +178,69 @@ struct FacetPickerView: View {
             }
         }
         .task { await model.load() }
+    }
+}
+
+/// The values of one custom column with book counts; tap to choose or unchoose.
+struct ColumnValuePickerView: View {
+    let column: CustomColumnSchema
+    let store: LibraryStore
+    @Binding var filters: FilterSelection
+    @State private var values: [FacetValue]?
+    @State private var searchText = ""
+
+    var body: some View {
+        let all = values ?? []
+        let shown = searchText.isEmpty ? all : FacetPickerModel.filter(all, by: searchText)
+        List {
+            Section {
+                ForEach(shown) { value in
+                    let label = CustomColumnDisplay.valueLabel(value.name, schema: column)
+                    let chosen = filters.containsColumn(column.key, value.name)
+                    Button {
+                        filters.toggleColumn(column.key, FilterSelection.ColumnChoice(value: value.name, label: "\(column.label): \(label)"))
+                    } label: {
+                        HStack {
+                            Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                            Text(label).foregroundStyle(.primary)
+                            Spacer()
+                            Text(value.bookCount.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(label), \(value.bookCount) \(value.bookCount == 1 ? "book" : "books")")
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("column.value")
+                }
+            } footer: {
+                Text(column.isMultiple ? "Books with any chosen value are shown." : "Books matching any chosen value are shown.")
+            }
+        }
+        .overlay {
+            if values == nil {
+                ProgressView()
+            } else if shown.isEmpty {
+                if searchText.isEmpty {
+                    ContentUnavailableView("No Values", systemImage: "tablecells", description: Text("No book has a \(column.label) value yet."))
+                } else {
+                    ContentUnavailableView.search(text: searchText)
+                }
+            }
+        }
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search \(column.label.lowercased())")
+        .navigationTitle(column.label)
+        .toolbar {
+            if !filters.columnValues(column.key).isEmpty {
+                Button("Clear") { filters.clearColumn(column.key) }
+            }
+        }
+        .task {
+            let store = self.store, column = self.column
+            values = await Task.detached(priority: .userInitiated) {
+                (try? store.customColumnValues(key: column.key, multiple: column.isMultiple)) ?? []
+            }.value
+        }
     }
 }

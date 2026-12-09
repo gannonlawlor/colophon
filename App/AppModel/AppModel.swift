@@ -355,6 +355,26 @@ final class AppModel {
         offlineCovers.resumeIfNeeded()
         if route == .initialSync { route = .main }
         if serverInfo == nil { refreshServerInfo() }
+        discoverCustomColumnsIfNeeded()
+    }
+
+    /// Custom column definitions come from a book's edit form (edit role only). Reads one form
+    /// when some book has a value in a column the stored definitions do not know.
+    private func discoverCustomColumnsIfNeeded() {
+        guard let session, serverInfo?.permissions.canEdit == true, !reachability.availability.isUnavailable else { return }
+        let store = self.store
+        guard let inUse = try? store.customColumnKeysInUse(), !inUse.isEmpty,
+              let known = try? Set(store.customColumnDefinitions().map(\.key)), !inUse.isSubset(of: known)
+        else { return }
+        Task { [logger] in
+            do {
+                let sample = try store.bookIDs(matching: BookQuery()).first
+                guard let bookID = sample else { return }
+                try session.engine.apply(editForm: try await session.client.editForm(bookID: bookID))
+            } catch {
+                logger.notice("Custom column definitions not read: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     private func failSync(_ error: any Error) {
@@ -369,6 +389,7 @@ final class AppModel {
             let sample = try? await session.client.listBooks(offset: 0, limit: 1).books.first?.id
             if let info = try? await session.client.serverInfo(sampleBookID: sample) {
                 self?.serverInfo = info
+                self?.discoverCustomColumnsIfNeeded()
             }
         }
     }

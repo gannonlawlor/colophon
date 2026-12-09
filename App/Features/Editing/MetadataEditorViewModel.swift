@@ -7,18 +7,29 @@ import Observation
 /// The server side of the metadata editor. `live` uses the verified save pipeline.
 struct MetadataEditorService: Sendable {
     var load: @Sendable (_ bookID: Int, _ titleHints: [String]) async throws -> BookSnapshot
-    var save: @Sendable (_ bookID: Int, _ base: BookMetadata, _ edited: BookMetadata,
-                         _ progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void) async -> SaveReport
+    /// Saves fields and custom columns together (one pipeline run).
+    var save: @Sendable (_ bookID: Int, _ base: BookMetadata, _ edited: BookMetadata, _ columns: [EditableColumn],
+                         _ progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void,
+                         _ columnProgress: @escaping @Sendable (String, FieldSaveState) -> Void) async -> SaveReport
     /// Replaces the cover from a provider's URL (after "Fetch Metadata" chose one).
     var replaceCover: @Sendable (_ bookID: Int, _ titleHints: [String], _ url: String) async throws -> Void = { _, _, _ in
         throw CWAError.rejected("Covers cannot be replaced here.")
     }
 
+    /// The custom columns of a loaded book (definitions from its edit form).
+    var columns: @Sendable (_ snapshot: BookSnapshot) -> [EditableColumn] = { snapshot in
+        snapshot.form?.customColumns.map { EditableColumn(definition: $0) } ?? []
+    }
+
     static func live(editor: BookEditor) -> MetadataEditorService {
         MetadataEditorService(
             load: { bookID, hints in try await editor.load(bookID: bookID, titleHints: hints) },
-            save: { bookID, base, edited, progress in await editor.save(bookID: bookID, base: base, edited: edited, progress: progress) },
-            replaceCover: { bookID, hints, url in _ = try await editor.replaceCover(bookID: bookID, titleHints: hints, source: .url(url)) }
+            save: { bookID, base, edited, columns, progress, columnProgress in
+                await editor.save(bookID: bookID, base: base, edited: edited, columns: columns,
+                                  progress: progress, columnProgress: columnProgress)
+            },
+            replaceCover: { bookID, hints, url in _ = try await editor.replaceCover(bookID: bookID, titleHints: hints, source: .url(url)) },
+            columns: { snapshot in editor.editableColumns(snapshot.form) }
         )
     }
 }
@@ -80,6 +91,9 @@ final class MetadataEditorViewModel {
     var seriesIndexText = ""
     private(set) var identifiersKnown = false
     private(set) var fieldStates: [EditableField: FieldSaveState] = [:]
+    /// The book's custom columns (empty when the server has none: the section is hidden).
+    private(set) var columns: [EditableColumn] = []
+    private(set) var columnStates: [String: FieldSaveState] = [:]
     private(set) var isSaving = false
     private(set) var unexpectedChanges: [MetadataDiscrepancy] = []
     /// The last save's outcome, for the summary line.
@@ -117,6 +131,7 @@ final class MetadataEditorViewModel {
         loadState = .loading
         do {
             let snapshot = try await service.load(bookID, [titleHint])
+            columns = service.columns(snapshot)
             adopt(snapshot.metadata, keeping: [])
             identifiersKnown = snapshot.identifiersKnown
             loadState = .loaded
@@ -137,12 +152,13 @@ final class MetadataEditorViewModel {
         return "The book could not be loaded from the server. \(AppModel.message(for: error))"
     }
 
-    /// Starts from `metadata`, keeping the draft's values for `kept` fields.
-    private func adopt(_ metadata: BookMetadata, keeping kept: [EditableField]) {
+    /// Starts from `metadata`, keeping the draft's values for `kept` fields and columns.
+    private func adopt(_ metadata: BookMetadata, keeping kept: [EditableField], keepingColumns keptColumns: [String] = []) {
         let edited = effectiveDraft
         base = metadata
         var next = metadata
         for field in kept { field.copy(from: edited, into: &next) }
+        for key in keptColumns { next.customColumns[key] = edited.customColumns[key] }
         draft = next
         if !kept.contains(.seriesIndex) {
             seriesIndexText = metadata.series == nil ? "1" : SeriesIndexValue.text(metadata.seriesIndex ?? 1)
@@ -184,7 +200,41 @@ final class MetadataEditorViewModel {
         return EditableField.changes(from: base, to: effectiveDraft)
     }
 
-    var hasChanges: Bool { !changes.isEmpty || pendingCover != nil }
+    /// Custom columns whose value differs from what was loaded.
+    var columnChanges: [EditableColumn] {
+        guard let base else { return [] }
+        let value = effectiveDraft
+        return columns.filter { !$0.isEqual(base, value) }
+    }
+
+    var hasChanges: Bool { !changes.isEmpty || !columnChanges.isEmpty || pendingCover != nil }
+
+    /// A custom column's value in the draft ("" when unset).
+    func columnValue(_ column: EditableColumn) -> String {
+        draft.customColumns[column.key] ?? ""
+    }
+
+    func setColumnValue(_ value: String, for column: EditableColumn) {
+        draft.customColumns[column.key] = value.isEmpty ? nil : value
+    }
+
+    /// Values of a column elsewhere in the library (suggestions), filled by the view.
+    var columnSuggestions: [String: [FacetValue]] = [:]
+
+    /// Problems that block saving, by column key (only changed columns are checked).
+    var columnErrors: [String: String] {
+        var errors: [String: String] = [:]
+        for column in columnChanges {
+            let existing = (columnSuggestions[column.key] ?? []).map(\.name)
+            if let problem = CustomColumnRules.validate(column.kind, multiple: column.isMultiple, columnValue(column),
+                                                         existing: column.isMultiple ? existing : []) {
+                errors[column.key] = problem
+            }
+        }
+        return errors
+    }
+
+    func state(of column: EditableColumn) -> FieldSaveState? { columnStates[column.key] }
 
     var parsedSeriesIndex: Double? {
         let text = seriesIndexText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
@@ -216,7 +266,9 @@ final class MetadataEditorViewModel {
         return errors
     }
 
-    var canSave: Bool { loadState == .loaded && hasChanges && !isSaving && (changes.isEmpty || validationErrors.isEmpty) }
+    var canSave: Bool {
+        loadState == .loaded && hasChanges && !isSaving && (changes.isEmpty || validationErrors.isEmpty) && columnErrors.isEmpty
+    }
 
     // MARK: - Fetched metadata
 
@@ -310,19 +362,27 @@ final class MetadataEditorViewModel {
         unexpectedChanges = []
         let edited = effectiveDraft
         var succeeded = true
-        if !changes.isEmpty {
+        let changedColumns = columnChanges
+        if !changes.isEmpty || !changedColumns.isEmpty {
             fieldStates = Dictionary(uniqueKeysWithValues: changes.map { ($0, FieldSaveState.pending) })
-            let report = await service.save(bookID, base, edited) { [weak self] field, state in
+            columnStates = Dictionary(uniqueKeysWithValues: changedColumns.map { ($0.key, FieldSaveState.pending) })
+            let report = await service.save(bookID, base, edited, columns, { [weak self] field, state in
                 Task { @MainActor in
                     guard let self, self.isSaving else { return }
                     self.fieldStates[field] = state
                 }
-            }
+            }, { [weak self] key, state in
+                Task { @MainActor in
+                    guard let self, self.isSaving else { return }
+                    self.columnStates[key] = state
+                }
+            })
             fieldStates = report.fields
+            columnStates = report.columns
             unexpectedChanges = report.unexpectedChanges
             lastReport = report
             if let final = report.final {
-                adopt(final.metadata, keeping: report.failedFields)
+                adopt(final.metadata, keeping: report.failedFields, keepingColumns: report.failedColumns)
                 identifiersKnown = identifiersKnown || final.identifiersKnown
             }
             succeeded = report.allSaved && report.unexpectedChanges.isEmpty
@@ -351,11 +411,13 @@ final class MetadataEditorViewModel {
             return "Cover not saved: \(message)"
         }
         guard let report = lastReport else { return coverState == .saved ? "Cover saved." : nil }
-        let failed = report.failedFields
+        let labels = Dictionary(columns.map { ($0.key, $0.label) }, uniquingKeysWith: { first, _ in first })
+        let failed = report.failedFields.map(\.description) + report.failedColumns.map { labels[$0] ?? $0 }
         if failed.isEmpty { return report.unexpectedChanges.isEmpty ? "Saved." : "Saved, but the server also changed other fields (see below)." }
-        let saved = report.fields.filter { $0.value == .saved }.count
-        let names = failed.map(\.description).joined(separator: ", ")
-        return saved > 0 ? "Saved \(saved) of \(report.fields.count) changes. Not saved: \(names)." : "Not saved: \(names)."
+        let saved = report.fields.filter { $0.value == .saved }.count + report.columns.filter { $0.value == .saved }.count
+        let total = report.fields.count + report.columns.count
+        let names = failed.joined(separator: ", ")
+        return saved > 0 ? "Saved \(saved) of \(total) changes. Not saved: \(names)." : "Not saved: \(names)."
     }
 }
 

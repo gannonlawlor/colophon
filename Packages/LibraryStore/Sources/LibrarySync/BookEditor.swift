@@ -158,8 +158,10 @@ public struct SaveReport: Sendable, Equatable {
     /// The server's state after the save, when it could be read.
     public var final: BookSnapshot?
 
-    public init(fields: [EditableField: FieldSaveState] = [:], unexpectedChanges: [MetadataDiscrepancy] = [], final: BookSnapshot? = nil) {
+    public init(fields: [EditableField: FieldSaveState] = [:], columns: [String: FieldSaveState] = [:],
+                unexpectedChanges: [MetadataDiscrepancy] = [], final: BookSnapshot? = nil) {
         self.fields = fields
+        self.columns = columns
         self.unexpectedChanges = unexpectedChanges
         self.final = final
     }

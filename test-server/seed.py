@@ -137,9 +137,21 @@ CUSTOM_COLUMNS = [  # label, display name, datatype, extra args
     ("mood", "Mood", "enumeration", ["--display", json.dumps({"enum_values": ["Happy", "Sad", "Tense"]})]),
     ("readcount", "Times Read", "int", []),
     ("genre", "Genre", "text", ["--is-multiple"]),
+    # Phase 5: one column of every other type CWA can edit (series columns are hidden by CWA).
+    ("finished", "Finished", "bool", []),
+    ("price", "Price", "float", []),
+    ("acquired", "Acquired", "datetime", []),
+    ("notes", "Notes", "comments", []),
+    ("myrating", "My Rating", "rating", []),
+    ("source", "Source", "text", []),
 ]
-CUSTOM_VALUES = {"dracula": {"mood": "Tense", "readcount": "2", "genre": "Horror, Epistolary"},
-                 "pride": {"mood": "Happy", "readcount": "5", "genre": "Romance"}}
+CUSTOM_VALUES = {"dracula": {"mood": "Tense", "readcount": "2", "genre": "Horror, Epistolary",
+                             "finished": "True", "price": "4.99", "acquired": "2024-10-31",
+                             "notes": "<p>Read in <b>one</b> sitting.</p>", "myrating": "4.5",
+                             "source": "Project Gutenberg"},
+                 "pride": {"mood": "Happy", "readcount": "5", "genre": "Romance",
+                           "finished": "False", "price": "12.5", "myrating": "5"},
+                 "frankenstein": {"genre": "Horror, Science Fiction", "source": "Gutenberg mirror"}}
 
 
 def log(msg: str) -> None:

@@ -54,7 +54,7 @@ Book files go to `test-server/books/` (gitignored; untrusted downloaded data, ne
 - **Metadata gaps:** two books without covers (A Modest Proposal, The Yellow Wallpaper), books without description, tags, publisher or identifiers.
 - **Ratings:** whole and half stars (Gatsby 3.5). **Identifiers:** ISBN, goodreads, amazon, google on some books.
 - **Tags:** many Gutenberg subject tags; one tag that contains a comma (`Holmes, Sherlock`, written directly into metadata.db because calibre's own API turns commas in tags into `;`).
-- **Custom columns:** `#mood` (enumeration Happy/Sad/Tense), `#readcount` (integer), `#genre` (text, multiple values); values set on Dracula and Pride and Prejudice.
+- **Custom columns** (one of every type CWA exposes; Phase 5): `#mood` (enumeration Happy/Sad/Tense), `#readcount` "Times Read" (integer), `#genre` (text, multiple values), `#finished` (yes/no), `#price` (float), `#acquired` (date), `#notes` (comments, HTML), `#myrating` "My Rating" (rating), `#source` (text, single value). Ids 1–9 in that order (`custom_column_1` … `_9`). Dracula has a value in all nine; Pride and Prejudice in six; Frankenstein in Genre (two values) and Source. CWA never exposes series or composite columns, so none are seeded. `snapshot.py` records every book's custom column values.
 - **Per-user state:** admin has read five books and archived Moby Dick; editor has read two.
 - **Shelves:** admin's `Detective Fiction` (public, 6 books), `To Read`, `Favourites` (Kobo sync flag); editor's `Editor Picks`; magic shelf `Doyle (magic)` plus five system magic shelves CWA creates itself.
 

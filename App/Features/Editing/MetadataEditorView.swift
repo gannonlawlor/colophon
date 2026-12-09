@@ -123,8 +123,9 @@ private struct MetadataForm: View {
         Form {
             if let summary = model.saveSummary {
                 Section {
-                    Label(summary, systemImage: model.lastReport?.failedFields.isEmpty == true ? "checkmark.circle" : "exclamationmark.triangle")
-                        .foregroundStyle(model.lastReport?.failedFields.isEmpty == true ? Color.secondary : Color.orange)
+                    let ok = model.lastReport?.failedFields.isEmpty == true && model.lastReport?.failedColumns.isEmpty == true
+                    Label(summary, systemImage: ok ? "checkmark.circle" : "exclamationmark.triangle")
+                        .foregroundStyle(ok ? Color.secondary : Color.orange)
                         .accessibilityIdentifier("editor.summary")
                 }
             }
@@ -233,6 +234,7 @@ private struct MetadataForm: View {
             LanguagesSection(model: model)
             IdentifiersSection(model: model, error: errors[.identifiers])
             DescriptionSection(model: model, error: errors[.comments])
+            CustomColumnSections(model: model)
         }
         .disabled(model.isSaving)
         .accessibilityIdentifier("editor.form")
@@ -282,7 +284,7 @@ private struct FieldFooter: View {
 
 /// An ordered list of names (authors, tags) with delete, optional reorder, and an entry field
 /// with suggestions from the library.
-private struct NameListSection<Footer: View>: View {
+struct NameListSection<Footer: View>: View {
     let title: String
     let addPrompt: String
     @Binding var items: [String]
@@ -367,7 +369,7 @@ private struct NameListSection<Footer: View>: View {
 }
 
 /// One name with suggestions (series, publisher).
-private struct SingleNameField: View {
+struct SingleNameField: View {
     let prompt: String
     @Binding var text: String
     let values: [FacetValue]
@@ -464,8 +466,10 @@ private struct NearDuplicateNote: View {
 
 /// Five stars; each tap adds half a star up to the tapped star, a second tap on a full star
 /// makes it half; the stepper and Clear are the accessible way.
-private struct RatingEditor: View {
+struct RatingEditor: View {
     @Binding var rating: Int?
+    var identifier = "editor.rating"
+    var label = "Rating"
 
     var body: some View {
         let value = rating ?? 0
@@ -493,7 +497,7 @@ private struct RatingEditor: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rating")
+        .accessibilityLabel(label)
         .accessibilityValue(value == 0 ? "None" : "\((Double(value) / 2).formatted()) of 5 stars")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -502,12 +506,12 @@ private struct RatingEditor: View {
             @unknown default: break
             }
         }
-        .accessibilityIdentifier("editor.rating")
+        .accessibilityIdentifier(identifier)
         Stepper("\(value == 0 ? "No rating" : "\((Double(value) / 2).formatted()) stars")", value: Binding(
             get: { value },
             set: { rating = $0 == 0 ? nil : $0 }
         ), in: 0...10)
-        .accessibilityIdentifier("editor.ratingStepper")
+        .accessibilityIdentifier(identifier + "Stepper")
     }
 }
 

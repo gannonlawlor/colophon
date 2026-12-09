@@ -74,6 +74,8 @@ struct FilterValue: Hashable, Sendable, Identifiable {
 struct FilterChip: Hashable, Identifiable, Sendable {
     enum Kind: Hashable, Sendable {
         case value(FilterFacet, FilterValue)
+        /// A custom column value (column key, stored value).
+        case column(String, String)
         case read
         case archived
     }
@@ -85,6 +87,7 @@ struct FilterChip: Hashable, Identifiable, Sendable {
     var id: String {
         switch kind {
         case .value(let facet, let value): "\(facet.rawValue):\(value.id)"
+        case .column(let key, let value): "\(key):\(value)"
         case .read: "read"
         case .archived: "archived"
         }
@@ -98,6 +101,33 @@ struct FilterSelection: Hashable, Sendable {
     var read: ReadFilter?
     /// Archived books are hidden unless asked for.
     var archived: ArchivedFilter = .hide
+    /// Chosen custom column values by column key, with the chip label for each value.
+    private(set) var columns: [String: [ColumnChoice]] = [:]
+
+    struct ColumnChoice: Hashable, Sendable {
+        var value: String
+        var label: String
+    }
+
+    func columnValues(_ key: String) -> [ColumnChoice] { columns[key] ?? [] }
+
+    func containsColumn(_ key: String, _ value: String) -> Bool {
+        columnValues(key).contains { $0.value == value }
+    }
+
+    mutating func toggleColumn(_ key: String, _ choice: ColumnChoice) {
+        var list = columnValues(key)
+        if let index = list.firstIndex(where: { $0.value == choice.value }) {
+            list.remove(at: index)
+        } else {
+            list.append(choice)
+        }
+        columns[key] = list.isEmpty ? nil : list
+    }
+
+    mutating func clearColumn(_ key: String) {
+        columns[key] = nil
+    }
 
     init() {}
 
@@ -142,6 +172,8 @@ struct FilterSelection: Hashable, Sendable {
         switch chip.kind {
         case .value(let facet, let value):
             if contains(facet, value) { toggle(facet, value) }
+        case .column(let key, let value):
+            if let choice = columnValues(key).first(where: { $0.value == value }) { toggleColumn(key, choice) }
         case .read:
             read = nil
         case .archived:
@@ -154,6 +186,11 @@ struct FilterSelection: Hashable, Sendable {
         for facet in FilterFacet.allCases {
             for value in values(for: facet) {
                 chips.append(FilterChip(kind: .value(facet, value), label: value.name, systemImage: facet.systemImage))
+            }
+        }
+        for key in columns.keys.sorted() {
+            for choice in columnValues(key) {
+                chips.append(FilterChip(kind: .column(key, choice.value), label: choice.label, systemImage: "tablecells"))
             }
         }
         switch read {
@@ -179,6 +216,9 @@ struct FilterSelection: Hashable, Sendable {
         filter.languageIDs.formUnion(ids(.language))
         filter.publisherIDs.formUnion(ids(.publisher))
         filter.formats.formUnion(values(for: .format).map { $0.name.uppercased() })
+        for (key, choices) in columns {
+            filter.customColumns[key, default: []].formUnion(choices.map(\.value))
+        }
         filter.read = read ?? base.read
         filter.archived = archived
         return filter

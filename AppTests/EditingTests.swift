@@ -169,7 +169,7 @@ struct MetadataEditorTests {
     func model(_ recorder: Recorder, report: @escaping @Sendable (BookMetadata, BookMetadata) -> SaveReport) -> MetadataEditorViewModel {
         let service = MetadataEditorService(
             load: { _, _ in Self.snapshot(Self.original) },
-            save: { _, base, edited, progress in
+            save: { _, base, edited, _, progress, _ in
                 recorder.lock.withLock { recorder.saved.append((base, edited)) }
                 for field in EditableField.changes(from: base, to: edited) { progress(field, .saving) }
                 return report(base, edited)
@@ -260,7 +260,7 @@ struct MetadataEditorTests {
     }
 
     @Test func aForbiddenLoadExplainsWhy() async {
-        let service = MetadataEditorService(load: { _, _ in throw CWAError.forbidden }, save: { _, _, _, _ in SaveReport() })
+        let service = MetadataEditorService(load: { _, _ in throw CWAError.forbidden }, save: { _, _, _, _, _, _ in SaveReport() })
         let model = MetadataEditorViewModel(bookID: 7, titleHint: "Emma", service: service, vocabulary: EditorVocabulary())
         await model.load()
         #expect(model.loadState == .failed("Your account is not allowed to edit books on this server."))
@@ -273,7 +273,7 @@ struct MetadataEditorTests {
                 metadata.comments = "<div><p>Kept <strong>exactly</strong></p></div>"
                 return Self.snapshot(metadata)
             },
-            save: { _, _, _, _ in SaveReport() }
+            save: { _, _, _, _, _, _ in SaveReport() }
         )
         let model = MetadataEditorViewModel(bookID: 7, titleHint: "Emma", service: service, vocabulary: EditorVocabulary())
         await model.load()

@@ -489,6 +489,8 @@ private struct BookActionBar: View {
 /// Publisher, dates, language.
 private struct BookFactsSection: View {
     let detail: BookDetail
+    @Environment(AppModel.self) private var app
+    @State private var definitions = LiveQuery<[CustomColumnSchema]>([])
 
     var body: some View {
         DetailCard("Details") {
@@ -507,9 +509,26 @@ private struct BookFactsSection: View {
             LabeledContent("Added", value: detail.item.dateAdded.formatted(date: .abbreviated, time: .shortened))
                 .accessibilityIdentifier("detail.added")
             ForEach(detail.customColumns, id: \.key) { column in
-                LabeledContent(column.label ?? column.key, value: column.value)
+                let schema = definitions.value.first { $0.key == column.key }
+                let label = schema?.label ?? column.label ?? column.key
+                let identifier = "detail.column.\(column.key.dropFirst("custom_column_".count))"
+                switch CustomColumnDisplay.content(column.value, schema: schema) {
+                case .text(let text):
+                    LabeledContent(label, value: text)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(identifier)
+                case .html(let html):
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(label)
+                        Text(DescriptionRenderer.render(html))
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(identifier)
+                }
             }
         }
+        .task { await definitions.follow(app.store.observeCustomColumnDefinitions()) }
     }
 }
 
