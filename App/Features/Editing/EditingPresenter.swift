@@ -70,16 +70,19 @@ private struct EditingSheets: ViewModifier {
         content
             .sheet(item: $presenter.editor) { model in
                 MetadataEditorView(model: model)
+                    .presentationSizing(.page)
             }
             .sheet(item: $presenter.coverEditor) { model in
                 if let currentCover {
                     CoverEditorView(model: model, current: currentCover)
+                        .presentationSizing(.form)
                 }
             }
             .sheet(item: $presenter.fetch, onDismiss: { presenter.fetchClosed(app: app) }) { search in
                 if let setup = presenter.fetchSetup {
                     MetadataFetchView(model: search, context: .detail(onReview: { presenter.reviewAfterFetch = $0 }),
                                       service: setup.service, vocabulary: setup.vocabulary, canEdit: setup.canEdit)
+                        .presentationSizing(.page)
                 }
             }
     }

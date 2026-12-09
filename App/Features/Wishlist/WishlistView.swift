@@ -3,11 +3,16 @@ import SwiftUI
 
 /// The Wishlist: books the user wants, scanned or typed. Local to this device.
 struct WishlistView: View {
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
     var body: some View {
-        NavigationStack {
+        Group {
             WishlistList()
                 .browseDestinations()
+                .pendingBook(.wishlist)
         }
+        .inNavigationStack(embedsStack)
     }
 }
 
@@ -75,6 +80,7 @@ struct WishlistList: View {
         }
         .sheet(item: $scanModel) { model in
             ISBNScanSheet(model: model)
+                .presentationSizing(.form)
         }
         .confirmationDialog("Remove from your wishlist?", isPresented: Binding(
             get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }

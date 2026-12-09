@@ -82,6 +82,7 @@ struct ShelfFormSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationSizing(.form)
     }
 
     private var isUnchanged: Bool {

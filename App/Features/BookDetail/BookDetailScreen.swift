@@ -51,92 +51,123 @@ private struct BookDetailContent: View {
         .task { await model.refresh() }
     }
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+
+    /// Regular width with room for both (iPad landscape, or portrait with the sidebar hidden;
+    /// not at accessibility text sizes): the facts, files and shelves sit in a column beside the
+    /// header and description instead of below them.
+    private var sideBySide: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize && width >= 860 }
+
     private func content(_ detail: BookDetail) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
-                BookActionBar(model: model, detail: detail,
-                              onEdit: { presenter.openEditor(editingBook(detail), app: app) },
-                              onReplaceCover: { presenter.openCoverEditor(editingBook(detail), app: app) },
-                              onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) })
-                if case .failed(let message) = model.refreshState {
-                    Label(message, systemImage: "wifi.exclamationmark")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("detail.refreshError")
-                }
-
-                if let description = model.description {
-                    DetailCard("Description") {
-                        Text(description)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("detail.description")
+            Group {
+                if sideBySide {
+                    HStack(alignment: .top, spacing: 28) {
+                        VStack(alignment: .leading, spacing: 22) { mainColumn(detail) }
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 22) { sideColumn(detail) }
+                            .frame(width: 360)
                     }
-                }
-
-                if !detail.tags.isEmpty {
-                    DetailCard("Tags") {
-                        FlowLayout(spacing: 8) {
-                            ForEach(detail.tags) { tag in
-                                NavigationLink(value: BrowseRoute.collection(.value(.tag, tag))) {
-                                    Text(tag.name)
-                                        .font(.footnote)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(.tint.opacity(0.12), in: .capsule)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Shows books with this tag")
-                                .accessibilityIdentifier("detail.tag")
-                            }
-                        }
-                    }
-                }
-
-                if let series = detail.series, model.seriesBooks.count > 1 {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .firstTextBaseline) {
-                            DetailCardTitle("More in \(series.name)")
-                            Spacer()
-                            NavigationLink(value: BrowseRoute.collection(.value(.series, series))) {
-                                Text("Show All").font(.footnote)
-                            }
-                            .accessibilityIdentifier("detail.seriesShowAll")
-                        }
-                        SeriesStrip(books: model.seriesBooks, currentID: detail.id)
-                    }
-                }
-
-                BookFactsSection(detail: detail)
-                BookFilesSection(detail: detail, identifiersKnown: model.identifiersKnown, canLoadIdentifiers: model.canLoadIdentifiers)
-
-                if !detail.shelves.isEmpty {
-                    DetailCard("On Shelves") {
-                        ForEach(detail.shelves) { shelf in
-                            NavigationLink(value: BrowseRoute.shelf(shelf)) {
-                                HStack {
-                                    Label(shelf.name, systemImage: shelf.isPublic ? "person.2" : "square.stack")
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
-                                }
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("detail.shelf")
-                        }
+                    .frame(maxWidth: 1100)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    VStack(alignment: .leading, spacing: 22) {
+                        mainColumn(detail)
+                        sideColumn(detail)
                     }
                 }
             }
             .padding(16)
         }
         .background(Color(.systemGroupedBackground))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityIdentifier("detail.list")
         .fullScreenCover(isPresented: $showsFullCover) {
             FullScreenCover(detail: detail)
         }
         .editingSheets(presenter, currentCover: detail.item)
+    }
+
+    @ViewBuilder private func mainColumn(_ detail: BookDetail) -> some View {
+        BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
+        BookActionBar(model: model, detail: detail,
+                      onEdit: { presenter.openEditor(editingBook(detail), app: app) },
+                      onReplaceCover: { presenter.openCoverEditor(editingBook(detail), app: app) },
+                      onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) })
+        if case .failed(let message) = model.refreshState {
+            Label(message, systemImage: "wifi.exclamationmark")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("detail.refreshError")
+        }
+
+        if let description = model.description {
+            DetailCard("Description") {
+                Text(description)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("detail.description")
+            }
+        }
+
+        if !detail.tags.isEmpty {
+            DetailCard("Tags") {
+                FlowLayout(spacing: 8) {
+                    ForEach(detail.tags) { tag in
+                        NavigationLink(value: BrowseRoute.collection(.value(.tag, tag))) {
+                            Text(tag.name)
+                                .font(.footnote)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(.tint.opacity(0.12), in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Shows books with this tag")
+                        .accessibilityIdentifier("detail.tag")
+                    }
+                }
+            }
+        }
+
+        if let series = detail.series, model.seriesBooks.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    DetailCardTitle("More in \(series.name)")
+                    Spacer()
+                    NavigationLink(value: BrowseRoute.collection(.value(.series, series))) {
+                        Text("Show All").font(.footnote)
+                    }
+                    .accessibilityIdentifier("detail.seriesShowAll")
+                }
+                SeriesStrip(books: model.seriesBooks, currentID: detail.id)
+            }
+        }
+
+    }
+
+    @ViewBuilder private func sideColumn(_ detail: BookDetail) -> some View {
+        BookFactsSection(detail: detail)
+        BookFilesSection(detail: detail, identifiersKnown: model.identifiersKnown, canLoadIdentifiers: model.canLoadIdentifiers)
+
+        if !detail.shelves.isEmpty {
+            DetailCard("On Shelves") {
+                ForEach(detail.shelves) { shelf in
+                    NavigationLink(value: BrowseRoute.shelf(shelf)) {
+                        HStack {
+                            Label(shelf.name, systemImage: shelf.isPublic ? "person.2" : "square.stack")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.shelf")
+                }
+            }
+        }
     }
 
     private func editingBook(_ detail: BookDetail) -> EditingPresenter.Book {

@@ -1,18 +1,17 @@
 import SwiftUI
 
 /// The signed-in app: Library, Recently Added, Shelves, Wishlist, Settings.
+/// The selected tab follows `AppNavigator` (keyboard commands, deep links).
 struct MainTabView: View {
-    enum Tab: Hashable {
-        case library, recentlyAdded, shelves, wishlist, settings
-    }
+    typealias Tab = AppNavigator.Tab
 
     @Environment(AppModel.self) private var app
-    @State private var selection: Tab = .library
     @State private var visits: RecentlyAddedVisits?
     @State private var newBooks = LiveQuery(0)
 
     var body: some View {
-        TabView(selection: $selection) {
+        @Bindable var navigator = app.navigator
+        TabView(selection: $navigator.tab) {
             SwiftUI.Tab("Library", systemImage: "books.vertical", value: Tab.library) {
                 LibraryView()
             }
@@ -39,7 +38,7 @@ struct MainTabView: View {
         .onAppear {
             if visits == nil { visits = RecentlyAddedVisits(preferences: app.preferences) }
         }
-        .onChange(of: selection) { _, tab in
+        .onChange(of: navigator.tab) { _, tab in
             if tab == .recentlyAdded { visits?.beginVisit() }
         }
         // The badge counts books added since the last visit; restarts when a visit begins.

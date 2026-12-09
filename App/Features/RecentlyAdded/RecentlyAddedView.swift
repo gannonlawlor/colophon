@@ -8,8 +8,11 @@ struct RecentlyAddedView: View {
     @Environment(AppModel.self) private var app
     @State private var model: RecentlyAddedViewModel?
 
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if let model {
                     RecentlyAddedList(model: model, visits: visits)
@@ -20,7 +23,9 @@ struct RecentlyAddedView: View {
             .serverStatusBanner()
             .navigationTitle("Recently Added")
             .browseDestinations()
+            .pendingBook(.recentlyAdded)
         }
+        .inNavigationStack(embedsStack)
         .onAppear {
             if model == nil { model = RecentlyAddedViewModel(store: app.store) }
         }

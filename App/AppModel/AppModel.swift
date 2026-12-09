@@ -64,6 +64,8 @@ final class AppModel {
     let send: SendCenter
     /// Uploads from the app and the share extension (the App Group inbox).
     let uploads: UploadCenter
+    /// Where the app is (sidebar, tabs, deep links).
+    let navigator = AppNavigator()
     /// Whether the server can be reached (offline banner, disabled writes, recovery).
     let reachability: ServerReachability
     /// "Keep Covers Offline".

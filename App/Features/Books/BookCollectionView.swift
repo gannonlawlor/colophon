@@ -108,6 +108,7 @@ struct BookCollectionView<Header: View>: View {
                     .onAppear { collection.willShow(id) }
                     .accessibilityIdentifier("library.book")
                     .bookRowActions(collection.item(for: id))
+                    .bookDrag(collection.item(for: id))
                 }
             }
         }
@@ -136,9 +137,11 @@ struct BookCollectionView<Header: View>: View {
                                 BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
                             }
                             .buttonStyle(.plain)
+                            .hoverEffect(.lift)
                             .onAppear { collection.willShow(id) }
                             .accessibilityIdentifier("library.book")
                             .bookRowActions(collection.item(for: id))
+                            .bookDrag(collection.item(for: id))
                         }
                     }
                 }
@@ -204,5 +207,21 @@ struct SelectableCell<Content: View>: View {
             .foregroundStyle(selected ? Color.white : Color.secondary, selected ? Color.accentColor : Color.clear)
             .background(Circle().fill(overlay ? Color(.systemBackground).opacity(0.8) : .clear))
             .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Lets a loaded book be dragged (onto a sidebar shelf on iPad, or as its title elsewhere).
+    @ViewBuilder
+    func bookDrag(_ item: BookListItem?) -> some View {
+        if let item {
+            draggable(BookDragItem(id: item.id, title: item.title)) {
+                Label(item.title, systemImage: "book.closed")
+                    .padding(8)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 8))
+            }
+        } else {
+            self
+        }
     }
 }

@@ -1,0 +1,109 @@
+import CoreTransferable
+import Foundation
+import LibraryStore
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Where the app is: the iPad sidebar selection, the iPhone tab, and a book to open on top.
+/// Keyboard commands, deep links, Spotlight and App Intents all navigate through it.
+@MainActor
+@Observable
+final class AppNavigator {
+    /// Top-level places. On iPhone several share a tab (Needs Attention and Uploads live under
+    /// Settings; a shelf under Shelves).
+    enum Destination: Hashable {
+        case library
+        case recentlyAdded
+        case attention
+        case shelves
+        /// A shelf by local id (`ShelfSummary.id`).
+        case shelf(Int64)
+        case wishlist
+        case uploads
+        case admin
+        case settings
+    }
+
+    /// iPhone tabs.
+    enum Tab: Hashable {
+        case library, recentlyAdded, shelves, wishlist, settings
+    }
+
+    var destination: Destination = .library {
+        didSet { if destination != oldValue { requestID += 1 } }
+    }
+    /// A book to show on top of the destination (deep link, Spotlight, intent); cleared by the
+    /// screen that shows it.
+    var pendingBook: Int?
+    /// Changes on every explicit navigation, so stacks can pop to their root.
+    private(set) var requestID = 0
+
+    var tab: Tab {
+        get { Self.tab(for: destination) }
+        set {
+            guard newValue != tab else { return }
+            destination = switch newValue {
+            case .library: .library
+            case .recentlyAdded: .recentlyAdded
+            case .shelves: .shelves
+            case .wishlist: .wishlist
+            case .settings: .settings
+            }
+        }
+    }
+
+    static func tab(for destination: Destination) -> Tab {
+        switch destination {
+        case .library: .library
+        case .recentlyAdded: .recentlyAdded
+        case .shelves, .shelf: .shelves
+        case .wishlist: .wishlist
+        case .attention, .uploads, .admin, .settings: .settings
+        }
+    }
+
+    /// Shows `destination`, and optionally a book on top of it.
+    func open(_ destination: Destination, book: Int? = nil) {
+        self.destination = destination
+        requestID += 1
+        pendingBook = book
+    }
+
+    func openBook(_ id: Int) {
+        // A book opens over whatever is showing; the library when nothing useful is.
+        if destination == .settings || destination == .uploads || destination == .admin { destination = .library }
+        pendingBook = id
+        requestID += 1
+    }
+}
+
+/// A book dragged out of a list or grid (onto a sidebar shelf; as text into other apps).
+struct BookDragItem: Codable, Transferable, Hashable {
+    var id: Int
+    var title: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .colophonBook)
+        ProxyRepresentation(exporting: \.title)
+    }
+}
+
+extension UTType {
+    /// Declared in Info.plist (`UTExportedTypeDeclarations`).
+    static let colophonBook = UTType(exportedAs: "com.jackabee.colophon.book")
+}
+
+extension View {
+    /// Wraps the view in a `NavigationStack` when `wrap` is true (tab roots); the iPad sidebar's
+    /// detail column supplies one stack itself, because swapping views that each own a stack
+    /// in the detail column does not update it.
+    @ViewBuilder
+    func inNavigationStack(_ wrap: Bool) -> some View {
+        if wrap {
+            NavigationStack { self }
+        } else {
+            self
+        }
+    }
+}

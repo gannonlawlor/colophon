@@ -83,6 +83,13 @@ targets:
         NSAppTransportSecurity:
           # Plain http is allowed only for local addresses (LAN servers, the local test server).
           NSAllowsLocalNetworking: true
+        # A book dragged out of a list (dropped on a sidebar shelf).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.jackabee.colophon.book
+            UTTypeDescription: Colophon Book
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification: {}
         # Read at runtime by AppConfiguration.
         ColophonAppGroup: group.com.jackabee.colophon
         ColophonKeychainAccessGroup: $(AppIdentifierPrefix)com.jackabee.colophon.shared

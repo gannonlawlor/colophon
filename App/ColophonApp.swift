@@ -54,7 +54,7 @@ struct RootView: View {
         case .initialSync:
             InitialSyncView()
         case .main:
-            MainTabView()
+            AdaptiveRootView()
         }
     }
 }

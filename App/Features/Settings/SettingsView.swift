@@ -9,8 +9,11 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var lastFullSync: Date?
 
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 Section("Account") {
                     if let account = app.session?.account {
@@ -76,6 +79,7 @@ struct SettingsView: View {
             .serverStatusBanner()
             .navigationTitle("Settings")
             .browseDestinations()
+            .pendingBook(.settings)
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
             }
@@ -83,5 +87,6 @@ struct SettingsView: View {
                 lastFullSync = try? app.store.syncDate(SyncStateKey.lastFullSync)
             }
         }
+        .inNavigationStack(embedsStack)
     }
 }

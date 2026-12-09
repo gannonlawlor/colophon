@@ -12,8 +12,11 @@ struct ShelvesView: View {
     @State private var renaming: ShelfSummary?
     @State private var deleting: ShelfSummary?
 
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 let regular = shelves.value.filter { $0.kind == .regular }
                 let magic = shelves.value.filter { $0.kind == .magic }
@@ -83,6 +86,7 @@ struct ShelvesView: View {
                     }
                     .disabled(app.shelfEditor == nil || app.writeBlockReason != nil)
                     .accessibilityIdentifier("shelves.new")
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                 }
             }
             .sheet(isPresented: $showsCreate) {
@@ -107,9 +111,11 @@ struct ShelvesView: View {
                 }
             }
             .browseDestinations()
+            .pendingBook(.shelves)
             .task { await shelves.follow(app.store.observeShelves()) }
             .task { await app.loadShelfOptions() }
         }
+        .inNavigationStack(embedsStack)
     }
 
     private func delete(_ shelf: ShelfSummary) {

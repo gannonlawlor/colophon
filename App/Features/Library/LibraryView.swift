@@ -5,8 +5,11 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
 
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
     var body: some View {
-        NavigationStack {
+        Group {
             CollectionScreen(
                 title: "Library",
                 makeModel: { app in
@@ -15,7 +18,9 @@ struct LibraryView: View {
                 showsSyncStatus: true
             )
             .browseDestinations()
+            .pendingBook(.library)
         }
+        .inNavigationStack(embedsStack)
     }
 }
 
@@ -102,9 +107,11 @@ private struct CollectionContent: View {
         .refreshable { await app.syncNow() }
         .sheet(isPresented: $showsAddBooks) {
             AddBooksSheet()
+                .presentationSizing(.form)
         }
         .sheet(isPresented: $showsFilters) {
             FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary)
+                .presentationSizing(.form)
         }
         .task(id: model.collection.generation) { await model.collection.run() }
         .task { await totalBooks.follow(app.store.observeTotalBookCount()) }
@@ -195,6 +202,7 @@ private struct CollectionContent: View {
                 }
                 .disabled(app.writeBlockReason != nil)
                 .accessibilityIdentifier("library.addBooks")
+                .keyboardShortcut("o")
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
