@@ -70,6 +70,7 @@ struct SettingsView: View {
                 ShelfmarkSettingsSection()
                 #endif
                 OfflineSettingsSection()
+                AppIconSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
                         .accessibilityIdentifier("settings.syncStatus")

@@ -1,29 +1,162 @@
+<div align="center">
+
 # Colophon
 
-Native iOS library manager for a Calibre-Web-Automated (CWA) v4.0.8 server. Plan: `docs/PLAN.md`; progress: `docs/STATUS.md`; code map: `docs/ARCHITECTURE.md`; server reference: `docs/API_NOTES.md`; local test servers: `docs/TEST_SERVER.md`; Shelfmark: `docs/SHELFMARK_API_NOTES.md`; build variants: `docs/DISTRIBUTION.md`.
+**A native iOS & iPadOS library manager for Calibre-Web-Automated**
 
-## Requirements
+*Browse, curate metadata, organize shelves, upload books, and send to your e-reader — fast, offline-first, and built for managing your collection (not reading).*
 
-Xcode 27 with an iOS 26+ simulator, and [mise](https://mise.jdx.dev) (pins XcodeGen and Python in `mise.toml`). The Xcode project is generated and not committed.
+[![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
+[![Platform](https://img.shields.io/badge/Platform-iOS%2026%2B%20%7C%20iPadOS%2026%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)](https://developer.apple.com)
+[![CWA](https://img.shields.io/badge/Calibre--Web--Automated-v4.0.8-2E7D32?style=flat-square)](docs/API_NOTES.md)
+[![Shelfmark](https://img.shields.io/badge/Shelfmark-v1.8.0%20(Personal)-6B4C9A?style=flat-square)](docs/SHELFMARK_API_NOTES.md)
+
+[Features](#features) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Commands](#commands) · [Debug & Simulator Tools](#debug--simulator-tools) · [Documentation](#documentation)
+
+</div>
+
+---
+
+## Features
+
+| Area | Highlights |
+|---|---|
+| **Local-First Browsing** | Syncs your CWA library into a local SQLite + FTS5 index (GRDB) for instant prefix search, composable facet filters (author, series, tag, format, language, publisher, read/archived), grid/list layouts, windowed paging tested at 5,000+ books, and offline browsing with optional thumbnail caching. |
+| **Verified Metadata Editing** | Single-field writes first with a protected full-form pipeline (`FullFormProtector`) that guards comma tags, half-star ratings, and author sorts. Includes local autocomplete with near-duplicate warnings, custom columns, 2:3 cover replacement (Photos, camera, paste, or URL), and optimistic read/archive/shelf actions with Undo. |
+| **Curation & Maintenance** | Multi-provider **Fetch Metadata** with side-by-side field comparison; **Needs Attention** SQL rules queue with one-by-one fixing and per-rule dismissals; **Bulk Edit** jobs with range selection, bounded concurrency, and crash-resilient journaling; read-only duplicate preview in the Admin panel. |
+| **Uploads, Wishlist & Send To** | Background uploads from the app or the **Share Extension** (*Add to Colophon*); **Send To** e-reader (email, Kobo sync shelves, or system share sheet) with history and email task tracking; **ISBN Barcode Scanner** and persistent **Wishlist** that auto-matches new acquisitions. |
+| **Native iOS & iPadOS** | Adaptive iPad `NavigationSplitView` sidebar with keyboard shortcuts and drag-to-shelf; **Recently Added** Home Screen widget, Spotlight search indexing, App Intents / Shortcuts, VoiceOver & Dynamic Type support, and `colophon://` deep links. |
+| **Build Variants** | Ships as two compile-time variants: **Personal** (`Debug`/`Release`, with optional [Shelfmark](docs/SHELFMARK_API_NOTES.md) search, release ranking, downloads, and library hand-off) and **Store** (`Store` configuration, where Shelfmark is completely excluded at compile time). See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md). |
+
+---
+
+## Architecture
+
+Colophon is structured around clean local Swift packages with strict Swift 6 concurrency and zero network calls on list screens (views observe `LibraryStore` via `LiveQuery`).
+
+```text
+colophon/
+├── App/                        SwiftUI app target (iPhone + iPad, @Observable ViewModels)
+├── ShareUpload/                Share extension ("Add to Colophon") using UploadKit
+├── Widgets/                    WidgetKit extension (Recently Added widget via App Group snapshot)
+├── Shared/                     Types shared between the app and widget extension
+├── Packages/
+│   ├── CWAClient/              HTTP transport, session/CSRF/rate-limit guard, routes, HTML/OPDS parsers
+│   ├── LibraryStore/           GRDB SQLite/FTS5 schema, queries, observation + LibrarySync (SyncEngine, BookEditor)
+│   ├── UploadKit/              App Group upload inbox & background URLSession multipart uploader
+│   └── ShelfmarkClient/        Shelfmark v1.8.0 client & tracker (compiled under #if SHELFMARK only)
+├── Fixtures/                   Recorded CWA v4.0.8 and Shelfmark v1.8.0 test fixtures
+├── AppTests/ & AppUITests/     Swift Testing unit suite & XCUITest end-to-end suite
+└── test-server/                Disposable local CWA & Shelfmark container scripts & seeders
+```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data-flow diagram, sync design, and extension guides.
+
+---
+
+## Getting Started
+
+### Requirements
+
+- **Xcode 27** with an **iOS 26+** simulator
+- **[mise](https://mise.jdx.dev)** — pins `xcodegen` (`2.49.0`) and `python` (`3.13.9`) in [`mise.toml`](mise.toml)
+
+> [!NOTE]
+> `Colophon.xcodeproj` is generated by XcodeGen from [`project.yml`](project.yml) and is not committed to git.
+
+### Quick Start
+
+```sh
+mise install          # Install pinned XcodeGen and Python versions
+make generate         # Generate Colophon.xcodeproj
+make build            # Build the Personal (Debug) variant for the iOS Simulator
+make test             # Run all offline unit tests + Store isolation check
+```
+
+To target a different simulator, override `SIMULATOR` or `DESTINATION`:
+
+```sh
+SIMULATOR="iPhone 17e" make test
+```
+
+---
 
 ## Commands
 
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `make generate` | `xcodegen generate` → `Colophon.xcodeproj` |
-| `make build` | Build the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default), with Shelfmark |
-| `make build-store` | Build the Store configuration (no Shelfmark) for a generic device, unsigned, and fail if any Shelfmark symbol or string is in the product |
-| `make test` | `swift test` in the packages (CWAClient, ShelfmarkClient, LibraryStore), then the `Colophon` scheme on the simulator (app unit tests plus the package tests on iOS), then the Store flag-off check (`build-store`). Offline. |
-| `make test-contract` | CWAClient, UploadKit and ShelfmarkClient against the live local test servers (opt-in; reads `.env.test`; restores what it changes; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
-| `make test-ui` | XCUITests against the local test server (most reuse the stored session): tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, Shelfmark (connection setup and search live; releases → queue → Open Book on the DEBUG stub server), a 5,000-book scroll measurement (synthetic) and the sign-in smoke test. Also the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). Four logins per run (sign-in smoke; admin panel signs in as admin, then editor; the web sign-in); wait a minute between runs. The iPad tour: `SIMULATOR="iPad Pro 13-inch (M5)" scripts/test-ui.sh -only-testing:ColophonUITests/IPadTourTests`. |
-| `make test-all` | All of the above |
+| `make generate` | Runs `xcodegen generate` to create `Colophon.xcodeproj`. |
+| `make build` | Builds the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default) with Shelfmark enabled. |
+| `make build-store` | Builds the `Store` configuration (no Shelfmark) for `generic/platform=iOS`, unsigned, and fails if any Shelfmark symbol or string exists in the product. |
+| `make test` | Runs `swift test` in `CWAClient`, `ShelfmarkClient`, and `LibraryStore`, then runs the `Colophon` scheme on the simulator (app unit tests + package tests on iOS), followed by `make build-store`. Completely offline. |
+| `make test-contract` | Runs `CWAClient`, `UploadKit`, and `ShelfmarkClient` contract tests against the live local test servers (opt-in; reads `.env.test`; restores all mutations; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
+| `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, Shelfmark (live connection/search + DEBUG stub releases/queue/Open Book), a 5,000-book synthetic scroll measurement, the sign-in smoke test, the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). |
+| `make test-all` | Runs `test`, `test-contract`, and `test-ui`. |
 
-The contract and UI tests need the test servers running: `devctl start colophon-cwa-test colophon-shelfmark-test` (see `docs/TEST_SERVER.md`). Without `.env.test` or a reachable server they are skipped. Never point them at a real server.
+### Live Test Servers & iPad UI Tour
 
-Set `SIMULATOR` or `DESTINATION` to choose another simulator, e.g. `SIMULATOR="iPhone 17e" make test`.
+> [!CAUTION]
+> **Never point contract or UI tests at a real server.** Always use the disposable local test containers bound to `127.0.0.1`.
 
-Deep links for trying things on the simulator: `xcrun simctl openurl booted colophon://book/32` (also `shelf/<id>`, `needs-attention`, `wishlist`, …; see `docs/STATUS.md` Phase 5).
+Contract and UI tests require the local test servers to be running (see [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md)). Without `.env.test` or a reachable server, they are automatically skipped.
 
-Debug stress mode: launch a DEBUG build with the argument `-ColophonSyntheticBooks 5000` to browse 5,000 synthetic books in a temporary database (no server, the real library untouched).
+```sh
+devctl start colophon-cwa-test colophon-shelfmark-test
+```
 
-Shelfmark screens without a Shelfmark server: launch a DEBUG build with `-ColophonShelfmarkStub 1` (or `requester`) for a canned server, then `xcrun simctl openurl booted 'colophon://shelfmark/search?q=frankenstein'`.
+> [!TIP]
+> `make test-ui` consumes **four logins per run** (sign-in smoke test; admin panel signs in as admin, then editor; the web sign-in through the gateway stand-in). Because CWA rate-limits logins to 3/minute, wait a minute between consecutive UI test runs.
+
+To run the iPad tour specifically:
+
+```sh
+SIMULATOR="iPad Pro 13-inch (M5)" scripts/test-ui.sh -only-testing:ColophonUITests/IPadTourTests
+```
+
+---
+
+## Debug & Simulator Tools
+
+### Deep Links
+
+Test navigation directly on a booted simulator (also supports `shelf/<id>`, `needs-attention`, `wishlist`, and more — see [`docs/STATUS.md`](docs/STATUS.md) Phase 5):
+
+```sh
+xcrun simctl openurl booted colophon://book/32
+```
+
+### 5,000-Book Synthetic Stress Mode
+
+Launch a `Debug` build with the following argument to browse 5,000 deterministic synthetic books in a temporary database (no server required; your real library is untouched):
+
+```text
+-ColophonSyntheticBooks 5000
+```
+
+### Shelfmark Stub Server
+
+Try the Shelfmark screens without running a Shelfmark server by launching a `Debug` build with:
+
+```text
+-ColophonShelfmarkStub 1          # or: -ColophonShelfmarkStub requester
+```
+
+Then open a search directly via deep link:
+
+```sh
+xcrun simctl openurl booted 'colophon://shelfmark/search?q=frankenstein'
+```
+
+---
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/STATUS.md`](docs/STATUS.md) | Current state, phase history, open questions, known issues, and first-run checklists |
+| [`docs/PLAN.md`](docs/PLAN.md) | Original build plan, product scope, and core design decisions |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Targets, packages, data flow, key types, sync design, and extension how-tos |
+| [`docs/API_NOTES.md`](docs/API_NOTES.md) | Verified Calibre-Web-Automated v4.0.8 route behavior and server quirks |
+| [`docs/SHELFMARK_API_NOTES.md`](docs/SHELFMARK_API_NOTES.md) | Verified Shelfmark v1.8.0 API reference |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Personal vs. Store build variants and App Store submission checklist |
+| [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md) | Disposable local CWA & Shelfmark test server setup |
