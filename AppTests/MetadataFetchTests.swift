@@ -135,6 +135,30 @@ struct MetadataFetchTests {
         #expect(model.canApply)
     }
 
+    /// Regression: the proposed description was shown as HTML source ("<div><span>Written…").
+    /// It is rendered like book detail, and the value that would be saved is the HTML unchanged.
+    @Test func descriptionsAreRenderedNotShownAsMarkup() async throws {
+        let html = "<div> \n<span>Written between 1895 and 1897, <b>The War of the Worlds</b> is …</span></div>"
+        let record = ProviderRecord(id: "amazon:1", providerID: "amazon", providerName: "Amazon", title: "Emma",
+                                    authors: ["Jane Austen"], description: html)
+        let recorder = FetchRecorder()
+        let normaliser = ProviderMetadataNormaliser(vocabulary: LibraryVocabulary(tags: []))
+        let proposal = normaliser.proposal(from: record)
+        let model = ProposalComparisonModel(subject: Self.subject, proposal: proposal,
+                                            service: Self.service(recorder, records: ["amazon": [record]]),
+                                            vocabulary: LibraryVocabulary(tags: []), canEdit: true)
+        await model.load()
+        let row = try #require(model.comparison?.row(.description))
+        let shown = String(model.renderedDescription(row.proposed).characters)
+        #expect(shown.hasPrefix("Written between 1895 and 1897"), "\(shown)")
+        #expect(!shown.contains("<"), "no markup on screen: \(shown)")
+        #expect(!shown.contains("&"), "no entities on screen: \(shown)")
+        #expect(String(model.renderedDescription(row.current).characters).isEmpty, "the book has no description")
+        // The value that is saved is untouched by the display.
+        #expect(row.proposed == proposal.description)
+        #expect(model.comparison?.edited.comments == proposal.description, "chosen by default (empty now)")
+    }
+
     @Test func applyAndSaveSendsOnlyTheChosenFieldsThenTheCover() async throws {
         let recorder = FetchRecorder()
         let model = await comparisonModel(recorder) { base, edited in

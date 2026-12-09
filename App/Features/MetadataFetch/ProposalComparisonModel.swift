@@ -53,6 +53,16 @@ final class ProposalComparisonModel {
 
     private let service: MetadataFetchService
     private let vocabulary: LibraryVocabulary
+    @ObservationIgnored private var renderedDescriptions: [String: AttributedString] = [:]
+
+    /// A description (HTML) for display, rendered with the same safe renderer as book detail and
+    /// cached. Display only: the value that is compared and saved stays the HTML string.
+    func renderedDescription(_ html: String) -> AttributedString {
+        if let cached = renderedDescriptions[html] { return cached }
+        let rendered = DescriptionRenderer.render(html)
+        renderedDescriptions[html] = rendered
+        return rendered
+    }
     private let canEdit: Bool
 
     init(subject: MetadataSearchSubject, proposal: MetadataProposal, service: MetadataFetchService,

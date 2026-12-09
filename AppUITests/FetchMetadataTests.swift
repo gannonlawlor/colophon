@@ -22,7 +22,7 @@ final class FetchMetadataTests: XCTestCase {
             ],
             [
                 "id": "uitest-1", "title": "The War of the Worlds", "authors": ["H. G. Wells"], "publisher": stubPublisher,
-                "description": "<p>Martians invade Surrey. (UI test description, never saved.)</p>", "publishedDate": "2004-10-02",
+                "description": "<div> \n<span>Martians invade Surrey. (UI test description, never saved.)</span></div>", "publishedDate": "2004-10-02",
                 "languages": ["eng"], "tags": [], "identifiers": [:], "source": ["id": "ibdb", "description": "IBDB"],
             ],
         ]
@@ -71,6 +71,11 @@ final class FetchMetadataTests: XCTestCase {
             XCTAssertEqual(title.value as? String, "0", "a field with a value is left alone by default")
             let description = app.switches["compare.toggle.description"]
             XCTAssertEqual(description.value as? String, "1")
+            // Rendered like book detail, never as HTML source (regression).
+            let proposed = app.element("compare.description.new")
+            XCTAssertTrue(proposed.waitForExistence(timeout: 5), "the proposed description")
+            XCTAssertTrue(proposed.label.hasPrefix("Martians invade Surrey."), "rendered text: \(proposed.label)")
+            XCTAssertFalse(proposed.label.contains("<"), "no markup: \(proposed.label)")
             description.tap()
             waitUntil(description, "value == %@", "0")
             waitUntil(app.element("compare.count"), "label == %@", "1 change chosen")

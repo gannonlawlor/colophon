@@ -285,16 +285,14 @@ private struct FieldCard: View {
         }
     }
 
-    private static func text(_ html: String) -> String {
-        let text = HTMLText.preview(html)
-        return text.isEmpty ? html : text
-    }
-
     private var description: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Descriptions are HTML; show their text, not the markup.
-            ValueLine(label: "Now", text: Self.text(row.current), emphasised: false, lineLimit: expanded ? nil : 3)
-            ValueLine(label: "New", text: Self.text(row.proposed), emphasised: isOn, lineLimit: expanded ? nil : 6)
+            // Descriptions are HTML: rendered exactly as book detail renders them (safe, no web
+            // view). Only the display changes; the proposal keeps the HTML that would be saved.
+            RichValueLine(label: "Now", text: model.renderedDescription(row.current), emphasised: false,
+                          lineLimit: expanded ? nil : 3, identifier: "compare.description.now")
+            RichValueLine(label: "New", text: model.renderedDescription(row.proposed), emphasised: isOn,
+                          lineLimit: expanded ? nil : 6, identifier: "compare.description.new")
             Button(expanded ? "Show Less" : "Show Full Text") { expanded.toggle() }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)
@@ -355,6 +353,36 @@ private struct ValueLine: View {
                 .foregroundStyle(emphasised ? .primary : .secondary)
                 .lineLimit(lineLimit)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A value line for rendered (attributed) text, such as a description.
+private struct RichValueLine: View {
+    let label: String
+    let text: AttributedString
+    let emphasised: Bool
+    var lineLimit: Int?
+    var identifier: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 34, alignment: .leading)
+            Group {
+                if text.characters.isEmpty {
+                    Text("—")
+                } else {
+                    Text(text)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(emphasised ? .primary : .secondary)
+            .lineLimit(lineLimit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier(identifier)
         }
     }
 }
