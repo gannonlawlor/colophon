@@ -1,0 +1,289 @@
+import CWAClient
+import Foundation
+@testable import LibrarySync
+
+/// An in-memory CWA for the editing pipeline, with the quirks the pipeline must survive
+/// (API_NOTES §5): tags split on commas everywhere, the full form recomputes the author sort,
+/// truncates half stars when the rating field shows the template's value, and adding a first
+/// description answers 500 after saving.
+final class FakeEditingServer: EditingRemote, @unchecked Sendable {
+    struct Book {
+        var id: Int
+        var uuid: String
+        var title: String
+        var titleSort: String
+        var authors: [String]
+        var authorSort: String
+        var series: String?
+        var seriesIndex: Double = 1
+        var tags: [String]
+        var publisher: String?
+        var languages: [String] = ["English"]
+        var comments: String?
+        var rating: Int?
+        var pubdate: PublicationDate?
+        var identifiers: [BookIdentifier] = []
+        var hasCover = true
+        var isRead = false
+        var isArchived = false
+        var lastModified = Date(timeIntervalSince1970: 1_800_000_000)
+    }
+
+    private let lock = NSLock()
+    private var _books: [Int: Book] = [:]
+    private var _shelves: [(shelf: RemoteShelf, books: [Int])] = []
+    private var _writes: [String] = []
+    private var _reads = 0
+
+    /// Errors to throw from a write route (`title`, `tags`, `form`, `toggleRead`, `shelfAdd`, …), once.
+    var failures: [String: CWAError] = [:]
+    /// Routes that save and then answer with an error (once).
+    var saveThenFail: [String: CWAError] = [:]
+    /// Runs after every write (to simulate concurrent changes or server side effects).
+    var afterWrite: (@Sendable (String, inout Book) -> Void)?
+    var knownLanguages = ["English", "French", "German"]
+
+    init(books: [Book], shelves: [(RemoteShelf, [Int])] = []) {
+        for book in books { _books[book.id] = book }
+        _shelves = shelves.map { (shelf: $0.0, books: $0.1) }
+    }
+
+    var writes: [String] { lock.withLock { _writes } }
+    var reads: Int { lock.withLock { _reads } }
+    func book(_ id: Int) -> Book { lock.withLock { _books[id]! } }
+    func update(_ id: Int, _ change: (inout Book) -> Void) { lock.withLock { change(&_books[id]!) } }
+    var shelves: [(shelf: RemoteShelf, books: [Int])] { lock.withLock { _shelves } }
+
+    // MARK: - Builders
+
+    static func gatsby() -> Book {
+        Book(id: 25, uuid: "uuid-25", title: "The Great Gatsby", titleSort: "Great Gatsby, The", authors: ["F. Scott Fitzgerald"],
+             authorSort: "Fitzgerald, F. Scott", tags: ["American Literature", "Classics", "Jazz Age"], publisher: "Scribner",
+             comments: "<p>Long Island, 1922.</p>", rating: 7, pubdate: PublicationDate(year: 1925, month: 4, day: 10),
+             identifiers: [BookIdentifier(type: "isbn", value: "9780743273565")])
+    }
+
+    static func hound() -> Book {
+        Book(id: 10, uuid: "uuid-10", title: "The Hound of the Baskervilles", titleSort: "Hound of the Baskervilles, The",
+             authors: ["Arthur Conan Doyle"], authorSort: "Doyle, Arthur Conan", series: "Sherlock Holmes", seriesIndex: 5,
+             tags: ["Classics", "Holmes, Sherlock", "Mystery"], publisher: "George Newnes", comments: nil, rating: 8,
+             pubdate: PublicationDate(year: 1902, month: 4, day: 1))
+    }
+
+    // MARK: - Reads
+
+    func listing(_ book: Book) -> RemoteBook {
+        RemoteBook(id: book.id, uuid: book.uuid, title: book.title, titleSort: book.titleSort, authors: book.authors,
+                   authorSort: book.authorSort, series: book.series, seriesIndex: book.series == nil ? nil : book.seriesIndex,
+                   tags: book.tags.flatMap { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } },
+                   publishers: book.publisher.map { [$0] } ?? [], languages: book.languages, comments: book.comments,
+                   hasCover: book.hasCover, isbn: nil, dateAdded: Date(timeIntervalSince1970: 1_790_000_000), path: "",
+                   isArchived: book.isArchived, isRead: book.isRead, fileCount: 1, customColumns: [])
+    }
+
+    func form(_ book: Book) -> BookEditForm {
+        var fields = [
+            FormField("csrf_token", "token"),
+            FormField("title", book.title),
+            FormField("authors", book.authors.joined(separator: " & ")),
+            FormField("tags", book.tags.joined(separator: ", ")),
+            FormField("series", book.series ?? ""),
+            FormField("series_index", SeriesIndexValue.text(book.seriesIndex)),
+            FormField("rating", book.rating.map { String($0 / 2) } ?? ""),
+            FormField("cover_url", ""),
+            FormField("pubdate", book.pubdate?.formValue ?? ""),
+            FormField("publisher", book.publisher ?? ""),
+            FormField("languages", book.languages.joined(separator: ", ")),
+            FormField("comments", book.comments ?? ""),
+        ]
+        for (index, identifier) in book.identifiers.enumerated() {
+            fields.append(FormField("identifier-type-\(index)", identifier.type))
+            fields.append(FormField("identifier-val-\(index)", identifier.value))
+        }
+        fields.append(FormField("detail_view", "on"))
+        return BookEditForm(bookID: book.id, fields: fields, identifiers: book.identifiers, customColumns: [])
+    }
+
+    func snapshot(bookID: Int, titleHints: [String], includeForm: Bool) async throws -> BookSnapshot {
+        try lock.withLock {
+            _reads += 1
+            guard let book = _books[bookID] else { throw CWAError.rejected("The book is no longer on the server.") }
+            let details = RemoteBookDetails(id: book.id, uuid: book.uuid, pubdate: book.pubdate?.date, rating: book.rating,
+                                            lastModified: book.lastModified, formats: [], languageCodes: ["eng"],
+                                            tags: book.tags, authors: book.authors)
+            return BookSnapshot(listing: listing(book), details: details, form: includeForm ? form(book) : nil)
+        }
+    }
+
+    func book(id: Int, titleHints: [String]) async throws -> RemoteBook? {
+        lock.withLock {
+            _reads += 1
+            return _books[id].map(listing)
+        }
+    }
+
+    // MARK: - Writes
+
+    private func write(_ route: String, bookID: Int?, _ apply: (inout Book) throws -> Void) throws {
+        try lock.withLock {
+            _writes.append(route)
+            if let failure = failures.removeValue(forKey: route) { throw failure }
+            if let bookID {
+                guard var book = _books[bookID] else { throw CWAError.rejected("Book not found") }
+                try apply(&book)
+                book.lastModified = book.lastModified.addingTimeInterval(1)
+                afterWrite?(route, &book)
+                _books[bookID] = book
+            }
+            if let failure = saveThenFail.removeValue(forKey: route) { throw failure }
+        }
+    }
+
+    static func authorSort(_ authors: [String]) -> String {
+        authors.map { name in
+            let parts = name.split(separator: " ")
+            guard parts.count > 1, let last = parts.last else { return name }
+            return "\(last), \(parts.dropLast().joined(separator: " "))"
+        }.joined(separator: " & ")
+    }
+
+    func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool) async throws -> FieldEditResult {
+        try write(field.rawValue, bookID: bookID) { book in
+            switch field {
+            case .title:
+                book.title = value
+                if recomputeSort { book.titleSort = value }
+            case .titleSort: book.titleSort = value
+            case .authors:
+                book.authors = value.split(separator: "&").map { $0.trimmingCharacters(in: .whitespaces) }
+                if recomputeSort { book.authorSort = Self.authorSort(book.authors) }
+            case .authorSort: book.authorSort = value
+            case .series: book.series = value.isEmpty ? nil : value
+            case .seriesIndex: book.seriesIndex = Double(value) ?? book.seriesIndex
+            case .tags: book.tags = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            case .publishers: book.publisher = value.isEmpty ? nil : value
+            case .languages:
+                let names = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                if let bad = names.first(where: { !knownLanguages.contains($0) }) {
+                    throw CWAError.rejected("Invalid languages in request: \(bad)")
+                }
+                book.languages = names
+            case .comments:
+                let hadNone = (book.comments ?? "").isEmpty
+                book.comments = value.isEmpty ? nil : value
+                if hadNone && !value.isEmpty { saveThenFail["comments"] = .server(status: 500, message: nil) }
+            case .rating: book.rating = value.isEmpty ? nil : Int((Double(value) ?? 0) * 2)
+            }
+        }
+        return FieldEditResult(newValue: value)
+    }
+
+    func editCustomColumn(key: String, bookID: Int, value: String) async throws -> FieldEditResult {
+        try write(key, bookID: bookID) { _ in }
+        return FieldEditResult(newValue: value)
+    }
+
+    func submitEditForm(_ submission: EditFormSubmission) async throws -> EditFormResponse {
+        try write("form", bookID: submission.bookID) { book in
+            let value = { (name: String) in submission.value(of: name) ?? "" }
+            book.title = value("title")
+            book.authors = value("authors").split(separator: "&").map { $0.trimmingCharacters(in: .whitespaces) }
+            book.authorSort = Self.authorSort(book.authors) // always recomputed by the form
+            book.tags = value("tags").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            book.series = value("series").isEmpty ? nil : value("series")
+            book.seriesIndex = Double(value("series_index")) ?? 1
+            book.rating = value("rating").isEmpty ? nil : Int((Double(value("rating")) ?? 0) * 2)
+            book.pubdate = PublicationDate(formValue: value("pubdate"))
+            book.publisher = value("publisher").isEmpty ? nil : value("publisher")
+            book.comments = value("comments").isEmpty ? nil : value("comments")
+            var identifiers: [BookIdentifier] = []
+            for field in submission.fields where field.name.hasPrefix("identifier-type-") {
+                let suffix = field.name.dropFirst("identifier-type-".count)
+                identifiers.append(BookIdentifier(type: field.value, value: value("identifier-val-\(suffix)")))
+            }
+            book.identifiers = identifiers
+            if submission.cover != nil || !value("cover_url").isEmpty { book.hasCover = true }
+        }
+        return EditFormResponse(flashes: [FlashMessage(category: .success, text: "Metadata successfully updated")])
+    }
+
+    func toggleRead(bookID: Int) async throws {
+        try write("toggleRead", bookID: bookID) { $0.isRead.toggle() }
+    }
+
+    func toggleArchived(bookID: Int) async throws {
+        try write("toggleArchived", bookID: bookID) { $0.isArchived.toggle() }
+    }
+
+    // MARK: - Shelves
+
+    func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        var result = ShelfMembershipResult.changed
+        try write("shelfAdd", bookID: nil) { _ in }
+        lock.withLock {
+            guard let index = _shelves.firstIndex(where: { $0.shelf.id == shelfID }) else { return }
+            if _shelves[index].books.contains(bookID) { result = .alreadyInState } else { _shelves[index].books.append(bookID) }
+        }
+        return result
+    }
+
+    func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        var result = ShelfMembershipResult.alreadyInState
+        try write("shelfRemove", bookID: nil) { _ in }
+        lock.withLock {
+            guard let index = _shelves.firstIndex(where: { $0.shelf.id == shelfID }) else { return }
+            if _shelves[index].books.contains(bookID) {
+                _shelves[index].books.removeAll { $0 == bookID }
+                result = .changed
+            }
+        }
+        return result
+    }
+
+    func shelfFormOptions() async throws -> ShelfFormOptions {
+        ShelfFormOptions(canEditPublicShelves: true, offersKoboSync: false)
+    }
+
+    func shelfSettings(shelfID: Int) async throws -> ShelfSettings {
+        try lock.withLock {
+            guard let shelf = _shelves.first(where: { $0.shelf.id == shelfID })?.shelf else { throw CWAError.forbidden }
+            return ShelfSettings(name: shelf.name, isPublic: shelf.isPublic, koboSync: nil)
+        }
+    }
+
+    func createShelf(_ settings: ShelfSettings) async throws -> Int {
+        try write("shelfCreate", bookID: nil) { _ in }
+        return lock.withLock {
+            let id = (_shelves.map(\.shelf.id).max() ?? 0) + 1
+            _shelves.append((shelf: RemoteShelf(id: id, kind: .regular, name: settings.name, isPublic: settings.isPublic), books: []))
+            return id
+        }
+    }
+
+    func updateShelf(_ shelfID: Int, settings: ShelfSettings) async throws {
+        try write("shelfUpdate", bookID: nil) { _ in }
+        lock.withLock {
+            guard let index = _shelves.firstIndex(where: { $0.shelf.id == shelfID }) else { return }
+            _shelves[index].shelf.name = settings.name
+            _shelves[index].shelf.isPublic = settings.isPublic
+        }
+    }
+
+    func deleteShelf(_ shelfID: Int) async throws {
+        try write("shelfDelete", bookID: nil) { _ in }
+        lock.withLock { _shelves.removeAll { $0.shelf.id == shelfID } }
+    }
+
+    func fetchShelves() async throws -> [RemoteShelf] {
+        lock.withLock { _shelves.map(\.shelf) }
+    }
+
+    func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        let ids = lock.withLock { _shelves.first { $0.shelf.id == shelf.id }?.books ?? [] }
+        return ids.compactMap { id in
+            let book = self.book(id)
+            guard !book.isArchived else { return nil } // the feed omits archived books
+            return StubRemote.opdsEntry(for: listing(book), withID: true)
+        }
+    }
+}

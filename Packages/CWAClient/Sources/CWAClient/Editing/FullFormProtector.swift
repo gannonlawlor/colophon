@@ -349,7 +349,8 @@ public enum MetadataComparison {
         return out
     }
 
-    static func identifierMap(_ identifiers: [BookIdentifier]) -> [String: String] {
+    /// Identifiers as a type → value map (types lower-cased, values trimmed).
+    public static func identifierMap(_ identifiers: [BookIdentifier]) -> [String: String] {
         Dictionary(identifiers.map { ($0.type.lowercased(), $0.value.trimmingCharacters(in: .whitespaces)) }, uniquingKeysWith: { _, last in last })
     }
 
