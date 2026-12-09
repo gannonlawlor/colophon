@@ -1,0 +1,44 @@
+{
+ "pubdate": "1925-04-10 00:00:00",
+ "title": "The Great Gatsby",
+ "format_metadata": {
+  "EPUB": {
+   "mtime": "2026-12-09 02:05:02.030178",
+   "size": 352787,
+   "path": ""
+  }
+ },
+ "formats": [
+  "EPUB"
+ ],
+ "series": null,
+ "cover": "/opds/cover/25",
+ "languages": [
+  "eng"
+ ],
+ "comments": "<p>Long Island, 1922. Parties, a green light, and a narrator who mostly watches.</p>",
+ "tags": [
+  "American Literature",
+  "Classics",
+  "Jazz Age"
+ ],
+ "application_id": 25,
+ "series_index": null,
+ "last_modified": "2026-12-09 02:05:02.030178",
+ "author_sort": "Fitzgerald, F. Scott",
+ "uuid": "ee19b658-1f49-4926-bf19-980dd0d53728",
+ "timestamp": "2026-12-09 01:51:33+00:00",
+ "thumbnail": "/opds/cover/25",
+ "main_format": {
+  "epub": "/opds/download/25/epub/"
+ },
+ "rating": "7.0",
+ "authors": [
+  "F. Scott Fitzgerald"
+ ],
+ "publishers": [
+  "Charles Scribner's Sons"
+ ],
+ "other_formats": {},
+ "title_sort": "Great Gatsby, The"
+}

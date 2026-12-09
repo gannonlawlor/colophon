@@ -1,0 +1,185 @@
+import Foundation
+import SwiftSoup
+
+/// What the account may set when it creates a shelf, read from `GET /shelf/create`.
+public struct ShelfFormOptions: Sendable, Equatable {
+    /// The "Share with Everyone" checkbox is shown only to accounts with the edit-shelves role,
+    /// which is also what editing *any* public shelf needs (API_NOTES §8.2).
+    public var canEditPublicShelves: Bool
+    /// The Kobo-sync checkbox is shown only when the server has Kobo sync on and the account
+    /// syncs selected shelves only.
+    public var offersKoboSync: Bool
+
+    public init(canEditPublicShelves: Bool, offersKoboSync: Bool) {
+        self.canEditPublicShelves = canEditPublicShelves
+        self.offersKoboSync = offersKoboSync
+    }
+}
+
+/// A shelf's settings as its edit form shows them (`GET /shelf/edit/<id>`).
+public struct ShelfSettings: Sendable, Equatable {
+    public var name: String
+    public var isPublic: Bool
+    /// `nil` when the form has no Kobo-sync checkbox.
+    public var koboSync: Bool?
+    /// Whether the form offered the public checkbox at all.
+    public var offersPublic: Bool
+
+    public init(name: String, isPublic: Bool, koboSync: Bool?, offersPublic: Bool = true) {
+        self.name = name
+        self.isPublic = isPublic
+        self.koboSync = koboSync
+        self.offersPublic = offersPublic
+    }
+}
+
+/// The result of adding a book to a shelf or removing it.
+public enum ShelfMembershipResult: Sendable, Equatable {
+    /// The server changed the membership (204).
+    case changed
+    /// The book was already in the requested state (400 "already part", 410 "already removed").
+    case alreadyInState
+}
+
+extension CWAClient {
+    // MARK: - Request builders
+
+    static let xhrHeaders = ["X-Requested-With": "XMLHttpRequest"]
+
+    /// `POST /shelf/add/<shelf>/<book>` as XHR (204 instead of a redirect).
+    public static func addToShelfRequest(shelfID: Int, bookID: Int) -> HTTPRequest {
+        HTTPRequest(method: .post, path: "/shelf/add/\(shelfID)/\(bookID)", expects: .any, headers: xhrHeaders)
+    }
+
+    /// `POST /shelf/remove/<shelf>/<book>` as XHR.
+    public static func removeFromShelfRequest(shelfID: Int, bookID: Int) -> HTTPRequest {
+        HTTPRequest(method: .post, path: "/shelf/remove/\(shelfID)/\(bookID)", expects: .any, headers: xhrHeaders)
+    }
+
+    /// `POST /shelf/create` or `/shelf/edit/<id>` with every field the form has. Omitting
+    /// `is_public` makes a shelf private, and omitting `kobo_sync` (when Kobo sync is on) clears
+    /// it, so callers send the current values back.
+    public static func shelfFormRequest(path: String, settings: ShelfSettings) -> HTTPRequest {
+        var fields = [FormField("title", settings.name)]
+        if settings.isPublic { fields.append(FormField("is_public", "on")) }
+        if settings.koboSync == true { fields.append(FormField("kobo_sync", "on")) }
+        return HTTPRequest(method: .post, path: path, body: .form(fields), expects: .html)
+    }
+
+    /// `POST /shelf/delete/<id>`.
+    public static func deleteShelfRequest(shelfID: Int) -> HTTPRequest {
+        HTTPRequest(method: .post, path: "/shelf/delete/\(shelfID)", expects: .html)
+    }
+
+    // MARK: - Membership
+
+    /// Adds a book to a regular shelf. Throws `forbidden` when the account may not change the
+    /// shelf (another user's public shelf without the edit-shelves role) and `rejected` for an
+    /// unknown shelf or book.
+    public func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        do {
+            _ = try await session.send(Self.addToShelfRequest(shelfID: shelfID, bookID: bookID))
+            return .changed
+        } catch CWAError.rejected(let message) where message.hasPrefix("Book is already part of the shelf") {
+            return .alreadyInState
+        }
+    }
+
+    /// Removes a book from a regular shelf.
+    public func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        do {
+            _ = try await session.send(Self.removeFromShelfRequest(shelfID: shelfID, bookID: bookID))
+            return .changed
+        } catch CWAError.server(let status, _) where status == 410 {
+            return .alreadyInState
+        }
+    }
+
+    // MARK: - Shelf management
+
+    /// The options the create form offers this account.
+    public func shelfFormOptions() async throws -> ShelfFormOptions {
+        let response = try await session.send(HTTPRequest(path: "/shelf/create", expects: .html))
+        let form = try ShelfFormParser().parse(response.bodyText)
+        return ShelfFormOptions(canEditPublicShelves: form.offersPublic, offersKoboSync: form.koboSync != nil)
+    }
+
+    /// A shelf's current settings. Throws `forbidden` when the server refuses to show the form
+    /// (it redirects to the start page for a shelf the account may not edit).
+    public func shelfSettings(shelfID: Int) async throws -> ShelfSettings {
+        let response = try await session.send(HTTPRequest(path: "/shelf/edit/\(shelfID)", expects: .html))
+        if response.isRedirect { throw CWAError.forbidden }
+        return try ShelfFormParser().parse(response.bodyText)
+    }
+
+    /// Creates a shelf and returns its server id. Throws `rejected` with the server's message for
+    /// a duplicate name, and `forbidden` for a public shelf without the edit-shelves role.
+    public func createShelf(_ settings: ShelfSettings) async throws -> Int {
+        let response = try await session.send(Self.shelfFormRequest(path: "/shelf/create", settings: settings))
+        return try await shelfID(afterSaving: response)
+    }
+
+    /// Renames a shelf or changes its flags. Start from `shelfSettings(shelfID:)` so fields the
+    /// caller does not change keep their values.
+    public func updateShelf(_ shelfID: Int, settings: ShelfSettings) async throws {
+        let response = try await session.send(Self.shelfFormRequest(path: "/shelf/edit/\(shelfID)", settings: settings))
+        _ = try await self.shelfID(afterSaving: response)
+    }
+
+    /// Deletes a shelf. The server answers every delete with a redirect; its flash tells success
+    /// from refusal, and callers should still confirm by re-reading the shelf list.
+    public func deleteShelf(_ shelfID: Int) async throws {
+        let response = try await session.send(Self.deleteShelfRequest(shelfID: shelfID))
+        guard response.isRedirect, let location = response.header("location") else {
+            throw CWAError.unsupportedServer("shelf delete answered \(response.statusCode) without a redirect")
+        }
+        let flashes = try await flashes(atRedirect: location)
+        if let error = flashes.first(where: { $0.category == .danger }) {
+            throw error.text.contains("Error deleting") ? CWAError.forbidden : CWAError.rejected(error.text)
+        }
+    }
+
+    /// Success is a redirect to `/shelf/<id>`; anything else carries the reason in a flash.
+    private func shelfID(afterSaving response: HTTPResponse) async throws -> Int {
+        if response.isRedirect, let location = response.header("location") {
+            let route = Self.routePath(ofLocation: location, configuration: configuration)
+            let parts = route.split(separator: "/")
+            if parts.count == 2, parts[0] == "shelf", let id = Int(parts[1]) { return id }
+            let flashes = try await flashes(atRedirect: location)
+            if let error = flashes.first(where: { $0.category == .danger }) {
+                throw error.text.localizedCaseInsensitiveContains("not allowed") ? CWAError.forbidden : CWAError.rejected(error.text)
+            }
+            throw CWAError.forbidden
+        }
+        let page = try HTMLPageParser().parse(response.bodyText)
+        if let error = page.flashMessages.first(where: { $0.category == .danger }) {
+            throw CWAError.rejected(error.text)
+        }
+        throw CWAError.unsupportedServer("shelf form answered without a redirect or a message")
+    }
+}
+
+/// Parses the shelf create/edit form (`shelf_edit.html`).
+public struct ShelfFormParser: Sendable {
+    public init() {}
+
+    public func parse(_ html: String) throws -> ShelfSettings {
+        let document: Document
+        do {
+            document = try SwiftSoup.parse(html)
+        } catch {
+            throw CWAError.decoding("HTML: \(error)")
+        }
+        guard let title = try? document.select("form input[name=title]").first() else {
+            throw CWAError.unsupportedServer("shelf form not found")
+        }
+        let publicBox = try? document.select("form input[name=is_public]").first()
+        let koboBox = try? document.select("form input[name=kobo_sync]").first()
+        return ShelfSettings(
+            name: (try? title.attr("value")) ?? "",
+            isPublic: publicBox?.hasAttr("checked") ?? false,
+            koboSync: koboBox.map { $0.hasAttr("checked") },
+            offersPublic: publicBox != nil
+        )
+    }
+}

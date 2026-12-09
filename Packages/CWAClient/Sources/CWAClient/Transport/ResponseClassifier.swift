@@ -28,7 +28,11 @@ public enum ResponseClassifier {
         case 200...299:
             break
         case 400 where request.attachesCSRF:
-            return .csrfRejected
+            // Flask-WTF answers a stale or missing token with its HTML error page. Routes that
+            // refuse a request themselves (the shelf routes) answer 400 with a plain-text reason;
+            // those are final answers, not a reason to refresh the token and send the write again.
+            if looksLikeHTML(response.body) { return .csrfRejected }
+            return .failure(.rejected(errorMessage(response) ?? "The server refused the request."))
         case 401:
             return .failure(.unauthorized(request.auth == .basic ? .invalidCredentials : .sessionExpired))
         case 403:
@@ -68,6 +72,11 @@ public enum ResponseClassifier {
         }
         let route = configuration.routePath(ofServerPath: path)
         return route == "/login" || route.hasPrefix("/login?") || route.hasSuffix("/login")
+    }
+
+    static func looksLikeHTML(_ body: Data) -> Bool {
+        guard let first = body.first(where: { ![0x20, 0x0A, 0x0D, 0x09].contains($0) }) else { return false }
+        return first == UInt8(ascii: "<")
     }
 
     static func looksLikeJSON(_ body: Data) -> Bool {

@@ -20,6 +20,9 @@ public enum CWAError: Error, Sendable, Equatable {
     case network(NetworkFailure)
     /// The response had the expected kind but a body that could not be decoded.
     case decoding(String)
+    /// The server refused a write and said why: a `success: false` answer, an error flash, or a
+    /// 400 with a plain-text reason (for example "Book is already part of the shelf").
+    case rejected(String)
 
     /// Why a request is unauthorised.
     public enum UnauthorizedReason: String, Sendable, Equatable {
@@ -78,6 +81,8 @@ extension CWAError: LocalizedError {
             return failure.description
         case .decoding(let detail):
             return "Unexpected response from the server (\(detail))."
+        case .rejected(let message):
+            return message
         }
     }
 }
