@@ -55,8 +55,8 @@ def main() -> None:
         admin = CWA.from_env("admin")
         admin.ensure_login()
         for row in uploads:
-            r = admin.post(f"/delete/{row['id']}", data={}, headers={"X-Requested-With": "XMLHttpRequest"})
-            if r.status not in (200, 302):
+            r = admin.post(f"/ajax/delete/{row['id']}", data={}, headers={"X-Requested-With": "XMLHttpRequest"})
+            if r.status != 200 or "Successfully" not in r.text:
                 raise SystemExit(f"delete {row['id']}: HTTP {r.status}")
             print(f"deleted upload test book {row['id']}")
             fixed += 1

@@ -6,7 +6,7 @@
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
-| 4 Differentiators | not started | |
+| 4 Differentiators | in progress | Fetch metadata (4a) done. Details below. |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
 
@@ -229,6 +229,24 @@ Tests at hand-off: CWAClient 109 unit + 16 contract (live), LibraryStore 42, Lib
 - **Delete-shelf confirmation** appears as a popover anchored to the list rather than the row on some layouts.
 - **Undo after the app is killed** is lost (toasts are in memory).
 - The cover crop is applied by the app; with Keep Whole Image the server stores the image as sent (JPEGs byte-identical, confirmed by the contract test).
+
+## Phase 4: Differentiators
+
+### 4a Fetch metadata from providers: done
+
+- **Client** (`CWAClient+Metadata.swift`): `metadataProviders()` (`GET /metadata/provider`), `searchMetadata(query:)` (`POST /metadata/search`, all providers, 90 s timeout) and `searchMetadata(query:providerID:)` (`POST /metadata/provider/<id>`, one provider, 45 s). Requests can now carry their own timeout (`HTTPRequest.timeout`).
+- **Normalisation and ranking** (`LibrarySync/ProviderMetadata.swift`): whitespace trimmed and collapsed; language codes and names mapped to the server's English display names (ISO 639-2/B codes fixed up); "Last, First" authors turned round when the library writes "First Last" (decided from the library's own authors); names reuse the library's existing spelling when they differ only by case/spacing/punctuation (so a fetch never renames an existing author/tag/series/publisher); cover URLs lose `utm_*`, `pd_rd_*`, `pf_rd_*`, `ref`, `fbclid`, `gclid` and similar; generic placeholder covers and non-http(s) URLs dropped; ISBNs reduced to digits/X; provider ratings (0–5) become the library's 0–10; descriptions kept as HTML only when the server's sanitiser leaves them unchanged, otherwise converted to escaped `<p>` paragraphs. Ranking: title similarity (Dice over significant words, exact match = 1) weighted 0.6, author similarity weighted by how well the title matches, small bonus for completeness; stable for ties.
+- **Comparison** (`ProposalComparison`): fields title, authors, series + number, description, publisher, publication date, languages, rating, identifiers, tags, cover. Identical fields (after the server's equivalences) collapse under "No Change". Defaults: on when the book's field is empty (the placeholder "Unknown" author counts as empty), off otherwise; tag items on only when the book has no tags; identifier items on when the type is new, off when they would replace a value. Fields that would go through the full form (publication date, identifiers, cover) are shown unavailable with the reason when `FullFormProtector` would refuse (comma tags, description hazards); names that would rename another entry are unavailable too.
+- **Screens**: Fetch Metadata on book detail (edit permission) and in the editor's bottom toolbar. The search screen has the query (title + first author, editable), quick alternatives (Title and Author / Title Only / ISBN …), provider chips with live progress and counts that double as a filter, results with cover, title, authors, year, publisher, series and the provider. The comparison screen shows each changed field as a card with its switch on the right edge (the whole card toggles), description excerpts with Show Full Text, both covers with pixel sizes, tag/identifier items with their own switches, and a bottom bar with the chosen count, Apply and Review, and Apply and Save.
+- **Apply and Save** from detail runs `BookEditor.save` from a fresh base (per-field progress on the cards, verified, never retried), then the cover through `replaceCover(.url)`. From the editor, both actions put the choices into the draft (tags and identifiers merge into what is being edited) and Apply and Save then runs the editor's own save. A chosen cover waits in the editor ("New cover … Uploaded after the fields save", removable) and is uploaded after the fields; the editor can save a cover alone.
+
+Decisions (4a):
+
+- **One request per provider** (`/metadata/provider/<id>`), four at a time, instead of `/metadata/search` (which waits for every provider, 10–16 s on the test server): results appear as each provider answers and a slow or failing provider never blocks the rest; its chip shows the failure. The route also stores the provider's on/off switch for the account (it is the same handler as the switch), so the app only calls it for providers that are already on and always sends `value: true` — it never changes the account's provider choice. Switched-off providers are listed as "not searched".
+- `POST /metadata/provider` without an id (the documented "set all" route) crashes on CWA 4.0.8 (the handler requires the provider name); not used.
+- Tag names from providers that contain commas get ";" instead (a comma would split them on the server).
+- Covers in the comparison are loaded directly from the provider's public URL by the app for the preview (pixel sizes); the actual replacement is fetched by the server (cover-from-URL path), as in Phase 3.
+- UI tests stub the providers with `COLOPHON_UITEST_METADATA=<json>` (the server's result format; debug builds only); saving still goes to the test server. `test-server/uitest_cleanup.py` (run by `scripts/test-ui.sh` after every run) removes the stub publisher if a run is interrupted.
 
 ## Open questions for the owner
 
