@@ -75,6 +75,7 @@ AppModel (@Observable, MainActor) owns session (client + engine), routes, sync a
 **LibrarySync**
 - `SyncEngine(remote:store:configuration:)`; `fullSync(progress:)`, `enrich`, `quickSync`, `syncShelves`, `isFullSyncDue`, write-through `apply(changedBook:)`, `apply(details:)`, `apply(editForm:)`, `applyDeletion(bookIDs:)`.
 - `SyncProgress`/`SyncPhase`, reports, `SyncStateKey`.
+- Editing (`BookEditor.swift`, `BookEditor+State.swift`, `EditingRemote.swift`): `BookEditor(remote:store:)` with `load`, `save`, `replaceCover`, `set(_:to:bookID:)`; `ShelfEditor` (add/remove/create/rename/delete); `EditableField`, `FieldSaveState`, `SaveReport`, `KnownNames`. See "Editing" below.
 
 ## Browsing UI (Phase 2)
 
@@ -108,6 +109,42 @@ MainTabView ── Library: LibraryView ─► CollectionScreen(LibraryViewModel
 3. In `CollectionContent`, add a Select/Done toolbar button and, while selecting, a bottom toolbar with the bulk actions and "N selected". Actions take `selection` and go through `SyncEngine` write-throughs; the observed ids update the screen.
 4. Clear the selection when the query changes, or intersect it with the new `ids` to keep what is still visible.
 
+## Editing (Phase 3)
+
+```
+MetadataEditorView ─ MetadataEditorViewModel ─ MetadataEditorService (.live) ─┐
+CoverEditorView    ─ CoverEditorModel (CoverImageProcessor) ─────────────────┤
+Row/detail actions ─ LibraryActions (optimistic, undo) ─ LibraryActionPerformer┤
+                                                                              ▼
+                     BookEditor / ShelfEditor (LibrarySync) ── EditingRemote (CWAClient conforms)
+                                                                              │ write-through
+                                                                              ▼
+                                                                        LibraryStore
+```
+
+**Save pipeline** (`BookEditor.save(bookID:base:edited:progress:)`, `LibrarySync/BookEditor.swift`):
+
+1. `EditableField.changes(from: base, to: edited)` lists the fields to save, in `EditableField` order: title, authors, series, series index, tags, publisher, languages, rating, comments, then pubdate and identifiers (the only full-form fields).
+2. A fresh `BookSnapshot` (listing row, `/ajax/book` details, the edit form when needed).
+3. Per field: **conflict check** (the server value still equals `base`), then `validate` (required values, `&` in authors, commas in tags, names that the server's case-insensitive match would rename, description sanitiser hazards, identifier rules). Failures mark the field `.failed(message)` and skip it.
+4. Single-field writes through `EditingRemote.editField` (`route(for:)` maps the value; a new series carries its index). Errors are recorded, never retried; a 500 is left for the re-read to judge.
+5. Pubdate/identifiers: `postFullForm` → `FullFormProtector.plan` from a form fetched just now → `submitEditForm` → re-read → `FullFormProtector.reconcile` → single-field repairs → re-read → any remaining difference reported.
+6. A final snapshot decides each attempted field (`EditableField.isEqual`), so "500 but saved" ends `.saved` and "200 but ignored" ends `.failed`.
+7. Fields not attempted that changed are returned as `unexpectedChanges` (sorts and the series index are ignored when their parent field was saved).
+8. `writeThrough(final)` updates the listing row, details (with the new `lastModified`) and identifiers in the store; screens follow the store.
+
+`replaceCover` reuses step 5 with a cover change, checks that the book has a cover with a new modification time, and writes through; the app then drops every cached resolution (`AppModel.invalidateCovers`). `set(_:to:bookID:)` (read/archive) reads the state, toggles only when it differs and verifies. `ShelfEditor` adds/removes and verifies membership from the OPDS shelf feed, and creates/renames/deletes from the shelf form.
+
+**Full-form protector** (`CWAClient/Editing/FullFormProtector.swift`). The edit form re-saves every field, and the server mangles some on the way (API_NOTES §5.2). `plan(form:current:change:knownAuthors:)`:
+
+- refuses (typed `FullFormRefusal` with a user-facing explanation) for comma tags, description hazards, author names that would rename another author, a form missing a field whose omission resets data (`requiredFields`), and a form whose rating or description disagrees with the snapshot (the book changed underneath);
+- builds the post from the form's fields in order, each exactly as presented except the change, with the true half-star rating from `/ajax/book`, without `csrf_token` (sent as a header) and `detail_view`;
+- returns the `expected` metadata. `reconcile(expected:observed:)` turns differences into `FieldRepair`s (title, sorts, authors, series, index, tags, publisher, languages, comments, rating, custom columns; ordered so a parent field comes before its sort/index) and unrepairable `MetadataDiscrepancy`s (pubdate, identifiers, comma tags, `&` authors).
+
+Fixture tests (`CWAClientTests/EditingTests.swift`) cover a comma-tag book (refused) and a half-star book (no-op post sends "3.5"); the contract suite proves a no-op post leaves every tracked field identical.
+
+**App side.** `MetadataEditorViewModel` holds `base`, `draft`, per-field `fieldStates`, the description in markup or HTML (`DescriptionMarkup` converts only when the round trip is exact), autocomplete (`NameMatching.suggestions`, `nearDuplicates`) and `save()` (adopts the final snapshot, keeps failed fields' edits). `LibraryActions` applies read/archive/shelf changes optimistically (`LibraryStore.setBookState`, `addBook(_:toShelf:)`), calls the performer, rolls back with a message on failure and offers Undo in a `Toast`. `.bookRowActions(item)` adds swipes, context menu and accessibility actions to any book row; `.libraryActionPresentation(actions)` on the tab view shows the toast and the shelf picker.
+
 ## Sync design in one paragraph
 
 Full sync stamps every listed book with a new *generation*; deletion runs only after a complete pass that saw at least the server's total, and an interrupted pass resumes from its saved offset minus an overlap. Each book stores a *listing fingerprint* (`listingHash`); `bookEnrichment.detailsListingHash` records which fingerprint the `/ajax/book` details belong to, so details are fetched only when missing, stale (fingerprint changed) or older than 30 days. The OPDS pass (formats, sizes, pubdate) runs on every full sync because it is cheap. Results commit in batches, so enrichment is incremental across launches. Quick sync reads the newest pages until it meets a stored id.
@@ -120,7 +157,14 @@ Full sync stamps every listed book with a new *generation*; deletion runs only a
 
 **Add a screen.** Create `App/Features/<Area>/<Name>View.swift` (+ `<Name>ViewModel.swift`, `@MainActor @Observable`). Read `AppModel` from `@Environment(AppModel.self)`; follow store streams with `LiveQuery` inside `.task`. Push it with a new `BrowseRoute` case handled in `browseDestinations()`. Give testable elements `accessibilityIdentifier`s. A screen that lists books should be a `CollectionScreen` with a base filter, not a new list.
 
-**Add a book action.** Add a closure to `BookDetailActions` (and its `.live`), a state to `BookDetailViewModel`, and a button to `BookActionBar`. Unit-test the view model with closure stubs.
+**Add a book action.** Add a closure to `BookDetailActions` (and its `.live`), a state to `BookDetailViewModel`, and a button to `BookActionBar`. Unit-test the view model with closure stubs. Actions that also belong on rows (like read/archive) go through `LibraryActions` and `.bookRowActions`.
+
+**Add an editable field.**
+1. `CWAClient`: add the `BookField` case (its `/ajax/editbooks/<name>`), the value encoder if the server wants a special format, and the field in `BookMetadata` plus `MetadataComparison` (`Field`, `differences`, description). If the full form carries it, handle it in `FullFormProtector.plan` (send as presented unless changed), `requiredFields` if omitting it resets data, and `reconcile` (a repair or an unrepairable discrepancy). Add request-builder and protector tests with a fixture.
+2. `LibrarySync`: add the `EditableField` case in save order with `usesFullForm`, `isEqual`, `text(in:)` and `copy(from:into:)`; map it in `route(for:)` and `comparisonField`; add rules to `validate`. Teach `FakeEditingServer` the server's behaviour and add `BookEditorTests`.
+3. Store: make sure `writeThrough` stores it (listing row, details or form).
+4. App: a section in `MetadataEditorView` with an `accessibilityIdentifier` and a `FieldFooter`; extend `MetadataEditorViewModel` tests (diffing, validation).
+5. Contract: a round trip in `CWAWriteContractTests` that restores the value; check `test-server/snapshot.py` tracks it.
 
 **Stress-test.** Launch a DEBUG build with `-ColophonSyntheticBooks 5000` (e.g. scheme arguments, or `LargeLibraryScrollTests`).
 

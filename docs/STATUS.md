@@ -5,7 +5,7 @@
 | 0 API spike and fixtures | done 2026-12-09 | Against a local CWA v4.0.8 test server, not the owner's server. Reference: `docs/API_NOTES.md`. Fixtures: `Fixtures/cwa-4.0.8/`. Server: `docs/TEST_SERVER.md`. |
 | 1 Foundation | done 2026-12-08 | Packages `CWAClient`, `LibraryStore`/`LibrarySync`; app shell with connection, initial sync, placeholder library, settings. Map: `docs/ARCHITECTURE.md`. Details below. |
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
-| 3 Editing and organising | not started | |
+| 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
 | 4 Differentiators | not started | |
 | 5 Later | not started | |
 | 6 Shelfmark | not started | |
@@ -176,6 +176,60 @@ Scrolling (`LargeLibraryScrollTests`, simulator, debug build): 3 iterations of f
 - **Facet picker** moves a value to the top when chosen (chosen values first); a quick second tap can land on a different row. Searching the picker avoids it.
 - `CWASession`'s rate-limit fast-fail is in memory only; a relaunch tries once more (as the Phase 1 guard intends).
 
+## Phase 3: Editing and organising
+
+Built:
+
+- **Write routes in `CWAClient`** (`CWAClient+Editing.swift`, `Editing/`): single-field edits for every `BookField` and custom columns, the full edit form (read, plan, multipart post), cover upload and cover from URL, read/archive toggles, shelf add/remove/create/rename/delete, the session's CSRF token on every write (renewed once and the write sent again when the server rejects the token, which it does before acting), and typed errors (`.forbidden` for 403, `.rejected(message)` for validation failures and plain-400 answers).
+- **Save pipeline** (`LibrarySync/BookEditor.swift`, see `docs/ARCHITECTURE.md`): fresh snapshot, per-field conflict check, validation, single-field writes in a fixed order, the protected full form for publication date and identifiers, a final re-read that decides each field, a report of anything else that changed, write-through to the store. Writes are never retried.
+- **Metadata editor** (Edit on book detail): title; authors (ordered, reorderable through the context menu or VoiceOver actions); series with a decimal number; tags; rating in half stars (stars plus a stepper; half stars go through the single-field route); publisher; publication date (picker with Clear); languages (from the languages in the library); identifiers (add, edit, remove, suggested types); description. Authors, tags, series and publisher autocomplete from the local index: prefix matches first, then word-prefix, then contains, each by book count, then an explicit "Create new “…”" row. Names that differ from an existing one only by case, spacing or punctuation show "Similar to existing …" with Use It. The field being typed in scrolls to the top so its suggestions stay above the keyboard. Per-field progress and messages; failed fields stay edited with the server's message and Save retries only them. Closing with unsaved changes asks first; the sheet cannot be swiped away while dirty.
+- **Description**: edited as lightweight markup (paragraphs, `**bold**`, `*italic*`, links, headings, lists, quotes) when the stored HTML converts to markup and back without any change; otherwise as HTML, with a note. Untouched descriptions are never re-sent.
+- **Cover replacement** (Cover on book detail): Photos, camera (a "Camera not available on this device" row in the Simulator), paste (image or address), typed URL; drag and pinch to frame a 2:3 crop or Keep Whole Image; downscaled to 1600 px on the long side and JPEG-encoded at 0.85 (with Keep Whole Image an original JPEG within the size limit is sent byte for byte, and a URL source is fetched by the server itself); current/new comparison; Replace. After the upload the book is re-read, its new modification time written through and every cached resolution of the old cover dropped.
+- **Read/archive**: Mark Read/Unread and Archive/Unarchive on detail; leading swipe (read) and trailing swipe (archive) plus a context menu and VoiceOver actions on every book row (library, shelf, Recently Added, series, author lists). Optimistic: the row changes at once, filters update live (an archived book leaves the default library view), a failure rolls back with a message. Each change shows a toast with Undo.
+- **Shelves**: Shelves sheet on detail and in row context menus (checkmarks, search, New Shelf…); remove from within a shelf by swipe or context menu; Shelves tab "+" to create (name, Share with Everyone only for accounts allowed to edit public shelves, Kobo sync only when the server offers it), rename and delete (confirmation) by swipe or context menu. Magic shelves stay read-only. Shelves the account may not change are left out of the picker (a footer says so); a refusal shows "Your account is not allowed to change this shelf." and rolls back. Shelf membership is verified from the shelf's OPDS feed after each change.
+- **Permissions**: without the edit role, Edit and Cover are hidden and detail shows "Editing needs the edit permission on the server."; read/archive and private shelves stay available (they need no role).
+
+Tests at hand-off: CWAClient 109 unit + 16 contract (live), LibraryStore 42, LibrarySync 42, app unit 76, UI 5 (browsing tour, editing tour, two 5,000-book scroll measurements, sign-in smoke). The test library matched its pre-phase snapshot after the contract and UI runs (`test-server/snapshot.py --compare`, 0 differences).
+
+### Decisions made (Phase 3)
+
+- **Single field first.** Every field except publication date and identifiers is saved through `/ajax/editbooks/<field>`; covers and those two use the full form, planned by `FullFormProtector` from a form fetched just before the post.
+- **Order**: title, authors, series, series number, tags, publisher, languages, rating, description, then one full-form post for publication date and identifiers. Authors before author sort, series before its number (a new series carries its number; clearing the series drops it).
+- **Conflicts**: before writing, each changed field is compared with the value the editor opened with; if the server changed it in the meantime the field fails with "Changed on the server since you started editing (it is now …)" and nothing is written for it.
+- **Names that would rename others are refused.** The server matches author, series, tag and publisher names case-insensitively (SQL `LIKE`) and renames the existing entry on every book; typing "jazz age" when "Jazz Age" exists would rename it. The editor offers the existing spelling instead.
+- **Verification decides.** A 500 from a write is not trusted either way: the final re-read decides. Fields the editor did not touch but which differ afterwards are listed in the editor ("These fields were not edited here but differ after saving") and adopted from the server. The author/title sort and series number are not reported when their parent field was saved (the server recomputes them).
+- **Full-form repairs are verified.** After a full-form post the book is re-read, restorable damage (recomputed author sort, truncated half star, …) is repaired through single-field routes, and the book is read again; anything still different is reported, not assumed fixed.
+- **Read/archive set-to-value**: read the current state, toggle only when it differs, read again to verify (the toggle routes cannot be told a value; API_NOTES §5.5).
+- **Undo** replays the inverse through the same set-to-value path; it is offered for read, archive and shelf membership changes, not for metadata or covers (the editor shows exactly what was saved; Phase 4 can add history).
+- **Optimistic list updates** write a placeholder listing hash so the next sync always rewrites the row; rollback restores the stored state.
+- **Cover limits**: 2:3, 1600 px, JPEG 0.85. Cover URLs are fetched by the server, which refuses local and private addresses and redirects; its message is shown.
+- **UI-test hooks**: `COLOPHON_UITEST_COVER=1` adds "Use Test Image" to the cover sources (a generated image, no Photos access). The UI tour's cover change is undone by `test-server/cover.py`, called from `scripts/test-ui.sh` before and after the run; it refuses books whose full-form round trip is not clean and checks nothing else changed.
+
+### Deviations from the plan (Phase 3)
+
+- "Send to" is not on detail (Phase 4).
+- Cover replacement is its own sheet (Cover on detail) rather than part of the metadata editor, so a cover can be replaced without loading the form.
+- Feedback for row actions is a toast at the bottom (with Undo) rather than inline row state; errors are repeated inside the Shelves sheet because the sheet covers the toast.
+- Bulk edit is not in this phase (it was listed for "Phase 3+"); see below.
+
+### What Phase 4 must know
+
+- **Provider metadata fetch**: build the edited `BookMetadata` from the provider result on top of the editor's `base` (only the fields the user accepts), then call `BookEditor.save(bookID:base:edited:progress:)`; the returned `SaveReport` has per-field states, unexpected changes and the final snapshot. `MetadataEditorViewModel` can host it: set `draft` fields and call `save()`, so the user sees the usual per-field progress. A provider cover goes through `BookEditor.replaceCover(source: .url(…))` (server fetches it) or `.image` after `CoverImageProcessor.encode`.
+- **Bulk edit**: call `BookEditor.save` per book, sequentially, with each book's own fresh base. Do not use `/ajax/editselectedbooks` for tags (it replaces each book's tags and cannot clear a field; API_NOTES §5.6). The rename and comma checks in `BookEditor.validate` apply per book. Selection mode belongs in `BookCollectionView` (ARCHITECTURE "Adding selection mode").
+- **Fakes**: `EditingRemote` is the protocol the editor talks to; `FakeEditingServer` (LibrarySync tests) imitates the server's quirks (comma split, half-star truncation, author sort recompute, toggles, 500-but-saved descriptions) with `failures`/`saveThenFail` knobs. App view models take `MetadataEditorService`/`LibraryActionPerformer` closures.
+- **Adding a field**: `docs/ARCHITECTURE.md`, "How to add an editable field".
+- **Login budget**: the UI suite now has two tours that reuse the session; still leave a minute between runs.
+
+### Known issues and risks (Phase 3)
+
+- **Books with a comma tag** (e.g. "Holmes, Sherlock" on The Hound of the Baskervilles) cannot have their publication date, identifiers or cover changed: the full form would split the tag and nothing can rejoin it. The editor explains this and points to renaming the tag first. Likewise for descriptions with markup the server's sanitiser would change.
+- **Repairs are not atomic**: between a full-form post and its single-field repairs (well under a second) the server shows the recomputed author sort / truncated rating; a sync in that window could store it until the next sync.
+- **Full-form writes drop a time-zone suffix** from the stored publication date (`…+00:00` becomes `….000000`; same date, invisible through every route the app uses).
+- **Toasts sit under sheets**: a failure while another sheet is open (other than the Shelves sheet) is seen after the sheet closes.
+- **Delete-shelf confirmation** appears as a popover anchored to the list rather than the row on some layouts.
+- **Undo after the app is killed** is lost (toasts are in memory).
+- The cover crop is applied by the app; with Keep Whole Image the server stores the image as sent (JPEGs byte-identical, confirmed by the contract test).
+
 ## Open questions for the owner
 
 1. **Session protection and network path.** Your server's "Session protection" setting (Admin → Edit basic configuration → Security) is probably "strong", the default. With it, the app is logged out whenever the phone's public IP changes, and each re-login spends one of 40 daily attempts. Do you reach the server only over Tailscale (stable IP: fine), or also through a public reverse proxy? Would you set session protection to "basic"?
@@ -198,5 +252,8 @@ CWA v4.0.8 bugs found (workarounds in `docs/API_NOTES.md`):
 - `/ajax/delete/<id>` reports success for nonexistent ids, and reports a missing role with HTTP 200.
 - `/cwa-library-refresh` is callable by non-admins and is CSRF-exempt.
 - `/cwa-convert-library-start` and `/cwa-epub-fixer-start` start library-wide jobs on GET.
+- OPDS shelf feeds page with `offset`, but the server computes the page as `offset / per_page + 1` in floating point, so some offsets return the previous page again (duplicates). The client follows `rel="next"` links and de-duplicates by uuid.
+- Author, series, tag and publisher names are matched case-insensitively (`LIKE`): saving "jazz age" renames "Jazz Age" on every book. The editor refuses such names.
+- A full-form save rewrites the stored publication date without its time-zone suffix.
 
 Not verified (see `docs/API_NOTES.md` §13): CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO, conversion and duplicate resolution.

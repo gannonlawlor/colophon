@@ -182,7 +182,7 @@ Form-encoded: `pk=<book id>`, `value=<new value>`, plus CSRF header. Response JS
 | `series` | name or `""` | |
 | `series_index` | number | Invalid ("abc") or negative → `success: true` but **unchanged**. Check `newValue`. |
 | `tags`, `publishers` | joined with `","` | Replaces the whole list. |
-| `languages` | **display names** joined with `","` (`"French, English"`) | ISO codes are rejected: `{success: false, msg: "Invalid languages in request: fr"}` |
+| `languages` | **display names** joined with `","` (`"French, English"`) | ISO codes and unknown names are rejected: `{success: false, msg: "Invalid languages in request: fr"}` (the name is echoed lower-cased, e.g. "klingonese"). |
 | `comments` | HTML | **Returns 500 (IndexError) when the book had no description, although the new value is saved.** Use the full form for a book with no description, or treat 500 here as "re-read and check". |
 | `rating` | stars 0–5, halves allowed (`3.5`) | Stored ×2. Above 5 → `{success: false, msg: "Database error: CHECK constraint failed…"}`. Non-numeric → 500. |
 | `is_archived` | `True` | **Any value other than `True` toggles**, so `False` flips the state instead of clearing it. 200, empty body. |
@@ -191,6 +191,10 @@ Form-encoded: `pk=<book id>`, `value=<new value>`, plus CSRF header. Response JS
 | anything else | | 400 "Parameter not found" |
 
 Missing or nonexistent `pk` → 500.
+
+**Names are matched case-insensitively** (Phase 3, from the source): saving an author, series, tag or publisher whose name differs from an existing one only by case (SQL `LIKE`) reuses and **renames the existing entry for every book** ("jazz age" renames "Jazz Age"). The app refuses such values and offers the existing spelling.
+
+The client treats a plain-text HTTP 400 answer to a write the same as `{success: false}`: a rejection with the body as the message.
 
 **Setting read/archive state explicitly is not reliable on any route.** In the source, "archive = false" means "toggle" (`state if state else not current`), and a read change on a book with no read record always creates it as *read*, whatever value was sent. The bulk routes (5.6) share these helpers. Safe pattern for every read/archive change: re-read the book's current `read_status`/`is_archived` (a fresh listbooks row) and send a change only when it differs from the desired state; then "set true" and "set false" both behave. If the admin maps read state to a custom column (`config_read_column`) a different code path applies **(source; unverified)**.
 
@@ -210,7 +214,7 @@ POST as multipart with every field from the GET. Response: with `detail_view=on`
 - **Tags containing commas are split** ("Holmes, Sherlock" becomes two tags).
 - **Author sort is recomputed** ("Wells, H. G. (Herbert George)" became "Wells, H. G.").
 - **Half-star ratings are truncated** (3.5 → 3).
-- Pubdate loses its time-zone suffix (same date).
+- Pubdate loses its time-zone suffix (same date): `metadata.db` stores `2004-10-02 00:00:00+00:00` as `2004-10-02 00:00:00.000000` afterwards. No route shows the difference.
 
 **Omitted fields are not "unchanged":**
 
@@ -234,6 +238,8 @@ Use the full form only for pubdate, identifiers, description on a book without o
 | `cover_url` pointing at localhost or a private address | flash "You are not allowed to access localhost or the local network for cover uploads" |
 | unresolvable URL | flash "Error Downloading Cover" |
 | `cover_url` ending in `/static/generic_cover.svg` | cover removed, `has_cover` 0 (undocumented trick) |
+
+Verified in Phase 3: an uploaded JPEG is stored byte for byte (`/cover/<id>/og` returns the same bytes), and every cover change sets the book's `last_modified` (the value in `/ajax/book`), which is what the app's cover cache keys on. The upload goes through the full form, so all of §5.2's round-trip hazards apply to a cover change too.
 
 ### 5.4 Description HTML sanitising
 
@@ -289,6 +295,7 @@ The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
 
 - `GET /opds/shelfindex` (Basic): the user's own shelves plus every public shelf. Entry `title` is the shelf name, **with a ` (Public)` suffix for public shelves**; `id` is `/opds/shelf/<id>`. No counts, no owner, no Kobo flag.
 - `GET /opds/shelf/<id>` (Basic): Atom entries, 60 per page, `offset` parameter. **Archived books are omitted** (the sidebar count includes them). A nonexistent shelf or another user's private shelf returns 200 with no entries.
+- **Paging bug** (Phase 3): the server turns `offset` into a page number as `offset / 60 + 1` in floating point and rounds it, so an `offset` that is not a multiple of the page size can return entries that were already on the previous page (seen as a duplicated book on a one-book shelf after a removal elsewhere). Follow the feed's `rel="next"` link and de-duplicate by uuid; stop when a page adds nothing new.
 - HTML alternative: the sidebar on any page lists `<a href="/shelf/<id>" title="<name> (<count>)">` (text includes "(Public)"), and magic shelves as `/magicshelf/<id>` with an emoji icon and count.
 - `GET /shelf/edit/<id>`: form with `title`, `is_public`, and `kobo_sync` only when the server has Kobo sync enabled **and** the user has "sync only selected shelves" switched on (absence verified; presence **(source)**).
 
