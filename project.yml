@@ -1,0 +1,116 @@
+name: Colophon
+options:
+  bundleIdPrefix: com.jackabee
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    DEVELOPMENT_TEAM: 6EFWX7FRKP
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
+packages:
+  CWAClient:
+    path: Packages/CWAClient
+  LibraryStore:
+    path: Packages/LibraryStore
+targets:
+  Colophon:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+          - Colophon.entitlements
+    dependencies:
+      - package: CWAClient
+        product: CWAClient
+      - package: LibraryStore
+        product: LibraryStore
+      - package: LibraryStore
+        product: LibrarySync
+    entitlements:
+      path: App/Colophon.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.jackabee.colophon
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.jackabee.colophon.shared
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Colophon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          # Plain http is allowed only for local addresses (LAN servers, the local test server).
+          NSAllowsLocalNetworking: true
+        # Read at runtime by AppConfiguration.
+        ColophonAppGroup: group.com.jackabee.colophon
+        ColophonKeychainAccessGroup: $(AppIdentifierPrefix)com.jackabee.colophon.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+  ColophonTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [AppTests]
+    dependencies:
+      - target: Colophon
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.tests
+        GENERATE_INFOPLIST_FILE: YES
+  ColophonUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AppUITests]
+    dependencies:
+      - target: Colophon
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Colophon
+schemes:
+  Colophon:
+    build:
+      targets:
+        Colophon: all
+    test:
+      config: Debug
+      targets:
+        - ColophonTests
+        - package: CWAClient/CWAClientTests
+        - package: LibraryStore/LibraryStoreTests
+        - package: LibraryStore/LibrarySyncTests
+  ColophonUITests:
+    build:
+      targets:
+        Colophon: all
+        ColophonUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - ColophonUITests

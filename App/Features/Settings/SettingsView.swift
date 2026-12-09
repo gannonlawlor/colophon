@@ -1,0 +1,50 @@
+import CWAClient
+import LibraryStore
+import LibrarySync
+import SwiftUI
+
+/// Account, server, sync status and sign-out.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var confirmSignOut = false
+    @State private var lastFullSync: Date?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Account") {
+                    if let account = app.session?.account {
+                        LabeledContent("Server", value: account.serverURL)
+                        LabeledContent("User", value: account.username)
+                    }
+                    if let info = app.serverInfo {
+                        LabeledContent("Version", value: "CWA \(info.version.description)")
+                        LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
+                    }
+                }
+                Section("Sync") {
+                    LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
+                        .accessibilityIdentifier("settings.syncStatus")
+                    if let lastFullSync {
+                        LabeledContent("Last full sync", value: lastFullSync.formatted(date: .abbreviated, time: .shortened))
+                    }
+                    Button("Sync Now") { app.refresh() }
+                        .disabled(app.isSyncing)
+                }
+                Section {
+                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                        .accessibilityIdentifier("settings.signOut")
+                } footer: {
+                    Text("Signing out removes the password from this device and deletes the local copy of the library.")
+                }
+            }
+            .navigationTitle("Settings")
+            .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
+            }
+            .task(id: app.syncActivity) {
+                lastFullSync = try? app.store.syncDate(SyncStateKey.lastFullSync)
+            }
+        }
+    }
+}
