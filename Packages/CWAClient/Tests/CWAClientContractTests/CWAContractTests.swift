@@ -118,4 +118,38 @@ struct CWAContractTests {
         #expect(download.body.count == 4)
         await finish()
     }
+
+    @Test func coverDataAndStreamedDownload() async throws {
+        let client = try await client()
+        let books = try await client.listBooks(offset: 0, limit: 500).books
+        let withCover = try #require(books.first { $0.hasCover })
+        let data = try await client.coverData(bookID: withCover.id, resolution: .small)
+        #expect(data.count > 100)
+        let withoutCover = try #require(books.first { !$0.hasCover })
+        await #expect(throws: CWAError.self) { try await client.coverData(bookID: withoutCover.id, resolution: .small) }
+
+        let pride = try #require(books.first { $0.title == "Pride and Prejudice" })
+        let progress = ProgressLog()
+        let book = try await client.downloadBook(bookID: pride.id, format: "EPUB", fallbackName: pride.title) { received, expected in
+            progress.add(received, expected)
+        }
+        defer { try? FileManager.default.removeItem(at: book.fileURL.deletingLastPathComponent()) }
+        #expect(book.byteCount > 10_000)
+        #expect(book.fileURL.pathExtension == "epub")
+        let header = try FileHandle(forReadingFrom: book.fileURL).read(upToCount: 2)
+        #expect(header == Data("PK".utf8), "an EPUB is a zip file")
+        #expect(progress.maxReceived == book.byteCount, "progress reached the full size (got \(progress.maxReceived) of \(book.byteCount))")
+        #expect(progress.callCount > 1, "intermediate progress was reported (\(progress.callCount) calls)")
+        await finish()
+    }
+}
+
+/// Collects download progress from any thread.
+final class ProgressLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var received: Int64 = 0
+    private var calls = 0
+    func add(_ value: Int64, _ expected: Int64?) { lock.withLock { received = max(received, value); calls += 1 } }
+    var callCount: Int { lock.withLock { calls } }
+    var maxReceived: Int64 { lock.withLock { received } }
 }

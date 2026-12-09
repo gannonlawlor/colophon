@@ -74,6 +74,19 @@ final class FakeCWAServer: @unchecked Sendable {
             """, url: url)
         case ("GET", "/ajax/listbooks"):
             return .json(listbooksBody, url: url)
+        case ("GET", let cover) where cover.hasPrefix("/cover/"):
+            if cover.hasPrefix("/cover/99/") {
+                return HTTPResponse(statusCode: 200, headers: ["Content-Type": "image/svg+xml"], body: Data("<svg/>".utf8), url: url)
+            }
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "image/webp"], body: Data("WEBP\(cover)".utf8), url: url)
+        case ("GET", "/download/2/epub"):
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/epub+zip",
+                                                           "Content-Disposition": "attachment; filename=Pride_and_Prejudice.epub"],
+                                body: Data(repeating: 7, count: 4_096), url: url)
+        case ("GET", "/download/3/epub"):
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/epub+zip"], body: Data("emma".utf8), url: url)
+        case ("GET", "/download/4/epub"):
+            return .html("<title>403 Forbidden</title>", status: 403, url: url)
         case ("POST", _):
             guard request.value(forHTTPHeaderField: "X-CSRFToken") == csrf else {
                 return .html("<title>Calibre-Web Automated | HTTP Error (Error 400)</title>", status: 400, url: url)

@@ -22,6 +22,10 @@ public actor CWASession {
     /// Incremented on every successful login. A request that was sent before the latest login
     /// and came back logged out is simply retried instead of logging in again.
     private var loginGeneration = 0
+    /// After a silent re-login was refused by a rate limit (local guard or server), every other
+    /// request that finds the session gone fails fast until then instead of trying again. Many
+    /// cover loads can hit an expired session at once; this keeps them to one login attempt.
+    private var silentLoginRetryAfter: Date?
 
     /// - Parameters:
     ///   - credentialProvider: used for the one silent re-login after a session expires and for
@@ -82,6 +86,67 @@ public actor CWASession {
         }
     }
 
+    // MARK: - Downloads
+
+    /// A file streamed from the server.
+    public struct DownloadedFile: Sendable {
+        /// Status and headers (the body is in `fileURL`).
+        public var response: HTTPResponse
+        /// A temporary file the caller owns: move it or delete it.
+        public var fileURL: URL
+        /// The file name from `Content-Disposition`, when the server sent one.
+        public var suggestedFilename: String? {
+            response.header("content-disposition").flatMap(ContentDisposition.filename)
+        }
+    }
+
+    /// Streams a GET route to a temporary file with progress (book downloads), with the same
+    /// session renewal as `send(_:)`. Throws `CWAError` (or `CancellationError`).
+    public func download(_ request: HTTPRequest, progress: @escaping DownloadProgressHandler) async throws -> DownloadedFile {
+        try await performDownload(request, progress: progress, mayRelogin: true)
+    }
+
+    private func performDownload(_ request: HTTPRequest, progress: @escaping DownloadProgressHandler, mayRelogin: Bool) async throws -> DownloadedFile {
+        try Task.checkCancellation()
+        let urlRequest = builder.urlRequest(for: request)
+        let generation = loginGeneration
+        let (head, file): (HTTPResponse, URL)
+        do {
+            (head, file) = try await transport.download(urlRequest, progress: progress)
+        } catch {
+            throw CWAError.wrap(error)
+        }
+        // Classify with a peek at the body so error pages and login pages are recognised.
+        var peek = head
+        if !(200...299).contains(head.statusCode) || head.contentType.hasPrefix("text/html") {
+            peek.body = (try? FileHandle(forReadingFrom: file)).map { handle in
+                defer { try? handle.close() }
+                return (try? handle.read(upToCount: 64 * 1024)) ?? Data()
+            } ?? Data()
+        }
+        var outcome = ResponseClassifier.classify(peek, for: request, configuration: configuration)
+        if outcome == .success, head.contentType.hasPrefix("text/html"), ResponseClassifier.looksLikeLoginPage(peek) {
+            outcome = .loggedOut
+        }
+        if outcome == .success {
+            return DownloadedFile(response: head, fileURL: file)
+        }
+        try? FileManager.default.removeItem(at: file)
+        switch outcome {
+        case .failure(let error):
+            throw error
+        case .csrfRejected:
+            throw CWAError.server(status: 400, message: ResponseClassifier.errorMessage(peek))
+        case .success, .loggedOut:
+            guard mayRelogin else { throw CWAError.unauthorized(.sessionExpired) }
+            if generation == loginGeneration {
+                logger.info("Session lost on download \(request.path, privacy: .public); trying one silent login")
+                try await silentRelogin()
+            }
+            return try await performDownload(request, progress: progress, mayRelogin: false)
+        }
+    }
+
     private func transmit(_ request: URLRequest) async throws -> HTTPResponse {
         do {
             return try await transport.send(request)
@@ -112,6 +177,7 @@ public actor CWASession {
     /// rate-limit budget. Clears any previous session first.
     public func login(_ credentials: Credentials) async throws {
         silentLoginBlocked = false
+        silentLoginRetryAfter = nil
         try await runLogin { credentials }
     }
 
@@ -131,6 +197,10 @@ public actor CWASession {
         guard !silentLoginBlocked, let provider = credentialProvider else {
             throw CWAError.unauthorized(.sessionExpired)
         }
+        if let until = silentLoginRetryAfter {
+            if until > Date() { throw CWAError.rateLimited(retryAfter: until) }
+            silentLoginRetryAfter = nil
+        }
         do {
             try await runLogin {
                 guard let credentials = await provider.credentials() else {
@@ -141,6 +211,9 @@ public actor CWASession {
         } catch CWAError.unauthorized(.invalidCredentials) {
             silentLoginBlocked = true
             throw CWAError.unauthorized(.invalidCredentials)
+        } catch CWAError.rateLimited(let retryAfter) {
+            silentLoginRetryAfter = retryAfter ?? Date().addingTimeInterval(60)
+            throw CWAError.rateLimited(retryAfter: silentLoginRetryAfter)
         }
     }
 

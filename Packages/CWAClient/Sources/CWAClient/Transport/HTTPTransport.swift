@@ -32,12 +32,30 @@ public struct HTTPResponse: Sendable, Equatable {
     }
 }
 
+/// Download progress: bytes received so far and the expected total when the server sent one.
+public typealias DownloadProgressHandler = @Sendable (_ received: Int64, _ expected: Int64?) -> Void
+
 /// Sends one request and returns the response without following redirects.
 /// `URLSessionTransport` is the real implementation; tests substitute a stub.
 public protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest) async throws -> HTTPResponse
     /// Drops every stored cookie (before a fresh login and on sign-out).
     func clearCookies() async
+    /// Streams the response body to a temporary file the caller owns (and must move or delete),
+    /// reporting progress. The returned response has an empty `body`.
+    func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL)
+}
+
+extension HTTPTransport {
+    /// Default for transports without streaming (test stubs): `send`, then write the body to a file.
+    public func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
+        var response = try await send(request)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("colophon-download-\(UUID().uuidString)")
+        try response.body.write(to: file)
+        progress(Int64(response.body.count), Int64(response.body.count))
+        response.body = Data()
+        return (response, file)
+    }
 }
 
 /// `HTTPTransport` over a dedicated `URLSession` with its own cookie storage.
@@ -80,11 +98,70 @@ public final class URLSessionTransport: HTTPTransport {
         return HTTPResponse(statusCode: http.statusCode, headers: headers, body: data, url: http.url ?? request.url ?? URL(fileURLWithPath: "/"))
     }
 
+    public func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
+        let delegate = DownloadProgressDelegate(progress: progress)
+        let (location, response) = try await session.download(for: request, delegate: delegate)
+        guard let http = response as? HTTPURLResponse else {
+            try? FileManager.default.removeItem(at: location)
+            throw CWAError.network(.init(code: 0, description: "Not an HTTP response"))
+        }
+        // The system may remove its file once this call returns; move it somewhere we own.
+        let owned = FileManager.default.temporaryDirectory.appendingPathComponent("colophon-download-\(UUID().uuidString)")
+        try FileManager.default.moveItem(at: location, to: owned)
+        if let size = (try? FileManager.default.attributesOfItem(atPath: owned.path)[.size] as? NSNumber)?.int64Value {
+            progress(size, size)
+        }
+        var headers: [String: String] = [:]
+        for (key, value) in http.allHeaderFields {
+            if let key = key as? String, let value = value as? String {
+                headers[key.lowercased()] = value
+            }
+        }
+        return (HTTPResponse(statusCode: http.statusCode, headers: headers, url: http.url ?? request.url ?? owned), owned)
+    }
+
     /// Removes every cookie (sign-out).
     public func clearCookies() async {
         for cookie in cookieStorage.cookies ?? [] {
             cookieStorage.deleteCookie(cookie)
         }
+    }
+}
+
+/// Per-download delegate: reports progress by observing the task's `Progress` (download-delegate
+/// callbacks are not delivered to the task delegate of an async `download(for:delegate:)`), and,
+/// like the session's delegate, refuses redirects (a 302 to `/login` must reach the session's
+/// logged-out handling).
+private final class DownloadProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let progress: DownloadProgressHandler
+    private let lock = NSLock()
+    private var observation: NSKeyValueObservation?
+
+    init(progress: @escaping DownloadProgressHandler) {
+        self.progress = progress
+    }
+
+    deinit {
+        observation?.invalidate()
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        let handler = progress
+        let observation = task.progress.observe(\.completedUnitCount) { [weak task] _, _ in
+            guard let task else { return }
+            let expected = task.countOfBytesExpectedToReceive
+            handler(task.countOfBytesReceived, expected > 0 ? expected : nil)
+        }
+        lock.withLock { self.observation = observation }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        nil
     }
 }
 
