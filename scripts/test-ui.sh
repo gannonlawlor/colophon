@@ -17,6 +17,9 @@ fi
 export TEST_RUNNER_COLOPHON_UITEST_URL="$CWA_URL"
 export TEST_RUNNER_COLOPHON_UITEST_USER="$CWA_EDITOR_USER"
 export TEST_RUNNER_COLOPHON_UITEST_PASSWORD="$CWA_EDITOR_PASSWORD"
+# UploadTests deletes the book it uploads as the admin (the editor has no delete role).
+export TEST_RUNNER_COLOPHON_UITEST_ADMIN_USER="$CWA_ADMIN_USER"
+export TEST_RUNNER_COLOPHON_UITEST_ADMIN_PASSWORD="$CWA_ADMIN_PASSWORD"
 [ -d Colophon.xcodeproj ] || "$ROOT/scripts/generate.sh"
 # EditingTourTests replaces the cover of The war of the worlds (book 32); keep the original and
 # put it back afterwards, whatever the outcome.
