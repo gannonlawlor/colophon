@@ -69,6 +69,7 @@ struct ShelfmarkBookScreen: View {
     @State var book: ShelfmarkBook
     let libraryBookID: Int?
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var requesting = false
     @State private var outcome: String?
 
@@ -77,7 +78,11 @@ struct ShelfmarkBookScreen: View {
         let caps = center.capabilities
         List {
             Section {
-                HStack(alignment: .top, spacing: 16) {
+                // Cover above the text at accessibility sizes, beside it otherwise.
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                layout {
                     ShelfmarkCover(url: book.coverURL, title: book.title, authors: book.authorLine)
                         .frame(width: 110, height: 165)
                     VStack(alignment: .leading, spacing: 4) {
@@ -125,7 +130,8 @@ struct ShelfmarkBookScreen: View {
                     }
                     .accessibilityIdentifier("shelfmark.book.findReleases")
                 }
-                if caps?.canRequestBook() == true {
+                // Once requested, a second request would only be refused as a duplicate.
+                if caps?.canRequestBook() == true, outcome == nil {
                     Button("Request This Book", systemImage: "tray.and.arrow.up") { requesting = true }
                         .accessibilityIdentifier("shelfmark.book.request")
                 }

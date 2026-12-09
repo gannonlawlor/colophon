@@ -149,7 +149,10 @@ struct ShelfmarkReleasesScreen: View {
                                 chosen = release
                             } label: {
                                 ShelfmarkReleaseRow(release: release, action: action(for: release))
+                                    .contentShape(.rect)
                             }
+                            // Plain, so only the action word is tinted, not the whole row.
+                            .buttonStyle(.plain)
                             .disabled(action(for: release) == .unavailable)
                             .accessibilityIdentifier("shelfmark.release")
                         }

@@ -12,8 +12,11 @@ final class ShelfmarkStubServer: ShelfmarkTransport, @unchecked Sendable {
     static let environmentKey = "COLOPHON_UITEST_SHELFMARK"
     static let serverURL = "https://shelfmark.stub.invalid"
 
-    /// `1` (admin, may download) or `requester` (must request books).
-    static var mode: String? { ProcessInfo.processInfo.environment[environmentKey] }
+    /// `1` (admin, may download) or `requester` (must request books). Also as a launch argument
+    /// (`-ColophonShelfmarkStub 1`), for screenshots on a simulator driven without XCTest.
+    static var mode: String? {
+        ProcessInfo.processInfo.environment[environmentKey] ?? UserDefaults.standard.string(forKey: "ColophonShelfmarkStub")
+    }
     static var isActive: Bool { mode != nil }
 
     static func fromLaunchEnvironment() -> ShelfmarkStubServer? {

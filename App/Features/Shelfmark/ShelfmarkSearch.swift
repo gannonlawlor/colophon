@@ -238,12 +238,6 @@ struct ShelfmarkResultCard: View {
             ShelfmarkCover(url: result.book.coverURL, title: result.book.title, authors: result.book.authorLine)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .overlay(alignment: .topTrailing) {
-                    if result.isInLibrary {
-                        InLibraryBadge()
-                            .padding(6)
-                    }
-                }
             Text(result.book.title)
                 .font(.subheadline.bold())
                 .lineLimit(3)
@@ -253,6 +247,10 @@ struct ShelfmarkResultCard: View {
                 .lineLimit(2)
             if let year = result.book.publishYear {
                 Text(String(year)).font(.caption2).foregroundStyle(.secondary)
+            }
+            // Below the cover, not on it: a placeholder cover prints the title where a badge would sit.
+            if result.isInLibrary {
+                InLibraryBadge()
             }
         }
         .contentShape(.rect)
