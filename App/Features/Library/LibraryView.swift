@@ -143,7 +143,9 @@ private struct CollectionContent: View {
                 ContentUnavailableView {
                     Label("No Results", systemImage: "magnifyingglass")
                 } description: {
-                    Text(model.isSearching ? "No books match “\(model.searchText)” with the current filters." : "No books match the current filters.")
+                    Text(model.isSearching
+                         ? (model.filters.isEmpty ? "No books match “\(model.searchText)”." : "No books match “\(model.searchText)” with the current filters.")
+                         : "No books match the current filters.")
                 } actions: {
                     Button("Clear Search and Filters") { model.resetSearchAndFilters() }
                 }

@@ -152,9 +152,30 @@ struct DetailCard<Content: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 content
             }
+            .labeledContentStyle(AdaptiveLabeledContentStyle())
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+        }
+    }
+}
+
+/// Label and value side by side; stacked at accessibility text sizes so neither is squeezed.
+struct AdaptiveLabeledContentStyle: LabeledContentStyle {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                configuration.label
+                configuration.content
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            LabeledContent(configuration)
+                .labeledContentStyle(.automatic)
         }
     }
 }

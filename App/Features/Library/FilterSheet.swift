@@ -69,7 +69,7 @@ struct FilterSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
     private func summary(for facet: FilterFacet) -> String {
@@ -116,7 +116,9 @@ struct FacetPickerView: View {
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("\(value.name), \(value.bookCount) \(value.bookCount == 1 ? "book" : "books")")
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                     .accessibilityIdentifier("facet.value")

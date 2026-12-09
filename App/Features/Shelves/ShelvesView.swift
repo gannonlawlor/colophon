@@ -71,7 +71,7 @@ private struct ShelfRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(shelf.name)
                 if shelf.kind == .magic {
-                    Label("Magic shelf", systemImage: "sparkles")
+                    Text("\(Image(systemName: "sparkles")) Magic shelf")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else if shelf.isPublic {
