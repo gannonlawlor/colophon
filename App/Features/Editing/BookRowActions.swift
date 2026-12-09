@@ -153,6 +153,15 @@ private struct LibraryActionPresentation: ViewModifier {
                 set: { actions?.shelfPickerBookID = $0?.id }
             )) { target in
                 ShelfPickerSheet(bookID: target.id)
+                    // The sheet covers the main toast, so failures (a shelf the account may not
+                    // change, a lost connection) are repeated inside it.
+                    .overlay(alignment: .bottom) {
+                        if let actions, let toast = actions.toast, toast.isError {
+                            ToastView(toast: toast, onUndo: { actions.performUndo() }, onDismiss: { actions.dismissToast() })
+                                .padding(.bottom, 80)
+                                .id(toast.id)
+                        }
+                    }
             }
     }
 }

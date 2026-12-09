@@ -74,6 +74,18 @@ private struct MetadataForm: View {
 
     var body: some View {
         let errors = model.validationErrors
+        ScrollViewReader { proxy in
+            form(errors)
+                .environment(\.scrollEditorTo) { id in
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(50))
+                        withAnimation { proxy.scrollTo(id, anchor: .top) }
+                    }
+                }
+        }
+    }
+
+    private func form(_ errors: [EditableField: String]) -> some View {
         Form {
             if let summary = model.saveSummary {
                 Section {
@@ -165,6 +177,11 @@ private struct MetadataForm: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Scrolls the editor form to a row id (keeps suggestions above the keyboard).
+    @Entry var scrollEditorTo: (@MainActor (String) -> Void)?
+}
+
 // MARK: - Field status
 
 /// Under a section: validation error, save progress or the server's message.
@@ -212,6 +229,7 @@ private struct NameListSection<Footer: View>: View {
     let identifier: String
     let onAdd: (String) -> Void
     let footer: Footer
+    @Environment(\.scrollEditorTo) private var scrollTo
     @State private var entry = ""
     @FocusState private var focused: Bool
 
@@ -255,6 +273,9 @@ private struct NameListSection<Footer: View>: View {
                 .autocorrectionDisabled()
                 .onSubmit { commit(entry) }
                 .accessibilityIdentifier("editor.\(identifier).entry")
+                // Lifts the field to the top so its suggestions below clear the keyboard.
+                .id("entry.\(identifier)")
+                .onChange(of: entry) { if !entry.isEmpty { scrollTo?("entry.\(identifier)") } }
             SuggestionRows(query: entry, values: values, excluding: items, identifier: "editor.\(identifier).suggestion") { name in
                 commit(name)
             }
@@ -290,6 +311,7 @@ private struct SingleNameField: View {
     let values: [FacetValue]
     let identifier: String
     let onCommit: () -> Void
+    @Environment(\.scrollEditorTo) private var scrollTo
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -298,7 +320,9 @@ private struct SingleNameField: View {
             .autocorrectionDisabled()
             .onSubmit(onCommit)
             .onChange(of: focused) { _, isFocused in if !isFocused { onCommit() } }
+            .onChange(of: text) { if focused { scrollTo?("entry.\(identifier)") } }
             .accessibilityIdentifier(identifier)
+            .id("entry.\(identifier)")
         if focused, NameMatching.exactMatch(text, in: values)?.name != text {
             SuggestionRows(query: text, values: values, excluding: [], identifier: identifier + ".suggestion", showsCreate: false) { name in
                 text = name
@@ -331,9 +355,13 @@ private struct SuggestionRows: View {
                 switch row.kind {
                 case .existing(let count):
                     HStack {
-                        Label(row.name, systemImage: "magnifyingglass").foregroundStyle(.primary)
+                        Label {
+                            Text(row.name).foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary)
+                        }
                         Spacer()
-                        Text(count.formatted()).foregroundStyle(.secondary).monospacedDigit()
+                        Text(count.formatted()).foregroundStyle(Color.secondary).monospacedDigit()
                             .accessibilityLabel("\(count) \(count == 1 ? "book" : "books")")
                     }
                 case .create:
@@ -388,6 +416,7 @@ private struct RatingEditor: View {
                 } label: {
                     Image(systemName: full ? "star.fill" : half ? "star.leadinghalf.filled" : "star")
                         .font(.title3)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(.yellow)
                 }
                 .buttonStyle(.borderless)
@@ -398,6 +427,7 @@ private struct RatingEditor: View {
                 Button("Clear") { rating = nil }
                     .buttonStyle(.borderless)
                     .font(.subheadline)
+                    .fixedSize()
             }
         }
         .accessibilityElement(children: .ignore)

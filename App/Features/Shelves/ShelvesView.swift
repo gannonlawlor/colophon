@@ -97,7 +97,11 @@ struct ShelvesView: View {
                 Button("Delete Shelf", role: .destructive) { delete(shelf) }
                     .accessibilityIdentifier("shelf.confirmDelete")
             } message: { shelf in
-                Text("The shelf is removed from the server for everyone who can see it. Its \(shelf.bookCount) \(shelf.bookCount == 1 ? "book stays" : "books stay") in the library.")
+                switch shelf.bookCount {
+                case 0: Text("The shelf is removed from the server for everyone who can see it. It holds no books.")
+                case 1: Text("The shelf is removed from the server for everyone who can see it. Its book stays in the library.")
+                default: Text("The shelf is removed from the server for everyone who can see it. Its \(shelf.bookCount) books stay in the library.")
+                }
             }
             .browseDestinations()
             .task { await shelves.follow(app.store.observeShelves()) }

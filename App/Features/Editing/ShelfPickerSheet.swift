@@ -26,8 +26,12 @@ struct ShelfPickerSheet: View {
                             toggle(shelf, isOn: isOn)
                         } label: {
                             HStack {
-                                Label(shelf.name, systemImage: shelf.isPublic ? "person.2" : "square.stack")
-                                    .foregroundStyle(.primary)
+                                Label {
+                                    Text(shelf.name).foregroundStyle(Color.primary)
+                                } icon: {
+                                    Image(systemName: shelf.isPublic ? "person.2" : "square.stack")
+                                        .foregroundStyle(Color.secondary)
+                                }
                                 Spacer()
                                 if busy {
                                     ProgressView()
