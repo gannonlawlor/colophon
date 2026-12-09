@@ -1,4 +1,5 @@
 import CWAClient
+import LibraryStore
 import LibrarySync
 import SwiftUI
 
@@ -6,6 +7,7 @@ import SwiftUI
 /// its switch on the right edge (the whole card toggles it); identical fields sit collapsed under
 /// "No Change". The two apply actions live in a bottom bar within thumb reach.
 struct ProposalComparisonView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State var model: ProposalComparisonModel
     let context: MetadataFetchContext
     let onFinished: () -> Void
@@ -84,7 +86,7 @@ struct ProposalComparisonView: View {
                             .font(.subheadline.weight(.semibold))
                     }
                     .padding(14)
-                    .background(.background.secondary, in: .rect(cornerRadius: 14))
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
                     .accessibilityIdentifier("compare.noChange")
                 }
                 if !model.unexpectedChanges.isEmpty {
@@ -138,7 +140,9 @@ struct ProposalComparisonView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("compare.count")
-                HStack(spacing: 10) {
+                // Side by side, or stacked at accessibility text sizes so neither label wraps word by word.
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
                     Button {
                         review()
                     } label: {
@@ -216,7 +220,8 @@ private struct FieldCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            // Centred, not baseline-aligned: a switch's baseline is its bottom edge.
+            HStack(alignment: .center) {
                 Text(row.field.title).font(.headline)
                 if row.currentIsEmpty {
                     Text("Empty now")
@@ -245,7 +250,7 @@ private struct FieldCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: .rect(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 1.5))
         .contentShape(.rect(cornerRadius: 14))
         .onTapGesture {
@@ -280,10 +285,16 @@ private struct FieldCard: View {
         }
     }
 
+    private static func text(_ html: String) -> String {
+        let text = HTMLText.preview(html)
+        return text.isEmpty ? html : text
+    }
+
     private var description: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ValueLine(label: "Now", text: row.current, emphasised: false, lineLimit: expanded ? nil : 3)
-            ValueLine(label: "New", text: row.proposed, emphasised: isOn, lineLimit: expanded ? nil : 6)
+            // Descriptions are HTML; show their text, not the markup.
+            ValueLine(label: "Now", text: Self.text(row.current), emphasised: false, lineLimit: expanded ? nil : 3)
+            ValueLine(label: "New", text: Self.text(row.proposed), emphasised: isOn, lineLimit: expanded ? nil : 6)
             Button(expanded ? "Show Less" : "Show Full Text") { expanded.toggle() }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderless)

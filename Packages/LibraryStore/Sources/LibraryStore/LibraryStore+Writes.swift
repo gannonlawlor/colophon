@@ -321,9 +321,9 @@ func sqlList<T: BinaryInteger>(_ values: [T]) -> String {
     "(" + values.map { String($0) }.joined(separator: ",") + ")"
 }
 
-/// Strips HTML for the search index.
-enum HTMLText {
-    static func plainText(_ html: String) -> String {
+/// Strips HTML for the search index and for previews.
+public enum HTMLText {
+    public static func plainText(_ html: String) -> String {
         var out = ""
         var inTag = false
         for character in html {
@@ -340,5 +340,10 @@ enum HTMLText {
             .replacingOccurrences(of: "&quot;", with: "\"")
             .replacingOccurrences(of: "&#39;", with: "'")
             .replacingOccurrences(of: "&nbsp;", with: " ")
+    }
+
+    /// Plain text with runs of whitespace collapsed, for showing a description in a few lines.
+    public static func preview(_ html: String) -> String {
+        plainText(html).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
