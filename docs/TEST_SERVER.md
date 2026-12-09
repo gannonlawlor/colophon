@@ -82,3 +82,39 @@ mise exec -- python spike/run_spike.py auth shelves    # selected sections
 ```
 
 Sections: auth, csrf, listbooks, bookdata, editbooks, editform, toggles, bulk, shelves, metadata, upload, covers, send, autocomplete, identity, customcols, admin, kobo, perf. Each writes redacted, pretty-printed responses and a `summary.json` to `Fixtures/cwa-4.0.8/<section>/`. Scratch output goes to `spike/out/` (gitignored). The `metadata` section calls the real metadata providers through the test server (outbound internet); the others stay local. The `auth` section deliberately trips the login rate limit for the `probe` user only.
+
+# Local Shelfmark test server (Phase 6)
+
+A disposable **Shelfmark v1.8.0** server (`ghcr.io/calibrain/shelfmark-lite:v1.8.0`, MIT) for the Shelfmark spike, fixtures, the `ShelfmarkClient` contract tests and the live Shelfmark UI test. Never point anything at the owner's Shelfmark.
+
+| | |
+|---|---|
+| URL | `http://127.0.0.1:18084` (loopback only) |
+| Managed by | `devctl`, service `colophon-shelfmark-test`, namespace `colophon`, opt-in (`mac-mini-dev/bin/colophon-shelfmark.sh`) |
+| Container | `colophon-shelfmark-test`, label `com.jackabee.colophon=shelfmark-test`, no `--rm`, no restart policy |
+| Data | named volume `colophon-shelfmark-config` (`/config`: users, settings, request history). It shares `colophon-cwa-ingest` (Shelfmark's download destination, as on the owner's setup) and mounts `colophon-cwa-library` read-only |
+| Settings | `test-server/shelfmark.env` (image, container, port, volumes) |
+| Credentials | `.env.test`: `SHELFMARK_URL`, `SHELFMARK_API_KEY`, `SHELFMARK_ADMIN_*`, `SHELFMARK_READER_*`, `SHELFMARK_REQUESTER_*` |
+
+**No release source is enabled, and none may be.** Torrent, Usenet, IRC, Soulseek and shadow-library "direct download" sources all stay off; nothing in this project searches them or downloads a book. Metadata comes from Open Library only (no key). As a result, release searches return empty lists, and the release → queue → ingest path is tested with fixtures (`Fixtures/shelfmark-1.8.0/source-derived/`) and the app's DEBUG stub server (`COLOPHON_UITEST_SHELFMARK=1`), not live.
+
+Accounts (built-in auth, made by `test-server/shelfmark_setup.py`):
+
+| User | Role | Policy |
+|---|---|---|
+| admin (`SHELFMARK_ADMIN_USER`) | admin | bypasses the policy |
+| `reader` | user | may download directly |
+| `requester` | user | ebooks: request the book (every attempt becomes a request an admin approves) |
+
+The API key acts as an admin. The spike left one request (id 1) cancelled and dismissed: v1.8.0 cannot delete requests. The contract tests create and cancel a request each run and leave nothing pending.
+
+```sh
+devctl start colophon-shelfmark-test
+curl -s http://127.0.0.1:18084/api/health          # {"coordinator":"running","status":"ok"}
+mise exec -- python spike/shelfmark_spike.py        # re-record live fixtures (redacted)
+mise exec -- python spike/shelfmark_synthetic.py    # rewrite the source-derived fixtures
+test-server/reset-shelfmark.sh --yes                # DESTRUCTIVE: empty config volume, recreate the container
+mise exec -- python test-server/shelfmark_setup.py  # after a reset: accounts, built-in auth, requests on
+```
+
+`create-shelfmark-container.sh` creates the container once; `reset-shelfmark.sh` refuses a container without the test label and never touches the CWA volumes. API reference: `docs/SHELFMARK_API_NOTES.md`.

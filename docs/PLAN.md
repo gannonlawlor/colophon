@@ -265,6 +265,8 @@ Done; see `docs/STATUS.md` for decisions and deviations (no CI without a remote,
 
 ### Phase 6: Shelfmark (last)
 
+**Done 2026-12-09** against a local Shelfmark v1.8.0 test server (see `docs/STATUS.md` Phase 6 and `docs/SHELFMARK_API_NOTES.md`). Corrections to the plan below, found in the spike: the session login route is `POST /api/auth/login` (verified); `/api/auth/check` ignores the API key, so the key's identity comes from `/api/users/me/edit-context`; progress is polled from `/api/activity/snapshot` (queue plus requests in one call); `POST /api/releases/download` takes the release object plus book context and the queued task id is the release's `source_id`; the request/approval flow was built (the owner may share the instance); "find missing books" needs the provider's `view_series` capability (Hardcover only in v1.8.0), so it is hidden otherwise. The build flag exists: the `Store` configuration compiles without Shelfmark (`docs/DISTRIBUTION.md`).
+
 Shelfmark is a separate server with a documented JSON API under `/api/`, so this phase is cleaner than the CWA work. It gets its own package, `ShelfmarkClient`, and its own connection settings.
 
 **Auth**

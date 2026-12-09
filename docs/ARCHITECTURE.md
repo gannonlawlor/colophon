@@ -38,6 +38,14 @@ Widgets/                    WidgetKit extension (com.jackabee.colophon.Widgets):
                             reads only the App Group snapshot (no network, no GRDB)
 Shared/                     sources compiled into both the app and Widgets (RecentlyAddedSnapshot)
 Fixtures/cwa-4.0.8/         Phase 0 recordings (+ opds/opds_new_editor.xml from Phase 1)
+Packages/ShelfmarkClient    Phase 6: Shelfmark v1.8.0 JSON API (auth, routes, models, polling,
+                            capabilities, release ordering, download tracker). No dependencies.
+                            Its sources are compiled INTO the app target under #if SHELFMARK
+                            (not linked); see docs/DISTRIBUTION.md.
+  Tests/ShelfmarkClientTests          fixture + stub-transport unit tests
+  Tests/ShelfmarkClientContractTests  opt-in live tests against the Shelfmark test server
+App/Features/Shelfmark/     Phase 6 UI (all #if SHELFMARK)
+Fixtures/shelfmark-1.8.0/   live/ recordings and source-derived/ synthetic fixtures
 scripts/, Makefile          generate, build, test, test-contract, test-ui
 ```
 
@@ -230,6 +238,20 @@ App Intents (ColophonIntents.swift) ─ IntentContext.model (set at launch) → 
 ```
 
 `AppModel.clearSystemIntegration()` (sign-out) writes a signed-out snapshot, deletes the Spotlight domain and resets navigation.
+
+## Shelfmark (Phase 6, personal builds only)
+
+Everything here is inside `#if SHELFMARK`; the Store configuration compiles none of it (`make build-store` checks the product). API facts: `docs/SHELFMARK_API_NOTES.md`.
+
+- **`ShelfmarkClient`** (actor) over a `ShelfmarkTransport` (`ShelfmarkURLSessionTransport`: its own ephemeral session and in-memory cookie storage, so the Shelfmark session never mixes with CWA's; no redirects). Auth: API key (`Authorization: Bearer` or `X-Api-Key`) or a session login (`POST /api/auth/login`, re-login once on 401). The key needs https except on loopback (`ShelfmarkConfiguration`). Decoding is lenient: unknown fields are ignored and unknown enum values become `.unknown(raw)` (`ShelfmarkOpenEnum`). Errors are `ShelfmarkError` (policy refusals carry the server's `required_mode`).
+- **Logic in the package, tested without UI:** `ShelfmarkCapabilities` (what the account may do, from `/api/request-policy` and the enabled release sources; admins bypass the policy), `ShelfmarkReleaseArrangement` (EPUB first, then the user's format order, language, size; groups and filters), `ShelfmarkDownloadTracker` (turns successive queue snapshots into progressed/completed/failed/cancelled/lost events for watched ids), `ShelfmarkBackoff` and `ShelfmarkBoundedPoll` over an injectable `ShelfmarkClock`.
+- **`ShelfmarkCenter`** (owned by `AppModel.shelfmark`): the stored connection (`KeychainShelfmarkConnectionStore`, one item, this device only), the client, `ShelfmarkAccountInfo` from `ShelfmarkConnector.validate`, preferences (format order), pending searches from other screens, plus:
+  - `ShelfmarkDownloadsModel`: polls `/api/activity/snapshot` only while a Downloads screen is visible or a download this device started is in flight, never in the background (`ColophonApp` scene phase), 2 s ×1.5 to 30 s; watched downloads persist in UserDefaults.
+  - `ShelfmarkHandoff`: on completion, quick sync (`AppModel.syncNow`) and look for the book (`LiveShelfmarkLibraryBridge`: ISBN, then title and author, newest, added since the download started) for up to 180 s; then a notice with Open Book (and Fetch Metadata when it matches a needs-attention rule) and the Recently Added highlight, or "still processing".
+  - No connection → `isConfigured == false` → no Shelfmark UI anywhere. CWA sign-out removes the connection too.
+- **Screens:** `ShelfmarkHomeView` (search grid with In Library marks via `ShelfmarkLibraryMatcher`; toolbar Downloads and Requests), `ShelfmarkBookScreen`, `ShelfmarkReleasesScreen` + `ShelfmarkConfirmSheet` (`ShelfmarkAcquirer` downloads or requests by policy, and falls back to a request when the server refuses), `ShelfmarkDownloadsView`, `ShelfmarkRequestsView` (own requests; admin approve/deny), `.shelfmarkNotices()` overlay, Settings section and connection screen.
+- **Entry points:** iPad sidebar row (⌘7); iPhone Wishlist toolbar and Settings; `WishlistFinders` ("Find in Shelfmark" on wishlist items and on scan results not in the library); series "Find Missing Books" (only with the `view_series` capability); `SearchShelfmarkIntent`; `colophon://shelfmark[/search?q=]`.
+- **Testing:** `ShelfmarkStubServer` (DEBUG; launch env `COLOPHON_UITEST_SHELFMARK=1|requester` or argument `-ColophonShelfmarkStub 1`) is a canned transport whose books are in the CWA test library and whose queue advances one step per poll. App tests: `AppTests/ShelfmarkAppTests.swift`; UI tests: `AppUITests/ShelfmarkTests.swift`.
 
 ## Sync design in one paragraph
 

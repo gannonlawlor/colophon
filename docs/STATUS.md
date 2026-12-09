@@ -8,7 +8,9 @@
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
 | 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
-| 6 Shelfmark | not started | |
+| 6 Shelfmark | done 2026-12-09 | Against a local Shelfmark v1.8.0 test server (no release sources). `ShelfmarkClient` package, Settings connection, search with In Library marks, releases and confirmation, downloads and requests, hand-off into the library, wishlist/scan/series/intent/deep-link entry points, Store build without Shelfmark. Release → queue → ingest is fixture- and stub-tested only. Details below. |
+
+**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -25,7 +27,7 @@ The plan's **(verify)** items:
 | 3.3 New-book upload field | `btn-upload` on `POST /upload`; returns `{"location": "/tasks"}`; the book is listed about 1 s later. |
 | Phase 3: HTML sanitising | Keeps `p b i h2 ul li blockquote span a(http)`; strips event handlers, `javascript:` links, `target`, `style`; turns `script u img table` into escaped visible text. |
 | Phase 4c: bulk tags replace or append | Replace. Empty values are ignored, so nothing can be cleared in bulk. |
-| Phase 6: Shelfmark session login route | Not in Phase 0 scope (no Shelfmark server yet). Still open. |
+| Phase 6: Shelfmark session login route | `POST /api/auth/login` (JSON username/password, cookie `shelfmark_session`), verified on v1.8.0 in Phase 6. |
 
 Other confirmed assumptions: login rate limit (3/minute per username, observed; 40/day from source), 302 to `/login` on every route when logged out, no server-side filters, default order newest-added first, `/ajax/editbooks/<field>` changes one field, OPDS shelf routes with Basic auth, metadata search shape, send routes, role-gated routes.
 
@@ -46,7 +48,7 @@ Changed assumptions (the plan has been edited for each):
 ## Deviations from the plan
 
 - Phase 0 ran against a disposable local server (`colophon-cwa-test`, devctl-managed, `127.0.0.1:18083`) with a seeded public-domain library, not against the owner's server with one sacrificial book. Item 7 of Phase 0 (which features the owner's server has enabled) therefore describes defaults, not the owner's configuration: SMTP unconfigured, Kobo sync off, uploads on, magic shelves on (five system shelves per user), custom columns none until added. kepubify was not checked.
-- Shelfmark was not touched (Phase 6).
+- Shelfmark was not touched in Phase 0 (it was in Phase 6, against its own local test server).
 - PLAN.md edits: header note, §2.1 (enrichment pass), §2.2 (Basic-auth sources), §3.1 (CSRF, session protection, `/health`), §3.2 (row shape, autocomplete, covers, `/ajax/book`), §3.3 (editbooks caveats, bulk routes, upload field, full-form hazards), Phase 0 marked done, Phase 1 sync (page size, enrichment), Phase 3 (read/archive, sanitising), Phase 4c (tags replace), risks (session protection).
 
 ## Phase 1: Foundation
@@ -493,6 +495,102 @@ Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screen
   3. On iPhone there is no room for a sixth tab. Reach it from the Wishlist tab's toolbar and from Settings (`pushesPlaces`).
 - Navigation: always go through `AppNavigator.open(_:)` / `openBook(_:)`; deep links, Spotlight, intents and the widget already do.
 
+## Phase 6: Shelfmark
+
+Built against a disposable **Shelfmark v1.8.0** server (`colophon-shelfmark-test`, lite image, `127.0.0.1:18084`, devctl-managed; `docs/TEST_SERVER.md`). Not against the owner's server. **No release source was ever enabled** and no book was downloaded: the test server has Open Library metadata only.
+
+| Item | State | Verified by |
+|---|---|---|
+| 1 Spike, fixtures, API notes | done | `spike/shelfmark_spike.py` (live, redacted) → `Fixtures/shelfmark-1.8.0/live/`; `spike/shelfmark_synthetic.py` → `source-derived/` (26 files built from the v1.8.0 source); `docs/SHELFMARK_API_NOTES.md` tags every fact [live] or [source] |
+| 2 `ShelfmarkClient` package | done | 69 unit tests (decoders on both fixture kinds, request builders, auth, HTTPS rule, policy, ordering, polling, tracker); 5 contract tests live (key and session auth, roles, metadata, request lifecycle restored) |
+| 3 Settings connection | done | app tests (HTTPS rule, store, connect, remove); UI test `testConnectionSetupAndSearchMarksLibraryBooks` (live, API key) |
+| 4 Search and get | done | app tests (matcher, In Library, ISBN fallback); UI tests (live search marks Pride and Prejudice; stub: releases grouped EPUB first → confirm → queue) |
+| 5 Downloads and requests | done | app tests (poll only while visible or in flight, background pause, backoff 2 → 3 → 4.5 → 6.75 → 10.125 s; requester flow); requests list and admin actions on the stub; package tests on source-derived queue fixtures |
+| 6 Hand-off into the library | done | app test (queue → complete → sync → arrived notice → highlight → Open Book; still-processing; failed with reason); UI test `testReleaseQueueCompletionOpensTheBook` (stub queue, **real** quick sync against the CWA test server, opens Frankenstein) |
+| 7 Integrations | done | app tests (wishlist finder registered only while connected, scan offers it only for books not in the library, deep links); series button gated on `view_series` (absent on the test server, so not shown); `SearchShelfmarkIntent` builds, not run from Shortcuts |
+| 8 Notices and distribution | done | entitlement note in Settings and in the download confirmation; `docs/DISTRIBUTION.md`; `make build-store` passes ("no Shelfmark symbols or strings", the Debug build has thousands) |
+
+### Decisions (Phase 6)
+
+- **Live vs fixtures.** v1.8.0 has no source that queues a plain direct URL, and every other source is a piracy-capable one the brief forbids. So release search → queue → download → ingest is covered by source-derived fixtures (package) and a DEBUG stub server (app and UI tests). Everything else (auth, config, policy, metadata, requests, activity, cancel/retry errors) was recorded live.
+- **Lite image** (`shelfmark-lite`): no bundled browser, which only the Cloudflare bypasser for direct downloads needs.
+- **Auth.** API key or username/password (built-in or CWA auth modes; OIDC/proxy modes are refused with a reason). The **API key needs https except on loopback** (localhost, 127/8, ::1); a password follows the app's CWA rule (plain http allowed, as ATS local networking allows). The connection screen says the key grants full admin. One Keychain item (`com.jackabee.colophon.shelfmark`, this device only, after first unlock) holds URL, method, key, password and custom headers.
+- **Identity with the key**: `/api/auth/check` ignores the API key, so validation reads `/api/users/me/edit-context`. The key always acts as an admin.
+- **Separate in-memory cookie storage per Shelfmark client**, never the CWA jar. The session cookie is re-issued on every response; the client re-logs in once on a 401.
+- **What the account may do is decided up front** from `/api/request-policy` (`source_modes`, already resolved by the server) and enabled sources, because a release search returns 200 with empty lists even when the user may not download. Modes, most permissive first: download > request release > request book > blocked; admins bypass. If the server refuses a download with a policy error anyway, Colophon creates the request the server asks for and says so.
+- **Compile-time exclusion.** The package's sources are compiled into the app under `#if SHELFMARK` (not linked), model types are prefixed `Shelfmark*` (they clashed with CWAClient names), and `Debug`/`Release` define `SHELFMARK`, `Store` does not.
+- **Polling**: `/api/activity/snapshot` (queue and requests in one call) only while Downloads is visible or a download this device started is in flight, never in the background; 2 s ×1.5 to 30 s while nothing changes, longer after errors. Speed and ETA exist only in `status_message`, which is shown as sent. Watched downloads persist (UserDefaults) so a relaunch keeps following them; failed ones stay watched so a retry is followed.
+- **Task ids**: the queued id is the release's `source_id`. Requesters see opaque `dl_…` ids for downloads that fulfil their requests; the tracker matches those by title when unique.
+- **Hand-off**: on completion, a quick sync, then look for the book for 180 s with backoff (ISBN, then title and author; only books added since 10 minutes before the download started). Found → notice with Open Book (and Fetch Metadata when it scores on an enabled needs-attention rule) and a "Just arrived" highlight in Recently Added. Not found → "the server may still be processing it". Requests approved later are **not** followed by the hand-off; the normal sync and the wishlist pick them up.
+- **Title matching** (shared with the Phase 5 wishlist): a semicolon now also starts a subtitle, so "Frankenstein" matches "Frankenstein; or, The Modern Prometheus".
+- **Destination**: iPad sidebar row "Shelfmark" (⌘7, badge = active downloads); iPhone through the Wishlist toolbar and Settings (no sixth tab). Hidden unless connected. The Settings section sits **after** Server Administration so the admin row stays just below Library.
+- **CWA sign-out also removes the Shelfmark connection.** Phase 5 suggested keeping it; but the Shelfmark UI hangs off the signed-in app, its hand-off needs the CWA library, and sign-out is how a device is handed over. Re-adding it is one form.
+- **Series "Find Missing Books"** only when the provider has the `view_series` capability (Hardcover in v1.8.0). Free-text series searches were not reliable enough. Not shown on the test server (Open Library).
+- **App Intent "Search Shelfmark"** opens the app on the search (no App Shortcut phrase, to keep the Store build's shortcut list identical); deep link `colophon://shelfmark/search?q=…`.
+- UI-test stub mode (`COLOPHON_UITEST_SHELFMARK=1|requester`, or `-ColophonShelfmarkStub` for screenshots): the hand-off does not require a new arrival (its books are already in the test library) and the window is 20 s.
+- Device tools: the iPad simulator was held by a stale `ipad` agent-device session from Phase 5 (idle since 05:40); it was closed to take the iPad screenshots.
+
+### Fixed during Phase 6 testing and review
+
+- The search field was hidden in the pushed Shelfmark screen on iPhone (now always shown).
+- Toolbars read the connection state inside the toolbar builder and did not update after connecting; they now read it in the view body.
+- The connection form now drops the keyboard when checking (it covered the tab bar after saving).
+- Release rows were tinted entirely blue (now plain, with only the action word tinted); the In Library mark sat on top of placeholder cover titles (now below the cover); the book header stacks at accessibility text sizes; "Request This Book" is hidden after requesting.
+
+Screenshots: `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/2026-12-09-*-shelfmark-*.png` (iPhone light, dark and accessibility XL; iPad light and dark; admin and requester flows).
+
+### Test results (end of Phase 6)
+
+- `make test`: app unit 167 tests in 40 suites (20 of them Shelfmark), CWAClient 138, **ShelfmarkClient 69** (+5 contract tests that skip without the server), LibraryStore 82, LibrarySync 67, UploadKit 4; then the flag-off check (`make build-store`: Store configuration builds, no Shelfmark symbols or strings).
+- `make test-contract`: CWAClient 23, UploadKit/admin 3, **Shelfmark 5** (key and session auth, roles, metadata, request create → list → cancel), all live against the local test servers.
+- `make test-ui` (iPhone 18 Pro, iOS 27.2): 18 tests including the **2 Shelfmark tests** (live connection and search; stub queue → real sync → Open Book). The first full run had 3 failures: AdminPanelTests (the new Settings section pushed the admin row off-screen), and the editing tour and Send To, which inherited the admin session that failed test left behind. After moving the section, all three and both Shelfmark tests pass. iPad tour (`IPadTourTests`, iPad Pro 13-inch (M5)): passes.
+- CWA test library: `test-server/snapshot.py --compare` against the end-of-Phase-5 snapshot: 0 differences after the full UI run and again after the final reruns (`.cache/phase6/after-all.json`). Shelfmark test server: no pending requests or queued downloads; 3 cancelled requests (they cannot be deleted in v1.8.0).
+
+### Unverified (Phase 6)
+
+- **A real download through Shelfmark into CWA's ingest folder**, and how long CWA takes to ingest it (the hand-off waits 180 s, then says it may still be processing).
+- **Queue JSON from a real download** (`status_message` wording, progress values, `dl_` ids for request fulfilment): source-derived only.
+- **Release results from real sources** (field shapes per source, `extra`, sizes, languages): source-derived only.
+- **OIDC / proxy auth modes**: refused by design, not tested.
+- **Hardcover series** ("Find Missing Books"): `view_series` is source-derived; the button has never been shown.
+- **Search Shelfmark from Siri/Shortcuts**: builds, not run.
+- **Admin "Choose a Release…" fulfilment**: built on the fulfil route ([source]); with no sources on the test server it could only be checked on the stub (approve as requested / without download / decline).
+
+### Known issues (Phase 6)
+
+- Requests cannot be deleted in v1.8.0; the test server keeps 3 cancelled requests from the spike and the contract runs.
+- The release list's text filter lives in the navigation-bar search field; on iPhone it appears after a pull-down.
+- Downloads started on another device are listed but not handed off on this one (only this device's watched downloads are followed).
+
+## Unverified (all phases)
+
+Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).
+
+## First run against your real servers
+
+Do these yourself; no agent has contacted your servers.
+
+1. **CWA**: in Settings → Account on first launch, check the version line reads v4.0.8 (a newer version gets a warning) and the permissions match your account. Note question 1 (session protection) before using the app over a changing network.
+2. Let the first sync finish; compare the book count with the web UI. Open a few books with custom columns, identifiers and multiple formats.
+3. Make one reversible edit (a tag on a test book), check it in the web UI, undo it.
+4. **Shelfmark**: use your Shelfmark login, or the server's API key (`SHELFMARK_API_KEY` in its environment; it acts as the first admin). In Colophon: Settings → Shelfmark → Connect. Use the `https://` address (the key is refused over plain http unless the host is this device). Check Version (tested: v1.8.0; newer versions are allowed but unverified), "Signed in as" and "You can".
+5. If "You can" says no release source is enabled, that is Shelfmark's configuration, not Colophon's.
+6. Search for a book you own: it should show In Library. Search for one you are entitled to and do not have; Find Releases; check the formats are ordered as you like (Settings → Shelfmark → Preferred Formats).
+7. Download one book. Watch Downloads (progress and `status_message`), then wait for the notice. If it says "still processing", check CWA's ingest folder and the CWA log, and time how long ingest took (question 9).
+8. If others use your Shelfmark: sign in as a non-admin on a second device, request a book, approve it on yours (Shelfmark → Requests: swipe right to approve, or long-press for Choose a Release / Approve Without Download / Decline).
+9. Remove the connection (Settings → Shelfmark → Remove Shelfmark) and check every Shelfmark entry point disappears.
+
+## Run on your iPhone
+
+1. `make generate`, open `Colophon.xcodeproj`, scheme **Colophon**.
+2. Signing & Capabilities, for **all three targets** (Colophon, ShareUpload, Widgets): team **6EFWX7FRKP**, automatic signing. Bundle ids: `com.jackabee.colophon`, `com.jackabee.colophon.ShareUpload`, `com.jackabee.colophon.Widgets`.
+3. **App Group** `group.com.jackabee.colophon` on all three (the database, upload inbox and widget snapshot live there). Xcode registers it on first automatic signing; if not, add it in the developer portal.
+4. **Keychain sharing** group `$(AppIdentifierPrefix)com.jackabee.colophon.shared` on the app and the share extension (the CWA account and the Shelfmark connection; the widget needs no Keychain).
+5. The camera string (`NSCameraUsageDescription`, ISBN scan and cover photos) is in `project.yml`; iOS asks on first scan.
+6. Run the Release configuration for day-to-day use (Product → Scheme → Edit Scheme → Run → Release) or Archive; both include Shelfmark. The Store configuration does not.
+7. The phone must reach both servers (Tailscale or LAN). Plain `http://` to a LAN or Tailscale address works for the CWA password and the Shelfmark password; the Shelfmark API key needs `https://`.
+8. Add the widget and try the share sheet ("Add to Colophon") once; they use the App Group, so a signing mistake shows up there first.
+
 ## Open questions for the owner
 
 1. **Session protection and network path.** Your server's "Session protection" setting (Admin → Edit basic configuration → Security) is probably "strong", the default. With it, the app is logged out whenever the phone's public IP changes, and each re-login spends one of 40 daily attempts. Do you reach the server only over Tailscale (stable IP: fine), or also through a public reverse proxy? Would you set session protection to "basic"?
@@ -501,6 +599,9 @@ Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screen
 4. Is SMTP configured on your server, and do you use the Kindle/e-reader send feature?
 5. Do you use Kobo sync, and if so for the whole library or only selected shelves?
 6. May a later phase run the read-only contract checks (`/health`, one listbooks page, OPDS shelf index) against your real server with a dedicated account, to confirm your configuration? Nothing has touched it so far.
+7. **Shelfmark**: which auth mode does your server use (built-in, Calibre-Web, OIDC, proxy)? OIDC and proxy auth need the API key in Colophon. Do others use your instance (the request/approve flow is built either way)?
+8. Which metadata provider does your Shelfmark use? "Find Missing Books" for a series appears only with Hardcover.
+9. Does your Shelfmark's download folder feed CWA's ingest folder directly, and roughly how long does ingest take? The hand-off waits 180 s.
 
 ## Known issues
 
