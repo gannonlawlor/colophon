@@ -49,6 +49,8 @@ final class AppModel {
     private(set) var shelfOptions: ShelfFormOptions?
 
     let dependencies: AppDependencies
+    /// Which needs-attention rules count (per device).
+    let attention: AttentionSettings
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -108,6 +110,7 @@ final class AppModel {
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
+        self.attention = AttentionSettings(defaults: dependencies.preferences)
     }
 
     // MARK: - Launch

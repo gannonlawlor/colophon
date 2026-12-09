@@ -31,11 +31,7 @@ private struct BookDetailContent: View {
     let model: BookDetailViewModel
     @Environment(AppModel.self) private var app
     @State private var showsFullCover = false
-    @State private var editor: MetadataEditorViewModel?
-    @State private var coverEditor: CoverEditorModel?
-    @State private var fetchModel: MetadataSearchModel?
-    /// "Apply and Review" choices waiting for the fetch sheet to close before the editor opens.
-    @State private var reviewAfterFetch: ReviewedProposal?
+    @State private var presenter = EditingPresenter()
 
     var body: some View {
         Group {
@@ -58,8 +54,10 @@ private struct BookDetailContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
-                BookActionBar(model: model, detail: detail, onEdit: { openEditor(detail) }, onReplaceCover: { openCoverEditor(detail) },
-                              onFetchMetadata: { openFetch(detail) })
+                BookActionBar(model: model, detail: detail,
+                              onEdit: { presenter.openEditor(editingBook(detail), app: app) },
+                              onReplaceCover: { presenter.openCoverEditor(editingBook(detail), app: app) },
+                              onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) })
                 if case .failed(let message) = model.refreshState {
                     Label(message, systemImage: "wifi.exclamationmark")
                         .font(.footnote)
@@ -137,53 +135,12 @@ private struct BookDetailContent: View {
         .fullScreenCover(isPresented: $showsFullCover) {
             FullScreenCover(detail: detail)
         }
-        .sheet(item: $editor) { model in
-            MetadataEditorView(model: model)
-        }
-        .sheet(item: $coverEditor) { model in
-            CoverEditorView(model: model, current: detail.item)
-        }
-        .sheet(item: $fetchModel, onDismiss: {
-            if let reviewed = reviewAfterFetch {
-                reviewAfterFetch = nil
-                openEditor(detail, review: reviewed)
-            }
-        }) { search in
-            if let setup = fetchSetup {
-                MetadataFetchView(model: search, context: .detail(onReview: { reviewAfterFetch = $0 }),
-                                  service: setup.service, vocabulary: setup.vocabulary, canEdit: setup.canEdit)
-            }
-        }
+        .editingSheets(presenter, currentCover: detail.item)
     }
 
-    private var fetchSetup: MetadataFetchSetup? {
-        app.metadataFetch.map { MetadataFetchSetup(service: $0, vocabulary: .load(from: app.store), canEdit: app.mayEditBooks) }
-    }
-
-    private func openEditor(_ detail: BookDetail, review: ReviewedProposal? = nil) {
-        guard let editor = app.editor else { return }
-        let model = MetadataEditorViewModel(bookID: detail.id, titleHint: detail.item.title,
-                                            service: .live(editor: editor), vocabulary: .load(from: app.store))
-        model.fetch = fetchSetup
-        model.reviewOnLoad = review
-        self.editor = model
-    }
-
-    private func openFetch(_ detail: BookDetail) {
-        guard let setup = fetchSetup else { return }
-        let isbn = detail.identifiers.first { $0.type.lowercased() == "isbn" }?.value
-        let subject = MetadataSearchSubject(bookID: detail.id, title: detail.item.title,
-                                            authors: detail.authors.map(\.name), isbn: isbn)
-        fetchModel = MetadataSearchModel(subject: subject, service: setup.service, vocabulary: setup.vocabulary)
-    }
-
-    private func openCoverEditor(_ detail: BookDetail) {
-        guard let editor = app.editor else { return }
-        let bookID = detail.id
-        let hints = [detail.item.title]
-        coverEditor = CoverEditorModel(bookID: bookID, title: detail.item.title) { source in
-            try await editor.replaceCover(bookID: bookID, titleHints: hints, source: source)
-        }
+    private func editingBook(_ detail: BookDetail) -> EditingPresenter.Book {
+        EditingPresenter.Book(id: detail.id, title: detail.item.title, authors: detail.authors.map(\.name),
+                              isbn: detail.identifiers.first { $0.type.lowercased() == "isbn" }?.value)
     }
 }
 

@@ -39,6 +39,8 @@ public struct BookFilter: Sendable, Hashable, Codable {
     public var bookIDs: Set<Int>?
     public var read: ReadFilter?
     public var archived: ArchivedFilter = .hide
+    /// Only books that need attention under a rule (see `AttentionRule`).
+    public var attention: AttentionScope?
 
     public init() {}
 
@@ -91,6 +93,9 @@ public struct BookQuery: Sendable, Hashable, Codable {
         }
         if let shelf = f.shelfID {
             clauses.append("book.id IN (SELECT bookId FROM shelfBook WHERE shelfId = \(shelf))")
+        }
+        if let attention = f.attention {
+            clauses.append(attention.clause)
         }
         switch f.read {
         case .read: clauses.append("book.isRead = 1")

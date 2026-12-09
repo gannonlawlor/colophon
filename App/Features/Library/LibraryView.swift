@@ -46,6 +46,8 @@ struct CollectionScreen: View {
     var showsSyncStatus = false
     /// Shown above the results (e.g. a magic shelf's note).
     var note: String?
+    /// Extra controls above the results (e.g. the needs-attention fix button).
+    var accessory: (() -> AnyView)?
 
     @Environment(AppModel.self) private var app
     @State private var model: LibraryViewModel?
@@ -53,7 +55,7 @@ struct CollectionScreen: View {
     var body: some View {
         Group {
             if let model {
-                CollectionContent(model: model, title: title, showsSyncStatus: showsSyncStatus, note: note)
+                CollectionContent(model: model, title: title, showsSyncStatus: showsSyncStatus, note: note, accessory: accessory)
             } else {
                 Color.clear
             }
@@ -70,6 +72,7 @@ private struct CollectionContent: View {
     let title: String
     let showsSyncStatus: Bool
     let note: String?
+    let accessory: (() -> AnyView)?
 
     @Environment(AppModel.self) private var app
     @State private var showsFilters = false
@@ -115,6 +118,9 @@ private struct CollectionContent: View {
                 Label(note, systemImage: "sparkles")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+            if let accessory {
+                accessory()
             }
             if !model.filters.chips.isEmpty {
                 FilterChipsBar(chips: model.filters.chips, onRemove: model.removeChip, onClearAll: model.clearFilters)

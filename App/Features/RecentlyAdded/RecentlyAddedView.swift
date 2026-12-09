@@ -35,6 +35,7 @@ private struct RecentlyAddedList: View {
         TimelineView(.everyMinute) { context in
             List {
                 Section {
+                    NeedsAttentionEntry()
                     GapLegend()
                 }
                 ForEach(model.sections) { section in
@@ -132,22 +133,62 @@ private struct GapIcons: View {
     }
 }
 
-/// Explains the icons once, at the top.
-private struct GapLegend: View {
+/// The way into the needs-attention queue, with the number of books it holds.
+private struct NeedsAttentionEntry: View {
+    @Environment(AppModel.self) private var app
+    @State private var count = LiveQuery(-1)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Orange icons mark missing metadata:")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            FlowLayout(spacing: 10) {
-                ForEach(MetadataGap.allCases) { gap in
-                    Label(gap.title, systemImage: gap.systemImage)
-                        .symbolVariant(.slash)
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+        let settings = app.attention
+        NavigationLink(value: BrowseRoute.attention) {
+            HStack(spacing: 12) {
+                Image(systemName: "wand.and.stars")
+                    .foregroundStyle(.orange)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Needs Attention").font(.headline)
+                    Text(count.value < 0 ? " " : count.value == 0 ? "Nothing to fix" : count.value == 1 ? "1 book to look at" : "\(count.value.formatted()) books to look at")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("recent.attentionCount")
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("recent.needsAttention")
+        .task(id: EntryKey(rules: settings.enabledRules, archived: settings.archivedFilter)) {
+            await count.follow(app.store.observeAttentionBookCount(settings.enabledRules, archived: settings.archivedFilter))
+        }
+    }
+
+    private struct EntryKey: Equatable {
+        var rules: [AttentionRule]
+        var archived: ArchivedFilter
+    }
+}
+
+/// Explains the icons once, at the top; each one opens its needs-attention rule.
+private struct GapLegend: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Orange icons mark missing metadata. Tap one to fix those books:")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            FlowLayout(spacing: 8) {
+                ForEach(MetadataGap.allCases) { gap in
+                    NavigationLink(value: BrowseRoute.attentionRule(gap.rule)) {
+                        Label(gap.title, systemImage: gap.systemImage)
+                            .symbolVariant(.slash)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.orange.opacity(0.1), in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Books missing \(gap.title)")
+                    .accessibilityIdentifier("recent.gap.\(gap.rawValue)")
+                }
+            }
+        }
     }
 }

@@ -9,6 +9,12 @@ enum BrowseRoute: Hashable {
     case collection(CollectionPreset)
     /// A shelf's books (regular shelves from the index, magic shelves fetched live).
     case shelf(ShelfSummary)
+    /// The needs-attention rules.
+    case attention
+    /// One needs-attention rule's books.
+    case attentionRule(AttentionRule)
+    /// Books dismissed from a rule.
+    case attentionDismissed(AttentionRule)
 }
 
 /// A filtered collection opened from elsewhere in the app.
@@ -35,6 +41,12 @@ extension View {
                 PresetCollectionScreen(preset: preset)
             case .shelf(let shelf):
                 ShelfBooksScreen(shelf: shelf)
+            case .attention:
+                NeedsAttentionView()
+            case .attentionRule(let rule):
+                AttentionRuleScreen(rule: rule)
+            case .attentionDismissed(let rule):
+                AttentionDismissedScreen(rule: rule)
             }
         }
     }

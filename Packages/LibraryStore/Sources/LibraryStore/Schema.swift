@@ -13,6 +13,7 @@ import GRDB
 /// - `shelf` (regular and magic, keyed locally; `serverId` + `kind` is unique) and `shelfBook`.
 /// - `bookEnrichment`: when each enrichment source last filled a book (incremental enrichment).
 /// - `syncState`: key/value bookkeeping for the sync engine.
+/// - `attentionDismissal` (v2): books the user dismissed from a needs-attention rule.
 /// - `bookSearch`: FTS5 index over title, authors, series, tags and description (rowid = book id).
 enum Schema {
     static var migrator: DatabaseMigrator {
@@ -132,6 +133,14 @@ enum Schema {
                 t.column("series")
                 t.column("tags")
                 t.column("description")
+            }
+        }
+        migrator.registerMigration("v2") { db in
+            try db.create(table: "attentionDismissal") { t in
+                t.column("bookId", .integer).notNull().references("book", onDelete: .cascade)
+                t.column("rule", .text).notNull()
+                t.column("dismissedAt", .datetime).notNull()
+                t.primaryKey(["bookId", "rule"])
             }
         }
         return migrator

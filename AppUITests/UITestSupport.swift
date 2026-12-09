@@ -99,6 +99,11 @@ extension XCUIApplication {
     func replaceText(in field: XCUIElement, with text: String) {
         // Tapping the far end puts the insertion point after the last character.
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        if !keyboards.firstMatch.waitForExistence(timeout: 3) {
+            // The first tap can land while the form is still settling after a scroll.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            _ = keyboards.firstMatch.waitForExistence(timeout: 5)
+        }
         let current = field.value as? String ?? ""
         let placeholder = field.placeholderValue ?? ""
         let length = current == placeholder ? 0 : current.count

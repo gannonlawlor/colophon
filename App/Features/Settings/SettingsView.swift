@@ -22,6 +22,16 @@ struct SettingsView: View {
                         LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
                     }
                 }
+                Section {
+                    NavigationLink(value: BrowseRoute.attention) {
+                        Label("Needs Attention", systemImage: "wand.and.stars")
+                    }
+                    .accessibilityIdentifier("settings.needsAttention")
+                } header: {
+                    Text("Library")
+                } footer: {
+                    Text("Books missing a cover, description, tags and more. Also in Recently Added.")
+                }
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
                         .accessibilityIdentifier("settings.syncStatus")
@@ -39,6 +49,7 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .browseDestinations()
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
             }

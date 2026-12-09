@@ -1,0 +1,165 @@
+import XCTest
+
+/// The needs-attention queue against the live local test server: switch a rule on, go through
+/// it with Skip, Dismiss and a real fix (a publisher, saved through the editor), restore the
+/// dismissal, then put the publisher back. scripts/test-ui.sh removes the test publisher
+/// afterwards if the run is interrupted (test-server/uitest_cleanup.py).
+final class NeedsAttentionTests: XCTestCase {
+    private var app: XCUIApplication!
+    private let testPublisher = "Colophon UI Test Press"
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testFixSkipDismiss() throws {
+        guard let account = TestServerAccount.fromEnvironment else {
+            throw XCTSkip("Run through scripts/test-ui.sh to provide the test server and account.")
+        }
+        app = XCUIApplication()
+        app.launch()
+        app.openLibraryList(account)
+
+        XCTContext.runActivity(named: "Recently Added leads to the queue") { _ in
+            app.tabBars.buttons["Recently Added"].tap()
+            let entry = app.element("recent.needsAttention")
+            XCTAssertTrue(entry.waitForExistence(timeout: 10), "Needs Attention entry")
+            waitUntil(app.element("recent.attentionCount"), "label CONTAINS %@", "to look at")
+            XCTAssertTrue(app.element("recent.gap.cover").exists, "gap indicators link to their rules")
+        }
+
+        XCTContext.runActivity(named: "Switch on No Publisher from Settings") { _ in
+            app.tabBars.buttons["Settings"].tap()
+            app.element("settings.needsAttention").tap()
+            XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 10))
+            let toggle = revealRuleSwitch("noPublisher")
+            if toggle.value as? String != "1" { flip(toggle) }
+            waitUntil(toggle, "value == %@", "1")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            let rule = app.element("attention.rule.noPublisher")
+            var attempts = 0
+            while !(rule.exists && rule.isHittable), attempts < 6 {
+                app.element("attention.list").swipeDown(velocity: .fast)
+                attempts += 1
+            }
+            XCTAssertTrue(rule.isHittable, "rule listed once switched on")
+            rule.tap()
+        }
+
+        var dismissedTitle = ""
+        var fixedTitle = ""
+        XCTContext.runActivity(named: "Skip, Dismiss, then fix one") { _ in
+            let fix = app.buttons["attention.fix"]
+            XCTAssertTrue(fix.waitForExistence(timeout: 15), "fix button")
+            fix.tap()
+            let title = app.element("fix.title")
+            XCTAssertTrue(title.waitForExistence(timeout: 10), "first book")
+            let first = title.label
+            app.buttons["fix.skip"].tap()
+            waitUntil(title, "label != %@", first)
+            dismissedTitle = title.label
+            app.buttons["fix.dismiss"].tap()
+            waitUntil(title, "label != %@", dismissedTitle)
+            waitUntil(app.element("fix.progress"), "label CONTAINS %@", "1 dismissed · 1 skipped")
+            fixedTitle = title.label
+
+            app.buttons["fix.edit"].tap()
+            XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 20), "editor loaded")
+            let publisher = app.textFields["editor.publisher"]
+            var attempts = 0
+            while !(publisher.exists && publisher.isHittable), attempts < 10 {
+                app.element("editor.form").swipeUp(velocity: .slow)
+                attempts += 1
+            }
+            app.replaceText(in: publisher, with: testPublisher)
+            let save = app.buttons["editor.save"]
+            waitUntil(save, "enabled == true")
+            save.tap()
+            waitUntil(save, "exists == false", timeout: 60)
+            XCTAssertTrue(app.element("fix.fixedBanner").waitForExistence(timeout: 30), "the fixed book left the queue")
+            XCTAssertNotEqual(title.label, fixedTitle, "moved on")
+            XCTAssertTrue(app.element("fix.progress").label.contains("1 fixed"), app.element("fix.progress").label)
+            app.buttons["fix.done"].tap()
+        }
+
+        XCTContext.runActivity(named: "Restore the dismissed book") { _ in
+            let dismissed = app.element("attention.dismissed")
+            XCTAssertTrue(dismissed.waitForExistence(timeout: 10), "Dismissed link")
+            dismissed.tap()
+            let restore = app.buttons.matching(identifier: "attention.restore")
+                .matching(NSPredicate(format: "label == %@", "Restore \(dismissedTitle) to the queue")).firstMatch
+            XCTAssertTrue(restore.waitForExistence(timeout: 10), "the dismissed book is listed")
+            restore.tap()
+            waitUntil(restore, "exists == false")
+            // Leave no dismissals behind (from this or an interrupted earlier run).
+            let any = app.buttons.matching(identifier: "attention.restore").firstMatch
+            var attempts = 0
+            while any.exists, attempts < 20 {
+                any.tap()
+                attempts += 1
+            }
+        }
+
+        XCTContext.runActivity(named: "Switch the rule off again") { _ in
+            var backs = 0
+            while !app.element("attention.list").exists, backs < 3 {
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+                _ = app.element("attention.list").waitForExistence(timeout: 2)
+                backs += 1
+            }
+            if !app.element("attention.list").exists {
+                app.element("settings.needsAttention").tap()
+            }
+            XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 5))
+            let toggle = revealRuleSwitch("noPublisher")
+            flip(toggle)
+            waitUntil(toggle, "value == %@", "0")
+        }
+
+        XCTContext.runActivity(named: "Put the publisher back") { _ in
+            app.tabBars.buttons["Library"].tap()
+            app.searchLibrary(fixedTitle)
+            waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
+            app.elements("library.book").firstMatch.tap()
+            waitUntil(app.element("detail.publisher"), "label CONTAINS %@", testPublisher, timeout: 20)
+            app.element("detail.edit").tap()
+            XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 20), "editor loaded")
+            let field = app.textFields["editor.publisher"]
+            var attempts = 0
+            while !(field.exists && field.isHittable), attempts < 10 {
+                app.element("editor.form").swipeUp(velocity: .slow)
+                attempts += 1
+            }
+            app.replaceText(in: field, with: "")
+            let save = app.buttons["editor.save"]
+            waitUntil(save, "enabled == true")
+            save.tap()
+            waitUntil(save, "exists == false", timeout: 60)
+            waitUntil(app.element("detail.publisher"), "exists == false", timeout: 30)
+        }
+    }
+
+    /// Opens "Choose Rules" and scrolls to a rule's switch.
+    @MainActor
+    private func revealRuleSwitch(_ rule: String) -> XCUIElement {
+        app.element("attention.chooseRules").tap()
+        let toggle = app.switches["attention.toggle.\(rule)"]
+        XCTAssertTrue(app.element("attention.rulesList").waitForExistence(timeout: 5), "rules screen")
+        var attempts = 0
+        while !(toggle.exists && toggle.isHittable), attempts < 6 {
+            app.element("attention.rulesList").swipeUp(velocity: .slow)
+            attempts += 1
+        }
+        XCTAssertTrue(toggle.isHittable, "rule switch \(rule)")
+        return toggle
+    }
+
+    /// Taps a toggle row's switch (at its trailing edge).
+    @MainActor
+    private func flip(_ toggle: XCUIElement) {
+        // The switch itself sits at the trailing edge of the row-wide element.
+        let inner = toggle.switches.firstMatch
+        if inner.exists { inner.tap() } else { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+    }
+}
