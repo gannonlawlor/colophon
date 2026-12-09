@@ -423,7 +423,7 @@ private struct BookFilesSection: View {
 
         DetailCard("Identifiers") {
             if detail.identifiers.isEmpty {
-                Text(identifiersKnown ? "None" : canLoadIdentifiers ? "Loading…" : "Identifiers need the edit permission on the server.")
+                Text(identifiersKnown ? "None" : canLoadIdentifiers ? "Not loaded yet. They load from the server when this screen opens." : "Identifiers need the edit permission on the server.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("detail.identifiersEmpty")
             }
