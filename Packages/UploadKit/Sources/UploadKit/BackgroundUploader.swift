@@ -112,7 +112,11 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
             state = .failed("The server didn’t answer.")
         }
         inbox.update(id) { $0.state = state }
-        inbox.removeFiles(id)
+        if case .failed = state {
+            inbox.removeBody(id) // keep the staged file for Retry (a session that ended is the usual case)
+        } else {
+            inbox.removeFiles(id)
+        }
         logger.info("Upload finished: \(String(describing: state), privacy: .public)")
         onChange?(id)
     }
@@ -144,7 +148,7 @@ public enum UploadStarter {
             uploader.start(item, request: request)
         } catch {
             inbox.update(item.id) { $0.state = .failed(message(for: error)) }
-            inbox.removeFiles(item.id)
+            inbox.removeBody(item.id)
             uploader.onChange?(item.id)
         }
     }

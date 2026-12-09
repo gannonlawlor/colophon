@@ -15,6 +15,10 @@ final class FakeCWAServer: @unchecked Sendable {
     var shelfSeven: [String] = []
     var booksPerPage = 60
     var opdsShelfOffsets: [Int] = []
+    /// Strong session protection mid-flight: the next request to this path (counted from 1)
+    /// finds the session gone, as after a change of network.
+    var dropSessionOnRequest: (path: String, number: Int)?
+    private var pathHits: [String: Int] = [:]
 
     func mutate(_ body: (FakeCWAServer) -> Void) {
         lock.withLock { body(self) }
@@ -82,6 +86,11 @@ final class FakeCWAServer: @unchecked Sendable {
         default:
             break
         }
+        pathHits[path, default: 0] += 1
+        if let drop = dropSessionOnRequest, drop.path == path, drop.number == pathHits[path] {
+            loggedIn = false
+            dropSessionOnRequest = nil
+        }
         guard loggedIn else { return .redirect(to: "/login?next=\(path)", url: url) }
         switch (method, path) {
         case ("GET", "/me"):
@@ -109,6 +118,8 @@ final class FakeCWAServer: @unchecked Sendable {
             guard request.value(forHTTPHeaderField: "X-CSRFToken") == csrf else {
                 return .html("<title>Calibre-Web Automated | HTTP Error (Error 400)</title>", status: 400, url: url)
             }
+            if path == "/upload" { return .json(Data(#"{"location": "/tasks"}"#.utf8), url: url) }
+            if path == "/metadata/search" { return .json(Data("[]".utf8), url: url) }
             return .json(Data(#"{"success": true, "newValue": "x"}"#.utf8), url: url)
         default:
             return .html("<title>404</title>", status: 404, url: url)

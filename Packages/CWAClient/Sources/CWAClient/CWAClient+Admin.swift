@@ -223,7 +223,8 @@ extension CWAClient {
     public func previewDuplicateResolution(_ strategy: DuplicateStrategy) async throws -> DuplicateResolutionPreview {
         let body = try JSONSerialization.data(withJSONObject: ["strategy": strategy.rawValue])
         let response = try await session.send(HTTPRequest(method: .post, path: "/duplicates/preview-resolution",
-                                                          body: .json(body), expects: .json, headers: Self.xhrHeaders))
+                                                          body: .json(body), expects: .json, headers: Self.xhrHeaders,
+                                                          replaysAfterRelogin: true))
         return try AdminParser().resolutionPreview(response.body)
     }
 }

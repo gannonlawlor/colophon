@@ -43,6 +43,30 @@ struct UploadKitTests {
         #expect(inbox.all().isEmpty)
     }
 
+    @Test func aFailedUploadKeepsItsFileForRetry() throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = UploadInbox(root: root.appendingPathComponent("inbox"))
+        let source = root.appendingPathComponent("Book.epub")
+        try Data("book".utf8).write(to: source)
+        let item = try inbox.stage(source, target: .newBook, origin: .app)
+        try Data("body".utf8).write(to: inbox.bodyURL(for: item.id))
+
+        let uploader = BackgroundUploader(identifier: "test", appGroup: nil, inbox: inbox, cookieStorage: nil, background: false)
+        let session = URLSession(configuration: .ephemeral)
+        let task = session.uploadTask(with: URLRequest(url: URL(string: "http://127.0.0.1:9/upload")!), fromFile: inbox.bodyURL(for: item.id))
+        task.taskDescription = item.id.uuidString
+        uploader.urlSession(session, task: task, didCompleteWithError: URLError(.networkConnectionLost))
+
+        guard case .failed = inbox.item(item.id)?.state else {
+            Issue.record("expected a failure: \(String(describing: inbox.item(item.id)?.state))")
+            return
+        }
+        #expect(FileManager.default.fileExists(atPath: inbox.stagedFile(item).path), "Retry needs the staged file")
+        #expect(!FileManager.default.fileExists(atPath: inbox.bodyURL(for: item.id).path), "the request body is rebuilt on retry")
+        session.invalidateAndCancel()
+    }
+
     @Test func streamedBodyMatchesTheClientsMultipartEncoding() throws {
         let root = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

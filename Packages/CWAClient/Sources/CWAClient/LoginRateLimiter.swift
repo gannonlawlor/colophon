@@ -2,14 +2,66 @@ import Foundation
 
 /// One recorded login attempt.
 public struct LoginAttempt: Sendable, Codable, Equatable {
+    /// Why the client signed in.
+    public enum Kind: String, Sendable, Codable {
+        /// The user signed in (connection screen, sign-in sheet).
+        case explicit
+        /// The session had ended and the client signed in again by itself with the stored password.
+        case silent
+    }
+
     /// Lower-cased username (CWA counts attempts per username).
     public var username: String
     public var date: Date
+    public var kind: Kind
 
-    public init(username: String, date: Date) {
+    public init(username: String, date: Date, kind: Kind = .explicit) {
         self.username = username.lowercased()
         self.date = date
+        self.kind = kind
     }
+
+    private enum CodingKeys: String, CodingKey { case username, date, kind }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        username = try container.decode(String.self, forKey: .username)
+        date = try container.decode(Date.self, forKey: .date)
+        // Attempts saved before the kind existed were explicit sign-ins or unknown; count them as explicit.
+        kind = try container.decodeIfPresent(Kind.self, forKey: .kind) ?? .explicit
+    }
+}
+
+/// What is left of the login budget for one username (Settings diagnostics).
+public struct LoginBudget: Sendable, Equatable {
+    public var limits: LoginRateLimiter.Limits
+    /// Logins the guard still allows in the current minute and the current 24 hours.
+    public var remainingThisMinute: Int
+    public var remainingToday: Int
+    /// When the next login is allowed, if none is allowed now.
+    public var nextAllowed: Date?
+    /// Logins in the last 24 hours, and how many of them were silent re-logins.
+    public var usedToday: Int
+    public var silentToday: Int
+    /// The most recent silent re-login.
+    public var lastSilent: Date?
+
+    public init(limits: LoginRateLimiter.Limits, remainingThisMinute: Int, remainingToday: Int, nextAllowed: Date?,
+                usedToday: Int, silentToday: Int, lastSilent: Date?) {
+        self.limits = limits
+        self.remainingThisMinute = remainingThisMinute
+        self.remainingToday = remainingToday
+        self.nextAllowed = nextAllowed
+        self.usedToday = usedToday
+        self.silentToday = silentToday
+        self.lastSilent = lastSilent
+    }
+
+    /// Silent re-logins in 24 hours from which the app suggests "Session protection: basic".
+    public static let frequentSilentThreshold = 3
+
+    /// Whether the session keeps ending often enough that the server setting is worth a look.
+    public var silentReloginsAreFrequent: Bool { silentToday >= Self.frequentSilentThreshold }
 }
 
 /// Persistence for the login guard, so the budget survives app relaunches.
@@ -118,7 +170,7 @@ public actor LoginRateLimiter {
 
     /// Records an attempt for `username`, or throws `CWAError.rateLimited` without recording
     /// when the attempt would exceed the limits.
-    public func acquire(for username: String) throws {
+    public func acquire(for username: String, kind: LoginAttempt.Kind = .explicit) throws {
         let user = username.lowercased()
         let current = now()
         if let blocked = serverBlockedUntil[user], blocked > current {
@@ -133,7 +185,31 @@ public actor LoginRateLimiter {
         if mine.count >= limits.perDay, let oldest = mine.first {
             throw CWAError.rateLimited(retryAfter: oldest.date.addingTimeInterval(86_400))
         }
-        store.saveAttempts(recent + [LoginAttempt(username: user, date: current)])
+        store.saveAttempts(recent + [LoginAttempt(username: user, date: current, kind: kind)])
+    }
+
+    /// What is left of the budget for `username` right now.
+    public func budget(for username: String) -> LoginBudget {
+        let user = username.lowercased()
+        let current = now()
+        let mine = recentAttempts(for: user).sorted { $0.date < $1.date }
+        let lastMinute = mine.filter { current.timeIntervalSince($0.date) < 60 }
+        var next: Date?
+        if lastMinute.count >= limits.perMinute, let oldest = lastMinute.first { next = oldest.date.addingTimeInterval(60) }
+        if mine.count >= limits.perDay, let oldest = mine.first {
+            next = max(next ?? .distantPast, oldest.date.addingTimeInterval(86_400))
+        }
+        if let blocked = serverBlockedUntil[user], blocked > current { next = max(next ?? .distantPast, blocked) }
+        let silent = mine.filter { $0.kind == .silent }
+        return LoginBudget(
+            limits: limits,
+            remainingThisMinute: max(0, limits.perMinute - lastMinute.count),
+            remainingToday: max(0, limits.perDay - mine.count),
+            nextAllowed: next,
+            usedToday: mine.count,
+            silentToday: silent.count,
+            lastSilent: silent.last?.date
+        )
     }
 
     /// Records that the server itself refused a login, so no further attempt is made before `until`.

@@ -110,6 +110,104 @@ struct SessionTests {
         #expect(server.loginPostCount == 1)
     }
 
+    // MARK: Strong session protection: the session ends mid-flight
+
+    @Test func aDropMidSyncRetriesTheReadOnceAfterOneSilentLogin() async throws {
+        let limiter = LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10))
+        let client = makeClient(limiter: limiter)
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        server.mutate { $0.dropSessionOnRequest = ("/ajax/listbooks", 3) }
+        for offset in stride(from: 0, to: 250, by: 50) { _ = try await client.listBooks(offset: offset) }
+        #expect(server.loginPostCount == 2, "exactly one silent login")
+        #expect(server.transport.paths().filter { $0 == "/ajax/listbooks" }.count == 6, "the dropped page was read again once")
+        let budget = await limiter.budget(for: "editor")
+        #expect(budget.usedToday == 2)
+        #expect(budget.silentToday == 1)
+        #expect(budget.remainingThisMinute == 8)
+        #expect(!budget.silentReloginsAreFrequent)
+        #expect(await client.session.silentRelogins == 1)
+    }
+
+    @Test func aWriteThatMeetsAnEndedSessionIsNotSentAgain() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        _ = try await client.session.currentCSRFToken()
+        server.expireSession()
+        await #expect(throws: CWAError.sessionRenewed) { try await client.toggleRead(bookID: 3) }
+        #expect(server.loginPostCount == 2, "signed in again once")
+        #expect(server.transport.paths(method: "POST").filter { $0 == "/ajax/toggleread/3" }.count == 1,
+                "a toggle sent twice would undo itself")
+        // The session is back: the next write goes through without another login.
+        try await client.toggleRead(bookID: 3)
+        #expect(server.loginPostCount == 2)
+    }
+
+    @Test func aWriteRefusedForItsTokenWhileTheSessionEndedIsNotReplayed() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        _ = try await client.session.currentCSRFToken()
+        server.mutate { $0.csrf = "token-2"; $0.loggedIn = false }
+        await #expect(throws: CWAError.sessionRenewed) { try await client.toggleRead(bookID: 3) }
+        #expect(server.transport.paths(method: "POST").filter { $0 == "/ajax/toggleread/3" }.count == 1)
+        #expect(server.loginPostCount == 2)
+    }
+
+    @Test func aPostThatOnlyReadsIsRetried() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        _ = try await client.session.currentCSRFToken()
+        server.expireSession()
+        let records = try await client.searchMetadata(query: "Emma")
+        #expect(records.isEmpty)
+        #expect(server.transport.paths(method: "POST").filter { $0 == "/metadata/search" }.count == 2)
+        #expect(server.loginPostCount == 2)
+    }
+
+    @Test func aDropMidUploadRefusesWithoutResendingAndRetryWorks() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        _ = try await client.session.currentCSRFToken()
+        server.mutate { $0.dropSessionOnRequest = ("/upload", 1) }
+        let first = try await client.upload(Data("epub".utf8), filename: "a.epub", to: .newBook)
+        #expect(first == .refused(UploadAnswer.sessionEnded))
+        #expect(server.transport.paths(method: "POST").filter { $0 == "/upload" }.count == 1, "the file was not sent again")
+        #expect(server.loginPostCount == 2)
+        let retry = try await client.upload(Data("epub".utf8), filename: "a.epub", to: .newBook)
+        #expect(retry == .accepted)
+        #expect(server.loginPostCount == 2)
+    }
+
+    @Test func aBackgroundUploadRequestRenewsTheSessionFirst() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        server.expireSession()
+        let request = try await client.uploadRequest(boundary: "b")
+        #expect(request.value(forHTTPHeaderField: "X-CSRFToken") == "token-1")
+        #expect(server.loginPostCount == 2)
+        // A background upload that still met an ended session reads as "not sent, retry".
+        let answer = UploadAnswer.parse(status: 302, body: Data(), redirectLocation: "/login?next=%2Fupload")
+        #expect(answer == .refused(UploadAnswer.sessionEnded))
+    }
+
+    @Test func concurrentDropsOnReadsAndWritesShareOneLogin() async throws {
+        let client = makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        _ = try await client.session.currentCSRFToken()
+        server.expireSession()
+        let outcomes = await withTaskGroup(of: Bool.self, returning: [Bool].self) { group in
+            for index in 0..<6 {
+                group.addTask {
+                    if index.isMultiple(of: 2) { return (try? await client.listBooks(offset: 0)) != nil }
+                    do { try await client.toggleRead(bookID: index); return true } catch { return false }
+                }
+            }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(server.loginPostCount == 2, "one silent login for everything that found the session gone")
+        #expect(outcomes.filter { $0 }.count >= 3, "every read succeeded")
+        #expect(await client.session.silentRelogins == 1)
+    }
+
     @Test func staleCSRFIsRefreshedOnce() async throws {
         let client = makeClient()
         try await client.login(Credentials(username: "editor", password: "secret"))
@@ -184,6 +282,33 @@ struct LoginRateLimiterTests {
         clock.now += 86_400
         try await limiter.acquire(for: "a")
         #expect(await limiter.recentAttempts(for: "a").count == 1)
+    }
+
+    @Test func budgetCountsSilentLoginsAndNamesTheNextSlot() async throws {
+        let clock = Clock()
+        let limiter = LoginRateLimiter(limits: .init(perMinute: 2, perDay: 30), now: { clock.now })
+        try await limiter.acquire(for: "a", kind: .silent)
+        try await limiter.acquire(for: "a", kind: .silent)
+        var budget = await limiter.budget(for: "A")
+        #expect(budget.remainingThisMinute == 0)
+        #expect(budget.remainingToday == 28)
+        #expect(budget.nextAllowed == clock.now.addingTimeInterval(60))
+        clock.now += 120
+        try await limiter.acquire(for: "a", kind: .silent)
+        try await limiter.acquire(for: "a")
+        budget = await limiter.budget(for: "a")
+        #expect(budget.nextAllowed == clock.now.addingTimeInterval(60))
+        #expect(budget.silentToday == 3)
+        #expect(budget.silentReloginsAreFrequent)
+        clock.now += 86_401
+        budget = await limiter.budget(for: "a")
+        #expect(budget.usedToday == 0 && budget.nextAllowed == nil && !budget.silentReloginsAreFrequent)
+    }
+
+    @Test func attemptsSavedBeforeTheKindExistedStillDecode() throws {
+        let old = Data(#"[{"username":"a","date":0}]"#.utf8)
+        let attempts = try JSONDecoder().decode([LoginAttempt].self, from: old)
+        #expect(attempts.first?.kind == .explicit)
     }
 
     @Test func persistsThroughTheStore() async throws {

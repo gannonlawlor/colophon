@@ -42,7 +42,7 @@ public enum UploadAnswer: Sendable, Equatable, Hashable, Codable {
             break
         case 300...399:
             if let redirectLocation, redirectLocation.contains("/login") {
-                return .refused("The session ended before the upload. Open Colophon to sign in again, then retry.")
+                return .refused(sessionEnded)
             }
             return .refused("The server answered with a redirect (\(redirectLocation ?? "?")).")
         case 400:
@@ -57,7 +57,7 @@ public enum UploadAnswer: Sendable, Equatable, Hashable, Codable {
         struct Location: Decodable { var location: String }
         guard let location = try? JSONDecoder().decode(Location.self, from: body).location else {
             if looksLikeLogin(body) {
-                return .refused("The session ended before the upload. Open Colophon to sign in again, then retry.")
+                return .refused(sessionEnded)
             }
             return .refused("The server’s answer was not understood.")
         }
@@ -67,6 +67,10 @@ public enum UploadAnswer: Sendable, Equatable, Hashable, Codable {
         }
         return .refused(genericRefusal)
     }
+
+    /// The server's sign-in check turned the upload away (with strong session protection, a change
+    /// of network ends the session). The file was not taken; nothing was replayed.
+    public static let sessionEnded = "The session had ended (for example, the network changed), so the file wasn’t sent. Tap Retry: Colophon will sign in again by itself."
 
     /// Shown when the server flashed its reason somewhere the app could not read it.
     public static let genericRefusal = "The server didn’t accept the file (its type may not be allowed on this server, or the book no longer exists)."
@@ -106,6 +110,8 @@ extension CWAClient {
             return UploadAnswer.parse(status: response.statusCode, body: response.body)
         } catch CWAError.forbidden {
             return UploadAnswer.parse(status: 403, body: Data())
+        } catch CWAError.sessionRenewed {
+            return .refused(UploadAnswer.sessionEnded)
         }
     }
 

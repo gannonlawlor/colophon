@@ -58,6 +58,15 @@ After login, fetch a CSRF token for API calls from any HTML page: `GET /me` and 
   - Recovery needs a full login (one rate-limited attempt).
   - Observed for a changed User-Agent and for a changed IP (simulated with `X-Forwarded-For`; the server trusts one proxy hop via ProxyFix).
 - Consequences for the app: send one fixed User-Agent on every request (including cover loads and background uploads), and expect a re-login whenever the phone's public IP changes (Wi-Fi to cellular) unless the server is reached through a stable address (Tailscale) or the admin sets session protection to "basic". See STATUS.md open questions.
+- **Correction (Phase 7, verified live by `test-server/session_drop_check.py`, part of `make test-contract`):** the drop above applies to a session signed in **without** "remember me". CWA's login manager (`cps/cw_login`) treats a permanent session like "basic" even in strong mode: the identifier mismatch only marks the session non-fresh. A session signed in **with** `remember_me=on` (what Colophon sends) keeps working from a changed User-Agent, and from the original one afterwards. Without remember-me, a write from the changed client is answered `302 /login?next=…` (the view never runs, so the write did not happen) and the session is gone for the original client too. A session can still end for other reasons (expiry after 31 days of the `session` cookie with the remember cookie rejected, logout elsewhere, the `User_Sessions` row removed, a server whose secret key changed), so the app keeps the A6 handling below.
+
+### 2.2.1 How the client handles a session that ended (Phase 7, A6)
+
+- Detection on every route: a `302` to `/login` (any prefix), or the login page where JSON or a page was expected (`ResponseClassifier`, §1.1). Background uploads see the `302` themselves (redirects are not followed).
+- Exactly one silent login per loss, shared by every request that found the session gone (`CWASession.loginTask`, `loginGeneration`); only with a stored password; inside the local guard (2/min, 30/day; the server allows 3 and 40). A rejected password stops silent logins until the user signs in; a rate limit makes the others fail fast until it passes.
+- Reads (GET, and the POSTs that only read: `/metadata/search`, `/metadata/provider/<id>` searches, `/duplicates/preview-resolution`; `HTTPRequest.replaysAfterRelogin`) are sent again once.
+- Writes are **not** sent again, also when the stale CSRF token was the visible symptom: `CWAError.sessionRenewed`. The book editor stops and lets its fresh re-read decide each field; read/archived toggles re-read and report; a bulk job reports that book and continues; an upload is reported as not sent with Retry available (the staged file is kept).
+- Each login is recorded with its kind (explicit or silent) in the persisted guard; Settings → Sign-In shows the logins left this minute and today and the silent renewals of the last 24 hours, and from 3 renewals a day suggests "Session protection: basic".
 
 ### 2.3 Logout
 

@@ -345,6 +345,8 @@ public struct BookEditor: Sendable {
                     stopped = true
                 case .network:
                     stopped = true // may or may not have arrived: decided by the re-read
+                case .sessionRenewed:
+                    stopped = true // refused by the sign-in check, not sent again: the re-read shows it
                 default:
                     break // e.g. a 500 after saving: decided by the re-read
                 }
@@ -374,7 +376,7 @@ public struct BookEditor: Sendable {
                     fail(column, Self.message(for: error))
                     attemptedColumns.removeLast()
                     stopped = true
-                case .network:
+                case .network, .sessionRenewed:
                     stopped = true
                 default:
                     break
@@ -498,7 +500,8 @@ public struct BookEditor: Sendable {
             note = response.errors.first
         } catch let error as CWAError {
             switch error {
-            case .rejected, .forbidden, .unauthorized, .rateLimited:
+            case .rejected, .forbidden, .unauthorized, .rateLimited, .sessionRenewed:
+                // `.sessionRenewed`: the form never reached the editor, so nothing to repair.
                 return .refused(Self.message(for: error))
             default:
                 note = Self.message(for: error) // decided by the re-read

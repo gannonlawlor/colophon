@@ -180,6 +180,27 @@ struct BookEditorTests {
         #expect(server.writes == ["title"])
     }
 
+    @Test func aSessionThatEndedMidSaveIsNotReplayedAndTheReReadDecides() async throws {
+        let base = try await base(25)
+        server.failures["title"] = .sessionRenewed
+        var edited = base
+        edited.title = "X"
+        edited.tags = ["Y"]
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(server.writes == ["title"], "the title was not sent again and nothing after it was sent")
+        #expect(report.failedFields == [.title, .tags])
+        guard case .failed(let message) = report.fields[.title] else {
+            Issue.record("expected the title to fail: \(String(describing: report.fields[.title]))")
+            return
+        }
+        #expect(message.contains("wasn’t sent"))
+        #expect(server.book(25).title != "X")
+        // Saving again (the session is back) works.
+        let again = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(again.failedFields.isEmpty)
+        #expect(server.book(25).title == "X")
+    }
+
     @Test func otherChangesAfterTheSaveAreReported() async throws {
         let base = try await base(25)
         server.afterWrite = { route, book in if route == "rating" { book.publisher = "Somebody Else" } }
@@ -274,6 +295,17 @@ struct BookStateTests {
         }
         #expect(server.writes == ["toggleRead"])
         #expect(!server.book(25).isRead)
+    }
+
+    @Test func aToggleThatMetAnEndedSessionIsVerifiedNotReplayed() async throws {
+        server.failures["toggleRead"] = .sessionRenewed
+        await #expect(throws: CWAError.sessionRenewed) {
+            try await editor.set(.read, to: true, bookID: 25, titleHints: [])
+        }
+        #expect(server.writes == ["toggleRead"])
+        #expect(!server.book(25).isRead)
+        #expect(try await editor.set(.read, to: true, bookID: 25, titleHints: []) == .changed)
+        #expect(server.book(25).isRead)
     }
 
     @Test func forbiddenIsThrown() async throws {

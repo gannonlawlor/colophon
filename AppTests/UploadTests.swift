@@ -61,3 +61,32 @@ private extension UploadItem {
                   knownMaxBookID: knownMaxBookID)
     }
 }
+
+@Suite("session renewal")
+@MainActor
+struct SessionRenewalAppTests {
+    @Test func anUploadTheEndedSessionTurnedAwayCanBeRetried() throws {
+        let inbox = UploadInbox(root: FileManager.default.temporaryDirectory.appendingPathComponent("uploads-\(UUID().uuidString)"))
+        defer { inbox.removeAll() }
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("renew-\(UUID().uuidString).epub")
+        try Data("book".utf8).write(to: source)
+        var item = try inbox.stage(source, target: .newBook, origin: .shareExtension)
+        item = try #require(inbox.update(item.id) { $0.state = .failed(UploadAnswer.sessionEnded) })
+        inbox.removeBody(item.id)
+        let center = UploadCenter(inbox: inbox)
+        #expect(center.canRetry(item))
+    }
+
+    @Test func diagnosticsExplainCalmlyAndPointToBasicOnlyWhenFrequent() {
+        var budget = LoginBudget(limits: .default, remainingThisMinute: 2, remainingToday: 29, nextAllowed: nil,
+                                 usedToday: 1, silentToday: 1, lastSilent: .now)
+        #expect(SessionDiagnosticsText.remaining(budget) == "2 this minute · 29 today")
+        #expect(SessionDiagnosticsText.renewals(budget) == "1 in the last 24 hours")
+        #expect(!SessionDiagnosticsText.explanation(budget).contains("Session protection"))
+        budget.silentToday = 3
+        let frequent = SessionDiagnosticsText.explanation(budget)
+        #expect(frequent.contains("Session protection"))
+        #expect(frequent.contains("3 times today"))
+        #expect(!SessionDiagnosticsText.explanation(nil).contains("Session protection"))
+    }
+}

@@ -606,6 +606,19 @@ The owner answered the open questions (below, described generically; no host, ad
 - Tests: pure schedule tests (ShelfmarkClient) and app tests with an injected clock for give-up timing, Check Again, background pause/foreground resume, relaunch and resolution by an ordinary sync.
 - Decision: 45 minutes default. The owner said "minutes"; a scan of a large EPUB plus CWA's ingest and metadata fetch rarely exceeds a quarter of an hour, and 45 min leaves room without polling all afternoon (at most about 15 checks).
 
+### A6 Strong session protection: done
+
+- Found (live, `test-server/session_drop_check.py`, part of `make test-contract`): CWA treats a *remembered* session like "basic" even in strong mode, and Colophon always signs in with "remember me", so a change of network keeps its session. Without remember-me, a write from a changed client is answered with a redirect to the login page and never runs. Sessions still end for other reasons (expiry, logout elsewhere, a server whose secret changed), so the handling below stays. API_NOTES §2.2 is corrected and §2.2.1 describes the handling.
+- Client: a lost session is detected on every route, including background uploads. One silent sign-in is shared by every request that hit the loss, only with a stored password and inside the login guard. Reads are sent again once. Writes are never replayed (`CWAError.sessionRenewed`), even when a rejected CSRF token was the symptom:
+  - the editor's fresh re-read decides each field;
+  - read/archived toggles are re-read;
+  - a bulk job reports that book and goes on;
+  - an upload is reported as "not sent; tap Retry".
+- Fixed: a failed background upload used to delete its staged file, so Retry never appeared. Now only the request body is removed.
+- Settings → Sign-In shows the sign-ins left (this minute and today) and the automatic renewals in the last 24 hours, with a calm explanation. Only from 3 renewals in 24 hours does it point to Session protection → Basic.
+- Tests: drops mid-sync (a listing page read again after one login), mid-bulk-job, mid-save, on a toggle, mid-upload (in-process and the background request), concurrent reads and writes sharing one login, the stale-token path, the budget arithmetic and the decoding of attempts saved before the kind existed.
+- Decision: no re-login is spent when a write meets an ended session beyond the one shared sign-in; the user repeats the change once the app says so. Replaying would be safe for most routes, but not for toggles, and the brief asks for verification over replay.
+
 ## Unverified (all phases)
 
 Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).
@@ -637,7 +650,7 @@ Do these yourself; no agent has contacted your servers.
 
 ## Open questions for the owner
 
-1. **Session protection and network path.** Your server's "Session protection" setting (Admin → Edit basic configuration → Security) is probably "strong", the default. With it, the app is logged out whenever the phone's public IP changes, and each re-login spends one of 40 daily attempts. Do you reach the server only over Tailscale (stable IP: fine), or also through a public reverse proxy? Would you set session protection to "basic"?
+1. **Session protection (answered: strong).** Colophon's remembered session survives a change of network even in strong mode (Phase 7, A6). If Settings → Sign-In nevertheless shows frequent automatic renewals, consider "basic".
 2. Is there a reverse proxy, SSO or header-auth gateway in front of CWA? (Behaviour behind one is untested.)
 3. Does your library use custom columns, and does it have tags containing commas?
 4. Is SMTP configured on your server, and do you use the Kindle/e-reader send feature?

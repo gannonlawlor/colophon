@@ -45,6 +45,9 @@ public struct HTTPRequest: Sendable, Equatable {
     public var attachesCSRF: Bool
     /// Overrides the configuration's timeout (slow routes such as metadata provider searches).
     public var timeout: TimeInterval?
+    /// Whether the request is sent again after a silent re-login. True for reads (GET, and the
+    /// few POST routes that only read); writes are never replayed (`CWAError.sessionRenewed`).
+    public var replaysAfterRelogin: Bool
 
     public init(
         method: Method = .get,
@@ -55,7 +58,8 @@ public struct HTTPRequest: Sendable, Equatable {
         expects: Expectation = .json,
         headers: [String: String] = [:],
         attachesCSRF: Bool? = nil,
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        replaysAfterRelogin: Bool? = nil
     ) {
         self.method = method
         self.path = path
@@ -66,6 +70,7 @@ public struct HTTPRequest: Sendable, Equatable {
         self.headers = headers
         self.attachesCSRF = attachesCSRF ?? (method == .post && auth == .session)
         self.timeout = timeout
+        self.replaysAfterRelogin = replaysAfterRelogin ?? (method == .get)
     }
 }
 

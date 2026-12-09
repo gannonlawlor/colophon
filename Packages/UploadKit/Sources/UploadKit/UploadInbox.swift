@@ -150,6 +150,12 @@ public struct UploadInbox: Sendable {
         try? FileManager.default.removeItem(at: filesDirectory(for: id))
     }
 
+    /// After a failed attempt: removes the request body but keeps the staged file, so the upload
+    /// can be retried (it stays until the user removes the upload or clears finished ones).
+    public func removeBody(_ id: UUID) {
+        try? FileManager.default.removeItem(at: bodyURL(for: id))
+    }
+
     /// Removes an upload and its files.
     public func remove(_ id: UUID) {
         removeFiles(id)

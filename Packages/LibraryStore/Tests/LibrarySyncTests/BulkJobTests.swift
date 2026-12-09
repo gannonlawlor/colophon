@@ -167,6 +167,20 @@ struct BulkEditTests {
         if case .refused = outcome {} else { Issue.record("a case-only rename must be refused: \(outcome)") }
     }
 
+    @Test func aSessionThatEndedMidJobFailsThatBookOnlyAndTheJobGoesOn() async throws {
+        server.failures["publishers"] = .sessionRenewed
+        let runner = BulkJobRunner(journal: nil)
+        let record = BulkJobRecord(action: .setPublisher("Penguin"), bookIDs: [25, 10])
+        let result = await runner.run(record, concurrency: 1, gate: {}) { bookID, position in
+            await editor.bulkEdit(.setPublisher("Penguin"), bookID: bookID, position: position, titleHints: [])
+        }
+        #expect(server.writes.filter { $0 == "publishers" }.count == 2, "one attempt per book, none replayed")
+        #expect(server.book(10).publisher == "Penguin")
+        #expect(server.book(25).publisher != "Penguin")
+        #expect(result.outcomes[25].map { if case .failed(let m) = $0 { m.contains("wasn’t sent") } else { false } } == true)
+        #expect(result.outcomes[10] == .succeeded)
+    }
+
     @Test func aServerFailureIsReportedWithItsMessage() async {
         server.failures["publishers"] = .rejected("Database is locked")
         let outcome = await editor.bulkEdit(.setPublisher("Penguin"), bookID: 25, position: 0, titleHints: [])

@@ -26,6 +26,9 @@ public actor CWASession {
     /// request that finds the session gone fails fast until then instead of trying again. Many
     /// cover loads can hit an expired session at once; this keeps them to one login attempt.
     private var silentLoginRetryAfter: Date?
+    /// Silent re-logins made by this session (tests and diagnostics; the persisted count is in
+    /// the rate limiter's attempts).
+    public private(set) var silentRelogins = 0
 
     /// - Parameters:
     ///   - credentialProvider: used for the one silent re-login after a session expires and for
@@ -75,6 +78,10 @@ public actor CWASession {
             }
             logger.info("CSRF token rejected on \(request.path, privacy: .public); refreshing once")
             csrfToken = nil
+            _ = try await currentCSRFToken()
+            // Reading the new token found the session gone and signed in again: the write met an
+            // ended session, so it is not replayed either.
+            if loginGeneration != generation, !request.replaysAfterRelogin { throw CWAError.sessionRenewed }
             return try await perform(request, mayRelogin: mayRelogin, mayRefreshCSRF: false)
         case .loggedOut:
             guard mayRelogin else { throw CWAError.unauthorized(.sessionExpired) }
@@ -82,6 +89,9 @@ public actor CWASession {
                 logger.info("Session lost on \(request.path, privacy: .public); trying one silent login")
                 try await silentRelogin()
             }
+            // Reads are sent again once. A write was refused by the sign-in check, so it did not
+            // happen; it is never replayed (the caller re-reads and decides).
+            guard request.replaysAfterRelogin else { throw CWAError.sessionRenewed }
             return try await perform(request, mayRelogin: false, mayRefreshCSRF: mayRefreshCSRF)
         }
     }
@@ -185,7 +195,7 @@ public actor CWASession {
     public func login(_ credentials: Credentials) async throws {
         silentLoginBlocked = false
         silentLoginRetryAfter = nil
-        try await runLogin { credentials }
+        try await runLogin(kind: .explicit) { credentials }
     }
 
     /// Ends the session on the server (best effort) and drops all cookies and the CSRF token.
@@ -209,7 +219,7 @@ public actor CWASession {
             silentLoginRetryAfter = nil
         }
         do {
-            try await runLogin {
+            try await runLogin(kind: .silent) {
                 guard let credentials = await provider.credentials() else {
                     throw CWAError.unauthorized(.noCredentials)
                 }
@@ -225,21 +235,21 @@ public actor CWASession {
     }
 
     /// Runs one login as a shared task so concurrent callers never trigger a second attempt.
-    private func runLogin(_ credentials: @escaping @Sendable () async throws -> Credentials) async throws {
+    private func runLogin(kind: LoginAttempt.Kind, _ credentials: @escaping @Sendable () async throws -> Credentials) async throws {
         if let loginTask {
             try await loginTask.value
             return
         }
         let task = Task { [weak self] in
             guard let self else { throw CancellationError() }
-            try await self.performLogin(credentials())
+            try await self.performLogin(credentials(), kind: kind)
         }
         loginTask = task
         defer { loginTask = nil }
         try await task.value
     }
 
-    private func performLogin(_ credentials: Credentials) async throws {
+    private func performLogin(_ credentials: Credentials, kind: LoginAttempt.Kind) async throws {
         await transport.clearCookies()
         csrfToken = nil
 
@@ -254,7 +264,7 @@ public actor CWASession {
         }
 
         // 2. Count the attempt locally before it is sent.
-        try await rateLimiter.acquire(for: credentials.username)
+        try await rateLimiter.acquire(for: credentials.username, kind: kind)
 
         // 3. Post the form.
         let post = HTTPRequest(
@@ -271,7 +281,8 @@ public actor CWASession {
         let response = try await transmit(builder.urlRequest(for: post))
         try await interpretLoginResponse(response, username: credentials.username)
         loginGeneration += 1
-        logger.info("Logged in")
+        if kind == .silent { silentRelogins += 1 }
+        logger.info("Logged in (\(kind.rawValue, privacy: .public))")
     }
 
     private func interpretLoginResponse(_ response: HTTPResponse, username: String) async throws {
@@ -302,6 +313,12 @@ public actor CWASession {
         default:
             throw CWAError.server(status: response.statusCode, message: ResponseClassifier.errorMessage(response))
         }
+    }
+
+    /// What is left of the login budget for the stored username, or nil without stored credentials.
+    public func loginBudget() async -> LoginBudget? {
+        guard let username = await credentialProvider?.credentials()?.username else { return nil }
+        return await rateLimiter.budget(for: username)
     }
 
     // MARK: - Helpers for callers outside the client

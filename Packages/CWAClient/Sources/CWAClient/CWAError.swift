@@ -23,6 +23,11 @@ public enum CWAError: Error, Sendable, Equatable {
     /// The server refused a write and said why: a `success: false` answer, an error flash, or a
     /// 400 with a plain-text reason (for example "Book is already part of the shelf").
     case rejected(String)
+    /// The session had ended while a write was on its way (with strong session protection, a
+    /// change of network does this) and the client signed in again. The write was refused by
+    /// the server's sign-in check, so it did not happen, and it is **not** sent again: the caller
+    /// re-reads and decides (a toggle sent twice would undo itself).
+    case sessionRenewed
 
     /// Why a request is unauthorised.
     public enum UnauthorizedReason: String, Sendable, Equatable {
@@ -83,6 +88,8 @@ extension CWAError: LocalizedError {
             return "Unexpected response from the server (\(detail))."
         case .rejected(let message):
             return message
+        case .sessionRenewed:
+            return "The connection to the server was renewed (the network changed), so this change wasn’t sent. Colophon signed in again; try once more."
         }
     }
 }

@@ -92,7 +92,7 @@ extension CWAClient {
         return HTTPRequest(
             method: .post, path: "/metadata/provider/\(Self.pathComponent(providerID))",
             body: .json(try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])),
-            expects: .json, timeout: providerSearchTimeout
+            expects: .json, timeout: providerSearchTimeout, replaysAfterRelogin: true
         )
     }
 
@@ -127,7 +127,7 @@ extension CWAClient {
         guard !trimmed.isEmpty else { return [] }
         let response = try await session.send(HTTPRequest(
             method: .post, path: "/metadata/search", body: .form([FormField("query", trimmed)]),
-            expects: .json, timeout: Self.metadataSearchTimeout
+            expects: .json, timeout: Self.metadataSearchTimeout, replaysAfterRelogin: true
         ))
         return try ProviderRecordParser().parse(response.body)
     }
