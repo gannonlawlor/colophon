@@ -105,8 +105,13 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: Colophon uses the camera to scan the barcode (ISBN) on a book and to photograph a cover when you replace one.
         NSAppTransportSecurity:
-          # Plain http is allowed only for local addresses (LAN servers, the local test server).
+          # Plain http is allowed only for local addresses (LAN servers, the local test server)
+          # and Tailscale names (WireGuard already encrypts them). See docs/DISTRIBUTION.md.
           NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
         CFBundleURLTypes:
           - CFBundleURLName: com.jackabee.colophon
             CFBundleURLSchemes:
@@ -161,6 +166,10 @@ targets:
         ColophonKeychainAccessGroup: $(AppIdentifierPrefix)com.jackabee.colophon.shared
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController

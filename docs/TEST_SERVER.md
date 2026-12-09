@@ -90,6 +90,7 @@ Sections: auth, csrf, listbooks, bookdata, editbooks, editform, toggles, bulk, s
 
 - **Reverse-proxy header login** stays **off** on the test server (as on the owner's). `test-server/header_login.py enable|restore|check` switches it on with the header `X-Colophon-User` and back; the previous values wait in `.cache/header-login-previous.json` until restored. `make test-contract` (check and the Swift header test) and `make test-ui` (the header-only UI test) switch it on and restore it on exit, also after a failure. If a run was killed, run `mise exec -- python test-server/header_login.py restore`.
 - **SSO gateway stand-in**: `test-server/gateway_fixture.py` listens on `127.0.0.1:18085` in front of the test server: a request without its cookie is sent to its sign-in form on `localhost:18085` (another host name, as an SSO redirect is), any account name with the run's fixture password passes, and every path (covers, downloads, `/health`) needs the cookie. `POST /_gateway/expire` ends its sessions. `make test-ui` starts it for the run and stops it; it is not a devctl service and keeps no state.
+- **Self-signed HTTPS stand-in**: `test-server/tls_fixture.py` serves `https://127.0.0.1:18086` in front of the test server with a throwaway self-signed certificate made at start (none is stored), and `POST /_tls/rotate` switches new connections to a second one. `make test-contract` starts it for the certificate checks and stops it.
 
 # Local Shelfmark test server (Phase 6)
 

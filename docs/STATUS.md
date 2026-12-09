@@ -682,23 +682,50 @@ The owner answered the open questions (below, described generically; no host, ad
   - Header values are kept in the Keychain item (they may be gateway secrets), as before.
   - The fixture is started by the UI test script, not registered in devctl: it lives only for the run.
 
+### B4 TLS: trust on first use, plain HTTP by acceptance: done (mTLS not done)
+
+- **Trust on first use** (`CertificateTrustStore`, CWAClient): a certificate the system trusts is used as before and never pinned (public certificates renew every few months). One it does not trust is refused as `untrustedCertificate` until the user trusts it **for that address** (`host:port`) after seeing its subject and SHA-256 fingerprint in Test Address ("Trust This Certificate"). A different certificate later at the same address is refused as `certificateChanged`, with both fingerprints and a warning that someone may be intercepting; only "Trust the New Certificate…" behind a confirmation replaces the pin. Syncs, covers and downloads fail with that message meanwhile; the address list marks it.
+- The pins are in the App Group's defaults (`CertificatePins.shared`), used by the app's transport (requests and downloads), the background upload session, the share extension and the web sign-in sheet.
+- **Plain HTTP** to another machine needs "Use Plain HTTP" per address (connection screen and address editor), with what travels unencrypted. Loopback is exempt. An address without the acceptance is never probed or used (`plainHTTPNotAllowed`). Addresses stored by earlier builds count as accepted.
+- **ATS**: `NSAllowsLocalNetworking` (as before) plus one exception domain, `ts.net` with subdomains, for plain HTTP inside Tailscale. No arbitrary loads. Explained in DISTRIBUTION.md.
+- Tests: trust decisions with a real self-signed certificate (unknown → pinned, per address, changed with both fingerprints, forget, persistence) and the probe's mapping (CWAClient, 4); plain-HTTP rules, the connection screen's gating, failover skipping an unaccepted address, the diagnoses and notes (app, 4). Live: `test-server/tls_fixture.py` serves HTTPS with a throwaway self-signed certificate in front of the test server and can switch to a second one; a contract test sees the first contact refused with the certificate, trusts it, sends a request and a download, then is blocked after the switch until the new certificate is trusted (`make test-contract` starts and stops the fixture).
+- **mTLS (.p12 client certificates): not done.** The brief puts it last and only if everything else is complete; visual review and the full runs come first. The trust store's challenge handler is where a client-certificate answer (`NSURLAuthenticationMethodClientCertificate` with an identity from an imported .p12 in the Keychain) would go.
+- Decisions:
+  - System-trusted certificates are not pinned. A pin would block every Let's Encrypt renewal (Tailscale's HTTPS certificates included); the system's validation is the stronger check there.
+  - Pins are per address, not per profile: two profiles reaching the same `host:port` would share the decision, which is the same server.
+  - Shelfmark's transport does not use the pins yet (its servers in this project use a public certificate or plain HTTP inside Tailscale).
+
+### B5 Several profiles: not done (stretch)
+
+- One profile per installation, as before. What is already keyed so a later phase can add profiles: cover caches and offline thumbnails by the profile's fixed `cacheHost`; certificate pins by address; addresses by UUID; the active-address record by address id.
+- What is not: the Keychain item (`account`), the library database file and the App Group defaults (sync state, preferences) are one per installation. Profiles would need a profile id in the Keychain account name, one database per profile, prefixed defaults keys and a switcher that tears down the session, Shelfmark and the upload sessions. Not started, to keep the rest verifiable.
+
 ## Unverified (all phases)
 
-Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).
+Nothing has touched the owner's servers. Against the local test servers everything is verified except:
+
+- Earlier phases: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, real e-mail delivery and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)".
+- Phase 7:
+  - A real Kobo device (the sync endpoint was called with the editor's token instead).
+  - Address failover on real networks (Wi-Fi ↔ cellular, Tailscale on/off): simulated with a port nothing listens on and two loopback names.
+  - Web-page sign-in through real identity providers (GitHub, a generic OIDC server) and real gateways (Authelia, Authentik, oauth2-proxy, Cloudflare Access): only the loopback stand-in. Google refuses embedded web views by policy.
+  - Header-only sign-in behind a real gateway: verified against CWA's header login directly, with the header set by the app.
+  - A self-signed server on a device, and plain HTTP to a `*.ts.net` name on a device (the ATS exception): the simulator runs loopback only; the TLS checks ran in the package against the TLS stand-in.
+  - mTLS: not built.
 
 ## First run against your real servers
 
-Do these yourself; no agent has contacted your servers.
+Do these yourself; no agent has contacted your servers. Nothing below changes a server setting.
 
-1. **CWA**: in Settings → Account on first launch, check the version line reads v4.0.8 (a newer version gets a warning) and the permissions match your account. Note question 1 (session protection) before using the app over a changing network.
-2. Let the first sync finish; compare the book count with the web UI. Open a few books with custom columns, identifiers and multiple formats.
-3. Make one reversible edit (a tag on a test book), check it in the web UI, undo it.
-4. **Shelfmark**: use your Shelfmark login, or the server's API key (`SHELFMARK_API_KEY` in its environment; it acts as the first admin). In Colophon: Settings → Shelfmark → Connect. Use the `https://` address (the key is refused over plain http unless the host is this device). Check Version (tested: v1.8.0; newer versions are allowed but unverified), "Signed in as" and "You can".
-5. If "You can" says no release source is enabled, that is Shelfmark's configuration, not Colophon's.
-6. Search for a book you own: it should show In Library. Search for one you are entitled to and do not have; Find Releases; check the formats are ordered as you like (Settings → Shelfmark → Preferred Formats).
-7. Download one book. Watch Downloads (progress and `status_message`), then wait for the notice. If it says "still processing", check CWA's ingest folder and the CWA log, and time how long ingest took (question 9).
-8. If others use your Shelfmark: sign in as a non-admin on a second device, request a book, approve it on yours (Shelfmark → Requests: swipe right to approve, or long-press for Choose a Release / Approve Without Download / Decline).
-9. Remove the connection (Settings → Shelfmark → Remove Shelfmark) and check every Shelfmark entry point disappears.
+1. **Connect**: Settings shows nothing until you sign in. Enter your CWA `https://…ts.net` address (Password method: your server uses the standard form), tap **Test Address** first: it should read Reachable, Secure connection (HTTPS), CWA 4.0.8 and Signed in as you. Then Connect → Continue. A newer CWA version gets a warning.
+2. Let the first sync finish; compare the book count (33) with the web UI. Check the two books whose author names contain a comma read correctly (no `|`).
+3. **Session protection (strong)**: switch between Wi-Fi and cellular once with the app open, then edit something small. Settings → Sign-In should show no or few automatic renewals (A6: the remembered session survives).
+4. **Second address (optional)**: Settings → Account → Server → Add, e.g. your server's home-network address. Test it there; plain HTTP needs "Use Plain HTTP". Turn Wi-Fi off and on and check "In use" follows.
+5. Make one reversible edit (a tag on a test book), check it in the web UI, undo it.
+6. **Kobo**: on a book, Send To → Kobo adds it to your Kobo shelf (selected-shelves mode). Check on the device after its next sync, then remove it again.
+7. **Send to e-reader** should say that both mail settings and an e-reader address are missing; nothing to do unless you want the feature.
+8. **Shelfmark**: Settings → Shelfmark → Connect with your `https://` address; it should suggest **My Library Sign-In** (Calibre-Web sign-in) and show v1.8.0 and "Signed in as". Search a book you own (In Library), Find Releases on one you are entitled to and lack, download one. The hand-off waits up to 45 minutes (scanning gate plus ingest); the notice tells you where to look if it takes longer.
+9. Remove the Shelfmark connection once (Settings → Shelfmark → Remove Shelfmark) and check every Shelfmark entry point disappears; connect again.
 
 ## Run on your iPhone
 
@@ -714,14 +741,15 @@ Do these yourself; no agent has contacted your servers.
 ## Open questions for the owner
 
 1. **Session protection (answered: strong).** Colophon's remembered session survives a change of network even in strong mode (Phase 7, A6). If Settings → Sign-In nevertheless shows frequent automatic renewals, consider "basic".
-2. Is there a reverse proxy, SSO or header-auth gateway in front of CWA? (Behaviour behind one is untested.)
-3. Does your library use custom columns, and does it have tags containing commas?
-4. Is SMTP configured on your server, and do you use the Kindle/e-reader send feature?
-5. Do you use Kobo sync, and if so for the whole library or only selected shelves?
+2. Answered: no reverse proxy, SSO or header gateway in front of CWA. Colophon now supports them (web-page and header-only sign-in, Phase 7 B3) should that change.
+3. Answered: no custom columns; no tags with commas; two authors with commas (handled, A2).
+4. Answered: no SMTP and no e-reader address; the app says both are missing (A4).
+5. Answered: Kobo sync with selected shelves (A3).
 6. May a later phase run the read-only contract checks (`/health`, one listbooks page, OPDS shelf index) against your real server with a dedicated account, to confirm your configuration? Nothing has touched it so far.
-7. **Shelfmark**: which auth mode does your server use (built-in, Calibre-Web, OIDC, proxy)? OIDC and proxy auth need the API key in Colophon. Do others use your instance (the request/approve flow is built either way)?
-8. Which metadata provider does your Shelfmark use? "Find Missing Books" for a series appears only with Hardcover.
-9. Does your Shelfmark's download folder feed CWA's ingest folder directly, and roughly how long does ingest take? The hand-off waits 180 s.
+7. Answered: Shelfmark signs in with Calibre-Web accounts (`AUTH_METHOD=cwa`); the app suggests My Library Sign-In (A1).
+8. Answered: Open Library only; "Find Missing Books" for a series needs Hardcover and stays hidden.
+9. Answered: minutes (incoming folder, ClamAV, ingest). The hand-off waits up to 45 minutes by default, adjustable (A5). Tell us if your imports regularly take longer.
+10. New: do you want a second address for CWA (for example the home-network one next to Tailscale), and do you need several profiles (B5 is not built)? Do you want client-certificate (mTLS) support (not built)?
 
 ## Known issues
 
