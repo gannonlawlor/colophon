@@ -1,0 +1,237 @@
+import Foundation
+import os
+
+/// Owns the authenticated conversation with one CWA server: cookies (through the transport),
+/// the CSRF token, form login and logout, session-expiry detection with one silent
+/// re-login, and the local login rate-limit guard.
+///
+/// Every route wrapper in `CWAClient` goes through `send(_:)`. Phase 3 write routes only need
+/// to build an `HTTPRequest` with a form, JSON or multipart body; CSRF and re-login are handled here.
+public actor CWASession {
+    public nonisolated let configuration: ServerConfiguration
+    private let transport: any HTTPTransport
+    private let builder: RequestBuilder
+    private let credentialProvider: (any CredentialProvider)?
+    private let rateLimiter: LoginRateLimiter
+    private let logger = Logger(subsystem: "com.jackabee.colophon", category: "CWASession")
+
+    private var csrfToken: String?
+    private var loginTask: Task<Void, any Error>?
+    /// Set when a silent re-login was refused for bad credentials; cleared by an explicit `login`.
+    private var silentLoginBlocked = false
+    /// Incremented on every successful login. A request that was sent before the latest login
+    /// and came back logged out is simply retried instead of logging in again.
+    private var loginGeneration = 0
+
+    /// - Parameters:
+    ///   - credentialProvider: used for the one silent re-login after a session expires and for
+    ///     HTTP Basic routes. Without it, an expired session surfaces as `unauthorized(.sessionExpired)`.
+    ///   - rateLimiter: the login guard; share one per username across sessions (the app keeps one).
+    public init(
+        configuration: ServerConfiguration,
+        transport: any HTTPTransport,
+        credentialProvider: (any CredentialProvider)?,
+        rateLimiter: LoginRateLimiter = LoginRateLimiter()
+    ) {
+        self.configuration = configuration
+        self.transport = transport
+        self.builder = RequestBuilder(configuration: configuration)
+        self.credentialProvider = credentialProvider
+        self.rateLimiter = rateLimiter
+    }
+
+    // MARK: - Sending
+
+    /// Sends a request, renewing the session once and the CSRF token once when needed.
+    /// Throws `CWAError` (or `CancellationError`).
+    public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        try await perform(request, mayRelogin: true, mayRefreshCSRF: true)
+    }
+
+    private func perform(_ request: HTTPRequest, mayRelogin: Bool, mayRefreshCSRF: Bool) async throws -> HTTPResponse {
+        try Task.checkCancellation()
+        let token = request.attachesCSRF ? try await currentCSRFToken() : nil
+        var basic: Credentials?
+        if request.auth == .basic {
+            basic = await credentialProvider?.credentials()
+            if basic == nil { throw CWAError.unauthorized(.noCredentials) }
+        }
+        let urlRequest = builder.urlRequest(for: request, csrfToken: token, basic: basic)
+        let generation = loginGeneration
+        let response = try await transmit(urlRequest)
+
+        switch ResponseClassifier.classify(response, for: request, configuration: configuration) {
+        case .success:
+            return response
+        case .failure(let error):
+            throw error
+        case .csrfRejected:
+            guard mayRefreshCSRF else {
+                throw CWAError.server(status: 400, message: ResponseClassifier.errorMessage(response))
+            }
+            logger.info("CSRF token rejected on \(request.path, privacy: .public); refreshing once")
+            csrfToken = nil
+            return try await perform(request, mayRelogin: mayRelogin, mayRefreshCSRF: false)
+        case .loggedOut:
+            guard mayRelogin else { throw CWAError.unauthorized(.sessionExpired) }
+            if generation == loginGeneration {
+                logger.info("Session lost on \(request.path, privacy: .public); trying one silent login")
+                try await silentRelogin()
+            }
+            return try await perform(request, mayRelogin: false, mayRefreshCSRF: mayRefreshCSRF)
+        }
+    }
+
+    private func transmit(_ request: URLRequest) async throws -> HTTPResponse {
+        do {
+            return try await transport.send(request)
+        } catch {
+            throw CWAError.wrap(error)
+        }
+    }
+
+    // MARK: - CSRF
+
+    /// The CSRF token for this session, read from `/me` on first use (API_NOTES §3).
+    public func currentCSRFToken() async throws -> String {
+        if let csrfToken { return csrfToken }
+        let response = try await perform(
+            HTTPRequest(path: "/me", expects: .html), mayRelogin: true, mayRefreshCSRF: false
+        )
+        let page = try HTMLPageParser().parse(response.bodyText)
+        guard let token = page.csrfToken else {
+            throw CWAError.unsupportedServer("no csrf_token on /me")
+        }
+        csrfToken = token
+        return token
+    }
+
+    // MARK: - Login and logout
+
+    /// Logs in with explicit credentials (connection screen). Consumes one login from the
+    /// rate-limit budget. Clears any previous session first.
+    public func login(_ credentials: Credentials) async throws {
+        silentLoginBlocked = false
+        try await runLogin { credentials }
+    }
+
+    /// Ends the session on the server (best effort) and drops all cookies and the CSRF token.
+    public func logout() async {
+        _ = try? await transport.send(builder.urlRequest(for: HTTPRequest(path: "/logout", expects: .any)))
+        await transport.clearCookies()
+        csrfToken = nil
+    }
+
+    private func silentRelogin() async throws {
+        if let loginTask {
+            // Another request is already logging in; share its outcome.
+            try await loginTask.value
+            return
+        }
+        guard !silentLoginBlocked, let provider = credentialProvider else {
+            throw CWAError.unauthorized(.sessionExpired)
+        }
+        do {
+            try await runLogin {
+                guard let credentials = await provider.credentials() else {
+                    throw CWAError.unauthorized(.noCredentials)
+                }
+                return credentials
+            }
+        } catch CWAError.unauthorized(.invalidCredentials) {
+            silentLoginBlocked = true
+            throw CWAError.unauthorized(.invalidCredentials)
+        }
+    }
+
+    /// Runs one login as a shared task so concurrent callers never trigger a second attempt.
+    private func runLogin(_ credentials: @escaping @Sendable () async throws -> Credentials) async throws {
+        if let loginTask {
+            try await loginTask.value
+            return
+        }
+        let task = Task { [weak self] in
+            guard let self else { throw CancellationError() }
+            try await self.performLogin(credentials())
+        }
+        loginTask = task
+        defer { loginTask = nil }
+        try await task.value
+    }
+
+    private func performLogin(_ credentials: Credentials) async throws {
+        await transport.clearCookies()
+        csrfToken = nil
+
+        // 1. Login page: fresh session cookie and the CSRF token for the form.
+        let pageRequest = HTTPRequest(path: "/login", auth: .none, expects: .html)
+        let page = try await transmit(builder.urlRequest(for: pageRequest))
+        guard page.statusCode == 200 else {
+            throw CWAError.server(status: page.statusCode, message: ResponseClassifier.errorMessage(page))
+        }
+        guard let formToken = try HTMLPageParser().parse(page.bodyText).csrfToken else {
+            throw CWAError.unsupportedServer("no csrf_token on the login page")
+        }
+
+        // 2. Count the attempt locally before it is sent.
+        try await rateLimiter.acquire(for: credentials.username)
+
+        // 3. Post the form.
+        let post = HTTPRequest(
+            method: .post, path: "/login",
+            body: .form([
+                FormField("next", "/"),
+                FormField("csrf_token", formToken),
+                FormField("username", credentials.username),
+                FormField("password", credentials.password),
+                FormField("remember_me", "on"),
+            ]),
+            auth: .none, expects: .html, attachesCSRF: false
+        )
+        let response = try await transmit(builder.urlRequest(for: post))
+        try await interpretLoginResponse(response, username: credentials.username)
+        loginGeneration += 1
+        logger.info("Logged in")
+    }
+
+    private func interpretLoginResponse(_ response: HTTPResponse, username: String) async throws {
+        if response.isRedirect {
+            if ResponseClassifier.isLoginRedirect(response, configuration: configuration) {
+                throw CWAError.unauthorized(.invalidCredentials)
+            }
+            return
+        }
+        switch response.statusCode {
+        case 200:
+            let page = try HTMLPageParser().parse(response.bodyText)
+            let messages = page.flashMessages
+            if messages.contains(where: { $0.text.localizedCaseInsensitiveContains("wait") })
+                || response.header("x-ratelimit-remaining") == "0" && !page.isLoginPage {
+                let until = ResponseClassifier.retryAfter(response) ?? Date().addingTimeInterval(60)
+                await rateLimiter.noteServerRateLimit(for: username, until: until)
+                throw CWAError.rateLimited(retryAfter: until)
+            }
+            if page.isLoginPage || messages.contains(where: { $0.category == .danger }) {
+                throw CWAError.unauthorized(.invalidCredentials)
+            }
+            throw CWAError.unsupportedServer("login answered 200 without a redirect")
+        case 429:
+            let until = ResponseClassifier.retryAfter(response) ?? Date().addingTimeInterval(60)
+            await rateLimiter.noteServerRateLimit(for: username, until: until)
+            throw CWAError.rateLimited(retryAfter: until)
+        default:
+            throw CWAError.server(status: response.statusCode, message: ResponseClassifier.errorMessage(response))
+        }
+    }
+
+    // MARK: - Helpers for callers outside the client
+
+    /// A `URLRequest` for an arbitrary server URL (cover images, downloads) carrying the fixed
+    /// User-Agent and custom headers, with cookies from the session's storage.
+    public nonisolated func authorizedRequest(for url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpShouldHandleCookies = true
+        builder.applyCommonHeaders(to: &request)
+        return request
+    }
+}

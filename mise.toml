@@ -1,2 +1,3 @@
 [tools]
 python = "3.13.9"
+xcodegen = "2.49.0"

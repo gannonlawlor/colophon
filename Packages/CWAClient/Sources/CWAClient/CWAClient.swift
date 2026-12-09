@@ -1,0 +1,201 @@
+import Foundation
+
+/// Cover sizes CWA serves (API_NOTES §4.4).
+public enum CoverResolution: String, Sendable, CaseIterable {
+    /// 162×255 WebP.
+    case small = "sm"
+    /// 324×510 WebP.
+    case medium = "md"
+    /// 445×700 WebP.
+    case large = "lg"
+    /// The original JPEG.
+    case original = "og"
+}
+
+/// Typed wrappers for the CWA routes the app reads. No UI, no persistence.
+///
+/// Create one per signed-in account. Route methods throw `CWAError` (or `CancellationError`).
+/// To add a route: build an `HTTPRequest` (path, query, body, auth, expectation), send it
+/// through `session.send(_:)`, and parse the body with a parser from `Parsing/`.
+public struct CWAClient: Sendable {
+    /// The session that carries cookies, CSRF and re-login. Exposed so Phase 3 write routes and
+    /// tests can send custom requests.
+    public let session: CWASession
+
+    public var configuration: ServerConfiguration { session.configuration }
+
+    /// Default page size for `/ajax/listbooks` (API_NOTES §4.1).
+    public static let listPageSize = 500
+
+    public init(session: CWASession) {
+        self.session = session
+    }
+
+    /// Convenience initialiser with a real `URLSession` transport.
+    /// - Parameter cookieStorage: persistent storage to keep the session across launches;
+    ///   `nil` for an in-memory session.
+    public init(
+        configuration: ServerConfiguration,
+        credentialProvider: (any CredentialProvider)?,
+        rateLimiter: LoginRateLimiter = LoginRateLimiter(),
+        cookieStorage: HTTPCookieStorage? = nil
+    ) {
+        self.init(session: CWASession(
+            configuration: configuration,
+            transport: URLSessionTransport(cookieStorage: cookieStorage),
+            credentialProvider: credentialProvider,
+            rateLimiter: rateLimiter
+        ))
+    }
+
+    // MARK: - Identity and auth
+
+    /// `GET /health` (no auth): the server's version. Throws `unsupportedServer` when the
+    /// answer is not CWA's.
+    public func serverVersion() async throws -> ServerVersion {
+        let response: HTTPResponse
+        do {
+            response = try await session.send(HTTPRequest(path: "/health", auth: .none, expects: .json))
+        } catch CWAError.server(let status, _) where status == 404 {
+            throw CWAError.unsupportedServer("no /health route (not Calibre-Web-Automated?)")
+        } catch CWAError.unauthorized {
+            throw CWAError.unsupportedServer("/health requires authentication (a gateway in front of CWA?)")
+        }
+        let raw = try HealthParser().parse(response.body)
+        guard let version = ServerVersion(raw) else {
+            throw CWAError.unsupportedServer("unrecognised version \(raw)")
+        }
+        return version
+    }
+
+    /// Logs in with explicit credentials (consumes one login from the rate-limit budget).
+    public func login(_ credentials: Credentials) async throws {
+        try await session.login(credentials)
+    }
+
+    /// Logs out on the server (best effort) and clears cookies.
+    public func logout() async {
+        await session.logout()
+    }
+
+    /// Server version and the account's permissions.
+    /// - Parameter sampleBookID: a book to load `/book/<id>` for, which reveals the delete and
+    ///   download roles; without it those stay `nil`.
+    public func serverInfo(sampleBookID: Int? = nil) async throws -> ServerInfo {
+        let version = try await serverVersion()
+        let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        let mePage = try HTMLPageParser().parse(me.bodyText)
+        let layout = mePage.layoutRoles
+        guard layout.isLayoutPage else {
+            throw CWAError.unsupportedServer("/me is not a CWA page")
+        }
+        var permissions = AccountPermissions(
+            isAdmin: layout.isAdmin, canUpload: layout.canUpload,
+            canEdit: layout.canEdit ?? layout.isAdmin, canDelete: nil, canDownload: nil
+        )
+        if let sampleBookID {
+            let book = try await session.send(HTTPRequest(path: "/book/\(sampleBookID)", expects: .html))
+            let roles = try HTMLPageParser().parse(book.bodyText).bookPageRoles
+            permissions.canDelete = roles.canDelete
+            permissions.canDownload = roles.canDownload
+        }
+        return ServerInfo(version: version, permissions: permissions, eReaderAddresses: mePage.eReaderAddresses)
+    }
+
+    // MARK: - Library
+
+    /// One page of `/ajax/listbooks` in the server's default order (date added, newest first).
+    /// The `sort` parameter is never sent: it is buggy on CWA 4.0.8 and the app sorts locally.
+    public func listBooks(offset: Int, limit: Int = CWAClient.listPageSize, search: String? = nil) async throws -> BookListPage {
+        var query = [
+            URLQueryItem(name: "offset", value: String(max(0, offset))),
+            URLQueryItem(name: "limit", value: String(max(1, limit))),
+        ]
+        if let search, !search.isEmpty { query.append(URLQueryItem(name: "search", value: search)) }
+        let response = try await session.send(HTTPRequest(path: "/ajax/listbooks", query: query, expects: .json))
+        return try ListBooksParser().parse(response.body)
+    }
+
+    /// `/ajax/book/<uuid>` (HTTP Basic): formats with sizes, publication date, rating and
+    /// last-modified for one book. `nil` when the server does not know the uuid.
+    public func bookDetails(uuid: String) async throws -> RemoteBookDetails? {
+        let encoded = uuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uuid
+        let response = try await session.send(HTTPRequest(path: "/ajax/book/\(encoded)", auth: .basic, expects: .json))
+        guard let details = try BookDetailsParser().parse(response.body) else { return nil }
+        // The server matches the uuid as a prefix; make sure this is the requested book.
+        return details.uuid == uuid ? details : nil
+    }
+
+    /// One page of the OPDS "new" feed (HTTP Basic), newest first: formats, sizes and
+    /// publication dates in bulk. Archived books are not in OPDS feeds.
+    public func opdsBooks(offset: Int) async throws -> OPDSBookPage {
+        try await opdsBookPage(path: "/opds/new", offset: offset)
+    }
+
+    /// The full edit form for a book (edit role): identifiers, every field, custom column definitions.
+    public func editForm(bookID: Int) async throws -> BookEditForm {
+        let response = try await session.send(HTTPRequest(path: "/admin/book/\(bookID)", expects: .html))
+        return try EditFormParser().parse(response.bodyText, bookID: bookID)
+    }
+
+    // MARK: - Shelves
+
+    /// Regular shelves (own and public) followed by magic shelves.
+    public func shelves() async throws -> [RemoteShelf] {
+        async let regular = shelfIndex(path: "/opds/shelfindex", kind: .regular)
+        async let magic = shelfIndex(path: "/opds/magicshelfindex", kind: .magic)
+        return try await regular + magic
+    }
+
+    /// Every book on a shelf, following the feed's pages. Archived books are omitted by the server.
+    public func shelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        let path = shelf.kind == .regular ? "/opds/shelf/\(shelf.id)" : "/opds/magicshelf/\(shelf.id)"
+        var books: [OPDSBookEntry] = []
+        var offset = 0
+        for _ in 0..<1_000 {
+            let page = try await opdsBookPage(path: path, offset: offset)
+            books += page.books
+            // Page until an empty page: whether CWA emits rel="next" on full pages is unverified.
+            guard page.entryCount > 0 else { break }
+            offset += page.entryCount
+        }
+        return books
+    }
+
+    // MARK: - URLs
+
+    /// `/cover/<id>/<resolution>`. Load it with `authorizedRequest(for:)`. Check `has_cover`
+    /// first: a book without a cover returns a 200 SVG placeholder.
+    public func coverURL(bookID: Int, resolution: CoverResolution) -> URL {
+        configuration.url(for: "/cover/\(bookID)/\(resolution.rawValue)")
+    }
+
+    /// `/download/<id>/<format>` (format lower-cased, as the server requires). Session auth.
+    public func downloadURL(bookID: Int, format: String) -> URL {
+        configuration.url(for: "/download/\(bookID)/\(format.lowercased())")
+    }
+
+    /// A request for a server URL carrying the fixed User-Agent and custom headers.
+    public func authorizedRequest(for url: URL) -> URLRequest {
+        session.authorizedRequest(for: url)
+    }
+
+    // MARK: - Private
+
+    private func shelfIndex(path: String, kind: RemoteShelf.Kind) async throws -> [RemoteShelf] {
+        let response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
+        let feed = try OPDSParser().parse(response.body)
+        return feed.entries.compactMap { RemoteShelf(entry: $0, kind: kind) }
+    }
+
+    private func opdsBookPage(path: String, offset: Int) async throws -> OPDSBookPage {
+        let query = offset > 0 ? [URLQueryItem(name: "offset", value: String(offset))] : []
+        let response = try await session.send(HTTPRequest(path: path, query: query, auth: .basic, expects: .xml))
+        let feed = try OPDSParser().parse(response.body)
+        return OPDSBookPage(
+            books: feed.entries.compactMap(OPDSBookEntry.init(entry:)),
+            entryCount: feed.entries.count,
+            hasNextLink: feed.nextHref != nil
+        )
+    }
+}
