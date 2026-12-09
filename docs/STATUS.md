@@ -619,6 +619,20 @@ The owner answered the open questions (below, described generically; no host, ad
 - Tests: drops mid-sync (a listing page read again after one login), mid-bulk-job, mid-save, on a toggle, mid-upload (in-process and the background request), concurrent reads and writes sharing one login, the stale-token path, the budget arithmetic and the decoding of attempts saved before the kind existed.
 - Decision: no re-login is spent when a write meets an ended session beyond the one shared sign-in; the user repeats the change once the app says so. Replaying would be safe for most routes, but not for toggles, and the brief asks for verification over replay.
 
+### B1 Several addresses per profile: done
+
+- A profile has an ordered list of addresses, each with a label and its own headers. The first address that answers a quick unauthenticated probe (`/health`, 4 s, all addresses in parallel) is used. The choice is made again at launch (before the first sync), on every network path change, and whenever a request fails at the network level (through the reachability probe). See ARCHITECTURE "Connection model".
+- Same-server check: before an address is first used, the app signs in there once and compares the version and the uuids of books it already knows. An address that leads to another library is never used; one whose server was upgraded is accepted and recorded. Checked addresses are remembered in the profile.
+- Everything follows the active address: covers, downloads, uploads (including the background session's request), the share extension (it starts with the address the app last used), the widget snapshot and App Intents. Cover caches stay keyed by the profile's fixed host, so a switch does not refetch them.
+- A switch is handled like a session that ended (A6): one shared silent sign-in, reads retried, writes not replayed. Logins clear only their own host's cookies, so returning to an address where a session already exists costs no login.
+- Migration: the single URL and headers become the first, already-checked address. Legacy keys are still written. Shelfmark connections gained the same list (main URL plus alternates). There the identity is the sign-in mode and account, because Shelfmark has no library identity.
+- Settings → Account shows the address in use. When it is not the first, a branch symbol and a note say so.
+- Tests: the failover state machine (10), same-server decisions (5), probe classification and switching (6), migration and Keychain round trip, and the coordinator against hosts that are down or serve another library. The app also syncs end to end through the second address while the first is down, and Shelfmark chooses between addresses.
+- Decisions:
+  - The check needs one sign-in at the new address; it happens once per address.
+  - With a browser or header sign-in (B3), an address without a session there needs the user. See B3.
+  - A profile whose primary address was never checked is the sign-in address by definition.
+
 ## Unverified (all phases)
 
 Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).

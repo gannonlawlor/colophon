@@ -15,6 +15,8 @@ struct CoverLoader: Sendable {
     /// The server is unavailable: ask for the list-size thumbnail, which the offline store may
     /// have, instead of a size that would need the server.
     var serverUnavailable = false
+    /// The host caches are filed under (the profile's, fixed: switching addresses keeps the caches).
+    var cacheHost: String?
 
     /// A pipeline with a memory cache and, when `diskCacheName` is given, a disk cache of the
     /// original image data (300 MB). Covers are keyed by `cacheKey`, not by URL, because the
@@ -42,7 +44,7 @@ struct CoverLoader: Sendable {
     func request(bookID: Int, hasCover: Bool, lastModified: Date?, resolution: CoverResolution) -> ImageRequest? {
         guard hasCover else { return nil }
         let client = self.client
-        let host = client.configuration.baseURL.host() ?? ""
+        let host = cacheHost ?? client.configuration.baseURL.host() ?? ""
         let resolution = serverUnavailable && offline?.contains(host: host, bookID: bookID, lastModified: lastModified) == true
             ? .small : resolution
         let key = Self.cacheKey(host: host, bookID: bookID, resolution: resolution, lastModified: lastModified)

@@ -104,11 +104,14 @@ final class ShareUploadModel {
     }
 
     func upload() {
+        let group = AppConfiguration.appGroup
+        // The address the app used last (it chose between the profile's addresses; the
+        // extension has no time to probe them all).
+        let active = account?.address(ActiveAddressRecord.load(defaults: group.flatMap(UserDefaults.init(suiteName:))))
         guard let account, phase == .ready,
-              let configuration = try? ServerConfiguration(serverURL: account.serverURL, customHeaders: account.customHeaders)
+              let configuration = try? (active ?? account.primary).configuration()
         else { return }
         phase = .uploading
-        let group = AppConfiguration.appGroup
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
         let client = CWAClient(
             configuration: configuration,

@@ -213,6 +213,10 @@ struct ReachabilityTransport: HTTPTransport {
     func clearCookies() async {
         await inner.clearCookies()
     }
+
+    func clearCookies(forHost host: String) async {
+        await inner.clearCookies(forHost: host)
+    }
 }
 
 /// The app's view of the server's reachability: runs the state machine, probes `/health` with
@@ -228,6 +232,8 @@ final class ServerReachability {
     var probe: (@MainActor () async -> URLError?)?
     /// Called once when the server is back after being unavailable.
     var onRecovered: (@MainActor () -> Void)?
+    /// Called when the system's network path changes while it is usable (failover between addresses).
+    var onPathChange: (@MainActor () -> Void)?
     /// Injectable sleep (tests).
     var sleep: @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     var now: () -> Date = Date.init
@@ -268,6 +274,7 @@ final class ServerReachability {
                 guard let self else { return }
                 self.isOnUnmeteredNetwork = unmetered
                 self.handle(.pathChanged(satisfied: satisfied))
+                if satisfied { self.onPathChange?() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "com.jackabee.colophon.path"))

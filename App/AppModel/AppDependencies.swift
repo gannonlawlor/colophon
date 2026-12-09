@@ -110,8 +110,13 @@ struct AppDependencies: Sendable {
 
     /// A client for a server with the given credential source, on the shared transport.
     func makeClient(configuration: ServerConfiguration, credentials: any CredentialProvider) -> CWAClient {
+        makeClient(endpoint: ServerEndpoint(configuration), credentials: credentials)
+    }
+
+    /// A client whose address the connection coordinator can switch.
+    func makeClient(endpoint: ServerEndpoint, credentials: any CredentialProvider) -> CWAClient {
         CWAClient(session: CWASession(
-            configuration: configuration,
+            endpoint: endpoint,
             transport: ReachabilityTransport(inner: transport, reporter: reachabilityReporter),
             credentialProvider: credentials,
             rateLimiter: rateLimiter

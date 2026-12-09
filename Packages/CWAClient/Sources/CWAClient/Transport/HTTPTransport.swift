@@ -39,14 +39,22 @@ public typealias DownloadProgressHandler = @Sendable (_ received: Int64, _ expec
 /// `URLSessionTransport` is the real implementation; tests substitute a stub.
 public protocol HTTPTransport: Sendable {
     func send(_ request: URLRequest) async throws -> HTTPResponse
-    /// Drops every stored cookie (before a fresh login and on sign-out).
+    /// Drops every stored cookie (sign-out).
     func clearCookies() async
+    /// Drops the cookies of one host (before a fresh login there: the sessions other addresses of
+    /// the same profile hold, and other servers' cookies, are kept).
+    func clearCookies(forHost host: String) async
     /// Streams the response body to a temporary file the caller owns (and must move or delete),
     /// reporting progress. The returned response has an empty `body`.
     func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL)
 }
 
 extension HTTPTransport {
+    /// Default for transports without per-host cookies (test stubs): everything.
+    public func clearCookies(forHost host: String) async {
+        await clearCookies()
+    }
+
     /// Default for transports without streaming (test stubs): `send`, then write the body to a file.
     public func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
         var response = try await send(request)
@@ -125,6 +133,22 @@ public final class URLSessionTransport: HTTPTransport {
         for cookie in cookieStorage.cookies ?? [] {
             cookieStorage.deleteCookie(cookie)
         }
+    }
+
+    /// Removes the cookies a request to `host` would carry.
+    public func clearCookies(forHost host: String) async {
+        for cookie in cookieStorage.cookies ?? [] where Self.cookie(cookie, appliesTo: host) {
+            cookieStorage.deleteCookie(cookie)
+        }
+    }
+
+    /// Whether a cookie's domain covers `host` (exact, or a leading-dot domain suffix).
+    static func cookie(_ cookie: HTTPCookie, appliesTo host: String) -> Bool {
+        let domain = cookie.domain.lowercased()
+        let host = host.lowercased()
+        if domain == host { return true }
+        let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
+        return bare == host || host.hasSuffix("." + bare)
     }
 }
 

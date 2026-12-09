@@ -32,6 +32,62 @@ struct StoredShelfmarkConnection: Codable, Sendable, Equatable {
     var username: String = ""
     var password: String = ""
     var customHeaders: [CustomHeader] = []
+    /// Other ways to reach the same Shelfmark, after `serverURL` in order of preference (stored
+    /// optional so items saved before Phase 7 decode). The first that answers is used.
+    private var alternateList: [ServerAddress]?
+    private var primaryLabel: String?
+    private var primaryID: UUID?
+    /// Who the connection signed in as, and where: an alternate address is used only when it
+    /// shows the same server version, sign-in mode and account.
+    var identity: ShelfmarkServerIdentity?
+
+    private enum CodingKeys: String, CodingKey {
+        case serverURL, method, apiKey, apiKeyHeader, username, password, customHeaders
+        case alternateList = "alternates", primaryLabel, primaryID, identity
+    }
+
+    init(serverURL: String, method: Method, apiKey: String = "", apiKeyHeader: ShelfmarkAuth.APIKeyHeader = .bearer,
+         username: String = "", password: String = "", customHeaders: [CustomHeader] = []) {
+        self.serverURL = serverURL
+        self.method = method
+        self.apiKey = apiKey
+        self.apiKeyHeader = apiKeyHeader
+        self.username = username
+        self.password = password
+        self.customHeaders = customHeaders
+    }
+
+    /// Items saved before Phase 7 have no id for their one address; it gets this fixed one.
+    static let legacyPrimaryID = UUID(uuidString: "5E1F0000-0000-4000-8000-000000000001")!
+
+    var alternates: [ServerAddress] {
+        get { alternateList ?? [] }
+        set { alternateList = newValue.isEmpty ? nil : newValue }
+    }
+
+    /// Every address in order: the main one (`serverURL`, `customHeaders`) first.
+    var addresses: [ServerAddress] {
+        get {
+            [ServerAddress(id: primaryID ?? Self.legacyPrimaryID, url: serverURL, label: primaryLabel ?? "", headers: customHeaders)]
+                + alternates
+        }
+        set {
+            guard let first = newValue.first else { return }
+            primaryID = first.id
+            serverURL = first.url
+            primaryLabel = first.label.isEmpty ? nil : first.label
+            customHeaders = first.headers
+            alternates = Array(newValue.dropFirst())
+        }
+    }
+
+    /// The same connection at another of its addresses.
+    func at(_ address: ServerAddress) -> StoredShelfmarkConnection {
+        var copy = self
+        copy.serverURL = address.url
+        copy.customHeaders = address.headers
+        return copy
+    }
 
     /// The client's authentication. `libraryCredentials` is the CWA account's username and
     /// password (used only by `.libraryAccount`); throws `ShelfmarkConnectionError` when that
@@ -57,6 +113,26 @@ struct StoredShelfmarkConnection: Codable, Sendable, Equatable {
         }
         return try ShelfmarkConfiguration(serverURL: serverURL, auth: auth(libraryCredentials: libraryCredentials),
                                           customHeaders: headers, userAgent: "Colophon")
+    }
+}
+
+/// What makes two addresses the same Shelfmark for this connection (Shelfmark has no library
+/// identity of its own to compare; see API_NOTES).
+struct ShelfmarkServerIdentity: Codable, Sendable, Equatable {
+    var version: String?
+    var authMode: String
+    var username: String
+
+    init(version: String?, authMode: String, username: String) {
+        self.version = version
+        self.authMode = authMode
+        self.username = username.lowercased()
+    }
+
+    init(_ info: ShelfmarkAccountInfo) {
+        version = info.version
+        authMode = info.authMode.rawValue
+        username = info.username.lowercased()
     }
 }
 

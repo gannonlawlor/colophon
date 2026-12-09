@@ -27,6 +27,14 @@ final class ShelfmarkCenter {
     /// A search another screen asked for (wishlist, scan, intent, link, series); the search
     /// screen takes it.
     var pendingSearch: ShelfmarkSearchRequest?
+    /// The address in use when the connection has several (`nil` with one).
+    private(set) var activeAddress: ServerAddress?
+    /// Why an address was passed over in the last choice (no answer, another server).
+    private(set) var addressNotes: [UUID: String] = [:]
+    /// Addresses that showed another Shelfmark (or another account): never used until the
+    /// connection is edited.
+    private var rejectedAddresses: Set<UUID> = []
+    private var choosing: Task<Void, Never>?
 
     let preferences: ShelfmarkPreferences
     let downloads: ShelfmarkDownloadsModel
@@ -105,6 +113,10 @@ final class ShelfmarkCenter {
         }
         guard let stored else { return }
         connection = stored
+        if !stored.alternates.isEmpty {
+            Task { await connectToBestAddress() }
+            return
+        }
         do {
             let client = try makeClient(for: stored)
             self.client = client
@@ -119,6 +131,10 @@ final class ShelfmarkCenter {
 
     /// Re-validates the connection (Settings, retry after a failure).
     func refresh() async {
+        if connection?.alternates.isEmpty == false {
+            await connectToBestAddress()
+            return
+        }
         guard let client else { return }
         state = .connecting
         do {
@@ -133,8 +149,102 @@ final class ShelfmarkCenter {
         }
     }
 
+    /// The network path changed: with several addresses, the best one may be different now.
+    func pathChanged() {
+        guard connection?.alternates.isEmpty == false, choosing == nil else { return }
+        Task { await connectToBestAddress() }
+    }
+
+    /// Uses the first address (in the user's order) whose `/api/health` answers and that signs in
+    /// as the same account on the same kind of server. Shares one run between callers.
+    func connectToBestAddress() async {
+        if let choosing {
+            await choosing.value
+            return
+        }
+        let task = Task { [weak self] in _ = await self?.chooseAddress() }
+        choosing = task
+        await task.value
+        choosing = nil
+    }
+
+    private func chooseAddress() async {
+        guard let connection else { return }
+        state = .connecting
+        let answering = await healthyAddresses(connection.addresses)
+        var notes: [UUID: String] = [:]
+        for address in connection.addresses {
+            if rejectedAddresses.contains(address.id) {
+                notes[address.id] = addressNotes[address.id] ?? "Another Shelfmark or account."
+                continue
+            }
+            guard answering.contains(address.id) else {
+                notes[address.id] = "Didn’t answer."
+                continue
+            }
+            do {
+                let reuse = address.id == activeAddress?.id ? client : nil
+                let candidate = try reuse ?? makeClient(for: connection.at(address))
+                let info = try await ShelfmarkConnector.validate(candidate)
+                let identity = ShelfmarkServerIdentity(info)
+                if let known = connection.identity, known.authMode != identity.authMode || known.username != identity.username {
+                    rejectedAddresses.insert(address.id)
+                    notes[address.id] = "Another Shelfmark or account (\(identity.username), \(identity.authMode))."
+                    logger.error("A Shelfmark address signs in elsewhere; not used")
+                    continue
+                }
+                if connection.identity != identity {
+                    var updated = connection
+                    updated.identity = identity
+                    try? store.save(updated)
+                    self.connection = updated
+                }
+                if let old = client, old !== candidate { Task { await old.signOut() } }
+                client = candidate
+                downloads.client = candidate
+                self.info = info
+                activeAddress = address
+                addressNotes = notes
+                state = .connected
+                downloads.resume()
+                return
+            } catch {
+                notes[address.id] = Self.message(for: error)
+            }
+        }
+        addressNotes = notes
+        state = .unavailable("None of the Shelfmark addresses could be used. " + (notes.values.sorted().first ?? ""))
+    }
+
+    private func healthyAddresses(_ addresses: [ServerAddress]) async -> Set<UUID> {
+        let makeTransport = self.makeTransport
+        return await withTaskGroup(of: UUID?.self) { group in
+            for address in addresses {
+                var headers: [String: String] = [:]
+                for header in address.headers where !header.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                    headers[header.name.trimmingCharacters(in: .whitespaces)] = header.value
+                }
+                guard let configuration = try? ShelfmarkConfiguration(serverURL: address.url, auth: .none, customHeaders: headers,
+                                                                      userAgent: "Colophon", timeout: AddressProbe.defaultTimeout)
+                else { continue }
+                group.addTask {
+                    let client = ShelfmarkClient(configuration: configuration, transport: makeTransport())
+                    return (try? await client.health())?.isOK == true ? address.id : nil
+                }
+            }
+            var result: Set<UUID> = []
+            for await id in group { if let id { result.insert(id) } }
+            return result
+        }
+    }
+
     /// Stores a connection the connection screen validated.
     func save(_ connection: StoredShelfmarkConnection, client: ShelfmarkClient, info: ShelfmarkAccountInfo) throws {
+        var connection = connection
+        connection.identity = ShelfmarkServerIdentity(info)
+        rejectedAddresses = []
+        addressNotes = [:]
+        activeAddress = connection.alternates.isEmpty ? nil : connection.addresses.first
         try store.save(connection)
         if let old = self.client, old !== client { Task { await old.signOut() } }
         self.connection = connection
@@ -155,6 +265,9 @@ final class ShelfmarkCenter {
         connection = nil
         client = nil
         info = nil
+        activeAddress = nil
+        addressNotes = [:]
+        rejectedAddresses = []
         state = .disconnected
         pendingSearch = nil
         downloads.reset()

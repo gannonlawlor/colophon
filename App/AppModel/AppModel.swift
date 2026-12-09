@@ -9,7 +9,7 @@ import UploadKit
 
 /// The signed-in account with the objects that serve it.
 struct AccountSession {
-    let account: StoredAccount
+    var account: StoredAccount
     let client: CWAClient
     let engine: SyncEngine
 }
@@ -70,6 +70,8 @@ final class AppModel {
     let reachability: ServerReachability
     /// "Keep Covers Offline".
     let offlineCovers: OfflineCovers
+    /// Which of the profile's addresses is used (failover between them).
+    let connection: ConnectionCoordinator
     #if SHELFMARK
     /// The Shelfmark connection, downloads and hand-off (Shelfmark builds only).
     private(set) var shelfmark: ShelfmarkCenter!
@@ -142,12 +144,30 @@ final class AppModel {
         self.reachability = ServerReachability(reporter: dependencies.reachabilityReporter)
         self.offlineCovers = OfflineCovers(store: OfflineCoverStore(root: dependencies.offlineCoverRoot),
                                            defaults: dependencies.preferences, pipeline: dependencies.coverPipeline)
+        self.connection = ConnectionCoordinator(
+            transport: dependencies.transport, rateLimiter: dependencies.rateLimiter,
+            credentials: StoredCredentialProvider(store: dependencies.accountStore),
+            sharedDefaults: AppConfiguration.appGroup.flatMap(UserDefaults.init(suiteName:))
+        )
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
         let reachability = self.reachability
+        let connection = self.connection
+        reachability.onPathChange = { [weak self] in
+            connection.pathChanged()
+            #if SHELFMARK
+            self?.shelfmark.pathChanged()
+            #endif
+        }
         bulk.isServerAvailable = { reachability.isAvailable }
         uploads.isServerAvailable = { reachability.isAvailable }
         reachability.onRecovered = { [weak self] in self?.serverRecovered() }
+        connection.expectedVersion = { [weak self] in self?.serverInfo?.version }
+        connection.knownBooks = { [weak self] in
+            guard let map = try? self?.store.bookIDsByUUID() else { return [:] }
+            return Dictionary(map.prefix(200).map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        }
+        connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
         #if SHELFMARK
         shelfmark = makeShelfmarkCenter()
         #endif
@@ -189,23 +209,32 @@ final class AppModel {
         startShelfmark()
         #endif
         let hasCompletedSync = (try? store.syncDate(SyncStateKey.lastFullSync)) != nil
+        route = hasCompletedSync ? .main : .initialSync
+        if connection.hasAlternatives {
+            // Choose the address first (quick probes in parallel), so the first requests do not
+            // wait for one that does not answer on this network.
+            await connection.evaluate()
+        }
         if hasCompletedSync {
-            route = .main
             refreshServerInfo()
             syncOnForeground()
         } else {
-            route = .initialSync
             startInitialSync()
         }
     }
 
     private func adopt(_ session: AccountSession) {
         self.session = session
-        coverLoader = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline, offline: offlineCovers.store)
+        coverLoader = CoverLoader(client: session.client, pipeline: dependencies.coverPipeline, offline: offlineCovers.store,
+                                  cacheHost: session.account.cacheHost)
         let client = session.client
-        reachability.probe = { await client.probeReachability() }
+        let connection = self.connection
+        reachability.probe = {
+            // With several addresses the probe is a failover round: any address that answers will do.
+            connection.hasAlternatives ? await connection.probeForReachability() : await client.probeReachability()
+        }
         let reachability = self.reachability
-        offlineCovers.reset(client: client, library: store, mayUseNetwork: { [weak self] in
+        offlineCovers.reset(client: client, library: store, cacheHost: session.account.cacheHost, mayUseNetwork: { [weak self] in
             guard let self else { return false }
             return reachability.isAvailable && (reachability.isOnUnmeteredNetwork || self.offlineCovers.allowCellular)
         })
@@ -227,14 +256,34 @@ final class AppModel {
     }
 
     private func makeSession(for account: StoredAccount) -> AccountSession? {
-        guard let configuration = try? ServerConfiguration(serverURL: account.serverURL, customHeaders: account.customHeaders) else {
-            return nil
-        }
+        guard let endpoint = try? connection.makeEndpoint(for: account) else { return nil }
         let client = dependencies.makeClient(
-            configuration: configuration,
+            endpoint: endpoint,
             credentials: StoredCredentialProvider(store: dependencies.accountStore)
         )
         return AccountSession(account: account, client: client, engine: SyncEngine(remote: client, store: store))
+    }
+
+    /// Stores a changed profile (addresses edited, an address verified) and follows it.
+    func keepAccount(_ account: StoredAccount) {
+        do { try dependencies.accountStore.save(account) } catch {
+            logger.error("Could not store the account: \(error.localizedDescription, privacy: .public)")
+        }
+        guard var session else { return }
+        session.account = account
+        self.session = session
+        if let endpoint = connection.endpoint, connection.account != account {
+            connection.adopt(account, endpoint: endpoint)
+        }
+    }
+
+    /// The addresses were edited (Settings): keep them and choose again.
+    func updateAddresses(_ addresses: [ServerAddress]) async {
+        guard var account = session?.account, !addresses.isEmpty else { return }
+        account.addresses = addresses
+        account.verifiedAddressIDs.formIntersection(Set(addresses.map(\.id)))
+        keepAccount(account)
+        await connection.evaluate()
     }
 
     // MARK: - Connection
@@ -457,6 +506,7 @@ final class AppModel {
         actions = nil
         reachability.probe = nil
         reachability.reset()
+        connection.reset()
         offlineCovers.reset(client: nil, library: nil, mayUseNetwork: { false })
         shelfOptions = nil
         send.reset(service: nil, user: "", store: nil)

@@ -8,9 +8,15 @@ import os
 /// Every route wrapper in `CWAClient` goes through `send(_:)`. Phase 3 write routes only need
 /// to build an `HTTPRequest` with a form, JSON or multipart body; CSRF and re-login are handled here.
 public actor CWASession {
-    public nonisolated let configuration: ServerConfiguration
+    /// Which of the profile's addresses requests go to now (one address unless the profile has several).
+    public nonisolated let endpoint: ServerEndpoint
+    /// The active address's configuration. Read once per request: a switch mid-flight does not
+    /// mix two addresses in one exchange.
+    public nonisolated var configuration: ServerConfiguration { endpoint.configuration }
     private let transport: any HTTPTransport
-    private let builder: RequestBuilder
+    private nonisolated var builder: RequestBuilder { RequestBuilder(configuration: configuration) }
+    /// The endpoint generation the CSRF token belongs to (a token is only valid on its own host's session).
+    private var csrfEndpointGeneration = 0
     private let credentialProvider: (any CredentialProvider)?
     private let rateLimiter: LoginRateLimiter
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "CWASession")
@@ -40,9 +46,21 @@ public actor CWASession {
         credentialProvider: (any CredentialProvider)?,
         rateLimiter: LoginRateLimiter = LoginRateLimiter()
     ) {
-        self.configuration = configuration
+        self.init(endpoint: ServerEndpoint(configuration), transport: transport,
+                  credentialProvider: credentialProvider, rateLimiter: rateLimiter)
+    }
+
+    /// A session whose address can change (a profile with several addresses). Cookies are kept
+    /// per host by the transport, so a switch to an address without a session there ends in one
+    /// silent login, exactly like a session that ended.
+    public init(
+        endpoint: ServerEndpoint,
+        transport: any HTTPTransport,
+        credentialProvider: (any CredentialProvider)?,
+        rateLimiter: LoginRateLimiter = LoginRateLimiter()
+    ) {
+        self.endpoint = endpoint
         self.transport = transport
-        self.builder = RequestBuilder(configuration: configuration)
         self.credentialProvider = credentialProvider
         self.rateLimiter = rateLimiter
     }
@@ -58,6 +76,8 @@ public actor CWASession {
     private func perform(_ request: HTTPRequest, mayRelogin: Bool, mayRefreshCSRF: Bool) async throws -> HTTPResponse {
         try Task.checkCancellation()
         let token = request.attachesCSRF ? try await currentCSRFToken() : nil
+        let configuration = self.configuration
+        let builder = RequestBuilder(configuration: configuration)
         var basic: Credentials?
         if request.auth == .basic {
             basic = await credentialProvider?.credentials()
@@ -118,7 +138,8 @@ public actor CWASession {
 
     private func performDownload(_ request: HTTPRequest, progress: @escaping DownloadProgressHandler, mayRelogin: Bool) async throws -> DownloadedFile {
         try Task.checkCancellation()
-        let urlRequest = builder.urlRequest(for: request)
+        let configuration = self.configuration
+        let urlRequest = RequestBuilder(configuration: configuration).urlRequest(for: request)
         let generation = loginGeneration
         let (head, file): (HTTPResponse, URL)
         do {
@@ -169,6 +190,10 @@ public actor CWASession {
 
     /// The CSRF token for this session, read from `/me` on first use (API_NOTES §3).
     public func currentCSRFToken() async throws -> String {
+        if csrfEndpointGeneration != endpoint.generation {
+            csrfToken = nil
+            csrfEndpointGeneration = endpoint.generation
+        }
         if let csrfToken { return csrfToken }
         let response = try await perform(
             HTTPRequest(path: "/me", expects: .html), mayRelogin: true, mayRefreshCSRF: false
@@ -250,8 +275,9 @@ public actor CWASession {
     }
 
     private func performLogin(_ credentials: Credentials, kind: LoginAttempt.Kind) async throws {
-        await transport.clearCookies()
+        await transport.clearCookies(forHost: configuration.baseURL.host() ?? "")
         csrfToken = nil
+        let builder = RequestBuilder(configuration: configuration)
 
         // 1. Login page: fresh session cookie and the CSRF token for the form.
         let pageRequest = HTTPRequest(path: "/login", auth: .none, expects: .html)

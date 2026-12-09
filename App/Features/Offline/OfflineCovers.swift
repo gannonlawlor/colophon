@@ -45,12 +45,17 @@ final class OfflineCovers {
         allowCellular = defaults.bool(forKey: Keys.allowCellular)
     }
 
-    var host: String { client?.configuration.baseURL.host() ?? "" }
+    var host: String { cacheHost ?? client?.configuration.baseURL.host() ?? "" }
+    private var cacheHost: String?
 
-    /// - Parameter mayUseNetwork: the server is available and the network is allowed (Wi-Fi only).
-    func reset(client: CWAClient?, library: LibraryStore?, mayUseNetwork: @escaping @MainActor () -> Bool) {
+    /// - Parameters:
+    ///   - cacheHost: the profile's fixed cache host (thumbnails stay valid when the address changes).
+    ///   - mayUseNetwork: the server is available and the network is allowed (Wi-Fi only).
+    func reset(client: CWAClient?, library: LibraryStore?, cacheHost: String? = nil,
+               mayUseNetwork: @escaping @MainActor () -> Bool) {
         cancel()
         self.client = client
+        self.cacheHost = cacheHost
         self.library = library
         self.mayUseNetwork = mayUseNetwork
         progress = nil

@@ -17,7 +17,7 @@ struct SettingsView: View {
             Form {
                 Section("Account") {
                     if let account = app.session?.account {
-                        LabeledContent("Server", value: account.serverURL)
+                        ActiveAddressRow(account: account)
                         LabeledContent("User", value: account.username)
                     }
                     if let info = app.serverInfo {

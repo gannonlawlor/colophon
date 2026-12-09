@@ -335,6 +335,69 @@ struct ShelfmarkLibrarySignInTests {
     }
 }
 
+// MARK: - Several addresses
+
+/// Hosts in front of the CWA-mode fake: some down, one a different Shelfmark account.
+final class MultiHostShelfmarkTransport: ShelfmarkTransport, @unchecked Sendable {
+    let inner = CWAModeShelfmarkTransport(username: "editor", password: "pw")
+    private let lock = NSLock()
+    private var _down: Set<String> = []
+    private var _hosts: [String] = []
+    var down: Set<String> {
+        get { lock.withLock { _down } }
+        set { lock.withLock { _down = newValue } }
+    }
+    var hosts: [String] { lock.withLock { _hosts } }
+
+    func clearCookies() async {}
+
+    func send(_ request: URLRequest) async throws -> ShelfmarkHTTPResponse {
+        let host = request.url?.host() ?? ""
+        if down.contains(host) { throw URLError(.cannotConnectToHost) }
+        lock.withLock { _hosts.append(host) }
+        if host == "elsewhere.example", request.url?.path == "/api/auth/check" {
+            return CWAModeShelfmarkTransport.json(200, ["auth_mode": "builtin", "auth_required": true, "authenticated": false, "is_admin": false])
+        }
+        return try await inner.send(request)
+    }
+}
+
+@Suite("Shelfmark with several addresses")
+@MainActor
+struct ShelfmarkAddressTests {
+    @Test func olderItemsDecodeAndKeepOneAddress() throws {
+        let legacy = Data(#"{"serverURL":"https://s.example","method":"apiKey","apiKey":"k","apiKeyHeader":"bearer","username":"","password":"","customHeaders":[]}"#.utf8)
+        let connection = try JSONDecoder().decode(StoredShelfmarkConnection.self, from: legacy)
+        #expect(connection.addresses.map(\.url) == ["https://s.example"])
+        #expect(connection.alternates.isEmpty)
+    }
+
+    @Test func theFirstAnsweringAddressOfTheSameShelfmarkIsUsed() async throws {
+        let transport = MultiHostShelfmarkTransport()
+        transport.down = ["tailnet.example"]
+        var connection = StoredShelfmarkConnection(serverURL: "https://tailnet.example", method: .libraryAccount)
+        let elsewhere = ServerAddress(url: "https://elsewhere.example", label: "Wrong")
+        let lan = ServerAddress(url: "https://lan.example", label: "Home")
+        connection.alternates = [elsewhere, lan]
+        connection.identity = ShelfmarkServerIdentity(version: ShelfmarkAccountInfo.testedVersion, authMode: "cwa", username: "requester") // the stub's user
+        let store = InMemoryShelfmarkConnectionStore(connection)
+        let center = ShelfmarkCenter(store: store, makeTransport: { transport }, navigator: AppNavigator(),
+                                     defaults: freshDefaults(), bridge: FakeShelfmarkBridge(bookID: nil), clock: ManualShelfmarkClock())
+        center.libraryCredentials = { Credentials(username: "editor", password: "pw") }
+        center.start()
+        await waitUntil { center.state == .connected || { if case .unavailable = center.state { true } else { false } }() }
+        #expect(center.state == .connected)
+        #expect(center.activeAddress == lan)
+        #expect(center.addressNotes[elsewhere.id]?.contains("Another Shelfmark") == true)
+        #expect(center.client?.configuration.baseURL.host() == "lan.example")
+
+        // Back on the first address's network: the next choice returns to it.
+        transport.down = []
+        await center.connectToBestAddress()
+        #expect(center.activeAddress?.url == "https://tailnet.example")
+    }
+}
+
 // MARK: - Search and library matching
 
 @Suite("Shelfmark search")

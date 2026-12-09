@@ -1,0 +1,174 @@
+import CWAClient
+import Foundation
+import LibraryStore
+import LibrarySync
+import Testing
+@testable import Colophon
+
+/// Several hosts in front of the app-level fake: some down, some serving another library.
+final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
+    let inner = FakeServerTransport()
+    private let lock = NSLock()
+    private var _down: Set<String> = []
+    private var _otherLibrary: Set<String> = []
+    private var _hosts: [String] = []
+
+    var down: Set<String> {
+        get { lock.withLock { _down } }
+        set { lock.withLock { _down = newValue } }
+    }
+    var otherLibrary: Set<String> {
+        get { lock.withLock { _otherLibrary } }
+        set { lock.withLock { _otherLibrary = newValue } }
+    }
+    /// Hosts of the requests that went out (not the probes).
+    var requestHosts: [String] { lock.withLock { _hosts } }
+
+    func send(_ request: URLRequest) async throws -> HTTPResponse {
+        let host = request.url?.host() ?? ""
+        if down.contains(host) { throw URLError(.cannotConnectToHost) }
+        if request.url?.path != "/health" { lock.withLock { _hosts.append(host) } }
+        var response = try await inner.send(request)
+        if otherLibrary.contains(host), request.url?.path == "/ajax/listbooks" {
+            response.body = Data(String(decoding: response.body, as: UTF8.self)
+                .replacingOccurrences(of: "\"uuid\": \"u", with: "\"uuid\": \"other-").utf8)
+        }
+        return response
+    }
+
+    func clearCookies() async { await inner.clearCookies() }
+}
+
+@MainActor
+@Suite("addresses in the app")
+struct AddressAppTests {
+    let transport = MultiHostTransport()
+    let primary = ServerAddress(url: "http://primary.test", label: "Tailscale")
+    let lan = ServerAddress(url: "http://lan.test", label: "Home", headers: [CustomHeader(name: "X-Gate", value: "lan")])
+    let other = ServerAddress(url: "http://other.test", label: "Someone else's")
+    let defaults = UserDefaults(suiteName: "colophon.tests.\(UUID().uuidString)")!
+
+    func coordinator() -> ConnectionCoordinator {
+        let coordinator = ConnectionCoordinator(
+            transport: transport, rateLimiter: LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10)),
+            credentials: StaticCredentialProvider(Credentials(username: "editor", password: "secret")),
+            sharedDefaults: defaults, probeTimeout: 1
+        )
+        coordinator.expectedVersion = { .tested }
+        coordinator.knownBooks = { [1: "u1", 2: "u2", 3: "u3"] }
+        return coordinator
+    }
+
+    // MARK: Migration
+
+    @Test func theSingleURLOfEarlierVersionsBecomesTheFirstAddress() throws {
+        let legacy = Data(#"{"serverURL":"https://books.example.test/calibre","username":"u","password":"p","customHeaders":[{"name":"X-A","value":"1"}]}"#.utf8)
+        let account = try JSONDecoder().decode(StoredAccount.self, from: legacy)
+        #expect(account.addresses.count == 1)
+        #expect(account.primary.url == "https://books.example.test/calibre")
+        #expect(account.primary.headers == [CustomHeader(name: "X-A", value: "1")])
+        #expect(account.verifiedAddressIDs == [account.primary.id], "the address it signed in with is the library")
+        #expect(account.cacheHost == "books.example.test", "cover caches keep their keys")
+
+        let again = try JSONDecoder().decode(StoredAccount.self, from: try JSONEncoder().encode(account))
+        #expect(again == account)
+        let written = try JSONSerialization.jsonObject(with: try JSONEncoder().encode(account)) as? [String: Any]
+        #expect(written?["serverURL"] as? String == account.serverURL, "still readable by an older share extension")
+    }
+
+    @Test func theKeychainStoreKeepsSeveralAddresses() throws {
+        let store = InMemoryAccountStore()
+        let account = StoredAccount(addresses: [primary, lan], username: "u", password: "p")
+        try store.save(account)
+        #expect(try store.load()?.addresses == [primary, lan])
+        #expect(try store.load()?.verifiedAddressIDs == [primary.id])
+    }
+
+    // MARK: Failover
+
+    @Test func whenTheFirstAddressIsDownTheNextVerifiedOneIsUsedWithItsHeaders() async throws {
+        transport.down = ["primary.test"]
+        let coordinator = coordinator()
+        var saved: StoredAccount?
+        coordinator.onAccountChanged = { saved = $0 }
+        let account = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret")
+        let endpoint = try coordinator.makeEndpoint(for: account)
+        #expect(endpoint.configuration.baseURL.host() == "primary.test")
+
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == lan)
+        #expect(!coordinator.isUsingPrimary)
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+        #expect(endpoint.configuration.customHeaders == lan.headers)
+        #expect(saved?.verifiedAddressIDs == [primary.id, lan.id], "checked once, remembered")
+        #expect(ActiveAddressRecord.load(defaults: defaults) == lan.id, "the share extension starts there")
+        #expect(coordinator.statuses[primary.id] == .unusable(.noAnswer(URLError(.cannotConnectToHost).localizedDescription)))
+
+        // The network changes and the first address answers again: back to it, no new check.
+        transport.down = []
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == primary)
+        #expect(coordinator.isUsingPrimary)
+        #expect(transport.inner.logins == 1, "one sign-in for the check; the first address shares the cookie jar")
+    }
+
+    @Test func anAddressLeadingToAnotherLibraryIsNeverUsed() async throws {
+        transport.down = ["primary.test"]
+        transport.otherLibrary = ["other.test"]
+        let coordinator = coordinator()
+        let account = StoredAccount(addresses: [primary, other, lan], username: "editor", password: "secret")
+        let endpoint = try coordinator.makeEndpoint(for: account)
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == lan)
+        guard case .differentLibrary = coordinator.statuses[other.id] else {
+            Issue.record("expected another library, got \(String(describing: coordinator.statuses[other.id]))")
+            return
+        }
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+        #expect(coordinator.account?.verifiedAddressIDs.contains(other.id) == false)
+    }
+
+    @Test func theReachabilityProbeIsAFailoverRound() async throws {
+        transport.down = ["primary.test", "lan.test"]
+        let coordinator = coordinator()
+        let account = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                    verifiedAddressIDs: [primary.id, lan.id])
+        _ = try coordinator.makeEndpoint(for: account)
+        #expect(await coordinator.probeForReachability() != nil, "nothing answers")
+        transport.down = ["primary.test"]
+        #expect(await coordinator.probeForReachability() == nil, "the second address answers")
+        #expect(coordinator.activeAddress == lan)
+    }
+
+    @Test func aRelaunchStartsWithTheAddressThatWorkedLast() throws {
+        let coordinator = coordinator()
+        let account = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                    verifiedAddressIDs: [primary.id, lan.id])
+        ActiveAddressRecord.save(lan.id, defaults: defaults)
+        #expect(try coordinator.makeEndpoint(for: account).configuration.baseURL.host() == "lan.test")
+        // An unverified remembered address is not trusted.
+        let unverified = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret")
+        #expect(try coordinator.makeEndpoint(for: unverified).configuration.baseURL.host() == "primary.test")
+    }
+
+    @Test func theAppSyncsThroughTheSecondAddressWhenTheFirstIsDown() async throws {
+        transport.down = ["primary.test"]
+        let accounts = InMemoryAccountStore()
+        try accounts.save(StoredAccount(addresses: [primary, lan], username: "editor", password: "secret"))
+        let dependencies = AppDependencies(
+            accountStore: accounts, libraryStore: try LibraryStore.inMemory(),
+            rateLimiter: LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10)), transport: transport
+        )
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(10)
+        while (app.route != .main || app.isSyncing || (try? app.store.totalBookCount()) != 3), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try app.store.totalBookCount() == 3)
+        #expect(app.connection.activeAddress == lan)
+        #expect(try accounts.load()?.verifiedAddressIDs.contains(lan.id) == true)
+        #expect(transport.requestHosts.allSatisfy { $0 == "lan.test" }, "nothing reached the first address")
+    }
+}

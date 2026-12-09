@@ -138,7 +138,7 @@ struct AdminView: View {
         Section {
             ForEach(Self.webPages, id: \.path) { page in
                 Button {
-                    if let base = app.session?.account.serverURL, let url = URL(string: base + page.path) {
+                    if let base = (app.connection.activeAddress ?? app.session?.account.primary).flatMap({ try? ServerConfiguration.normalise($0.url).absoluteString }), let url = URL(string: base + page.path) {
                         webPage = WebPage(title: page.title, url: url)
                     }
                 } label: {

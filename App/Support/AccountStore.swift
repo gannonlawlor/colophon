@@ -5,13 +5,99 @@ import Security
 
 /// The signed-in account: everything needed to reconnect without asking the user.
 struct StoredAccount: Codable, Sendable, Equatable {
-    var serverURL: String
+    /// The ways to reach the server, in the user's order of preference (never empty). The first
+    /// address that answers is used (`ConnectionCoordinator`).
+    var addresses: [ServerAddress]
     var username: String
     var password: String
-    var customHeaders: [CustomHeader]
+    /// Addresses checked to lead to this library (the sign-in address, and others once checked).
+    var verifiedAddressIDs: Set<UUID>
+    /// The host cover caches and offline thumbnails are filed under. Fixed when the profile is
+    /// created (the first address's host, or the old single URL's host), so switching or
+    /// reordering addresses keeps the caches.
+    var cacheHost: String
 
     var credentials: Credentials {
         Credentials(username: username, password: password)
+    }
+
+    /// The first address (the preferred one).
+    var primary: ServerAddress { addresses[0] }
+    var serverURL: String { primary.url }
+    var customHeaders: [CustomHeader] { primary.headers }
+
+    init(addresses: [ServerAddress], username: String, password: String,
+         verifiedAddressIDs: Set<UUID>? = nil, cacheHost: String? = nil) {
+        precondition(!addresses.isEmpty, "a profile has at least one address")
+        self.addresses = addresses
+        self.username = username
+        self.password = password
+        self.verifiedAddressIDs = verifiedAddressIDs ?? [addresses[0].id]
+        self.cacheHost = cacheHost ?? Self.host(of: addresses[0].url)
+    }
+
+    /// One address (the connection screen's first sign-in, tests).
+    init(serverURL: String, username: String, password: String, customHeaders: [CustomHeader]) {
+        self.init(addresses: [ServerAddress(url: serverURL, headers: customHeaders)], username: username, password: password)
+    }
+
+    static func host(of url: String) -> String {
+        (try? ServerConfiguration.normalise(url))?.host() ?? url
+    }
+
+    func address(_ id: UUID?) -> ServerAddress? {
+        id.flatMap { id in addresses.first { $0.id == id } }
+    }
+
+    // MARK: Codable (with the single-URL layout of Phases 0–6)
+
+    private enum CodingKeys: String, CodingKey {
+        case addresses, username, password, verifiedAddressIDs, cacheHost
+        case serverURL, customHeaders // legacy, still written for a share extension of an older build
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        username = try container.decode(String.self, forKey: .username)
+        password = try container.decode(String.self, forKey: .password)
+        if let list = try container.decodeIfPresent([ServerAddress].self, forKey: .addresses), !list.isEmpty {
+            addresses = list
+            verifiedAddressIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .verifiedAddressIDs) ?? [list[0].id]
+            cacheHost = try container.decodeIfPresent(String.self, forKey: .cacheHost) ?? Self.host(of: list[0].url)
+        } else {
+            // Migration: the one URL becomes the first (verified) address; the cache host stays.
+            let url = try container.decode(String.self, forKey: .serverURL)
+            let headers = try container.decodeIfPresent([CustomHeader].self, forKey: .customHeaders) ?? []
+            let address = ServerAddress(url: url, headers: headers)
+            addresses = [address]
+            verifiedAddressIDs = [address.id]
+            cacheHost = Self.host(of: url)
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(addresses, forKey: .addresses)
+        try container.encode(username, forKey: .username)
+        try container.encode(password, forKey: .password)
+        try container.encode(verifiedAddressIDs, forKey: .verifiedAddressIDs)
+        try container.encode(cacheHost, forKey: .cacheHost)
+        try container.encode(serverURL, forKey: .serverURL)
+        try container.encode(customHeaders, forKey: .customHeaders)
+    }
+}
+
+/// Which address the app used last, shared through the App Group so the share extension starts
+/// with the address that worked (it has no time to probe them all).
+enum ActiveAddressRecord {
+    static let key = "connection.activeAddressID"
+
+    static func load(defaults: UserDefaults?) -> UUID? {
+        (defaults ?? .standard).string(forKey: key).flatMap(UUID.init(uuidString:))
+    }
+
+    static func save(_ id: UUID?, defaults: UserDefaults?) {
+        (defaults ?? .standard).set(id?.uuidString, forKey: key)
     }
 }
 
