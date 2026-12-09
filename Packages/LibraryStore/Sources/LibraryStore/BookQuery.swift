@@ -41,6 +41,9 @@ public struct BookFilter: Sendable, Hashable, Codable {
     public var archived: ArchivedFilter = .hide
     /// Only books that need attention under a rule (see `AttentionRule`).
     public var attention: AttentionScope?
+    /// Custom column values by column key (`custom_column_1`). A book matches a column when its
+    /// value is any of the chosen values, or (multi-value columns) has any of them as an item.
+    public var customColumns: [String: Set<String>] = [:]
 
     public init() {}
 
@@ -96,6 +99,14 @@ public struct BookQuery: Sendable, Hashable, Codable {
         }
         if let attention = f.attention {
             clauses.append(attention.clause)
+        }
+        for key in f.customColumns.keys.sorted() {
+            guard let values = f.customColumns[key], !values.isEmpty else { continue }
+            let sorted = values.sorted()
+            let items: SQL = sorted.map { "instr(',' || value || ',', \(",\($0),")) > 0" as SQL }.joined(separator: " OR ")
+            clauses.append("""
+                book.id IN (SELECT bookId FROM bookCustomColumn WHERE key = \(key) AND (value IN \(sorted) OR \(items)))
+                """)
         }
         switch f.read {
         case .read: clauses.append("book.isRead = 1")

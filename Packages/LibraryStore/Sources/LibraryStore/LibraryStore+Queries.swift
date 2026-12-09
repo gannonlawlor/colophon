@@ -160,7 +160,7 @@ extension LibraryStore {
             identifiers: try Row.fetchAll(db, sql: "SELECT type, value FROM bookIdentifier WHERE bookId = ? ORDER BY type", arguments: [id])
                 .map { IdentifierInfo(type: $0["type"], value: $0["value"]) },
             shelves: shelfRows.compactMap(shelfSummary),
-            customColumns: try Row.fetchAll(db, sql: "SELECT key, label, value FROM bookCustomColumn WHERE bookId = ? ORDER BY key", arguments: [id])
+            customColumns: try Row.fetchAll(db, sql: "SELECT key, label, value FROM bookCustomColumn WHERE bookId = ? ORDER BY \(CustomColumnSQL.keyOrder)", arguments: [id])
                 .map { CustomColumnInfo(key: $0["key"], label: $0["label"], value: $0["value"]) },
             enrichment: EnrichmentStatus(opdsAt: row["opdsAt"], detailsAt: row["detailsAt"], identifiersAt: row["identifiersAt"])
         )

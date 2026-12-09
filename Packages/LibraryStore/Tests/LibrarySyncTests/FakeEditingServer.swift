@@ -27,7 +27,14 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
         var isRead = false
         var isArchived = false
         var lastModified = Date(timeIntervalSince1970: 1_800_000_000)
+        /// Custom column values as the listing serialises them, by key.
+        var columns: [String: String] = [:]
     }
+
+    /// The library's custom columns (shown on every book's edit form) and which text columns
+    /// take several values (the server knows; the form does not say).
+    var columnDefinitions: [CustomColumnDefinition] = []
+    var multipleColumns: Set<String> = []
 
     private let lock = NSLock()
     private var _books: [Int: Book] = [:]
@@ -78,7 +85,35 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
                    tags: book.tags.flatMap { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } },
                    publishers: book.publisher.map { [$0] } ?? [], languages: book.languages, comments: book.comments,
                    hasCover: book.hasCover, isbn: nil, dateAdded: Date(timeIntervalSince1970: 1_790_000_000), path: "",
-                   isArchived: book.isArchived, isRead: book.isRead, fileCount: 1, customColumns: [])
+                   isArchived: book.isArchived, isRead: book.isRead, fileCount: 1,
+                   customColumns: columnDefinitions.compactMap { definition in
+                       book.columns[definition.key].map { CustomColumnValue(key: definition.key, label: definition.label, value: $0) }
+                   })
+    }
+
+    /// What the edit form shows for a column (stars for ratings, `a, b` for multiple values).
+    func formValue(_ definition: CustomColumnDefinition, _ value: String) -> String {
+        switch definition.kind {
+        case .rating: RatingValue.stars(Int(value))
+        case .text where multipleColumns.contains(definition.key): value.split(separator: ",").joined(separator: ", ")
+        default: value
+        }
+    }
+
+    /// `edit_cc_data` (API_NOTES §4.6): the route and the full form store custom columns alike.
+    func applyColumn(_ key: String, sent: String, to book: inout Book) {
+        guard let definition = columnDefinitions.first(where: { $0.key == key }) else { return } // success, nothing saved
+        let value = sent.trimmingCharacters(in: .whitespaces)
+        if value.isEmpty || value == "None" { book.columns[key] = nil; return }
+        switch definition.kind {
+        case .bool: book.columns[key] = value == "True" ? "True" : "False"
+        case .rating: book.columns[key] = String(Int((Double(value) ?? 0) * 2))
+        case .date: book.columns[key] = PublicationDate(formValue: value)?.formValue ?? "0101-01-01"
+        case .text where multipleColumns.contains(key):
+            let items = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            book.columns[key] = items.isEmpty ? nil : items.joined(separator: ",")
+        default: book.columns[key] = value // no validation at all, like the server
+        }
     }
 
     func form(_ book: Book) -> BookEditForm {
@@ -100,8 +135,11 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
             fields.append(FormField("identifier-type-\(index)", identifier.type))
             fields.append(FormField("identifier-val-\(index)", identifier.value))
         }
+        for definition in columnDefinitions {
+            fields.append(FormField(definition.key, book.columns[definition.key].map { formValue(definition, $0) } ?? ""))
+        }
         fields.append(FormField("detail_view", "on"))
-        return BookEditForm(bookID: book.id, fields: fields, identifiers: book.identifiers, customColumns: [])
+        return BookEditForm(bookID: book.id, fields: fields, identifiers: book.identifiers, customColumns: columnDefinitions)
     }
 
     func snapshot(bookID: Int, titleHints: [String], includeForm: Bool) async throws -> BookSnapshot {
@@ -179,7 +217,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     }
 
     func editCustomColumn(key: String, bookID: Int, value: String) async throws -> FieldEditResult {
-        try write(key, bookID: bookID) { _ in }
+        try write(key, bookID: bookID) { book in applyColumn(key, sent: value, to: &book) }
         return FieldEditResult(newValue: value)
     }
 
@@ -202,6 +240,9 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
                 identifiers.append(BookIdentifier(type: field.value, value: value("identifier-val-\(suffix)")))
             }
             book.identifiers = identifiers
+            for definition in columnDefinitions {
+                if let sent = submission.value(of: definition.key) { applyColumn(definition.key, sent: sent, to: &book) }
+            }
             if submission.cover != nil || !value("cover_url").isEmpty { book.hasCover = true }
         }
         return EditFormResponse(flashes: [FlashMessage(category: .success, text: "Metadata successfully updated")])

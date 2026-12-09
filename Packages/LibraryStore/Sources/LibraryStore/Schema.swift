@@ -143,6 +143,16 @@ enum Schema {
                 t.primaryKey(["bookId", "rule"])
             }
         }
+        migrator.registerMigration("v3") { db in
+            // Phase 5: custom column definitions read from the edit form (editors only).
+            try db.create(table: "customColumnDefinition") { t in
+                t.primaryKey("key", .text)
+                t.column("label", .text).notNull()
+                t.column("kind", .text).notNull()
+                t.column("options", .text).notNull().defaults(to: "[]")
+                t.column("position", .integer).notNull()
+            }
+        }
         return migrator
     }
 }

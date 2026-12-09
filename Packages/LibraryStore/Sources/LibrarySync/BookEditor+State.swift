@@ -175,3 +175,16 @@ public struct ShelfEditor: Sendable {
         return shelves
     }
 }
+
+extension CustomColumnSchema {
+    /// The stored form of an edit-form definition.
+    public init(_ definition: CustomColumnDefinition) {
+        self.init(key: definition.key, label: definition.label, kind: definition.kind.name,
+                  options: definition.kind.options, position: 0)
+    }
+
+    /// The definition back, `nil` for a kind this version does not know.
+    public var definition: CustomColumnDefinition? {
+        CustomColumnDefinition.Kind(name: kind, options: options).map { CustomColumnDefinition(key: key, label: label, kind: $0) }
+    }
+}

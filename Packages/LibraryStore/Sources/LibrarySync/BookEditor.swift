@@ -95,6 +95,43 @@ public enum EditableField: String, CaseIterable, Sendable, Hashable, Comparable,
     }
 }
 
+/// A custom column as the editor treats it: its definition (from the edit form) and whether it
+/// holds several values (inferred from the library, `CustomColumnRules.looksMultiple`).
+public struct EditableColumn: Sendable, Hashable, Identifiable {
+    public var definition: CustomColumnDefinition
+    public var isMultiple: Bool
+
+    public init(definition: CustomColumnDefinition, isMultiple: Bool = false) {
+        self.definition = definition
+        self.isMultiple = isMultiple
+    }
+
+    public var id: String { definition.key }
+    public var key: String { definition.key }
+    public var label: String { definition.label }
+    public var kind: CustomColumnDefinition.Kind { definition.kind }
+
+    /// The listing value in `metadata` ("" when unset).
+    public func value(in metadata: BookMetadata) -> String {
+        metadata.customColumns[key] ?? ""
+    }
+
+    public func isEqual(_ a: BookMetadata, _ b: BookMetadata) -> Bool {
+        CustomColumnRules.isEqual(kind, multiple: isMultiple, value(in: a), value(in: b))
+    }
+
+    /// The value as text for messages.
+    public func text(in metadata: BookMetadata) -> String {
+        let value = value(in: metadata)
+        switch kind {
+        case .rating: return RatingValue.stars(Int(value)).isEmpty ? "" : "\(RatingValue.stars(Int(value))) stars"
+        case .bool: return CustomColumnRules.boolValue(value).map { $0 ? "Yes" : "No" } ?? ""
+        case .text where isMultiple: return CustomColumnRules.items(value).joined(separator: ", ")
+        default: return value
+        }
+    }
+}
+
 /// Where a field's save stands.
 public enum FieldSaveState: Sendable, Equatable {
     case pending
@@ -113,6 +150,8 @@ public enum FieldSaveState: Sendable, Equatable {
 public struct SaveReport: Sendable, Equatable {
     /// Every field that was to be saved, with its final state (`saved` or `failed`).
     public var fields: [EditableField: FieldSaveState] = [:]
+    /// The same for custom columns, by key.
+    public var columns: [String: FieldSaveState] = [:]
     /// Fields the save did not intend to change that differ afterwards (the server changed them,
     /// or someone else did meanwhile). Surfaced to the user; never silently accepted.
     public var unexpectedChanges: [MetadataDiscrepancy] = []
@@ -125,8 +164,9 @@ public struct SaveReport: Sendable, Equatable {
         self.final = final
     }
 
-    public var allSaved: Bool { fields.values.allSatisfy { $0 == .saved } }
+    public var allSaved: Bool { fields.values.allSatisfy { $0 == .saved } && columns.values.allSatisfy { $0 == .saved } }
     public var failedFields: [EditableField] { fields.filter { $0.value.isFailure }.map(\.key).sorted() }
+    public var failedColumns: [String] { columns.filter { $0.value.isFailure }.map(\.key).sorted() }
 }
 
 /// Names already in the library, for the rename checks (CWA matches names case-insensitively
@@ -189,18 +229,37 @@ public struct BookEditor: Sendable {
 
     // MARK: - Saving metadata
 
-    /// Saves the fields that differ between `base` (what the editor loaded) and `edited`.
-    /// - Parameter progress: called on every field state change (from any task).
-    public func save(bookID: Int, base: BookMetadata, edited: BookMetadata,
-                     progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void = { _, _ in }) async -> SaveReport {
+    /// The custom columns of a loaded edit form, with what the library says about multiple values.
+    public func editableColumns(_ form: BookEditForm?) -> [EditableColumn] {
+        guard let form else { return [] }
+        let multiple = Set(((try? store.customColumnDefinitions()) ?? []).filter(\.isMultiple).map(\.key))
+        return form.customColumns.map { EditableColumn(definition: $0, isMultiple: multiple.contains($0.key)) }
+    }
+
+    /// Saves the fields and custom columns that differ between `base` (what the editor loaded)
+    /// and `edited`. Custom columns go through the same steps as fields: conflict check,
+    /// validation, their single-field route, and a verified re-read.
+    /// - Parameters:
+    ///   - columns: the book's custom columns (`editableColumns(_:)`); others are not saved.
+    ///   - progress: called on every field state change (from any task).
+    ///   - columnProgress: the same for custom columns, by key.
+    public func save(bookID: Int, base: BookMetadata, edited: BookMetadata, columns: [EditableColumn] = [],
+                     progress: @escaping @Sendable (EditableField, FieldSaveState) -> Void = { _, _ in },
+                     columnProgress: @escaping @Sendable (String, FieldSaveState) -> Void = { _, _ in }) async -> SaveReport {
         let changes = EditableField.changes(from: base, to: edited)
+        let columnChanges = columns.filter { !$0.isEqual(base, edited) }
         var report = SaveReport()
-        guard !changes.isEmpty else { return report }
+        guard !changes.isEmpty || !columnChanges.isEmpty else { return report }
         for field in changes { report.fields[field] = .pending; progress(field, .pending) }
+        for column in columnChanges { report.columns[column.key] = .pending; columnProgress(column.key, .pending) }
 
         func fail(_ field: EditableField, _ message: String) {
             report.fields[field] = .failed(message)
             progress(field, .failed(message))
+        }
+        func fail(_ column: EditableColumn, _ message: String) {
+            report.columns[column.key] = .failed(message)
+            columnProgress(column.key, .failed(message))
         }
 
         let hints = [edited.title, base.title]
@@ -212,6 +271,7 @@ public struct BookEditor: Sendable {
             before = try await remote.snapshot(bookID: bookID, titleHints: hints, includeForm: needsForm)
         } catch {
             for field in changes { fail(field, Self.message(for: error)) }
+            for column in columnChanges { fail(column, Self.message(for: error)) }
             return report
         }
         let server = before.metadata
@@ -227,11 +287,30 @@ public struct BookEditor: Sendable {
             }
         }
 
+        var pendingColumns: [EditableColumn] = []
+        for column in columnChanges {
+            if !column.isEqual(base, server) {
+                let now = column.text(in: server)
+                fail(column, "Changed on the server since you started editing (it is now “\(now.isEmpty ? "empty" : now)”). Reopen the editor to see the current value.")
+            } else {
+                pendingColumns.append(column)
+            }
+        }
+
         // 2. Validation.
         let known = knownNames()
         pending = pending.filter { field in
             if let problem = Self.validate(field, edited: edited, current: server, known: known) {
                 fail(field, problem)
+                return false
+            }
+            return true
+        }
+        pendingColumns = pendingColumns.filter { column in
+            let existing = column.isMultiple
+                ? ((try? store.customColumnValues(key: column.key, multiple: true)) ?? []).map(\.name) : []
+            if let problem = CustomColumnRules.validate(column.kind, multiple: column.isMultiple, column.value(in: edited), existing: existing) {
+                fail(column, problem)
                 return false
             }
             return true
@@ -273,6 +352,37 @@ public struct BookEditor: Sendable {
             }
         }
 
+        // 3b. Custom columns, one route each.
+        var attemptedColumns: [EditableColumn] = []
+        var columnNotes: [String: String] = [:]
+        for column in pendingColumns {
+            if stopped { fail(column, "Not saved: an earlier change failed. Try again."); continue }
+            columnProgress(column.key, .saving)
+            attemptedColumns.append(column)
+            do {
+                let value = CustomColumnRules.routeValue(column.kind, multiple: column.isMultiple, column.value(in: edited))
+                _ = try await remote.editCustomColumn(key: column.key, bookID: bookID, value: value)
+            } catch let error as CWAError {
+                columnNotes[column.key] = Self.message(for: error)
+                switch error {
+                case .rejected:
+                    fail(column, Self.message(for: error))
+                    attemptedColumns.removeLast()
+                case .forbidden, .unauthorized, .rateLimited:
+                    fail(column, Self.message(for: error))
+                    attemptedColumns.removeLast()
+                    stopped = true
+                case .network:
+                    stopped = true
+                default:
+                    break
+                }
+            } catch {
+                columnNotes[column.key] = Self.message(for: error)
+                stopped = true
+            }
+        }
+
         // 4. Full form.
         let formFields = pending.filter(\.usesFullForm)
         if !formFields.isEmpty {
@@ -302,6 +412,9 @@ public struct BookEditor: Sendable {
             for field in attempted {
                 fail(field, "Could not confirm the change (\(Self.message(for: error))). Check the book before trying again.")
             }
+            for column in attemptedColumns {
+                fail(column, "Could not confirm the change (\(Self.message(for: error))). Check the book before trying again.")
+            }
             return report
         }
         report.final = after
@@ -317,6 +430,17 @@ public struct BookEditor: Sendable {
             }
         }
 
+        for column in attemptedColumns {
+            if column.isEqual(edited, observed) {
+                report.columns[column.key] = .saved
+                columnProgress(column.key, .saved)
+            } else {
+                let has = column.text(in: observed)
+                let reason = columnNotes[column.key].map { "\($0). " } ?? ""
+                fail(column, "\(reason)The server has “\(has.isEmpty ? "nothing" : has)” instead.")
+            }
+        }
+
         var expected = server
         for field in attempted { field.copy(from: edited, into: &expected) }
         let attemptedSet = Set(attempted)
@@ -325,6 +449,7 @@ public struct BookEditor: Sendable {
             .union(attemptedSet.contains(.authors) ? [.authorSort] : [])
             .union(attemptedSet.contains(.series) ? [.seriesIndex] : [])
             .union(changes.map(Self.comparisonField)) // conflicting or refused fields are reported per field
+            .union(columnChanges.map { .customColumn($0.key) })
         let unexpected = MetadataComparison.differences(expected: expected, observed: observed, compareIdentifiers: needsForm)
             .filter { !ignored.contains($0.field) }
             .map(\.discrepancy)
@@ -458,6 +583,7 @@ public struct BookEditor: Sendable {
             if let details = snapshot.details { try store.applyEnrichment([EnrichmentInput(details)]) }
             if let form = snapshot.form {
                 try store.setIdentifiers(form.identifiers.map { (type: $0.type, value: $0.value) }, bookID: form.bookID)
+                try store.replaceCustomColumnDefinitions(form.customColumns.map(CustomColumnSchema.init))
             }
         } catch {
             logger.error("Write-through failed for book \(snapshot.bookID): \(error)")

@@ -83,6 +83,21 @@ struct ListBooksParserTests {
         ])
     }
 
+    @Test func multiValueColumnsRepeatTheirLabel() throws {
+        let body = Data(#"""
+            {"total": 1, "totalNotFiltered": 1, "rows": [{"id": 18, "uuid": "u", "title": "Frankenstein",
+             "atom_timestamp": "2026-12-09T01:51:12+00:00", "custom_column_1": "", "custom_column_3": "Horror,Science Fiction",
+             "custom_column_9": "Gutenberg mirror",
+             "custom_extra_fill": [{"name": "Genre", "value": "Horror"}, {"name": "Genre", "value": "Science Fiction"},
+                                   {"name": "Source", "value": "Gutenberg mirror"}]}]}
+            """#.utf8)
+        let book = try #require(try ListBooksParser().parse(body).books.first)
+        #expect(book.customColumns == [
+            CustomColumnValue(key: "custom_column_3", label: "Genre", value: "Horror,Science Fiction"),
+            CustomColumnValue(key: "custom_column_9", label: "Source", value: "Gutenberg mirror"),
+        ])
+    }
+
     @Test func interestingRows() throws {
         let dracula = try #require(try ListBooksParser().parse(try Fixtures.interestingRowPage("dracula")).books.first)
         #expect(dracula.title == "Dracula")

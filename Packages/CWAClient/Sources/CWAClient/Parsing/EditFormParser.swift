@@ -13,11 +13,61 @@ public struct BookIdentifier: Sendable, Hashable, Codable {
 }
 
 /// A custom column definition read from the edit form.
-public struct CustomColumnDefinition: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable {
+///
+/// CWA does not expose series and composite columns at all, and the form does not say whether a
+/// text column takes several values (see `CustomColumnRules.isMultiple`).
+public struct CustomColumnDefinition: Sendable, Equatable, Hashable, Codable {
+    public enum Kind: Sendable, Equatable, Hashable, Codable {
+        /// A fixed list of permitted values (`<select>` without explicit option values).
         case enumeration(options: [String])
-        case number
+        /// Whole numbers (`type=number step=1`).
+        case integer
+        /// Decimal numbers (`type=number` with another step).
+        case decimal
+        /// Yes / No / unset (`<select>` with `None`/`True`/`False`).
+        case bool
+        /// Stars 0.5–5 in halves (`type=number min=1 max=5 step=0.5`); stored as 0–10.
+        case rating
+        /// A date (`class=datepicker`), `YYYY-MM-DD`.
+        case date
+        /// HTML text (`<textarea>`), cleaned by the server like the description.
+        case comments
+        /// Free text; single or multiple values.
         case text
+
+        /// A short, stable name for storage and logs.
+        public var name: String {
+            switch self {
+            case .enumeration: "enumeration"
+            case .integer: "integer"
+            case .decimal: "decimal"
+            case .bool: "bool"
+            case .rating: "rating"
+            case .date: "date"
+            case .comments: "comments"
+            case .text: "text"
+            }
+        }
+
+        /// The kind for a stored `name` (enumeration options come separately).
+        public init?(name: String, options: [String] = []) {
+            switch name {
+            case "enumeration": self = .enumeration(options: options)
+            case "integer": self = .integer
+            case "decimal": self = .decimal
+            case "bool": self = .bool
+            case "rating": self = .rating
+            case "date": self = .date
+            case "comments": self = .comments
+            case "text": self = .text
+            default: return nil
+            }
+        }
+
+        public var options: [String] {
+            if case .enumeration(let options) = self { return options }
+            return []
+        }
     }
 
     /// Form/route key, e.g. `custom_column_1`.
@@ -31,6 +81,9 @@ public struct CustomColumnDefinition: Sendable, Equatable {
         self.label = label
         self.kind = kind
     }
+
+    /// The column's number (`custom_column_3` → 3).
+    public var number: Int? { Int(key.dropFirst("custom_column_".count)) }
 }
 
 /// The full edit form `GET /admin/book/<id>` (`form#book_edit_frm`).
@@ -138,12 +191,24 @@ public struct EditFormParser: Sendable {
             let label = (try? form.select("label[for=\(id.isEmpty ? key : id)]").first()?.text()) ?? key
             let kind: CustomColumnDefinition.Kind
             if control.tagName() == "select" {
-                let options = try control.select("option").map { option in
+                let values = try control.select("option").map { option in
                     option.hasAttr("value") ? try option.attr("value") : try option.text()
                 }.filter { !$0.isEmpty }
-                kind = .enumeration(options: options)
+                kind = Set(values) == ["None", "True", "False"] || Set(values) == ["True", "False"]
+                    ? .bool : .enumeration(options: values)
+            } else if control.tagName() == "textarea" {
+                kind = .comments
             } else if try control.attr("type") == "number" {
-                kind = .number
+                let step = try control.attr("step")
+                if try control.attr("max") == "5", step == "0.5" {
+                    kind = .rating
+                } else if step == "1" || step.isEmpty {
+                    kind = .integer
+                } else {
+                    kind = .decimal
+                }
+            } else if control.hasClass("datepicker") {
+                kind = .date
             } else {
                 kind = .text
             }

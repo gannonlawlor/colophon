@@ -73,8 +73,30 @@ struct HTMLParserTests {
         #expect(form.value(of: "custom_column_1") == "Happy")
         #expect(form.customColumns.map(\.label) == ["Mood", "Times Read", "Genre"])
         #expect(form.customColumns.first?.kind == .enumeration(options: ["Happy", "Sad", "Tense"]))
-        #expect(form.customColumns[1].kind == .number)
+        #expect(form.customColumns[1].kind == .integer)
         #expect(form.customColumns[2].kind == .text)
+    }
+
+    /// Phase 5 seed: one column of every type CWA exposes, all set on Dracula.
+    @Test func editFormCustomColumnKinds() throws {
+        let form = try EditFormParser().parse(try Fixtures.text("editform/admin_book_dracula.html"), bookID: 19)
+        let kinds = Dictionary(uniqueKeysWithValues: form.customColumns.map { ($0.label, $0.kind) })
+        #expect(form.customColumns.map(\.key) == (1...9).map { "custom_column_\($0)" })
+        #expect(kinds["Mood"] == .enumeration(options: ["Happy", "Sad", "Tense"]))
+        #expect(kinds["Times Read"] == .integer)
+        #expect(kinds["Genre"] == .text)
+        #expect(kinds["Finished"] == .bool)
+        #expect(kinds["Price"] == .decimal)
+        #expect(kinds["Acquired"] == .date)
+        #expect(kinds["Notes"] == .comments)
+        #expect(kinds["My Rating"] == .rating)
+        #expect(kinds["Source"] == .text)
+        #expect(form.value(of: "custom_column_4") == "True")
+        #expect(form.value(of: "custom_column_6") == "2024-10-31")
+        #expect(form.value(of: "custom_column_7") == "<p>Read in <b>one</b> sitting.</p>")
+        #expect(form.value(of: "custom_column_8") == "4.5")
+        #expect(form.value(of: "custom_column_3") == "Horror, Epistolary")
+        #expect(form.customColumns.first { $0.label == "Mood" }?.number == 1)
     }
 
     @Test func editFormMissing() throws {

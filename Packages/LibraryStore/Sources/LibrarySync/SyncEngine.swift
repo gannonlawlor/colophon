@@ -326,6 +326,7 @@ public actor SyncEngine {
     /// Stores identifiers read from a book's edit form.
     public nonisolated func apply(editForm: BookEditForm) throws {
         try store.setIdentifiers(editForm.identifiers.map { (type: $0.type, value: $0.value) }, bookID: editForm.bookID)
+        try store.replaceCustomColumnDefinitions(editForm.customColumns.map(CustomColumnSchema.init))
     }
 
     /// Removes books the app deleted on the server.

@@ -118,7 +118,8 @@ public struct ListBooksParser: Sendable {
     }
 
     /// Non-empty `custom_column_<N>` values in column order. Labels come from `custom_extra_fill`
-    /// when it lists exactly the non-empty columns (its entries carry no column key).
+    /// when it lists exactly the non-empty columns (its entries carry no column key; a
+    /// multi-value column has one entry per value; a date column makes CWA send it empty).
     func customColumns(of row: JSONObject) -> [CustomColumnValue] {
         let keys = row.raw.keys
             .filter { $0.hasPrefix("custom_column_") }
@@ -131,7 +132,11 @@ public struct ListBooksParser: Sendable {
             guard let value = row.string(key), !value.isEmpty else { return nil }
             return (key, value)
         }
-        let labels = (row.objects("custom_extra_fill") ?? []).map { $0.string("name") }
+        // A multi-value column contributes one entry per value: collapse consecutive repeats.
+        var labels: [String?] = []
+        for name in (row.objects("custom_extra_fill") ?? []).map({ $0.string("name") }) where labels.last != .some(name) {
+            labels.append(name)
+        }
         let useLabels = labels.count == set.count
         return set.enumerated().map { index, pair in
             CustomColumnValue(key: pair.0, label: useLabels ? labels[index] : nil, value: pair.1)
