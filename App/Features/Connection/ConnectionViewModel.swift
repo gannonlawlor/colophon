@@ -38,7 +38,39 @@ final class ConnectionViewModel {
     var username = ""
     var password = ""
     var headers: [HeaderRow] = []
+    /// More ways to reach the same server, after the main address in order of preference.
+    var alternates: [ServerAddress] = []
+    /// The last test of the main address (Test button).
+    private(set) var report: AddressTestReport?
+    private(set) var isTesting = false
     private(set) var state: State = .editing
+    private let primaryID = UUID()
+
+    /// The main address as typed.
+    var primaryAddress: ServerAddress {
+        ServerAddress(id: primaryID, url: serverURL.trimmingCharacters(in: .whitespacesAndNewlines), headers: customHeaders)
+    }
+
+    /// Tests the main address (reachability, security, version, and signing in when a username
+    /// and password are typed).
+    func testPrimary(using app: AppModel) async {
+        isTesting = true
+        let credentials = username.isEmpty || password.isEmpty ? nil
+            : Credentials(username: username.trimmingCharacters(in: .whitespaces), password: password)
+        report = await AddressTester.run(primaryAddress, credentials: credentials, app: app)
+        isTesting = false
+    }
+
+    /// Moves an alternate to the front: it becomes the main address, the main one the first alternate.
+    func makePrimary(_ address: ServerAddress) {
+        guard let index = alternates.firstIndex(of: address) else { return }
+        let old = primaryAddress
+        alternates.remove(at: index)
+        if !old.url.isEmpty { alternates.insert(ServerAddress(url: old.url, label: "", headers: old.headers), at: 0) }
+        serverURL = address.url
+        headers = address.headers.map { HeaderRow(name: $0.name, value: $0.value) }
+        didEdit()
+    }
 
     var canSubmit: Bool {
         !serverURL.trimmingCharacters(in: .whitespaces).isEmpty
@@ -70,6 +102,7 @@ final class ConnectionViewModel {
 
     /// Any edit after a result invalidates it.
     func didEdit() {
+        report = nil
         if case .validating = state { return }
         state = .editing
     }
@@ -84,10 +117,9 @@ final class ConnectionViewModel {
             return
         }
         let account = StoredAccount(
-            serverURL: configuration.baseURL.absoluteString,
+            addresses: [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders)] + alternates,
             username: username.trimmingCharacters(in: .whitespaces),
-            password: password,
-            customHeaders: customHeaders
+            password: password
         )
         let client = app.makeConnectionClient(configuration: configuration, credentials: account.credentials)
         do {

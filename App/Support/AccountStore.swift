@@ -171,6 +171,16 @@ struct KeychainAccountStore: AccountStoring {
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
+    #if DEBUG
+    /// Stores raw item data as an older build wrote it (the migration UI test).
+    func saveRaw(_ data: Data) throws {
+        try delete()
+        var status = add(data, group: accessGroup)
+        if status == errSecMissingEntitlement, accessGroup != nil { status = add(data, group: nil) }
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+    #endif
+
     private func add(_ data: Data, group: String?) -> OSStatus {
         var attributes = query(group: group)
         attributes[kSecValueData as String] = data

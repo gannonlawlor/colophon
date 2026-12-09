@@ -17,7 +17,12 @@ struct SettingsView: View {
             Form {
                 Section("Account") {
                     if let account = app.session?.account {
-                        ActiveAddressRow(account: account)
+                        NavigationLink {
+                            AddressesSettingsView()
+                        } label: {
+                            ActiveAddressRow(account: account)
+                        }
+                        .accessibilityIdentifier("settings.addresses")
                         LabeledContent("User", value: account.username)
                     }
                     if let info = app.serverInfo {

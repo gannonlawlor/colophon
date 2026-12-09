@@ -81,6 +81,17 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_LEGACY_ACCOUNT=<json>`: after the reset, the account
+    /// is stored exactly as Phases 0–6 stored it (one `serverURL`), so a UI test can launch
+    /// through the migration. Debug builds only.
+    static var legacyAccountJSON: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_LEGACY_ACCOUNT"].flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

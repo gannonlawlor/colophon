@@ -191,6 +191,13 @@ final class AppModel {
         if resetFirst {
             await eraseLocalState()
         }
+        #if DEBUG
+        if let legacy = AppConfiguration.legacyAccountJSON, let keychain = dependencies.accountStore as? KeychainAccountStore {
+            do { try keychain.saveRaw(Data(legacy.utf8)) } catch {
+                logger.error("Could not store the legacy test account: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        #endif
         bulk.loadJournal()
         let account: StoredAccount?
         do {

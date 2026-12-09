@@ -5,6 +5,18 @@ import SwiftUI
 struct ConnectionView: View {
     @Environment(AppModel.self) private var app
     @State private var model = ConnectionViewModel()
+    @State private var editingAlternate: AlternateTarget?
+
+    private enum AlternateTarget: Identifiable {
+        case new
+        case existing(ServerAddress)
+        var id: String {
+            switch self {
+            case .new: "new"
+            case .existing(let address): address.id.uuidString
+            }
+        }
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -27,29 +39,49 @@ struct ConnectionView: View {
                     SecureField("Password", text: $model.password)
                         .textContentType(.password)
                         .accessibilityIdentifier("connection.password")
+                    Button {
+                        Task { await model.testPrimary(using: app) }
+                    } label: {
+                        if model.isTesting {
+                            HStack { ProgressView(); Text("Testing…").foregroundStyle(.secondary) }
+                        } else {
+                            Label("Test Address", systemImage: "stethoscope")
+                        }
+                    }
+                    .disabled(model.serverURL.trimmingCharacters(in: .whitespaces).isEmpty || model.isTesting || model.isBusy)
+                    .accessibilityIdentifier("connection.test")
+                    if let report = model.report {
+                        AddressTestReportView(report: report)
+                    }
                 } header: {
                     Text("Calibre-Web-Automated server")
                 } footer: {
-                    Text("Your password is stored in the Keychain and used to sign in again when the server ends the session.")
+                    Text("Your password is stored in the Keychain and used to sign in again when the server ends the session. Test Address explains what is wrong when an address does not work.")
                 }
 
+                HeaderRowsSection(headers: $model.headers,
+                                  footer: "Only needed when a proxy or gateway in front of the server expects extra headers. They are sent with every request to this address.")
+
                 Section {
-                    ForEach($model.headers) { $row in
-                        VStack(alignment: .leading) {
-                            TextField("Header name", text: $row.name)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            TextField("Value", text: $row.value)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
+                    ForEach(Array(model.alternates.enumerated()), id: \.element.id) { index, address in
+                        Button {
+                            editingAlternate = .existing(address)
+                        } label: {
+                            AddressRow(address: address, position: index + 1)
+                        }
+                        .tint(.primary)
+                        .contextMenu {
+                            Button("Use as Main Address", systemImage: "arrow.up.to.line") { model.makePrimary(address) }
                         }
                     }
-                    .onDelete(perform: model.removeHeaders)
-                    Button("Add Header", systemImage: "plus", action: model.addHeader)
+                    .onMove { model.alternates.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { model.alternates.remove(atOffsets: $0) }
+                    Button("Add Another Address", systemImage: "plus") { editingAlternate = .new }
+                        .accessibilityIdentifier("connection.addAddress")
                 } header: {
-                    Text("Custom headers")
+                    Text("Other addresses")
                 } footer: {
-                    Text("Only needed when a proxy or gateway in front of the server expects extra headers. They are sent with every request.")
+                    Text("Optional: other ways to reach the same server, such as a home network address next to a Tailscale one. Colophon uses the first address that answers, in this order, and checks a new address leads to the same library before using it.")
                 }
 
                 Section {
@@ -61,6 +93,19 @@ struct ConnectionView: View {
             .onChange(of: model.username) { model.didEdit() }
             .onChange(of: model.password) { model.didEdit() }
             .onChange(of: model.headers) { model.didEdit() }
+            .onChange(of: model.alternates) { model.didEdit() }
+            .sheet(item: $editingAlternate) { target in
+                let credentials = model.username.isEmpty || model.password.isEmpty ? nil
+                    : Credentials(username: model.username, password: model.password)
+                switch target {
+                case .new:
+                    AddressEditorSheet(address: nil, title: "Another Address", credentials: credentials) { model.alternates.append($0) }
+                case .existing(let address):
+                    AddressEditorSheet(address: address, title: address.displayName, credentials: credentials) { edited in
+                        model.alternates = model.alternates.map { $0.id == edited.id ? edited : $0 }
+                    }
+                }
+            }
         }
     }
 

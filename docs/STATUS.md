@@ -633,6 +633,36 @@ The owner answered the open questions (below, described generically; no host, ad
   - With a browser or header sign-in (B3), an address without a session there needs the user. See B3.
   - A profile whose primary address was never checked is the sign-in address by definition.
 
+### B2 Connection screen: done
+
+- First sign-in: the main address (URL, username, password, its headers) gains **Test Address**. Below it, an **Other addresses** list: add, edit (URL, label, headers), remove, reorder (drag in edit mode), and "Use as Main Address" from the context menu. The account is created with every address; only the main one counts as checked.
+- Settings → Account → Server opens **Server Addresses**:
+  - the whole list in order, with "In use" on the active address and what the last round found for each (answers in N ms, name not found on this network, certificate not accepted, sent to sign in at a host, gateway refused, not CWA, leads to a different library);
+  - add, edit and test, drag to reorder, swipe to delete (not the last address), and Check Addresses Now;
+  - every change is saved and the choice is made again at once.
+- Test (`AddressTester`, diagnosis in the pure `AddressDiagnosis`, unit-tested):
+  - reachability, with latency;
+  - security: HTTPS, or a plain-HTTP warning;
+  - the CWA version: tested, untested or unsupported;
+  - sign-in: an existing session is reused, otherwise one explicit login.
+- Diagnoses named in plain words:
+  - a name that does not resolve ("Turn Tailscale on" for `*.ts.net` and 100.64/10 addresses);
+  - no answer;
+  - an offline device;
+  - a certificate that was not accepted;
+  - a redirect to a sign-in host (SSO);
+  - a gateway's 401/403;
+  - a wrong path prefix (when CWA answers at the root, it says which part to remove);
+  - not CWA;
+  - wrong credentials;
+  - too many sign-ins (with the time to retry);
+  - password sign-in turned off on the server (naming the OAuth buttons and magic link it offers).
+- UI test (`AddressTests`, live):
+  - launches with an account stored in the Phase 6 format (migration, no sign-in screen);
+  - adds `localhost` as a second address and tests it (signed in, plain HTTP pointed out);
+  - breaks the first address, after which localhost is used, the library syncs through it and Settings says the first address didn't answer;
+  - restores the first address (it is used again) and deletes localhost.
+
 ## Unverified (all phases)
 
 Collected from the phase sections: nothing has touched the owner's servers. Against the local test servers everything is verified except: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, Kobo shelf sync, real e-mail delivery, reverse proxy/SSO and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)" (no real download, real release results, OIDC/proxy auth, Hardcover series).

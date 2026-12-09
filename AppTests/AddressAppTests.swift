@@ -172,3 +172,69 @@ struct AddressAppTests {
         #expect(transport.requestHosts.allSatisfy { $0 == "lan.test" }, "nothing reached the first address")
     }
 }
+
+@Suite("address test diagnostics")
+struct AddressDiagnosisTests {
+    func probe(_ problem: AddressProbeResult.Problem?, version: ServerVersion? = nil, answered: Bool = true) -> AddressProbeResult {
+        AddressProbeResult(answered: answered, version: version, problem: problem, latency: 0.042)
+    }
+
+    @Test func aTailscaleNameThatDoesNotResolveSaysTailscale() {
+        let report = AddressDiagnosis.report(address: "https://books.tail1234.ts.net", probe: probe(.nameNotFound, answered: false),
+                                             rootProbe: nil, signIn: nil)
+        #expect(report.lines.first?.title == "Name not found")
+        #expect(report.lines.first?.detail?.contains("Turn Tailscale on") == true)
+        #expect(!report.isUsable)
+        let lan = AddressDiagnosis.report(address: "http://nas.local:8083", probe: probe(.nameNotFound, answered: false), rootProbe: nil, signIn: nil)
+        #expect(lan.lines.first?.detail?.contains("Tailscale") == false)
+        #expect(AddressDiagnosis.looksLikeTailscale("100.101.102.103"))
+        #expect(!AddressDiagnosis.looksLikeTailscale("192.168.1.2"))
+    }
+
+    @Test func certificateProblemsAreExplained() {
+        let report = AddressDiagnosis.report(address: "https://10.0.0.5", probe: probe(.tls("untrusted"), answered: false), rootProbe: nil, signIn: nil)
+        #expect(report.lines.map(\.title) == ["Secure connection failed"])
+    }
+
+    @Test func aSingleSignOnRedirectPointsToTheBrowser() {
+        let report = AddressDiagnosis.report(address: "https://books.example.test", probe: probe(.redirectedElsewhere(host: "sso.example.test")),
+                                             rootProbe: nil, signIn: nil)
+        #expect(report.lines.last?.title == "Sent to a sign-in page")
+        #expect(report.lines.last?.detail?.contains("Sign In with Browser") == true)
+    }
+
+    @Test func aWrongPathPrefixIsNamed() {
+        let root = probe(nil, version: .tested)
+        let report = AddressDiagnosis.report(address: "https://books.example.test/calibre", probe: probe(.notCWA("nothing at /calibre/health")),
+                                             rootProbe: root, signIn: nil)
+        #expect(report.lines.last?.title == "Wrong path")
+        #expect(report.lines.last?.detail?.contains("Remove “/calibre”") == true)
+        let noRoot = AddressDiagnosis.report(address: "https://books.example.test", probe: probe(.notCWA("HTTP 404")), rootProbe: nil, signIn: nil)
+        #expect(noRoot.lines.last?.title == "Not Calibre-Web-Automated here")
+    }
+
+    @Test func aRateLimitedSignInSaysWhen() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let report = AddressDiagnosis.report(address: "http://127.0.0.1:18083", probe: probe(nil, version: .tested), rootProbe: nil,
+                                             signIn: .rateLimited(until: now.addingTimeInterval(60)), now: now)
+        #expect(report.lines.map(\.kind) == [.ok, .warning, .ok, .failure], "reachable, plain HTTP, version, sign-in")
+        #expect(report.lines.last?.title == "Too many sign-ins")
+        #expect(report.lines.last?.detail?.contains("3 sign-ins a minute") == true)
+    }
+
+    @Test func passwordLoginTurnedOffNamesTheOtherMethods() {
+        let info = LoginPageInfo(hasPasswordForm: false, standardLoginDisabled: true, oauthProviders: [.generic, .github],
+                                 genericLoginLabel: "Log in with Authentik")
+        let report = AddressDiagnosis.report(address: "https://b.example.test", probe: probe(nil, version: .tested), rootProbe: nil,
+                                             signIn: .passwordLoginOff(info))
+        #expect(report.lines.last?.detail?.contains("Log in with Authentik") == true)
+        #expect(report.lines.last?.detail?.contains("GitHub") == true)
+    }
+
+    @Test func aWorkingAddressIsAllGreen() {
+        let report = AddressDiagnosis.report(address: "https://b.example.test", probe: probe(nil, version: .tested), rootProbe: nil,
+                                             signIn: .signedIn(username: "editor", books: 36))
+        #expect(report.isUsable)
+        #expect(report.lines.map(\.title) == ["Reachable", "Secure connection (HTTPS)", "CWA \(ServerVersion.tested.description)", "Signed in as editor"])
+    }
+}

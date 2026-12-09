@@ -1,0 +1,207 @@
+import CWAClient
+import Foundation
+
+/// The result of testing one address: one line per check (reachability, security, version,
+/// sign-in), each with a plain explanation of what to do when it failed.
+struct AddressTestReport: Equatable, Sendable {
+    struct Line: Equatable, Sendable, Identifiable {
+        enum Kind: Equatable, Sendable { case ok, warning, failure }
+        var kind: Kind
+        var title: String
+        var detail: String?
+        var id: String { title }
+
+        var systemImage: String {
+            switch kind {
+            case .ok: "checkmark.circle.fill"
+            case .warning: "exclamationmark.triangle.fill"
+            case .failure: "xmark.octagon.fill"
+            }
+        }
+    }
+
+    var lines: [Line]
+    /// Every check passed (warnings allowed).
+    var isUsable: Bool { !lines.contains { $0.kind == .failure } }
+}
+
+/// What the sign-in step of a test found.
+enum SignInOutcome: Equatable, Sendable {
+    case signedIn(username: String, books: Int)
+    case wrongCredentials
+    case rateLimited(until: Date?)
+    /// The server's own page offers no password form (standard login off; OAuth or magic link only).
+    case passwordLoginOff(LoginPageInfo)
+    /// No credentials to try (a browser or header sign-in profile, or none typed yet).
+    case skipped(String)
+    case failed(String)
+}
+
+/// Turns probe and sign-in results into the report's lines. Pure, so every diagnosis is unit-tested.
+enum AddressDiagnosis {
+    /// Tailscale MagicDNS names and its CGNAT range (100.64.0.0/10).
+    static func looksLikeTailscale(_ host: String) -> Bool {
+        let host = host.lowercased()
+        if host.hasSuffix(".ts.net") { return true }
+        let parts = host.split(separator: ".").compactMap { Int($0) }
+        return parts.count == 4 && parts[0] == 100 && (64...127).contains(parts[1])
+    }
+
+    static func report(address: String, probe: AddressProbeResult, rootProbe: AddressProbeResult?,
+                       signIn: SignInOutcome?, now: Date = .now) -> AddressTestReport {
+        var lines: [AddressTestReport.Line] = []
+        let configuration = try? ServerConfiguration(serverURL: address)
+        let host = configuration?.baseURL.host() ?? address
+        let isHTTPS = configuration?.baseURL.scheme == "https"
+        let latency = "\(Int((probe.latency * 1000).rounded())) ms"
+
+        // 1. Reachability and security.
+        switch probe.problem {
+        case .nameNotFound?:
+            lines.append(.init(kind: .failure, title: "Name not found",
+                               detail: looksLikeTailscale(host)
+                                   ? "\(host) is a Tailscale address. Turn Tailscale on for this device, or use another address."
+                                   : "The name \(host) does not resolve on this network. Check the spelling, or use an address that works here."))
+            return AddressTestReport(lines: lines)
+        case .offline?:
+            lines.append(.init(kind: .failure, title: "This device is offline", detail: nil))
+            return AddressTestReport(lines: lines)
+        case .noAnswer(let message)?:
+            lines.append(.init(kind: .failure, title: "No answer",
+                               detail: (looksLikeTailscale(host) ? "Is Tailscale on? " : "") + "Nothing answered at \(host) (\(message)). Check the port, and that the server is running."))
+            return AddressTestReport(lines: lines)
+        case .tls(let message)?:
+            lines.append(.init(kind: .failure, title: "Secure connection failed",
+                               detail: "The server’s certificate was not accepted (\(message)). If it uses a self-signed certificate, trust it when Colophon asks, or use its trusted address."))
+            return AddressTestReport(lines: lines)
+        default:
+            lines.append(.init(kind: .ok, title: "Reachable", detail: latency))
+            lines.append(isHTTPS
+                ? .init(kind: .ok, title: "Secure connection (HTTPS)", detail: nil)
+                : .init(kind: .warning, title: "Plain HTTP", detail: "The password and session travel unencrypted. Fine inside Tailscale or at home; avoid it on other networks."))
+        }
+
+        // 2. Is it CWA at this path?
+        switch probe.problem {
+        case .redirectedElsewhere(let target)?:
+            lines.append(.init(kind: .failure, title: "Sent to a sign-in page",
+                               detail: "Something in front of the server sends visitors to \(target) to sign in (single sign-on). Use Sign In with Browser, or headers that let the app through."))
+            return AddressTestReport(lines: lines)
+        case .gatewayRefused(let status)?:
+            lines.append(.init(kind: .failure, title: "A gateway refused the app (HTTP \(status))",
+                               detail: "A proxy in front of the server wants credentials first. Add the headers it expects to this address, or use Sign In with Browser."))
+            return AddressTestReport(lines: lines)
+        case .notCWA(let reason)?:
+            if let rootProbe, rootProbe.isUsable, let prefix = configuration?.pathPrefix, !prefix.isEmpty {
+                lines.append(.init(kind: .failure, title: "Wrong path",
+                                   detail: "Calibre-Web-Automated answers at the root of \(host), not at \(prefix). Remove “\(prefix)” from the address."))
+            } else {
+                lines.append(.init(kind: .failure, title: "Not Calibre-Web-Automated here",
+                                   detail: "This address answers, but not as CWA (\(reason)). If CWA runs below a path, include it (for example https://host/calibre)."))
+            }
+            return AddressTestReport(lines: lines)
+        default:
+            break
+        }
+        if let version = probe.version {
+            switch version.compatibility {
+            case .tested:
+                lines.append(.init(kind: .ok, title: "CWA \(version.description)", detail: nil))
+            case .untested:
+                lines.append(.init(kind: .warning, title: "CWA \(version.description)",
+                                   detail: "Not tested with Colophon (tested: \(ServerVersion.tested.description))."))
+            case .unsupported:
+                lines.append(.init(kind: .failure, title: "CWA \(version.description)", detail: "Colophon needs CWA 4.x."))
+            }
+        }
+
+        // 3. Sign-in.
+        switch signIn {
+        case .signedIn(let username, let books)?:
+            lines.append(.init(kind: .ok, title: "Signed in as \(username)", detail: "\(books) books"))
+        case .wrongCredentials?:
+            lines.append(.init(kind: .failure, title: "Sign-in refused", detail: "Wrong username or password."))
+        case .rateLimited(let until)?:
+            let when = until.map { $0 > now ? " after \($0.formatted(date: .omitted, time: .shortened))" : "" } ?? " in a minute"
+            lines.append(.init(kind: .failure, title: "Too many sign-ins",
+                               detail: "The server allows 3 sign-ins a minute and 40 a day. Try again\(when)."))
+        case .passwordLoginOff(let info)?:
+            let methods = info.oauthProviders.map { provider in
+                switch provider {
+                case .generic: info.genericLoginLabel ?? "single sign-on"
+                case .github: "GitHub"
+                case .google: "Google"
+                }
+            } + (info.offersMagicLink ? ["a magic link"] : [])
+            lines.append(.init(kind: .failure, title: "Password sign-in is off on this server",
+                               detail: "It offers " + (methods.isEmpty ? "no other method Colophon can see" : ListFormatter.localizedString(byJoining: methods))
+                                   + ". Use Sign In with Browser."))
+        case .skipped(let reason)?:
+            lines.append(.init(kind: .warning, title: "Sign-in not tested", detail: reason))
+        case .failed(let message)?:
+            lines.append(.init(kind: .failure, title: "Sign-in failed", detail: message))
+        case nil:
+            break
+        }
+        return AddressTestReport(lines: lines)
+    }
+}
+
+/// Runs a test against one address with the shared transport (and its cookies and TLS trust).
+@MainActor
+enum AddressTester {
+    /// - Parameter credentials: what to sign in with; `nil` skips the sign-in step. An existing
+    ///   session at that address is used without a new login.
+    static func run(_ address: ServerAddress, credentials: Credentials?, app: AppModel) async -> AddressTestReport {
+        let transport = app.dependencies.transport
+        guard let configuration = try? address.configuration() else {
+            return AddressTestReport(lines: [.init(kind: .failure, title: "Not a valid address",
+                                                   detail: "Enter an address such as https://books.example.ts.net.")])
+        }
+        let probe = await AddressProbe.run(configuration, transport: transport, timeout: 8)
+        var rootProbe: AddressProbeResult?
+        if case .notCWA? = probe.problem, !configuration.pathPrefix.isEmpty,
+           var root = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: false) {
+            root.path = ""
+            if let url = root.url, let rootConfiguration = try? ServerConfiguration(serverURL: url.absoluteString, customHeaders: address.headers) {
+                rootProbe = await AddressProbe.run(rootConfiguration, transport: transport, timeout: 8)
+            }
+        }
+        var signIn: SignInOutcome?
+        if probe.isUsable {
+            signIn = await signInOutcome(configuration: configuration, credentials: credentials, app: app)
+        }
+        return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn)
+    }
+
+    private static func signInOutcome(configuration: ServerConfiguration, credentials: Credentials?, app: AppModel) async -> SignInOutcome {
+        // No credential provider: an ended session surfaces instead of a silent login, so the one
+        // login below is explicit (and counted as such in Settings → Sign-In).
+        let client = CWAClient(session: CWASession(configuration: configuration, transport: app.dependencies.transport,
+                                                   credentialProvider: nil, rateLimiter: app.dependencies.rateLimiter))
+        if let page = try? await client.loginPageInfo(), !page.hasPasswordForm {
+            return .passwordLoginOff(page)
+        }
+        do {
+            let page = try await client.listBooks(offset: 0, limit: 1)
+            return .signedIn(username: credentials?.username ?? "the saved session", books: page.totalNotFiltered)
+        } catch CWAError.unauthorized {
+            guard let credentials else { return .skipped("No password to try. The address works; sign in to use it.") }
+            do {
+                try await client.login(credentials)
+                let page = try await client.listBooks(offset: 0, limit: 1)
+                return .signedIn(username: credentials.username, books: page.totalNotFiltered)
+            } catch CWAError.unauthorized(.invalidCredentials) {
+                return .wrongCredentials
+            } catch CWAError.rateLimited(let until) {
+                return .rateLimited(until: until)
+            } catch {
+                return .failed(AppModel.message(for: error))
+            }
+        } catch CWAError.rateLimited(let until) {
+            return .rateLimited(until: until)
+        } catch {
+            return .failed(AppModel.message(for: error))
+        }
+    }
+}

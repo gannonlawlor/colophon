@@ -32,6 +32,5 @@ struct ActiveAddressRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("settings.activeAddress")
     }
 }
