@@ -15,6 +15,8 @@ enum ContractEnvironment {
         let apiKey: String
         let reader: (String, String)
         let requester: (String, String)
+        /// A CWA admin account (the server runs AUTH_METHOD=cwa since Phase 7).
+        let admin: (String, String)?
     }
 
     static let settings: Settings? = {
@@ -25,7 +27,10 @@ enum ContractEnvironment {
               let reader = env["SHELFMARK_CONTRACT_READER_USER"], let readerPassword = env["SHELFMARK_CONTRACT_READER_PASSWORD"],
               let requester = env["SHELFMARK_CONTRACT_REQUESTER_USER"], let requesterPassword = env["SHELFMARK_CONTRACT_REQUESTER_PASSWORD"]
         else { return nil }
-        return Settings(url: url, apiKey: key, reader: (reader, readerPassword), requester: (requester, requesterPassword))
+        let admin = env["SHELFMARK_CONTRACT_ADMIN_USER"].flatMap { user in
+            env["SHELFMARK_CONTRACT_ADMIN_PASSWORD"].map { (user, $0) }
+        }
+        return Settings(url: url, apiKey: key, reader: (reader, readerPassword), requester: (requester, requesterPassword), admin: admin)
     }()
 
     static let isAvailable: Bool = {
@@ -60,7 +65,7 @@ struct ShelfmarkContractTests {
         let client = try ContractEnvironment.key()
         #expect(try await client.health().isOK)
         let check = try await client.authCheck()
-        #expect(check.authMode == .builtin && !check.authenticated) // the key is not a session
+        #expect(check.authMode == .cwa && !check.authenticated) // the key is not a session
         let me = try await client.currentUser()
         #expect(me.isAdmin)
         let config = try await client.serverConfig()
@@ -75,6 +80,38 @@ struct ShelfmarkContractTests {
         #expect(metadata.seriesCapability == nil)
         let counts = try await client.adminRequestCounts()
         #expect(counts.total >= 0)
+    }
+
+    /// Phase 7: the server signs in with CWA accounts (AUTH_METHOD=cwa, CWA's app.db mounted
+    /// read-only), as the owner's does. The library account's own username and password work;
+    /// admin comes from CWA's admin role; a wrong password is refused without touching CWA.
+    @Test func cwaAccountsSignInAndCarryTheirCWARole() async throws {
+        let settings = try #require(ContractEnvironment.settings)
+        let reader = try ContractEnvironment.reader()
+        let anonymousCheck = try await reader.authCheck()
+        #expect(anonymousCheck.authMode == .cwa && anonymousCheck.authMode.supportsPasswordLogin)
+        try await reader.signIn()
+        let check = try await reader.authCheck()
+        #expect(check.authenticated && check.authMode == .cwa && !check.isAdmin)
+        #expect(check.username == settings.reader.0)
+        let me = try await reader.currentUser()
+        #expect(me.username == settings.reader.0 && !me.isAdmin)
+        await reader.signOut()
+
+        if let admin = settings.admin {
+            let client = try ContractEnvironment.client(.password(username: admin.0, password: admin.1))
+            try await client.signIn()
+            let adminCheck = try await client.authCheck()
+            #expect(adminCheck.isAdmin && adminCheck.username == admin.0)
+            #expect(try await client.requestPolicy().isAdmin)
+            await client.signOut()
+        }
+
+        let wrong = try ContractEnvironment.client(.password(username: settings.reader.0, password: "not-the-password"))
+        do {
+            try await wrong.signIn()
+            Issue.record("a wrong password signed in")
+        } catch ShelfmarkError.invalidCredentials {}
     }
 
     @Test func wrongKeyIsUnauthorized() async throws {

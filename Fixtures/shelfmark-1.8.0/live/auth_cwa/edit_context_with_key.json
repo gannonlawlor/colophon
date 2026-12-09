@@ -1,0 +1,1018 @@
+{
+  "deliveryPreferences": {
+    "effective": {
+      "BOOKLORE_LIBRARY_ID": {
+        "source": "default",
+        "value": null
+      },
+      "BOOKLORE_PATH_ID": {
+        "source": "default",
+        "value": null
+      },
+      "BOOKS_OUTPUT_MODE": {
+        "source": "env_var",
+        "value": "folder"
+      },
+      "DESTINATION": {
+        "source": "env_var",
+        "value": null
+      },
+      "DESTINATION_AUDIOBOOK": {
+        "source": "default",
+        "value": null
+      },
+      "DOWNLOAD_TO_BROWSER_CONTENT_TYPES": {
+        "source": "global_config",
+        "value": []
+      },
+      "EMAIL_RECIPIENT": {
+        "source": "default",
+        "value": null
+      }
+    },
+    "fields": [
+      {
+        "default": "folder",
+        "description": "Choose where completed book files are sent.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": true,
+        "hiddenInUi": false,
+        "key": "BOOKS_OUTPUT_MODE",
+        "label": "Output Mode",
+        "options": [
+          {
+            "description": "Save files to the destination folder",
+            "label": "Folder",
+            "value": "folder"
+          },
+          {
+            "description": "Send files as an email attachment",
+            "label": "Email (SMTP)",
+            "value": "email"
+          },
+          {
+            "description": "Upload files directly to Grimmory",
+            "label": "Grimmory (API)",
+            "value": "booklore"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Directory where downloaded files are saved. Use {User} for per-user folders (e.g. /books/{User}).",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": true,
+        "hiddenInUi": false,
+        "key": "DESTINATION",
+        "label": "Destination",
+        "placeholder": "",
+        "required": true,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "BOOKS_OUTPUT_MODE",
+          "value": "folder"
+        },
+        "type": "TextField",
+        "userOverridable": true
+      },
+      {
+        "description": "Grimmory library to upload into.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "BOOKLORE_LIBRARY_ID",
+        "label": "Library",
+        "options": [],
+        "required": true,
+        "requiresRestart": false,
+        "showWhen": [
+          {
+            "field": "BOOKS_OUTPUT_MODE",
+            "value": "booklore"
+          },
+          {
+            "field": "BOOKLORE_DESTINATION",
+            "value": "library"
+          }
+        ],
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Grimmory library path for uploads.",
+        "disabled": false,
+        "disabledReason": "",
+        "filterByField": "BOOKLORE_LIBRARY_ID",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "BOOKLORE_PATH_ID",
+        "label": "Path",
+        "options": [],
+        "required": true,
+        "requiresRestart": false,
+        "showWhen": [
+          {
+            "field": "BOOKS_OUTPUT_MODE",
+            "value": "booklore"
+          },
+          {
+            "field": "BOOKLORE_DESTINATION",
+            "value": "library"
+          }
+        ],
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Optional fallback email address when no per-user email recipient override is configured.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "EMAIL_RECIPIENT",
+        "label": "Default Email Recipient",
+        "placeholder": "reader@example.com",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "BOOKS_OUTPUT_MODE",
+          "value": "email"
+        },
+        "type": "TextField",
+        "userOverridable": true
+      },
+      {
+        "description": "Directory where downloaded audiobook files are saved. Leave empty to use the Books destination.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "DESTINATION_AUDIOBOOK",
+        "label": "Destination",
+        "placeholder": "",
+        "required": false,
+        "requiresRestart": false,
+        "type": "TextField",
+        "universalOnly": true,
+        "userOverridable": true
+      },
+      {
+        "description": "Automatically download completed files to your browser for the selected content types.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "DOWNLOAD_TO_BROWSER_CONTENT_TYPES",
+        "label": "Download to Browser",
+        "options": [
+          {
+            "description": "Automatically download completed book files to this browser.",
+            "label": "Books",
+            "value": "book"
+          },
+          {
+            "description": "Automatically download completed audiobook files to this browser.",
+            "label": "Audiobooks",
+            "value": "audiobook"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "type": "MultiSelectField",
+        "userOverridable": true,
+        "variant": "dropdown"
+      }
+    ],
+    "globalValues": {
+      "BOOKLORE_LIBRARY_ID": null,
+      "BOOKLORE_PATH_ID": null,
+      "BOOKS_OUTPUT_MODE": "folder",
+      "DESTINATION": null,
+      "DESTINATION_AUDIOBOOK": null,
+      "DOWNLOAD_TO_BROWSER_CONTENT_TYPES": [],
+      "EMAIL_RECIPIENT": null
+    },
+    "keys": [
+      "BOOKS_OUTPUT_MODE",
+      "DESTINATION",
+      "BOOKLORE_LIBRARY_ID",
+      "BOOKLORE_PATH_ID",
+      "EMAIL_RECIPIENT",
+      "DESTINATION_AUDIOBOOK",
+      "DOWNLOAD_TO_BROWSER_CONTENT_TYPES"
+    ],
+    "tab": "downloads",
+    "userOverrides": {}
+  },
+  "notificationPreferences": {
+    "adminDefaultRoutesSet": false,
+    "effective": {
+      "USER_NOTIFICATION_ROUTES": {
+        "source": "global_config",
+        "value": null
+      }
+    },
+    "fields": [
+      {
+        "addLabel": "Add Route",
+        "columns": [
+          {
+            "defaultValue": [
+              "all"
+            ],
+            "key": "event",
+            "label": "Event",
+            "options": [
+              {
+                "label": "All",
+                "value": "all"
+              },
+              {
+                "label": "New request submitted",
+                "value": "request_created"
+              },
+              {
+                "label": "Request approved",
+                "value": "request_fulfilled"
+              },
+              {
+                "label": "Request rejected",
+                "value": "request_rejected"
+              },
+              {
+                "label": "Download complete",
+                "value": "download_complete"
+              },
+              {
+                "label": "Download failed",
+                "value": "download_failed"
+              }
+            ],
+            "placeholder": "Select events...",
+            "type": "multiselect"
+          },
+          {
+            "key": "url",
+            "label": "Notification URL",
+            "placeholder": "e.g. ntfys://ntfy.sh/username-topic",
+            "type": "text"
+          }
+        ],
+        "description": "Create one route per URL. Start with All, then add event-specific routes for targeted delivery. Use {User} or {Email} in the path or query to fill in each user's account details, e.g. ntfys://ntfy.sh/shelfmark-{User}, or mailtos://...?to={Email} in the admin default. Need format examples? [View Apprise URL formats](https://appriseit.com/services/).",
+        "disabled": false,
+        "disabledReason": "",
+        "emptyMessage": "No routes configured.",
+        "fromEnv": false,
+        "hiddenInUi": true,
+        "key": "USER_NOTIFICATION_ROUTES",
+        "label": "",
+        "required": false,
+        "requiresRestart": false,
+        "type": "TableField",
+        "userOverridable": true
+      }
+    ],
+    "globalValues": {
+      "USER_NOTIFICATION_ROUTES": null
+    },
+    "keys": [
+      "USER_NOTIFICATION_ROUTES"
+    ],
+    "tab": "notifications",
+    "userOverrides": {}
+  },
+  "searchPreferences": {
+    "effective": {
+      "BOOK_LANGUAGE": {
+        "source": "default",
+        "value": [
+          "en"
+        ]
+      },
+      "DEFAULT_CONTENT_TYPE": {
+        "source": "default",
+        "value": "ebook"
+      },
+      "DEFAULT_RELEASE_SOURCE": {
+        "source": "default",
+        "value": ""
+      },
+      "DEFAULT_RELEASE_SOURCE_AUDIOBOOK": {
+        "source": "default",
+        "value": ""
+      },
+      "FORCE_COMBINED_SEARCH": {
+        "source": "default",
+        "value": false
+      },
+      "METADATA_PROVIDER": {
+        "source": "env_var",
+        "value": "openlibrary"
+      },
+      "METADATA_PROVIDER_AUDIOBOOK": {
+        "source": "default",
+        "value": ""
+      },
+      "METADATA_PROVIDER_COMBINED": {
+        "source": "default",
+        "value": ""
+      },
+      "SEARCH_MODE": {
+        "source": "env_var",
+        "value": "universal"
+      },
+      "SHOW_BITRATE_COLUMN": {
+        "source": "default",
+        "value": true
+      },
+      "SHOW_COMBINED_SELECTOR": {
+        "source": "default",
+        "value": true
+      },
+      "SHOW_NARRATOR_COLUMN": {
+        "source": "default",
+        "value": true
+      },
+      "SHOW_SERIES_COLUMN": {
+        "source": "default",
+        "value": true
+      }
+    },
+    "fields": [
+      {
+        "default": "universal",
+        "description": "How you want to search for and download books.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": true,
+        "hiddenInUi": false,
+        "key": "SEARCH_MODE",
+        "label": "Search Mode",
+        "options": [
+          {
+            "description": "Search with the Direct Download source. Requires enabling the source and adding your own mirror URLs.",
+            "label": "Direct",
+            "value": "direct"
+          },
+          {
+            "description": "Metadata-based search with downloads from all sources. Book and Audiobook support.",
+            "label": "Universal",
+            "value": "universal"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Default language filter for searches. Users can override this for their own account.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "BOOK_LANGUAGE",
+        "label": "Default Book Languages",
+        "options": [
+          {
+            "label": "English",
+            "value": "en"
+          },
+          {
+            "label": "Chinese",
+            "value": "zh"
+          },
+          {
+            "label": "Russian",
+            "value": "ru"
+          },
+          {
+            "label": "Spanish",
+            "value": "es"
+          },
+          {
+            "label": "French",
+            "value": "fr"
+          },
+          {
+            "label": "German",
+            "value": "de"
+          },
+          {
+            "label": "Italian",
+            "value": "it"
+          },
+          {
+            "label": "Portuguese",
+            "value": "pt"
+          },
+          {
+            "label": "Polish",
+            "value": "pl"
+          },
+          {
+            "label": "Bulgarian",
+            "value": "bg"
+          },
+          {
+            "label": "Dutch",
+            "value": "nl"
+          },
+          {
+            "label": "Japanese",
+            "value": "ja"
+          },
+          {
+            "label": "Arabic",
+            "value": "ar"
+          },
+          {
+            "label": "Hebrew",
+            "value": "he"
+          },
+          {
+            "label": "Turkish",
+            "value": "tr"
+          },
+          {
+            "label": "Hungarian",
+            "value": "hu"
+          },
+          {
+            "label": "Latin",
+            "value": "la"
+          },
+          {
+            "label": "Czech",
+            "value": "cs"
+          },
+          {
+            "label": "Korean",
+            "value": "ko"
+          },
+          {
+            "label": "Ukrainian",
+            "value": "uk"
+          },
+          {
+            "label": "Indonesian",
+            "value": "id"
+          },
+          {
+            "label": "Romanian",
+            "value": "ro"
+          },
+          {
+            "label": "Swedish",
+            "value": "sv"
+          },
+          {
+            "label": "Greek",
+            "value": "el"
+          },
+          {
+            "label": "Lithuanian",
+            "value": "lt"
+          },
+          {
+            "label": "Bangla",
+            "value": "bn"
+          },
+          {
+            "label": "Traditional Chinese",
+            "value": "zh-Hant"
+          },
+          {
+            "label": "Afrikaans",
+            "value": "af"
+          },
+          {
+            "label": "Catalan",
+            "value": "ca"
+          },
+          {
+            "label": "Danish",
+            "value": "da"
+          },
+          {
+            "label": "Thai",
+            "value": "th"
+          },
+          {
+            "label": "Hindi",
+            "value": "hi"
+          },
+          {
+            "label": "Irish",
+            "value": "ga"
+          },
+          {
+            "label": "Latvian",
+            "value": "lv"
+          },
+          {
+            "label": "Tibetan",
+            "value": "bo"
+          },
+          {
+            "label": "Kannada",
+            "value": "kn"
+          },
+          {
+            "label": "Serbian",
+            "value": "sr"
+          },
+          {
+            "label": "Persian",
+            "value": "fa"
+          },
+          {
+            "label": "Croatian",
+            "value": "hr"
+          },
+          {
+            "label": "Slovak",
+            "value": "sk"
+          },
+          {
+            "label": "Javanese",
+            "value": "jv"
+          },
+          {
+            "label": "Vietnamese",
+            "value": "vi"
+          },
+          {
+            "label": "Urdu",
+            "value": "ur"
+          },
+          {
+            "label": "Finnish",
+            "value": "fi"
+          },
+          {
+            "label": "Norwegian",
+            "value": "no"
+          },
+          {
+            "label": "Kinyarwanda",
+            "value": "rw"
+          },
+          {
+            "label": "Tamil",
+            "value": "ta"
+          },
+          {
+            "label": "Belarusian",
+            "value": "be"
+          },
+          {
+            "label": "Kazakh",
+            "value": "kk"
+          },
+          {
+            "label": "Mongolian",
+            "value": "mn"
+          },
+          {
+            "label": "Georgian",
+            "value": "ka"
+          },
+          {
+            "label": "Slovenian",
+            "value": "sl"
+          },
+          {
+            "label": "Esperanto",
+            "value": "eo"
+          },
+          {
+            "label": "Galician",
+            "value": "gl"
+          },
+          {
+            "label": "Marathi",
+            "value": "mr"
+          },
+          {
+            "label": "Filipino",
+            "value": "fil"
+          },
+          {
+            "label": "Gujarati",
+            "value": "gu"
+          },
+          {
+            "label": "Malayalam",
+            "value": "ml"
+          },
+          {
+            "label": "Kyrgyz",
+            "value": "ky"
+          },
+          {
+            "label": "Azerbaijani",
+            "value": "az"
+          },
+          {
+            "label": "Quechua",
+            "value": "qu"
+          },
+          {
+            "label": "Swahili",
+            "value": "sw"
+          },
+          {
+            "label": "Bashkir",
+            "value": "ba"
+          },
+          {
+            "label": "Punjabi",
+            "value": "pa"
+          },
+          {
+            "label": "Malay",
+            "value": "ms"
+          },
+          {
+            "label": "Telugu",
+            "value": "te"
+          },
+          {
+            "label": "Albanian",
+            "value": "sq"
+          },
+          {
+            "label": "Uyghur",
+            "value": "ug"
+          },
+          {
+            "label": "Armenian",
+            "value": "hy"
+          },
+          {
+            "label": "Shan",
+            "value": "shn"
+          },
+          {
+            "label": "Bosnian",
+            "value": "bs"
+          },
+          {
+            "label": "Burmese",
+            "value": "my"
+          },
+          {
+            "label": "Estonian",
+            "value": "et"
+          },
+          {
+            "label": "Icelandic",
+            "value": "is"
+          },
+          {
+            "label": "Manx",
+            "value": "gv"
+          },
+          {
+            "label": "Scottish Gaelic",
+            "value": "gd"
+          },
+          {
+            "label": "Sanskrit",
+            "value": "sa"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "type": "MultiSelectField",
+        "userOverridable": true,
+        "variant": "pills"
+      },
+      {
+        "default": "ebook",
+        "description": "Which tab the search page opens on. Users can override this for their own account, and a browser that has already picked a tab keeps its choice.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "DEFAULT_CONTENT_TYPE",
+        "label": "Default Content Type",
+        "options": [
+          {
+            "label": "Ebook",
+            "value": "ebook"
+          },
+          {
+            "label": "Audiobook",
+            "value": "audiobook"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Show the option to search for and download both a book and audiobook together.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "SHOW_COMBINED_SELECTOR",
+        "label": "Show Combined Download Selector",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "CheckboxField",
+        "userOverridable": true
+      },
+      {
+        "description": "Force combined search whenever it's available. Locks the combined toggle on.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "FORCE_COMBINED_SEARCH",
+        "label": "Always Use Combined Search",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "CheckboxField",
+        "userOverridable": true
+      },
+      {
+        "default": "openlibrary",
+        "description": "Choose which metadata provider to use for book searches.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": true,
+        "hiddenInUi": false,
+        "key": "METADATA_PROVIDER",
+        "label": "Book Metadata Provider",
+        "options": [
+          {
+            "label": "Open Library",
+            "value": "openlibrary"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "default": "",
+        "description": "Metadata provider for audiobook searches. Uses the book provider if not set.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "METADATA_PROVIDER_AUDIOBOOK",
+        "label": "Audiobook Metadata Provider",
+        "options": [
+          {
+            "label": "Use book provider",
+            "value": ""
+          },
+          {
+            "label": "Open Library",
+            "value": "openlibrary"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "default": "",
+        "description": "Metadata provider for combined mode searches. Uses the book provider if not set.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "METADATA_PROVIDER_COMBINED",
+        "label": "Combined Mode Metadata Provider",
+        "options": [
+          {
+            "label": "Use book provider",
+            "value": ""
+          },
+          {
+            "label": "Open Library",
+            "value": "openlibrary"
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "default": "",
+        "description": "The release source tab to open by default in the release modal for books. Leave unset to use the first available source.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "DEFAULT_RELEASE_SOURCE",
+        "label": "Default Book Release Source",
+        "options": [
+          {
+            "label": "Use first available source",
+            "value": ""
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "default": "",
+        "description": "The release source tab to open by default in the release modal for audiobooks. Uses the book release source if not set.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "DEFAULT_RELEASE_SOURCE_AUDIOBOOK",
+        "label": "Default Audiobook Release Source",
+        "options": [
+          {
+            "label": "Use book release source",
+            "value": ""
+          }
+        ],
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "SelectField",
+        "userOverridable": true
+      },
+      {
+        "description": "Series name and number, for books and audiobooks. Filled in for MyAnonamouse results from Prowlarr when a MAM session ID is set in the Prowlarr settings.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "SHOW_SERIES_COLUMN",
+        "label": "Show Series Column",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "CheckboxField",
+        "userOverridable": true
+      },
+      {
+        "description": "Audiobooks only. Filled in for MyAnonamouse results from Prowlarr when a MAM session ID is set in the Prowlarr settings.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "SHOW_NARRATOR_COLUMN",
+        "label": "Show Narrator Column",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "CheckboxField",
+        "userOverridable": true
+      },
+      {
+        "description": "Audiobooks only. AudiobookBay lists it for most releases. In Prowlarr results it needs a MAM session ID and is read from the MyAnonamouse uploader's tags, so some releases won't have one. Other Prowlarr indexers fill it only if they report a bitrate attribute, which most don't.",
+        "disabled": false,
+        "disabledReason": "",
+        "fromEnv": false,
+        "hiddenInUi": false,
+        "key": "SHOW_BITRATE_COLUMN",
+        "label": "Show Bitrate Column",
+        "required": false,
+        "requiresRestart": false,
+        "showWhen": {
+          "field": "SEARCH_MODE",
+          "value": "universal"
+        },
+        "type": "CheckboxField",
+        "userOverridable": true
+      }
+    ],
+    "globalValues": {
+      "BOOK_LANGUAGE": [
+        "en"
+      ],
+      "DEFAULT_CONTENT_TYPE": "ebook",
+      "DEFAULT_RELEASE_SOURCE": "",
+      "DEFAULT_RELEASE_SOURCE_AUDIOBOOK": "",
+      "FORCE_COMBINED_SEARCH": false,
+      "METADATA_PROVIDER": "openlibrary",
+      "METADATA_PROVIDER_AUDIOBOOK": "",
+      "METADATA_PROVIDER_COMBINED": "",
+      "SEARCH_MODE": "universal",
+      "SHOW_BITRATE_COLUMN": true,
+      "SHOW_COMBINED_SELECTOR": true,
+      "SHOW_NARRATOR_COLUMN": true,
+      "SHOW_SERIES_COLUMN": true
+    },
+    "keys": [
+      "SEARCH_MODE",
+      "BOOK_LANGUAGE",
+      "DEFAULT_CONTENT_TYPE",
+      "SHOW_COMBINED_SELECTOR",
+      "FORCE_COMBINED_SEARCH",
+      "METADATA_PROVIDER",
+      "METADATA_PROVIDER_AUDIOBOOK",
+      "METADATA_PROVIDER_COMBINED",
+      "DEFAULT_RELEASE_SOURCE",
+      "DEFAULT_RELEASE_SOURCE_AUDIOBOOK",
+      "SHOW_SERIES_COLUMN",
+      "SHOW_NARRATOR_COLUMN",
+      "SHOW_BITRATE_COLUMN"
+    ],
+    "tab": "search_mode",
+    "userOverrides": {}
+  },
+  "user": {
+    "auth_source": "builtin",
+    "created_at": "2026-12-09 10:47:59",
+    "display_name": "Smadmin",
+    "edit_capabilities": {
+      "authSource": "builtin",
+      "canEditDisplayName": true,
+      "canEditEmail": true,
+      "canEditRole": false,
+      "canSetPassword": true
+    },
+    "email": null,
+    "id": 1,
+    "is_active": false,
+    "oidc_subject": null,
+    "role": "admin",
+    "settings": {},
+    "username": "smadmin"
+  },
+  "userOverridableKeys": [
+    "BOOKLORE_LIBRARY_ID",
+    "BOOKLORE_PATH_ID",
+    "BOOKS_OUTPUT_MODE",
+    "BOOK_LANGUAGE",
+    "DEFAULT_CONTENT_TYPE",
+    "DEFAULT_RELEASE_SOURCE",
+    "DEFAULT_RELEASE_SOURCE_AUDIOBOOK",
+    "DESTINATION",
+    "DESTINATION_AUDIOBOOK",
+    "DOWNLOAD_TO_BROWSER_CONTENT_TYPES",
+    "EMAIL_RECIPIENT",
+    "FORCE_COMBINED_SEARCH",
+    "METADATA_PROVIDER",
+    "METADATA_PROVIDER_AUDIOBOOK",
+    "METADATA_PROVIDER_COMBINED",
+    "SEARCH_MODE",
+    "SHOW_BITRATE_COLUMN",
+    "SHOW_COMBINED_SELECTOR",
+    "SHOW_NARRATOR_COLUMN",
+    "SHOW_SERIES_COLUMN",
+    "USER_NOTIFICATION_ROUTES"
+  ],
+  "visibleUserSettingsSections": [
+    "delivery",
+    "search",
+    "notifications"
+  ]
+}

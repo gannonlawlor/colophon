@@ -92,29 +92,31 @@ A disposable **Shelfmark v1.8.0** server (`ghcr.io/calibrain/shelfmark-lite:v1.8
 | URL | `http://127.0.0.1:18084` (loopback only) |
 | Managed by | `devctl`, service `colophon-shelfmark-test`, namespace `colophon`, opt-in (`mac-mini-dev/bin/colophon-shelfmark.sh`) |
 | Container | `colophon-shelfmark-test`, label `com.jackabee.colophon=shelfmark-test`, no `--rm`, no restart policy |
-| Data | named volume `colophon-shelfmark-config` (`/config`: users, settings, request history). It shares `colophon-cwa-ingest` (Shelfmark's download destination, as on the owner's setup) and mounts `colophon-cwa-library` read-only |
+| Data | named volume `colophon-shelfmark-config` (`/config`: users, settings, request history). It shares `colophon-cwa-ingest` (Shelfmark's download destination) and mounts `colophon-cwa-library` read-only, and **`colophon-cwa-config` read-only at `/auth`** (CWA's `app.db`, for CWA sign-in) |
+| Auth | `AUTH_METHOD=cwa` (Phase 7, as on the owner's server): sign in with the CWA test server's accounts. The API key is still set here (the owner's server has none) so the key path keeps its tests |
 | Settings | `test-server/shelfmark.env` (image, container, port, volumes) |
 | Credentials | `.env.test`: `SHELFMARK_URL`, `SHELFMARK_API_KEY`, `SHELFMARK_ADMIN_*`, `SHELFMARK_READER_*`, `SHELFMARK_REQUESTER_*` |
 
 **No release source is enabled, and none may be.** Torrent, Usenet, IRC, Soulseek and shadow-library "direct download" sources all stay off; nothing in this project searches them or downloads a book. Metadata comes from Open Library only (no key). As a result, release searches return empty lists, and the release → queue → ingest path is tested with fixtures (`Fixtures/shelfmark-1.8.0/source-derived/`) and the app's DEBUG stub server (`COLOPHON_UITEST_SHELFMARK=1`), not live.
 
-Accounts (built-in auth, made by `test-server/shelfmark_setup.py`):
+Accounts are the CWA test server's (CWA sign-in; `test-server/shelfmark_setup.py` syncs them into Shelfmark and sets the policies):
 
-| User | Role | Policy |
-|---|---|---|
-| admin (`SHELFMARK_ADMIN_USER`) | admin | bypasses the policy |
-| `reader` | user | may download directly |
-| `requester` | user | ebooks: request the book (every attempt becomes a request an admin approves) |
+| CWA user | Shelfmark role | Policy | Phase 6 name in scripts |
+|---|---|---|---|
+| `admin` | admin (CWA admin role) | bypasses the policy | admin |
+| `editor` | user | may download directly | reader |
+| `probe` | user | ebooks: request the book (every attempt becomes a request an admin approves) | requester |
 
-The API key acts as an admin. The spike left one request (id 1) cancelled and dismissed: v1.8.0 cannot delete requests. The contract tests create and cancel a request each run and leave nothing pending.
+Signing in to Shelfmark never spends CWA's login budget (Shelfmark checks `app.db` itself). The built-in accounts from Phase 6 (`SHELFMARK_ADMIN_USER`, `reader`, `requester`) are still in Shelfmark's users.db but cannot sign in under CWA auth. Requests stay enabled here so the request flow keeps its tests (the owner's server has them off). The API key acts as the first built-in admin. The spike left one request (id 1) cancelled and dismissed: v1.8.0 cannot delete requests. The contract tests create and cancel a request each run and leave nothing pending.
 
 ```sh
 devctl start colophon-shelfmark-test
 curl -s http://127.0.0.1:18084/api/health          # {"coordinator":"running","status":"ok"}
 mise exec -- python spike/shelfmark_spike.py        # re-record live fixtures (redacted)
 mise exec -- python spike/shelfmark_synthetic.py    # rewrite the source-derived fixtures
+test-server/create-shelfmark-container.sh --recreate # rebuild the container only (env/mounts changed); volumes kept
 test-server/reset-shelfmark.sh --yes                # DESTRUCTIVE: empty config volume, recreate the container
-mise exec -- python test-server/shelfmark_setup.py  # after a reset: accounts, built-in auth, requests on
+mise exec -- python test-server/shelfmark_setup.py  # after a reset or recreate: sync CWA users, policies, requests on
 ```
 
 `create-shelfmark-container.sh` creates the container once; `reset-shelfmark.sh` refuses a container without the test label and never touches the CWA volumes. API reference: `docs/SHELFMARK_API_NOTES.md`.

@@ -63,6 +63,21 @@ final class ShelfmarkTests: XCTestCase {
         XCTAssertTrue(app.element("settings.shelfmark.connect").waitForExistence(timeout: 10), "connection removed")
     }
 
+    /// The Save button after a check: the result is at the bottom of a long form, which creates
+    /// rows lazily, so scroll until it exists (or the check fails).
+    @MainActor
+    private func waitForSave(_ app: XCUIApplication, timeout: TimeInterval = 60) -> XCUIElement {
+        let save = app.buttons["shelfmark.connection.save"]
+        let error = app.element("shelfmark.connection.error")
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if save.exists && save.isHittable { return save }
+            if error.exists { break }
+            if app.element("shelfmark.user").exists || save.exists { app.swipeUp() } else { sleep(1) }
+        }
+        return save
+    }
+
     @MainActor
     func testConnectionSetupAndSearchMarksLibraryBooks() throws {
         guard let account = TestServerAccount.fromEnvironment, let server = shelfmarkServer else {
@@ -89,15 +104,23 @@ final class ShelfmarkTests: XCTestCase {
             // A tap that lands while the list is still scrolling only stops the scroll.
             if !url.waitForExistence(timeout: 3), connect.exists { connect.tap() }
             XCTAssertTrue(url.waitForExistence(timeout: 10), "connection screen")
-            XCTAssertTrue(app.element("shelfmark.connection.keyWarning").label.contains("full admin access"))
             url.tap()
-            url.typeText(server.url)
+            url.typeText(server.url + "\n")
+            // The server signs in with CWA accounts, so the screen preselects the library sign-in
+            // once it has asked the server; this test is about the key, so choose it.
+            XCTAssertTrue(app.element("shelfmark.connection.advice").waitForExistence(timeout: 15), "advice")
+            app.buttons["shelfmark.connection.method"].tap()
+            let apiKeyOption = app.buttons["API Key"].firstMatch
+            XCTAssertTrue(apiKeyOption.waitForExistence(timeout: 5), "method menu")
+            apiKeyOption.tap()
+            XCTAssertTrue(app.element("shelfmark.connection.keyWarning").waitForExistence(timeout: 5))
+            XCTAssertTrue(app.element("shelfmark.connection.keyWarning").label.contains("full admin access"))
             let key = app.secureTextFields["shelfmark.connection.apiKey"]
             key.tap()
-            key.typeText(server.key)
+            key.typeText(server.key + "\n")
             app.buttons["shelfmark.connection.check"].tap()
-            let save = app.buttons["shelfmark.connection.save"]
-            if !save.waitForExistence(timeout: 60) {
+            let save = waitForSave(app)
+            if !save.exists {
                 let error = app.element("shelfmark.connection.error")
                 XCTFail("Validation failed: \(error.exists ? error.label : "no error shown")")
             }
@@ -142,6 +165,63 @@ final class ShelfmarkTests: XCTestCase {
             removeConnection(app)
             tapTab("Wishlist", in: app)
             XCTAssertTrue(app.buttons["wishlist.shelfmark"].waitForNonExistence(timeout: 10), "Shelfmark button gone")
+        }
+    }
+
+    /// Phase 7: the test server signs in with CWA accounts (AUTH_METHOD=cwa), as the owner's does.
+    /// The connection screen learns that from `/api/auth/check` and offers the library sign-in,
+    /// so nothing is typed but the address. The connection is removed again at the end.
+    @MainActor
+    func testLibrarySignInConnectsWithoutRetypingCredentials() throws {
+        guard let account = TestServerAccount.fromEnvironment, let server = shelfmarkServer else {
+            throw XCTSkip("Run through scripts/test-ui.sh with the Shelfmark test server in .env.test.")
+        }
+        let app = XCUIApplication()
+        app.launch()
+        app.openLibraryList(account)
+        openSettings(app)
+        removeConnection(app)
+
+        XCTContext.runActivity(named: "Type the address; the library sign-in is offered and chosen") { _ in
+            let connect = app.element("settings.shelfmark.connect")
+            scrollTo(connect, in: app)
+            connect.tap()
+            let url = app.textFields["shelfmark.connection.url"]
+            if !url.waitForExistence(timeout: 3), connect.exists { connect.tap() }
+            XCTAssertTrue(url.waitForExistence(timeout: 10), "connection screen")
+            url.tap()
+            url.typeText(server.url + "\n")
+            let advice = app.element("shelfmark.connection.advice")
+            XCTAssertTrue(advice.waitForExistence(timeout: 15), "advice after /api/auth/check")
+            XCTAssertTrue(advice.label.contains("Calibre-Web account"), advice.label)
+            let libraryAccount = app.element("shelfmark.connection.libraryAccount")
+            XCTAssertTrue(libraryAccount.waitForExistence(timeout: 5), "My Library Sign-In is preselected")
+            XCTAssertTrue(libraryAccount.label.contains(account.username), libraryAccount.label)
+            XCTAssertFalse(app.secureTextFields["shelfmark.connection.password"].exists, "no password to type")
+        }
+
+        XCTContext.runActivity(named: "Check and save; signed in as the library account") { _ in
+            app.buttons["shelfmark.connection.check"].tap()
+            let save = waitForSave(app)
+            if !save.exists {
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "library-sign-in-validation"
+                shot.lifetime = .keepAlways
+                add(shot)
+                let error = app.element("shelfmark.connection.error")
+                XCTFail("Validation failed: \(error.exists ? error.label : "no error shown")")
+            }
+            XCTAssertTrue(app.element("shelfmark.user").label.contains(account.username), app.element("shelfmark.user").label)
+            XCTAssertTrue(app.element("shelfmark.librarySignIn").exists)
+            save.tap()
+            XCTAssertTrue(app.element("settings.shelfmark.server").waitForExistence(timeout: 10), "saved")
+            let note = app.element("shelfmark.librarySignIn")
+            for _ in 0..<8 where !note.exists { app.swipeUp() }
+            XCTAssertTrue(note.waitForExistence(timeout: 10), "Settings says how it signs in")
+        }
+
+        XCTContext.runActivity(named: "Clean up") { _ in
+            removeConnection(app)
         }
     }
 

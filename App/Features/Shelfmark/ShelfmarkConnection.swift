@@ -10,8 +10,19 @@ struct StoredShelfmarkConnection: Codable, Sendable, Equatable {
     enum Method: String, Codable, Sendable, CaseIterable, Identifiable {
         case apiKey
         case password
+        /// The library (CWA) account's username and password, read from the CWA Keychain item each
+        /// time a client is made; nothing is copied into this item. Only for servers whose
+        /// `auth_mode` is `cwa` (Shelfmark checks the password against CWA's app.db). Cookies are
+        /// never shared between the two servers: Shelfmark gets its own session.
+        case libraryAccount
         var id: String { rawValue }
-        var label: String { self == .apiKey ? "API Key" : "Username and Password" }
+        var label: String {
+            switch self {
+            case .apiKey: "API Key"
+            case .password: "Username and Password"
+            case .libraryAccount: "My Library Sign-In"
+            }
+        }
     }
 
     var serverURL: String
@@ -22,20 +33,82 @@ struct StoredShelfmarkConnection: Codable, Sendable, Equatable {
     var password: String = ""
     var customHeaders: [CustomHeader] = []
 
-    var auth: ShelfmarkAuth {
+    /// The client's authentication. `libraryCredentials` is the CWA account's username and
+    /// password (used only by `.libraryAccount`); throws `ShelfmarkConnectionError` when that
+    /// method has no library password to use.
+    func auth(libraryCredentials: Credentials?) throws -> ShelfmarkAuth {
         switch method {
-        case .apiKey: .apiKey(apiKey, header: apiKeyHeader)
-        case .password: .password(username: username, password: password)
+        case .apiKey: return .apiKey(apiKey, header: apiKeyHeader)
+        case .password: return .password(username: username, password: password)
+        case .libraryAccount:
+            guard let libraryCredentials, !libraryCredentials.password.isEmpty else {
+                throw ShelfmarkConnectionError.noLibraryPassword
+            }
+            return .password(username: libraryCredentials.username, password: libraryCredentials.password)
         }
     }
 
-    /// The client configuration; throws `ShelfmarkError.httpsRequired` / `.invalidServerURL`.
-    func configuration() throws -> ShelfmarkConfiguration {
+    /// The client configuration; throws `ShelfmarkError.httpsRequired` / `.invalidServerURL`, or
+    /// `ShelfmarkConnectionError.noLibraryPassword`.
+    func configuration(libraryCredentials: Credentials?) throws -> ShelfmarkConfiguration {
         var headers: [String: String] = [:]
         for header in customHeaders where !header.name.trimmingCharacters(in: .whitespaces).isEmpty {
             headers[header.name.trimmingCharacters(in: .whitespaces)] = header.value
         }
-        return try ShelfmarkConfiguration(serverURL: serverURL, auth: auth, customHeaders: headers, userAgent: "Colophon")
+        return try ShelfmarkConfiguration(serverURL: serverURL, auth: auth(libraryCredentials: libraryCredentials),
+                                          customHeaders: headers, userAgent: "Colophon")
+    }
+}
+
+enum ShelfmarkConnectionError: Error, LocalizedError, Equatable {
+    /// "My Library Sign-In" chosen, but the library account has no stored password (it signs in
+    /// with the browser or by headers, or nobody is signed in).
+    case noLibraryPassword
+
+    var errorDescription: String? {
+        "Your library sign-in has no saved password (it uses the browser or a gateway), so Shelfmark cannot reuse it. Choose Username and Password instead."
+    }
+}
+
+/// What the connection screen suggests once it knows the server's `auth_mode` (from the
+/// unauthenticated `/api/auth/check`). Pure, so it is unit-tested.
+struct ShelfmarkSignInAdvice: Equatable {
+    /// The method to preselect, when the advice is strong enough to change the user's choice.
+    var suggestedMethod: StoredShelfmarkConnection.Method?
+    /// Methods worth offering for this server, in order.
+    var offeredMethods: [StoredShelfmarkConnection.Method]
+    /// One plain sentence under the method picker.
+    var note: String?
+
+    /// - Parameters:
+    ///   - authMode: `nil` until the server answered.
+    ///   - libraryUsername: the CWA account's username when it has a stored password.
+    static func make(authMode: ShelfmarkAuthMode?, libraryUsername: String?) -> ShelfmarkSignInAdvice {
+        let all: [StoredShelfmarkConnection.Method] = [.apiKey, .password]
+        guard let authMode else { return ShelfmarkSignInAdvice(suggestedMethod: nil, offeredMethods: all, note: nil) }
+        switch authMode {
+        case .cwa:
+            if let libraryUsername {
+                return ShelfmarkSignInAdvice(
+                    suggestedMethod: .libraryAccount, offeredMethods: [.libraryAccount, .password, .apiKey],
+                    note: "This Shelfmark signs in with your Calibre-Web account. Colophon can use your library sign-in (\(libraryUsername)) so you do not type it again.")
+            }
+            return ShelfmarkSignInAdvice(
+                suggestedMethod: .password, offeredMethods: [.password, .apiKey],
+                note: "This Shelfmark signs in with Calibre-Web accounts. Your library sign-in has no saved password, so enter your Calibre-Web username and password.")
+        case .builtin:
+            return ShelfmarkSignInAdvice(suggestedMethod: nil, offeredMethods: all,
+                                         note: "This Shelfmark has its own accounts (built-in sign-in).")
+        case .oidc, .proxy:
+            return ShelfmarkSignInAdvice(
+                suggestedMethod: .apiKey, offeredMethods: [.apiKey],
+                note: "This Shelfmark signs in through \(authMode == .oidc ? "a single sign-on provider" : "a reverse proxy"), which Colophon cannot use. Use the server's API key.")
+        case .none:
+            return ShelfmarkSignInAdvice(suggestedMethod: nil, offeredMethods: all,
+                                         note: "This Shelfmark does not ask anyone to sign in.")
+        default:
+            return ShelfmarkSignInAdvice(suggestedMethod: nil, offeredMethods: all, note: nil)
+        }
     }
 }
 

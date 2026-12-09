@@ -1,4 +1,5 @@
 #if SHELFMARK
+import CWAClient
 import Foundation
 import LibraryStore
 import Observation
@@ -37,6 +38,9 @@ final class ShelfmarkCenter {
 
     private let store: any ShelfmarkConnectionStoring
     private let makeTransport: @Sendable () -> any ShelfmarkTransport
+    /// The library (CWA) account's credentials when it has a stored password, for
+    /// "My Library Sign-In". Read each time a client is made; never stored in the Shelfmark item.
+    var libraryCredentials: @MainActor () -> Credentials? = { nil }
     private let navigator: AppNavigator
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "Shelfmark")
 
@@ -55,7 +59,39 @@ final class ShelfmarkCenter {
 
     /// A client for the connection screen (not stored until saved).
     func makeClient(for connection: StoredShelfmarkConnection) throws -> ShelfmarkClient {
-        ShelfmarkClient(configuration: try connection.configuration(), transport: makeTransport())
+        ShelfmarkClient(configuration: try connection.configuration(libraryCredentials: libraryCredentials()),
+                        transport: makeTransport())
+    }
+
+    /// The server's `auth_mode` from the unauthenticated `/api/auth/check`, for the connection
+    /// screen's advice; `nil` when the address is not usable or does not answer as Shelfmark.
+    func detectAuthMode(serverURL: String, headers: [CustomHeader]) async -> ShelfmarkAuthMode? {
+        var map: [String: String] = [:]
+        for header in headers where !header.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            map[header.name.trimmingCharacters(in: .whitespaces)] = header.value
+        }
+        guard let configuration = try? ShelfmarkConfiguration(serverURL: serverURL, auth: .none, customHeaders: map,
+                                                              userAgent: "Colophon", timeout: 8)
+        else { return nil }
+        let client = ShelfmarkClient(configuration: configuration, transport: makeTransport())
+        return try? await client.authCheck().authMode
+    }
+
+    /// The library account's password changed (signed in again): a connection that uses it gets a
+    /// new client (and so a new Shelfmark session) with the new password.
+    func libraryCredentialsChanged() {
+        guard let connection, connection.method == .libraryAccount else { return }
+        let old = client
+        do {
+            let client = try makeClient(for: connection)
+            self.client = client
+            downloads.client = client
+            Task { await refresh() }
+        } catch {
+            client = nil
+            state = .unavailable(Self.message(for: error))
+        }
+        Task { await old?.signOut() }
     }
 
     /// Restores the stored connection and validates it in the background (launch, sign-in).
@@ -67,11 +103,18 @@ final class ShelfmarkCenter {
             logger.error("Could not read the Shelfmark connection: \(error.localizedDescription, privacy: .public)")
             stored = nil
         }
-        guard let stored, let client = try? makeClient(for: stored) else { return }
+        guard let stored else { return }
         connection = stored
-        self.client = client
-        downloads.client = client
-        Task { await refresh() }
+        do {
+            let client = try makeClient(for: stored)
+            self.client = client
+            downloads.client = client
+            Task { await refresh() }
+        } catch {
+            // Kept configured (the UI explains and offers Edit Connection), e.g. "My Library
+            // Sign-In" after the library account switched to browser sign-in.
+            state = .unavailable(Self.message(for: error))
+        }
     }
 
     /// Re-validates the connection (Settings, retry after a failure).
@@ -136,6 +179,7 @@ final class ShelfmarkCenter {
 
     static func message(for error: any Error) -> String {
         if let error = error as? ShelfmarkError { return error.errorDescription ?? "Shelfmark error." }
+        if let error = error as? ShelfmarkConnectionError { return error.errorDescription ?? "Shelfmark error." }
         return error.localizedDescription
     }
 }

@@ -1,0 +1,208 @@
+{
+  "_section_seconds": {
+    "note": 0.18
+  },
+  "check_admin": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "auth_mode",
+      "auth_required",
+      "authenticated",
+      "display_name",
+      "is_admin",
+      "username"
+    ],
+    "request": "GET /api/auth/check",
+    "set_cookie": [],
+    "status": 200
+  },
+  "check_anonymous": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "keys": [
+      "auth_mode",
+      "auth_required",
+      "authenticated",
+      "display_name",
+      "is_admin",
+      "username"
+    ],
+    "request": "GET /api/auth/check",
+    "set_cookie": [],
+    "status": 200
+  },
+  "check_user": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "auth_mode",
+      "auth_required",
+      "authenticated",
+      "display_name",
+      "is_admin",
+      "username"
+    ],
+    "request": "GET /api/auth/check",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 13:24:48 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "check_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "auth_mode",
+      "auth_required",
+      "authenticated",
+      "display_name",
+      "is_admin",
+      "username"
+    ],
+    "request": "GET /api/auth/check",
+    "set_cookie": [],
+    "status": 200
+  },
+  "edit_context_admin": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.006,
+    "keys": [
+      "deliveryPreferences",
+      "notificationPreferences",
+      "searchPreferences",
+      "user",
+      "userOverridableKeys",
+      "visibleUserSettingsSections"
+    ],
+    "request": "GET /api/users/me/edit-context",
+    "set_cookie": [],
+    "status": 200
+  },
+  "edit_context_user": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.006,
+    "keys": [
+      "deliveryPreferences",
+      "notificationPreferences",
+      "searchPreferences",
+      "user",
+      "userOverridableKeys",
+      "visibleUserSettingsSections"
+    ],
+    "request": "GET /api/users/me/edit-context",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 13:24:48 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "edit_context_with_key": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.002,
+    "keys": [
+      "deliveryPreferences",
+      "notificationPreferences",
+      "searchPreferences",
+      "user",
+      "userOverridableKeys",
+      "visibleUserSettingsSections"
+    ],
+    "request": "GET /api/users/me/edit-context",
+    "set_cookie": [],
+    "status": 200
+  },
+  "login_admin": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.049,
+    "keys": [
+      "success"
+    ],
+    "request": "POST /api/auth/login",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "login_builtin_account_inactive": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "error": "Invalid username or password.",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/auth/login",
+    "set_cookie": [],
+    "status": 401
+  },
+  "login_user": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.048,
+    "keys": [
+      "success"
+    ],
+    "request": "POST /api/auth/login",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 13:24:48 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "login_wrong_password": {
+    "body_kind": "dict",
+    "code": null,
+    "content_type": "application/json",
+    "elapsed_s": 0.047,
+    "error": "Invalid username or password.",
+    "keys": [
+      "error"
+    ],
+    "request": "POST /api/auth/login",
+    "set_cookie": [],
+    "status": 401
+  },
+  "logout_user": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "success"
+    ],
+    "request": "POST /api/auth/logout",
+    "set_cookie": [
+      "shelfmark_session=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  },
+  "no_key_configured": {
+    "note": "Verified on a throwaway container without SHELFMARK_API_KEY: Authorization: Bearer <any> and X-Api-Key: <any> both answer 401 (the request falls through to session auth); /api/auth/check is unchanged."
+  },
+  "request_policy_user": {
+    "body_kind": "dict",
+    "content_type": "application/json",
+    "elapsed_s": 0.001,
+    "keys": [
+      "allow_book_request_with_download",
+      "allow_notes",
+      "defaults",
+      "is_admin",
+      "requests_enabled",
+      "rules",
+      "source_modes"
+    ],
+    "request": "GET /api/request-policy",
+    "set_cookie": [
+      "shelfmark_session=<redacted>; Expires=Wed, 16 Dec 2026 13:24:48 GMT; HttpOnly; Path=/; SameSite=Lax"
+    ],
+    "status": 200
+  }
+}

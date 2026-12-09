@@ -23,7 +23,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shelfmark import REPO, Resp, Shelfmark, clients, load_env  # noqa: E402
+from shelfmark import ACCOUNTS, REPO, Resp, Shelfmark, account, clients, load_env  # noqa: E402
 
 OUT = os.path.join(REPO, "Fixtures", "shelfmark-1.8.0", "live")
 env = load_env()
@@ -34,8 +34,10 @@ ISBN_QUERY = "9780141439518"  # Penguin Classics Pride and Prejudice
 
 def redact(text: str) -> str:
     text = text.replace(env["SHELFMARK_API_KEY"], "<api-key>")
-    for k in ("SHELFMARK_ADMIN_PASSWORD", "SHELFMARK_READER_PASSWORD", "SHELFMARK_REQUESTER_PASSWORD"):
-        text = text.replace(env[k], "<password>")
+    for k in ("SHELFMARK_ADMIN_PASSWORD", "SHELFMARK_READER_PASSWORD", "SHELFMARK_REQUESTER_PASSWORD",
+              "CWA_ADMIN_PASSWORD", "CWA_EDITOR_PASSWORD", "CWA_PROBE_PASSWORD"):
+        if env.get(k):
+            text = text.replace(env[k], "<password>")
     return re.sub(r"(shelfmark_session=)[^;\"]+", r"\1<redacted>", text)
 
 
@@ -82,8 +84,7 @@ class Section:
 
 def login(name: str) -> Shelfmark:
     client = C[name]
-    password = env[f"SHELFMARK_{name.upper()}_PASSWORD"]
-    client.ensure_login(password)
+    client.ensure_login(account(env, name)[1])
     return client
 
 
@@ -99,11 +100,11 @@ def s_auth(s: Section):
     fresh = Shelfmark(env["SHELFMARK_URL"])  # no stored cookies
     s.record("check_anonymous", fresh.get("/api/auth/check"))
     s.record("login_no_body", fresh.request("POST", "/api/auth/login"))
-    s.record("login_missing_password", fresh.post("/api/auth/login", {"username": env["SHELFMARK_READER_USER"]}))
+    s.record("login_missing_password", fresh.post("/api/auth/login", {"username": account(env, "reader")[0]}))
     # One wrong password (10 in a row lock the account for 30 minutes; the success below clears it).
-    s.record("login_wrong_password", fresh.post("/api/auth/login", {"username": env["SHELFMARK_READER_USER"], "password": "wrong"}))
-    s.record("login_ok", fresh.post("/api/auth/login", {"username": env["SHELFMARK_READER_USER"],
-                                                          "password": env["SHELFMARK_READER_PASSWORD"], "remember_me": True}))
+    s.record("login_wrong_password", fresh.post("/api/auth/login", {"username": account(env, "reader")[0], "password": "wrong"}))
+    s.record("login_ok", fresh.post("/api/auth/login", {"username": account(env, "reader")[0],
+                                                          "password": account(env, "reader")[1], "remember_me": True}))
     s.record("check_signed_in", fresh.get("/api/auth/check"))
     s.record("users_me_edit_context", fresh.get("/api/users/me/edit-context"))
     s.record("status_signed_in", fresh.get("/api/status"))
@@ -111,10 +112,39 @@ def s_auth(s: Section):
     s.record("check_after_logout", fresh.get("/api/auth/check"))
     s.record("status_after_logout", fresh.get("/api/status"))
     admin = Shelfmark(env["SHELFMARK_URL"])
-    s.record("login_admin_no_remember", admin.post("/api/auth/login", {"username": env["SHELFMARK_ADMIN_USER"],
-                                                                         "password": env["SHELFMARK_ADMIN_PASSWORD"]}))
+    s.record("login_admin_no_remember", admin.post("/api/auth/login", {"username": account(env, "admin")[0],
+                                                                         "password": account(env, "admin")[1]}))
     s.record("check_admin", admin.get("/api/auth/check"))
     admin.post("/api/auth/logout")
+
+
+def s_auth_cwa(s: Section):
+    """Phase 7: AUTH_METHOD=cwa. Passwords are checked against CWA's app.db; the admin flag is
+    CWA's admin role bit. Shelfmark's own lockout applies, CWA's login rate limit does not."""
+    base = env["SHELFMARK_URL"]
+    fresh = Shelfmark(base)
+    s.record("check_anonymous", fresh.get("/api/auth/check"))
+    s.record("login_wrong_password", fresh.post("/api/auth/login", {"username": account(env, "reader")[0], "password": "wrong"}))
+    s.record("login_builtin_account_inactive", fresh.post("/api/auth/login", {
+        "username": env["SHELFMARK_READER_USER"], "password": env["SHELFMARK_READER_PASSWORD"]}))
+    s.record("login_user", fresh.post("/api/auth/login", {"username": account(env, "reader")[0],
+                                                            "password": account(env, "reader")[1], "remember_me": True}))
+    s.record("check_user", fresh.get("/api/auth/check"))
+    s.record("edit_context_user", fresh.get("/api/users/me/edit-context"))
+    s.record("request_policy_user", fresh.get("/api/request-policy"))
+    s.record("logout_user", fresh.post("/api/auth/logout"))
+    admin = Shelfmark(base)
+    s.record("login_admin", admin.post("/api/auth/login", {"username": account(env, "admin")[0],
+                                                             "password": account(env, "admin")[1]}))
+    s.record("check_admin", admin.get("/api/auth/check"))
+    s.record("edit_context_admin", admin.get("/api/users/me/edit-context"))
+    admin.post("/api/auth/logout")
+    key = Shelfmark(base, api_key=env["SHELFMARK_API_KEY"])
+    s.record("check_with_key", key.get("/api/auth/check"))
+    s.record("edit_context_with_key", key.get("/api/users/me/edit-context"))
+    s.note("no_key_configured", "Verified on a throwaway container without SHELFMARK_API_KEY: "
+           "Authorization: Bearer <any> and X-Api-Key: <any> both answer 401 (the request falls "
+           "through to session auth); /api/auth/check is unchanged.")
 
 
 def s_apikey(s: Section):
@@ -252,7 +282,7 @@ def s_requests(s: Section):
 
 
 SECTIONS = {
-    "health": s_health, "auth": s_auth, "apikey": s_apikey, "config": s_config, "metadata": s_metadata,
+    "health": s_health, "auth": s_auth, "auth_cwa": s_auth_cwa, "apikey": s_apikey, "config": s_config, "metadata": s_metadata,
     "releases": s_releases, "queue": s_queue, "requests": s_requests,
 }
 

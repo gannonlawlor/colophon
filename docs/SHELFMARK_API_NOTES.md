@@ -79,12 +79,43 @@ The lockout counts failures per username, in memory. A successful login resets i
 One of `none | builtin | proxy | oidc | cwa`, or `"unavailable"` when the user DB is broken.
 
 - Colophon signs in with a password only for `builtin` and `cwa`. In `cwa` mode, Shelfmark
-  checks the password against Calibre-Web's `app.db`.
+  checks the password against Calibre-Web's `app.db` (next section).
 - `proxy`: the reverse proxy injects a user header. Colophon can only work through an API
   key, or with custom headers that the proxy trusts.
 - `oidc`: the login is a browser flow. Use an API key instead.
 - `none`: no login at all. Every caller is an admin, and the requests feature is off
   (`requests_unavailable`).
+
+### CWA auth mode (`AUTH_METHOD=cwa`) — Phase 7, the owner's configuration
+
+Verified on the test server reconfigured as the owner's (`AUTH_METHOD=cwa`, CWA's config
+volume mounted read-only at `/auth`); fixtures in `live/auth_cwa/`.
+
+- **Login** is the same `POST /api/auth/login` with the **CWA** username and password
+  **[live]**. Shelfmark opens `app.db` read-only (`CWA_DB_PATH`, default `/auth/app.db`; a folder
+  mount so it also reads CWA's WAL) and checks the hash itself **[source + live]**. CWA's
+  `/login` route and its 3/minute, 40/day rate limit are **not** involved; Shelfmark's own
+  lockout (10 failures, 30 minutes) is.
+- **Admin vs user** is CWA's role bit 1 (admin), read at every login; Shelfmark mirrors the user
+  into its own users.db with `auth_source: "cwa"` (an admin can sync all CWA users with
+  `POST /api/admin/users/sync-cwa`) **[source + live]**. Per-user policy settings attach to that
+  mirrored row.
+- `GET /api/auth/check` reports `auth_mode: "cwa"` before and after sign-in; signed in it has
+  `username` (the CWA name) and `is_admin` from the CWA role **[live]**.
+  `/api/users/me/edit-context` → `user.auth_source: "cwa"`, `role: "admin"|"user"` **[live]**.
+- Built-in Shelfmark accounts stop working in this mode (401 "Invalid username or password.")
+  **[live]**.
+- **API key**: when `SHELFMARK_API_KEY` is set it still works in CWA mode and still acts as the
+  first *local* admin (a built-in account) **[live]**. **With no key configured** (the owner's
+  server), `Authorization: Bearer …` and `X-Api-Key: …` are ignored and the request falls
+  through to session auth: 401 (`{"error":"Unauthorized"}`, or "Authentication required" on
+  `/api/users/me/edit-context`) **[live, on a throwaway container without a key]**.
+- Colophon: the connection screen reads `auth_mode` from `/api/auth/check` as soon as an address
+  is typed. For `cwa` it offers **My Library Sign-In**: the CWA account's username and password
+  are read from the CWA Keychain item each time a client is made (nothing copied, a new library
+  password is picked up), and Shelfmark gets its own session and cookie store (no cookie ever
+  crosses between the two servers). Unavailable when the library account has no password
+  (browser or header sign-in).
 
 ### API key
 

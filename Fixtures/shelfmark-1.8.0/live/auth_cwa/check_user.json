@@ -1,0 +1,8 @@
+{
+  "auth_mode": "cwa",
+  "auth_required": true,
+  "authenticated": true,
+  "display_name": null,
+  "is_admin": false,
+  "username": "editor"
+}

@@ -136,7 +136,8 @@ private func libraryStore() throws -> LibraryStore {
 struct ShelfmarkConnectionTests {
     @Test func apiKeyNeedsHTTPSExceptOnLoopback() throws {
         func config(_ url: String, _ method: StoredShelfmarkConnection.Method) throws -> ShelfmarkConfiguration {
-            try StoredShelfmarkConnection(serverURL: url, method: method, apiKey: "k", username: "u", password: "p").configuration()
+            try StoredShelfmarkConnection(serverURL: url, method: method, apiKey: "k", username: "u", password: "p")
+                .configuration(libraryCredentials: nil)
         }
         #expect(throws: ShelfmarkError.httpsRequired) { try config("http://shelfmark.example.com", .apiKey) }
         #expect(throws: ShelfmarkError.httpsRequired) { try config("http://192.168.1.20:8084", .apiKey) }
@@ -153,7 +154,7 @@ struct ShelfmarkConnectionTests {
     @Test func customHeadersAreTrimmedAndBlankNamesDropped() throws {
         var connection = StoredShelfmarkConnection(serverURL: "https://s.example", method: .apiKey, apiKey: "k")
         connection.customHeaders = [CustomHeader(name: " CF-Access-Client-Id ", value: "id"), CustomHeader(name: "  ", value: "x")]
-        let configuration = try connection.configuration()
+        let configuration = try connection.configuration(libraryCredentials: nil)
         #expect(configuration.customHeaders == ["CF-Access-Client-Id": "id"])
     }
 
@@ -213,6 +214,114 @@ struct ShelfmarkConnectionTests {
         #expect(!center.isConfigured && center.client == nil && center.info == nil)
         #expect(center.pendingSearch == nil)
         #expect(navigator.destination == .library)
+    }
+}
+
+// MARK: - CWA auth mode ("My Library Sign-In")
+
+/// A Shelfmark in `AUTH_METHOD=cwa` that accepts one CWA account; everything after sign-in is the
+/// stub server's. Records the login bodies and whether any request carried a CWA cookie.
+final class CWAModeShelfmarkTransport: ShelfmarkTransport, @unchecked Sendable {
+    let inner = ShelfmarkStubServer(requester: true, latency: .zero)
+    let username: String
+    let password: String
+    private let lock = NSLock()
+    private var _logins: [[String: String]] = []
+    private var _cookieHeaders: [String] = []
+
+    init(username: String, password: String) {
+        self.username = username
+        self.password = password
+    }
+
+    var logins: [[String: String]] { lock.withLock { _logins } }
+    var cookieHeaders: [String] { lock.withLock { _cookieHeaders } }
+
+    func clearCookies() async {}
+
+    func send(_ request: URLRequest) async throws -> ShelfmarkHTTPResponse {
+        if let cookie = request.value(forHTTPHeaderField: "Cookie") { lock.withLock { _cookieHeaders.append(cookie) } }
+        switch (request.httpMethod ?? "GET", request.url?.path ?? "") {
+        case ("GET", "/api/auth/check"):
+            return Self.json(200, ["auth_mode": "cwa", "auth_required": true, "authenticated": false, "is_admin": false])
+        case ("POST", "/api/auth/login"):
+            let body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+            let user = body["username"] as? String ?? "", pass = body["password"] as? String ?? ""
+            lock.withLock { _logins.append(["username": user, "password": pass]) }
+            return user == username && pass == password
+                ? Self.json(200, ["success": true]) : Self.json(401, ["error": "Invalid username or password."])
+        default:
+            return try await inner.send(request)
+        }
+    }
+
+    static func json(_ status: Int, _ object: [String: Any]) -> ShelfmarkHTTPResponse {
+        ShelfmarkHTTPResponse(statusCode: status, headers: ["Content-Type": "application/json"],
+                              body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
+    }
+}
+
+@Suite("Shelfmark with Calibre-Web sign-in")
+@MainActor
+struct ShelfmarkLibrarySignInTests {
+    @Test func adviceOffersTheLibrarySignInOnlyForCWAModeWithAPassword() {
+        let cwa = ShelfmarkSignInAdvice.make(authMode: .cwa, libraryUsername: "editor")
+        #expect(cwa.suggestedMethod == .libraryAccount)
+        #expect(cwa.offeredMethods.first == .libraryAccount)
+        #expect(cwa.note?.contains("editor") == true)
+        let noPassword = ShelfmarkSignInAdvice.make(authMode: .cwa, libraryUsername: nil)
+        #expect(noPassword.suggestedMethod == .password && !noPassword.offeredMethods.contains(.libraryAccount))
+        let builtin = ShelfmarkSignInAdvice.make(authMode: .builtin, libraryUsername: "editor")
+        #expect(builtin.suggestedMethod == nil && !builtin.offeredMethods.contains(.libraryAccount))
+        let oidc = ShelfmarkSignInAdvice.make(authMode: .oidc, libraryUsername: "editor")
+        #expect(oidc.suggestedMethod == .apiKey && oidc.offeredMethods == [.apiKey])
+        let unknown = ShelfmarkSignInAdvice.make(authMode: nil, libraryUsername: "editor")
+        #expect(unknown.suggestedMethod == nil && unknown.note == nil)
+    }
+
+    @Test func libraryMethodStoresNoSecretAndUsesTheLibraryCredentials() throws {
+        let connection = StoredShelfmarkConnection(serverURL: "https://s.example", method: .libraryAccount)
+        let data = try JSONEncoder().encode(connection)
+        #expect(!String(decoding: data, as: UTF8.self).contains("secret"))
+        let configuration = try connection.configuration(libraryCredentials: Credentials(username: "editor", password: "secret"))
+        #expect(configuration.auth == .password(username: "editor", password: "secret"))
+        #expect(throws: ShelfmarkConnectionError.noLibraryPassword) { try connection.configuration(libraryCredentials: nil) }
+        #expect(throws: ShelfmarkConnectionError.noLibraryPassword) {
+            try connection.configuration(libraryCredentials: Credentials(username: "editor", password: ""))
+        }
+    }
+
+    @Test func signsInWithTheLibraryAccountAndPicksUpANewPassword() async throws {
+        let transport = CWAModeShelfmarkTransport(username: "editor", password: "first")
+        let store = InMemoryShelfmarkConnectionStore(StoredShelfmarkConnection(serverURL: "https://s.example", method: .libraryAccount))
+        let center = ShelfmarkCenter(store: store, makeTransport: { transport }, navigator: AppNavigator(),
+                                     defaults: freshDefaults(), bridge: FakeShelfmarkBridge(bookID: nil), clock: ManualShelfmarkClock())
+        var password = "first"
+        center.libraryCredentials = { Credentials(username: "editor", password: password) }
+        #expect(await center.detectAuthMode(serverURL: "https://s.example", headers: []) == .cwa)
+        center.start()
+        await waitUntil { center.state != .connecting && center.state != .disconnected }
+        #expect(center.state == .connected)
+        #expect(transport.logins == [["username": "editor", "password": "first"]])
+        // The library password changes (signed in again): a new client signs in with it.
+        password = "second"
+        center.libraryCredentialsChanged()
+        await waitUntil { transport.logins.count == 2 }
+        #expect(transport.logins.last == ["username": "editor", "password": "second"])
+        #expect(transport.cookieHeaders.isEmpty, "no CWA cookie is ever sent to Shelfmark")
+        #expect(try store.load()?.password == "", "nothing was copied into the Shelfmark item")
+    }
+
+    @Test func libraryMethodWithoutAPasswordStaysConfiguredAndExplains() async throws {
+        let transport = CWAModeShelfmarkTransport(username: "editor", password: "x")
+        let store = InMemoryShelfmarkConnectionStore(StoredShelfmarkConnection(serverURL: "https://s.example", method: .libraryAccount))
+        let center = ShelfmarkCenter(store: store, makeTransport: { transport }, navigator: AppNavigator(),
+                                     defaults: freshDefaults(), bridge: FakeShelfmarkBridge(bookID: nil), clock: ManualShelfmarkClock())
+        center.start()
+        #expect(center.isConfigured)
+        guard case .unavailable(let message) = center.state else { Issue.record("expected unavailable"); return }
+        #expect(message.contains("no saved password"))
+        #expect(transport.logins.isEmpty)
     }
 }
 

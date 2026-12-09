@@ -25,7 +25,7 @@ struct ShelfmarkSettingsSection: View {
                     EmptyView()
                 }
                 if let info = center.info {
-                    ShelfmarkAccountSummary(info: info)
+                    ShelfmarkAccountSummary(info: info, usesLibrarySignIn: connection.method == .libraryAccount)
                 }
                 NavigationLink {
                     ShelfmarkHomeView()
@@ -74,6 +74,7 @@ struct ShelfmarkSettingsSection: View {
 /// Version, who you are and what you may do.
 struct ShelfmarkAccountSummary: View {
     let info: ShelfmarkAccountInfo
+    var usesLibrarySignIn = false
 
     var body: some View {
         LabeledContent("Version", value: "Shelfmark \(info.version ?? "unknown")")
@@ -88,6 +89,12 @@ struct ShelfmarkAccountSummary: View {
         }
         LabeledContent("Signed in as", value: "\(info.who), \(info.role)")
             .accessibilityIdentifier("shelfmark.user")
+        if usesLibrarySignIn {
+            Label("With your library sign-in", systemImage: "person.badge.key")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("shelfmark.librarySignIn")
+        }
         VStack(alignment: .leading, spacing: 4) {
             Text("You can").font(.subheadline).foregroundStyle(.secondary)
             ForEach(info.abilities, id: \.self) { line in
@@ -111,6 +118,10 @@ struct ShelfmarkConnectionScreen: View {
     private enum Field: Hashable { case url, apiKey, username, password }
     @FocusState private var focus: Field?
     @State private var loaded = false
+    /// The server's sign-in mode, learned from `/api/auth/check` once an address is typed.
+    @State private var authMode: ShelfmarkAuthMode?
+    /// The user picked a method themselves; advice no longer changes it.
+    @State private var methodChosenByUser = false
 
     enum Phase {
         case editing
@@ -126,7 +137,22 @@ struct ShelfmarkConnectionScreen: View {
         switch draft.method {
         case .apiKey: return !draft.apiKey.trimmingCharacters(in: .whitespaces).isEmpty
         case .password: return !draft.username.trimmingCharacters(in: .whitespaces).isEmpty && !draft.password.isEmpty
+        case .libraryAccount: return libraryUsername != nil
         }
+    }
+
+    /// The library account's username when it has a password Shelfmark could reuse.
+    private var libraryUsername: String? { app.shelfmark.libraryCredentials()?.username }
+
+    private var advice: ShelfmarkSignInAdvice {
+        ShelfmarkSignInAdvice.make(authMode: authMode, libraryUsername: libraryUsername)
+    }
+
+    /// The advice's methods, plus the current one (an existing connection keeps its method).
+    private var methods: [StoredShelfmarkConnection.Method] {
+        var methods = advice.offeredMethods
+        if !methods.contains(draft.method) { methods.append(draft.method) }
+        return methods
     }
 
     var body: some View {
@@ -137,13 +163,22 @@ struct ShelfmarkConnectionScreen: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .url)
+                    .submitLabel(.done)
+                    .onSubmit { focus = nil }
                     .accessibilityIdentifier("shelfmark.connection.url")
-                Picker("Sign in with", selection: $draft.method) {
-                    ForEach(StoredShelfmarkConnection.Method.allCases) { Text($0.label).tag($0) }
+                Picker("Sign in with", selection: Binding(get: { draft.method }, set: {
+                    draft.method = $0
+                    methodChosenByUser = true
+                })) {
+                    ForEach(methods) { Text($0.label).tag($0) }
                 }
                 .accessibilityIdentifier("shelfmark.connection.method")
             } header: {
                 Text("Shelfmark server")
+            } footer: {
+                if let note = advice.note {
+                    Text(note).accessibilityIdentifier("shelfmark.connection.advice")
+                }
             }
 
             Section {
@@ -153,6 +188,7 @@ struct ShelfmarkConnectionScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .focused($focus, equals: .apiKey)
+                        .onSubmit { focus = nil }
                     .accessibilityIdentifier("shelfmark.connection.apiKey")
                     Picker("Send as", selection: $draft.apiKeyHeader) {
                         Text("Authorization: Bearer").tag(ShelfmarkAuth.APIKeyHeader.bearer)
@@ -168,7 +204,16 @@ struct ShelfmarkConnectionScreen: View {
                     SecureField("Password", text: $draft.password)
                         .textContentType(.password)
                         .focused($focus, equals: .password)
+                        .onSubmit { focus = nil }
                     .accessibilityIdentifier("shelfmark.connection.password")
+                case .libraryAccount:
+                    if let libraryUsername {
+                        LabeledContent("Account", value: libraryUsername)
+                            .accessibilityIdentifier("shelfmark.connection.libraryAccount")
+                    } else {
+                        Label(ShelfmarkConnectionError.noLibraryPassword.errorDescription ?? "", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
                 }
             } footer: {
                 switch draft.method {
@@ -177,6 +222,8 @@ struct ShelfmarkConnectionScreen: View {
                         .accessibilityIdentifier("shelfmark.connection.keyWarning")
                 case .password:
                     Text("For Shelfmark's built-in or Calibre-Web sign-in. The password is stored in the Keychain and used to sign in again when the session ends.")
+                case .libraryAccount:
+                    Text("Uses the username and password Colophon already keeps for your library; nothing is copied, and a new library password is picked up automatically. Shelfmark keeps its own session (no cookies are shared between the servers).")
                 }
             }
 
@@ -215,6 +262,20 @@ struct ShelfmarkConnectionScreen: View {
         }
         .onChange(of: draft) { if !isBusy { phase = .editing } }
         .onChange(of: headers) { if !isBusy { phase = .editing } }
+        .task(id: draft.serverURL) { await detectAuthMode() }
+    }
+
+    /// Asks the typed address how it signs people in (debounced) and applies the advice.
+    private func detectAuthMode() async {
+        let url = draft.serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty else { authMode = nil; return }
+        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+        let mode = await app.shelfmark.detectAuthMode(serverURL: url, headers: connection.customHeaders)
+        guard !Task.isCancelled else { return }
+        authMode = mode
+        if existing == nil, !methodChosenByUser, let suggested = advice.suggestedMethod {
+            draft.method = suggested
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -230,7 +291,7 @@ struct ShelfmarkConnectionScreen: View {
                 .accessibilityIdentifier("shelfmark.connection.error")
             connectButton
         case .validated(let client, let info):
-            ShelfmarkAccountSummary(info: info)
+            ShelfmarkAccountSummary(info: info, usesLibrarySignIn: draft.method == .libraryAccount)
             Button("Save") { save(client: client, info: info) }
                 .bold()
                 .accessibilityIdentifier("shelfmark.connection.save")
@@ -251,8 +312,12 @@ struct ShelfmarkConnectionScreen: View {
         connection.customHeaders = headers
             .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
             .map { CustomHeader(name: $0.name.trimmingCharacters(in: .whitespaces), value: $0.value) }
-        // Only the chosen method's secret is kept.
-        if connection.method == .apiKey { connection.username = ""; connection.password = "" } else { connection.apiKey = "" }
+        // Only the chosen method's secret is kept; the library method keeps none.
+        switch connection.method {
+        case .apiKey: connection.username = ""; connection.password = ""
+        case .password: connection.apiKey = ""
+        case .libraryAccount: connection.apiKey = ""; connection.username = ""; connection.password = ""
+        }
         return connection
     }
 

@@ -2,14 +2,22 @@
 
     mise exec -- python test-server/shelfmark_setup.py
 
-- Creates three built-in accounts from .env.test: an admin, `reader` (a normal user who may
-  download directly) and `requester` (a normal user whose ebook policy is "request the book",
-  so every attempt becomes a request an admin approves).
-- Switches authentication to built-in (local) accounts.
-- Turns the request workflow on (default ebook mode: download).
+Phase 7: the server signs users in as the owner's does, with AUTH_METHOD=cwa (set by the
+container's environment, see create-shelfmark-container.sh). Accounts are the CWA test server's
+own users, so there is nothing to create here:
+
+- CWA `admin` (admin role in CWA) is a Shelfmark admin; CWA `editor` is a normal user who may
+  download directly; CWA `probe` is a normal user whose ebook policy is "request the book".
+- Shelfmark's user rows for CWA users are made by "Sync CWA users" (admin route), so the
+  per-user policy can be set before anyone has signed in.
+- Requests stay enabled (default ebook mode: download) so the request flow keeps its tests; the
+  owner's server has requests disabled (docs/STATUS.md, Phase 7 decisions).
+
+Signing in to Shelfmark in CWA mode never touches CWA's own login route or its rate limit:
+Shelfmark reads the password hash from app.db itself.
 
 It never configures a release source, a download client or a metadata provider that needs a
-key: Open Library is set by the container's environment (create-shelfmark-container.sh).
+key: Open Library is set by the container's environment.
 """
 from __future__ import annotations
 
@@ -24,34 +32,22 @@ base = env["SHELFMARK_URL"]
 anon = Shelfmark(base)
 key = Shelfmark(base, api_key=env["SHELFMARK_API_KEY"])
 
-accounts = [
-    (env["SHELFMARK_ADMIN_USER"], env["SHELFMARK_ADMIN_PASSWORD"], "admin"),
-    (env["SHELFMARK_READER_USER"], env["SHELFMARK_READER_PASSWORD"], "user"),
-    (env["SHELFMARK_REQUESTER_USER"], env["SHELFMARK_REQUESTER_PASSWORD"], "user"),
-]
-
-mode = (anon.get("/api/auth/check").json() or {}).get("auth_mode")
+check = anon.get("/api/auth/check").json() or {}
+mode = check.get("auth_mode")
 print(f"auth mode: {mode}")
-# In no-auth mode every request is an admin; afterwards the API key acts as the first admin.
-admin_api = anon if mode == "none" else key
+if mode != "cwa":
+    raise SystemExit("Expected AUTH_METHOD=cwa from the container environment; recreate the container "
+                     "with test-server/create-shelfmark-container.sh --recreate")
 
-users = admin_api.get("/api/admin/users")
-assert users.status == 200, users.text
-existing = {u["username"]: u for u in users.json()}
-for username, password, role in accounts:
-    if username in existing:
-        print(f"user {username}: exists (id {existing[username]['id']}, {existing[username]['role']})")
-        continue
-    created = admin_api.post("/api/admin/users", {"username": username, "password": password, "role": role,
-                                                  "display_name": username.capitalize()})
-    assert created.status in (200, 201), created.text
-    existing[username] = created.json()
-    print(f"user {username}: created (id {existing[username]['id']})")
+r = key.post("/api/admin/users/sync-cwa")
+assert r.status == 200, r.text
+print(f"CWA users synced: {r.json()}")
 
-if mode != "builtin":
-    r = admin_api.put("/api/settings/security", {"AUTH_METHOD": "builtin"})
-    assert r.status == 200, r.text
-    print("auth method: builtin")
+users = {u["username"]: u for u in key.get("/api/admin/users").json()}
+for name in (env["CWA_ADMIN_USER"], env["CWA_EDITOR_USER"], env["CWA_PROBE_USER"]):
+    user = users.get(name)
+    assert user, f"CWA user {name} missing from Shelfmark after the sync: {sorted(users)}"
+    print(f"user {name}: id {user['id']}, role {user['role']}, source {user.get('auth_source')}")
 
 r = key.put("/api/settings/users", {
     "REQUESTS_ENABLED": True,
@@ -62,13 +58,13 @@ r = key.put("/api/settings/users", {
 assert r.status == 200, r.text
 print("requests: enabled, default ebook mode download")
 
-requester_id = existing[env["SHELFMARK_REQUESTER_USER"]]["id"]
-r = key.put(f"/api/admin/users/{requester_id}", {"settings": {
+probe_id = users[env["CWA_PROBE_USER"]]["id"]
+r = key.put(f"/api/admin/users/{probe_id}", {"settings": {
     "REQUEST_POLICY_DEFAULT_EBOOK": "request_book",
     "REQUEST_POLICY_DEFAULT_AUDIOBOOK": "request_book",
 }})
 assert r.status == 200, r.text
-print(f"user {env['SHELFMARK_REQUESTER_USER']}: ebook/audiobook policy request_book")
+print(f"user {env['CWA_PROBE_USER']}: ebook/audiobook policy request_book")
 
 sources = key.get("/api/release-sources").json()
 enabled = [s["name"] for s in sources if s.get("enabled")]

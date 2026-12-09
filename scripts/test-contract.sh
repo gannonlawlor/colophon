@@ -29,10 +29,14 @@ swift test --no-parallel --filter UploadKitContractTests "$@"
 if [ -n "${SHELFMARK_URL:-}" ]; then
   export SHELFMARK_CONTRACT_URL="$SHELFMARK_URL"
   export SHELFMARK_CONTRACT_API_KEY="$SHELFMARK_API_KEY"
-  export SHELFMARK_CONTRACT_READER_USER="$SHELFMARK_READER_USER"
-  export SHELFMARK_CONTRACT_READER_PASSWORD="$SHELFMARK_READER_PASSWORD"
-  export SHELFMARK_CONTRACT_REQUESTER_USER="$SHELFMARK_REQUESTER_USER"
-  export SHELFMARK_CONTRACT_REQUESTER_PASSWORD="$SHELFMARK_REQUESTER_PASSWORD"
+  # The Shelfmark test server signs in with CWA accounts (AUTH_METHOD=cwa, as on the owner's
+  # server): editor may download, probe must request books, admin is a Shelfmark admin.
+  export SHELFMARK_CONTRACT_READER_USER="$CWA_EDITOR_USER"
+  export SHELFMARK_CONTRACT_READER_PASSWORD="$CWA_EDITOR_PASSWORD"
+  export SHELFMARK_CONTRACT_REQUESTER_USER="$CWA_PROBE_USER"
+  export SHELFMARK_CONTRACT_REQUESTER_PASSWORD="$CWA_PROBE_PASSWORD"
+  export SHELFMARK_CONTRACT_ADMIN_USER="$CWA_ADMIN_USER"
+  export SHELFMARK_CONTRACT_ADMIN_PASSWORD="$CWA_ADMIN_PASSWORD"
 fi
 cd "$ROOT/Packages/ShelfmarkClient"
 exec swift test --no-parallel --filter ShelfmarkClientContractTests "$@"

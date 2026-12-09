@@ -137,13 +137,25 @@ class Shelfmark:
         return resp
 
 
+# Since Phase 7 the test server runs AUTH_METHOD=cwa (as the owner's does): its accounts are the
+# CWA test server's. The roles keep their Phase 6 names.
+ACCOUNTS = {
+    "admin": ("CWA_ADMIN_USER", "CWA_ADMIN_PASSWORD"),          # CWA admin -> Shelfmark admin
+    "reader": ("CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD"),       # may download directly
+    "requester": ("CWA_PROBE_USER", "CWA_PROBE_PASSWORD"),      # ebook policy: request the book
+}
+
+
+def account(env: dict[str, str], role: str) -> tuple[str, str]:
+    user_key, password_key = ACCOUNTS[role]
+    return env[user_key], env[password_key]
+
+
 def clients(env: dict[str, str] | None = None):
     env = env or load_env()
     base = env["SHELFMARK_URL"]
     return {
         "anon": Shelfmark(base),
         "key": Shelfmark(base, api_key=env["SHELFMARK_API_KEY"]),
-        "admin": Shelfmark(base, user=env["SHELFMARK_ADMIN_USER"]),
-        "reader": Shelfmark(base, user=env["SHELFMARK_READER_USER"]),
-        "requester": Shelfmark(base, user=env["SHELFMARK_REQUESTER_USER"]),
+        **{role: Shelfmark(base, user=account(env, role)[0]) for role in ACCOUNTS},
     }

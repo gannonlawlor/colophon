@@ -15,6 +15,12 @@ extension AppModel {
         let center = ShelfmarkCenter(store: dependencies.shelfmarkConnections, makeTransport: dependencies.makeShelfmarkTransport,
                                      navigator: navigator, defaults: dependencies.preferences, bridge: bridge,
                                      clock: dependencies.shelfmarkClock)
+        let accounts = dependencies.accountStore
+        center.libraryCredentials = {
+            // Only a library account with a password can be reused ("My Library Sign-In").
+            guard let account = try? accounts.load(), !account.password.isEmpty else { return nil }
+            return account.credentials
+        }
         #if DEBUG
         // The UI-test stub server's "downloads" are books already in the test library.
         if ShelfmarkStubServer.isActive { center.handoff.requiresNewArrival = false; center.handoff.window = 20 }
