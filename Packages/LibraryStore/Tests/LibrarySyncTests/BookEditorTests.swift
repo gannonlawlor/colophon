@@ -199,6 +199,20 @@ struct BookEditorTests {
         }
         #expect(!server.writes.contains("form") || server.writes.filter { $0 == "form" }.count == 1)
     }
+
+    @Test func aRepairThatFailsIsReportedNotAssumed() async throws {
+        server.update(25) { $0.authorSort = "Fitzgerald, Francis Scott" } // recomputed by the form
+        server.failures["author_sort"] = .forbidden
+        let result = try await editor.replaceCover(bookID: 25, titleHints: [], source: .image(CoverImage(data: Data([0xFF, 0xD8]))))
+        #expect(result.discrepancies.map(\.field) == ["author sort"])
+        #expect(result.discrepancies.first?.expected == "Fitzgerald, Francis Scott")
+
+        server.failures = [:]
+        server.update(25) { $0.authorSort = "Fitzgerald, Francis Scott" }
+        let repaired = try await editor.replaceCover(bookID: 25, titleHints: [], source: .image(CoverImage(data: Data([0xFF, 0xD9]))))
+        #expect(repaired.discrepancies.isEmpty, "a repair that worked is not reported")
+        #expect(server.book(25).authorSort == "Fitzgerald, Francis Scott")
+    }
 }
 
 @Suite("read and archived state")

@@ -394,9 +394,20 @@ public struct BookEditor: Sendable {
                 _ = try? await remote.editCustomColumn(key: key, bookID: bookID, value: repair.value)
             }
         }
+        // Verify the repairs: whatever still differs from the expectation is reported, not assumed fixed.
+        var remaining = unrepairable
+        if !repairs.isEmpty {
+            if let repaired = try? await remote.snapshot(bookID: bookID, titleHints: hints, includeForm: true) {
+                remaining = MetadataComparison.differences(expected: plan.expected, observed: repaired.metadata).map(\.discrepancy)
+            } else {
+                remaining += repairs.map {
+                    MetadataDiscrepancy(field: String(describing: $0.target), expected: $0.value, observed: "not verified (the server did not answer)")
+                }
+            }
+        }
         // The intended changes are judged by the caller; report only collateral damage.
         let intended: Set<String> = [MetadataComparison.Field.pubdate.description, MetadataComparison.Field.identifiers.description]
-        return .posted(note: note, discrepancies: unrepairable.filter { !intended.contains($0.field) }, before: fresh)
+        return .posted(note: note, discrepancies: remaining.filter { !intended.contains($0.field) }, before: fresh)
     }
 
     // MARK: - Covers
