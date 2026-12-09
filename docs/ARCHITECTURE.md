@@ -12,13 +12,17 @@ App/                        SwiftUI app target "Colophon" (com.jackabee.colophon
   Features/                 Connection, Sync (initial sync, status text), Settings, MainTabView,
                             Books (shared list/grid, cells, covers), Library (collection screen,
                             search, filters), BookDetail, RecentlyAdded, Shelves, Editing (Phase 3),
-                            MetadataFetch, Attention, Bulk, SendTo, Uploads (Phase 4)
+                            MetadataFetch, Attention, Bulk, SendTo, Uploads (Phase 4),
+                            Connectivity, Offline, CustomColumns, Admin, Wishlist, Navigation,
+                            SystemIntegration (Phase 5)
   Support/                  AppConfiguration (Info.plist ids, launch flags), AccountStore (Keychain),
                             LiveQuery (observation → @Observable), BrowsingPreferences, Debouncer
 AppTests/                   Swift Testing, hosted in the app; FakeServerTransport imitates CWA;
                             Support/TestSupport.swift (ManualSleeper, waitUntil, freshDefaults)
-AppUITests/                 XCUITests (scheme ColophonUITests): browsing tour and sign-in smoke test
-                            against the local test server; 5,000-book scroll measurement (synthetic)
+AppUITests/                 XCUITests (scheme ColophonUITests) against the local test server: tours,
+                            sign-in smoke, offline launch, custom columns, admin, scan → wishlist,
+                            IPadTourTests (run with SIMULATOR="iPad Pro 13-inch (M5)"); 5,000-book
+                            scroll measurement (synthetic)
 Packages/CWAClient          HTTP, auth, CSRF, routes, parsers. No UI, no persistence. Depends on SwiftSoup.
   Tests/CWAClientTests            fixture + stub-transport unit tests
   Tests/CWAClientContractTests    opt-in live tests (scripts/test-contract.sh)
@@ -30,6 +34,9 @@ Packages/UploadKit          upload inbox (App Group files), background URLSessio
   Tests/UploadKitContractTests    opt-in live upload test (run by scripts/test-contract.sh)
 ShareUpload/                share extension "Add to Colophon" (com.jackabee.colophon.ShareUpload),
                             embedded in the app; uses UploadKit, the shared Keychain and App Group
+Widgets/                    WidgetKit extension (com.jackabee.colophon.Widgets): Recently Added widget;
+                            reads only the App Group snapshot (no network, no GRDB)
+Shared/                     sources compiled into both the app and Widgets (RecentlyAddedSnapshot)
 Fixtures/cwa-4.0.8/         Phase 0 recordings (+ opds/opds_new_editor.xml from Phase 1)
 scripts/, Makefile          generate, build, test, test-contract, test-ui
 ```
@@ -191,6 +198,39 @@ App: AddBooksSheet / detail Add Format ─┐               Share extension (Sha
 
 `UploadSessions` (main-actor singleton) recreates both sessions on demand; `AppDelegate.handleEventsForBackgroundURLSession` hands the completion handler to the matching uploader. The extension never opens the GRDB store; it signs in through the shared Keychain account and App Group cookie storage, stages, starts and leaves. The app reads the inbox on foreground and finishes the bookkeeping.
 
+## Phase 5
+
+**Navigation.** `AppNavigator` (`Features/Navigation`, on `AppModel`) is the one source of truth for where the user is:
+
+- `destination` is one of library, recentlyAdded, attention, shelves, shelf(id), wishlist, uploads, admin or settings.
+- `pendingBook` is a book to push.
+- `requestID` changes with every open.
+
+`AdaptiveRootView` chooses `SidebarRootView` (regular width: `NavigationSplitView`, one `NavigationStack` in the detail column, keyed by the place) or `MainTabView` (compact). Tab roots take `embedsStack` so they can live in either. `.pendingBook(tab)` pushes a pending book in the visible stack. `.pushesPlaces([...])` lets a tab (Settings, Shelves) push a place that has no tab of its own. `DeepLink` parses and builds `colophon://` URLs and opens them through the navigator. Spotlight, the widget and intents all end in `navigator.open(_:)` / `openBook(_:)`. Book drags use `BookDragItem` (`Transferable`, exported type `com.jackabee.colophon.book`).
+
+**Offline.** `ReachabilityMachine` (pure state machine: available / checking / unavailable(device offline or server unreachable), with probe backoff) and `ServerReachability` (`@Observable`, on `AppModel`; wraps the transport so requests fail fast while unavailable, probes `/health`, never logs in). `AppModel.writeBlockReason` is the one place write controls ask whether they may write. `BulkJobCenter` waits at a gate and `UploadCenter` holds uploads until it clears. `ServerUnavailableBanner` (`.serverStatusBanner()` on tab roots). `OfflineCoverStore` / `OfflineCovers` pre-cache list thumbnails; `OfflineSettingsSection` controls them.
+
+**Custom columns.** `CWAClient/Editing/CustomColumnRules.swift` converts between the listing, editor and route formats and validates (the route accepts anything). The edit-form parser reads definitions. `LibraryStore+CustomColumns.swift` stores definitions (schema v3), values and counts, and filters. `BookEditor` saves columns in the same pipeline as fields (`CustomColumnEditorTests`). App: `CustomColumnDisplay` (detail formatting) and `CustomColumnSections` (editor controls per kind).
+
+**Admin.** `CWAClient+Admin.swift` covers duplicates (status, page parser, scan, dismiss/undismiss, preview), refresh, task status and job status. **It deliberately has no execute-resolution call.** App: `AdminModel` + `AdminView` + `DuplicatesView`, made by `AppModel.makeAdminModel()` only for admin accounts.
+
+**Wishlist.** `LibraryStore/ISBN.swift` (validation, ISBN-10/13, forms used for matching). `LibraryStore+Wishlist.swift`: table `wishlistItem` (schema v4), add/list/observe/delete, library matching (`libraryBooks(isbn:)`, `libraryBooks(title:authors:)`, `libraryMatch`) and `updateWishlistAcquisitions` (called from `AppModel.finishSync`). `eraseAll(keepingWishlist:)` keeps it across sign-out. App: `ISBNLookupService` / `ISBNLookupModel` (library check, parallel provider search), `ISBNScanSheet` (VisionKit `BarcodeScanner`, manual entry, result), `WishlistView`. Phase 6 plugs in through `WishlistExtensionPoint.swift`.
+
+**System integration.**
+
+```
+AppModel.finishSync ─ updateSystemIntegration()
+   ├─ WidgetSnapshotWriter → App Group Colophon/Widget/recently-added.json + cover-<id>-<modified>.jpg
+   │                          → WidgetCenter.reloadTimelines (only when changed)
+   │                               Widgets/RecentlyAddedWidget reads it (Shared/RecentlyAddedSnapshot)
+   └─ SpotlightIndexer → CSSearchableIndex (domain com.jackabee.colophon.books, fingerprint-gated)
+ColophonApp .onOpenURL / .onContinueUserActivity ─ AppModel.open(url) / continueSpotlight → AppNavigator
+App Intents (ColophonIntents.swift) ─ IntentContext.model (set at launch) → BookEditor / ShelfEditor /
+   SendCenter / UploadCenter, the same verified pipelines as the UI
+```
+
+`AppModel.clearSystemIntegration()` (sign-out) writes a signed-out snapshot, deletes the Spotlight domain and resets navigation.
+
 ## Sync design in one paragraph
 
 Full sync stamps every listed book with a new *generation*; deletion runs only after a complete pass that saw at least the server's total, and an interrupted pass resumes from its saved offset minus an overlap. Each book stores a *listing fingerprint* (`listingHash`); `bookEnrichment.detailsListingHash` records which fingerprint the `/ajax/book` details belong to, so details are fetched only when missing, stale (fingerprint changed) or older than 30 days. The OPDS pass (formats, sizes, pubdate) runs on every full sync because it is cheap. Results commit in batches, so enrichment is incremental across launches. Quick sync reads the newest pages until it meets a stored id.
@@ -211,6 +251,15 @@ Full sync stamps every listed book with a new *generation*; deletion runs only a
 3. Store: make sure `writeThrough` stores it (listing row, details or form).
 4. App: a section in `MetadataEditorView` with an `accessibilityIdentifier` and a `FieldFooter`; extend `MetadataEditorViewModel` tests (diffing, validation).
 5. Contract: a round trip in `CWAWriteContractTests` that restores the value; check `test-server/snapshot.py` tracks it.
+
+**Add a place** (a sidebar row / tab destination, e.g. Shelfmark in Phase 6):
+1. Add a case to `AppNavigator.Destination` and decide its iPhone tab in `tab`.
+2. Add a row in `SidebarRootView` and handle it in `detail(_:)`.
+3. Add a shortcut in `KeyboardShortcuts`.
+4. Add a `DeepLink` case, and add it to a `.pushesPlaces` list if it has no tab.
+5. Extend `NavigationTests` and `SystemIntegrationTests`.
+
+**Add an App Intent.** In `ColophonIntents.swift`: get the model with `IntentContext.signedIn()` (reads) or `writable()` (writes: signed in and not blocked). Call the same model or pipeline the UI uses, throw `IntentFailure` with a user-facing reason, and add a phrase to `ColophonShortcuts` if it deserves one. Ask for confirmation for anything that cannot be undone.
 
 **Stress-test.** Launch a DEBUG build with `-ColophonSyntheticBooks 5000` (e.g. scheme arguments, or `LargeLibraryScrollTests`).
 

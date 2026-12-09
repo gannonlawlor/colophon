@@ -7,7 +7,7 @@
 | 2 Browsing | done 2026-12-08 | Library grid/list, covers, search and filters, book detail with download, Recently Added, Shelves (read-only), offline and accessibility. Details below. |
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
 | 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
-| 5 Later | not started | |
+| 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
 | 6 Shelfmark | not started | |
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
@@ -324,6 +324,174 @@ Order built: 4a, 4b, 4c, 4e, 4d (as prioritised). Visual review of the compariso
 - **Login rate limit**: each extension launch with an expired session spends a login; many shares in a short time could hit 3 per minute.
 - **CWA can get into a state where edits are partly lost.** Twice, after a full UI run, the test server logged `ERROR {cps.services.worker} This session is in 'prepared' state` (with SQLAlchemy flush warnings in `editbooks.py`) a few seconds after the upload test's admin delete; from then on, until a restart, `checkT=false` title edits recomputed the sort and removing an identifier through the edit form was ignored. The contract tests caught every difference (the re-read verification works as intended) and their restore left one stray identifier, fixed by hand (snapshot back to 0 differences). Not reproduced in isolation (upload, then delete at 0 s and 20 s) or in the final full run. The app never deletes, but the owner's other clients and CWA's own background tasks can trigger it; Phase 5 should treat repeated "saved but not as sent" results as a sign of a server needing a restart and say so.
 - **CWA upgrades**: the send-dialog markup, `/ajax/emailstat` codes and the upload flash are HTML scraping; a CWA update could change them (fixtures pin 4.0.8).
+
+## Phase 5: Later
+
+Built in the listed order; one commit (or two) per item. Every item: done.
+
+| Item | State | Verified by |
+|---|---|---|
+| 1 Offline hardening | done | unit tests (reachability machine, transport, cover store/job, cold offline launch, gated bulk jobs); UI test `OfflineLaunchTests` |
+| 2 Custom columns | done | unit tests (rules, store, editor pipeline); contract tests round-trip and clear every type; UI test `CustomColumnEditTests` |
+| 3 Admin panel | done; duplicate resolution **preview-only** | parser tests on recorded fixtures; contract test (`AdminContractTests`, admin account); UI test `AdminPanelTests` (admin sees it, editor does not) |
+| 4 ISBN scan and wishlist | done | ISBN and wishlist store tests, lookup model tests; UI test `ScanWishlistTests` (simulated scan); manual lookups on the simulator |
+| 5 iPad | done | navigator tests; UI test `IPadTourTests` on iPad Pro 13-inch (M5) |
+| 6 System integration | done | unit tests (deep links, Spotlight with a fake index, widget snapshot writer, book search); widget, deep links and widget tap checked on the simulator |
+
+### 1 Offline hardening
+
+- **Server unavailable is its own state**, distinct from signed out. `ReachabilityMachine` (pure, tested) drives `ServerReachability`: after a connection failure requests fail fast, a `/health` probe with backoff recovers on its own, and **no login is attempted** while the server cannot be reached (logins are rate limited). "You're offline" (no network) and "Server unavailable" (network, no answer) are worded differently.
+- **Banner** (`ServerUnavailableBanner`: "Checking the server…", "You're offline" or "Server unavailable", what still works, and Retry for an unavailable server), pinned below the navigation bar of each tab root. It sits inside each navigation stack, not over the `TabView`, because an overlay covered an active search field. It is not shown on pushed screens; there, each write control carries the reason it is disabled. The "Sync failed" line is hidden while the server is unavailable (the banner says it).
+- **Writes are gated, never queued.** Edit, cover, read/archive, shelves, Send To, uploads and Fetch Metadata are disabled with the reason. A running bulk job pauses at a gate and resumes on recovery; uploads are held and start on recovery. There are still **no queued offline metadata edits**.
+- **Keep Covers Offline** (Settings → Offline, off by default): pre-caches list-size thumbnails with an estimate first, Wi-Fi only by default, resumable; usage and Clear Caches in Settings.
+
+### 2 Custom columns
+
+- Every kind CWA exposes (enumeration, integer, decimal, yes/no, rating, date, long text/HTML, text, multi-value text) is read from the edit form, shown on detail by its definition, edited with a control per type and saved in the same verified pipeline as the built-in fields (conflict check, validation, route, re-read, write-through). Failed columns stay dirty and are named in the summary.
+- Filters for enumeration, yes/no, text and rating columns. Definitions are stored (schema v3) and ordered by column number. Nothing appears when the server has no custom columns.
+
+Decisions (2):
+
+- **Series-like custom columns are not supported**: CWA 4.0.8 excludes them from the edit routes (`cc_exceptions`).
+- **Multi-value text columns are inferred** from the listing join (a bare comma), because the listing does not say which columns are multi-value.
+- **Definitions come from one edit form**, which needs the edit role. Viewers see values with their labels but cannot filter or edit by type.
+- **The route stores invalid values** (bad enum values, non-numbers, unknown columns all "succeed"; contract tests show it), so the app validates first and the re-read verifies.
+- A needs-attention rule per custom column was not built: `AttentionRule` is a closed, persisted enum, and opening it up is a migration for a later phase.
+- UI test note: the first tap on a segmented control while a number field is editing may only end the editing; the test taps again.
+
+### 3 Admin panel
+
+Settings → Server Administration (and in the iPad sidebar), shown only when the account has the admin role: library refresh with its messages, server tasks with progress, ingest/convert/EPUB-fixer status, server version and counts, CWA's own HTML admin pages in an in-app Safari view, and duplicates (status, scan, side-by-side groups, dismiss and restore, and a resolution preview for each strategy).
+
+Decisions (3):
+
+- **Duplicate resolution is preview-only, as allowed by the brief.** `POST /duplicates/execute-resolution` has no group parameter: it resolves **every** undismissed group at once and deletes books. Resolving a single group would need temporary dismissals of all the others, which races with scans and ingest, and that cannot be made safe. The behaviour was read from the source and the preview, never called; the app has no path that calls it.
+- Dismissals are per user and the server does not list them, so the app remembers what it dismissed (UserDefaults) in order to offer Restore.
+- The statistics and settings pages open in `SFSafariViewController`, which shares no cookies with the app, so the user signs in again there. Re-implementing them natively was not worth the scraping.
+- UI test: a late iOS "Save Password?" prompt swallowed a tap, and a lazy Form had not created off-screen rows. The test waits for the prompt and checks visible elements.
+
+### 4 ISBN scan and wishlist
+
+- **Scan** with VisionKit's `DataScannerViewController` (EAN-13) or type the ISBN (ISBN-10 or 13, validated, normalised to ISBN-13; codes outside 978/979 are rejected as not books). The simulator has no camera; the sheet says so and offers the field.
+- **Lookup**: if the library has the ISBN, the book is shown ("In Your Library"). A same-title, same-author book with another or unknown ISBN is shown as "Possibly In Your Library (another edition?)". Otherwise the server's active metadata providers are queried in parallel with the ISBN-13 and the first record that carries the ISBN wins. If the lookup fails, the title can be typed.
+- **Wishlist tab** (a fifth iPhone tab; a sidebar place on iPad): Wanted and In Your Library sections, search (title, author, ISBN, note), note per item, share as text, remove (swipe, context menu, detail). Stored in the App Group database (schema v4), **kept across sign-out** (it is the user's own data; links to library books are dropped).
+- **Acquisition**: after each sync, wanted items whose book has arrived are marked acquired.
+
+Decisions (4):
+
+- **Acquisition rule (changed during the visual review).** An ISBN match always counts. A title-and-author match counts for a wish without an ISBN. For a wish with an ISBN, it counts only when the book entered the library after the wish was made. Before this change, adding a wish after the "possibly in your library" warning marked it acquired at once, although the user had just said they want another edition. ISBN identifiers are stored only for books whose detail an editor has opened, so new arrivals still need the title match.
+- ISBN hyphenation adds only the prefix ("978-…"): full range tables are a data file the app does not need.
+- Provider covers load from https URLs only.
+- UI tests use a simulated scan (`COLOPHON_UITEST_SCAN=<isbn>`, or `-ColophonSimulatedScan`, debug only) and stubbed provider results.
+
+### 5 iPad
+
+- **Regular width** uses `NavigationSplitView` (`AdaptiveRootView`; compact width keeps the tabs). Sidebar: Library, Recently Added (badge), Needs Attention, Wishlist (badge), Uploads; Shelves with each shelf inline (counts, drop target), magic shelves, New Shelf and Manage Shelves; Server Administration (admins); Settings.
+- **Drag and drop**: drag books (exported type `com.jackabee.colophon.book`, with the title as text) onto a sidebar shelf to add them, using the verified `ShelfEditor.add`. Book files dropped on the window are uploaded.
+- **Keyboard**: ⌘1–6 places, ⌘, Settings, ⌘R Sync, ⌘O Add Books, ⇧⌘N New Shelf, ⇧⌘B Scan ISBN. Pointer hover lifts grid cells. Sheets use form or page sizing. Book detail shows two columns (actions and description | details, formats, identifiers) when the width is at least 860 points and the text size is not an accessibility size.
+- `AppNavigator` holds the current place for the tabs, the sidebar and deep links.
+
+Decisions (5):
+
+- **One navigation stack in the detail column.** Tab roots take `embedsStack: false` in the sidebar; nested stacks in the detail column failed to switch places.
+- **Keyboard shortcuts are hidden view-level buttons**: SwiftUI `Commands` shortcuts did not fire on the iPadOS 27 simulator, even without a disabled state.
+- The file-drop delegate ignores in-app book drags; otherwise a book's text representation matched and left the drop overlay stuck.
+- Sidebar badges must come before `.tag` (after it, selection broke).
+
+### 6 System integration
+
+- **Widget** "Recently Added" (`com.jackabee.colophon.Widgets`; small: newest book; medium: three; large: six with covers). After each sync the app writes a JSON snapshot and small JPEG covers (at most 300 px, from the server's small cover) to the App Group (`Colophon/Widget`). It reloads the timelines only when the snapshot changed. Tapping opens the book. Signing out writes a signed-out snapshot (no titles left on the home screen).
+- **Spotlight**: unarchived books (title, authors, series, tags), domain `com.jackabee.colophon.books`, indexed in batches of 500. It is skipped when a fingerprint of the indexed fields is unchanged, and deleted on sign-out. A result opens the book.
+- **App Intents** (run in the app process through `IntentContext.model`): Search Library, Get Recently Added, Open Book, Mark as Read, Mark as Unread, Add to Shelf, Send to E-reader, Upload File. There is a Book entity (search by title or author) and a Shelf entity, and App Shortcuts phrases. Writes go through the same verified pipelines and need a signed-in account and a reachable server.
+- **Deep links** `colophon://`: `book/<id>`, `shelf/<serverID>`, `shelf/magic/<id>`, `library`, `recently-added`, `needs-attention`, `wishlist`, `shelves`, `uploads`, `settings`. Links only navigate; none of them writes.
+
+Decisions (6):
+
+- **Send to E-reader asks for confirmation** every time (each run e-mails a book); the other write intents do not, because they are reversible.
+- Mark as Read and Mark as Unread are two intents (clearer Siri phrases than one with a parameter).
+- Shelf links use the server's shelf id, which is stable across re-syncs.
+- On iPhone, a book link opens over the current tab when that tab is Library, Recently Added, Wishlist or Shelves. From a place pushed inside another tab (for example Needs Attention under Settings), it switches to Library, because two item-driven destinations on one stack did not show the book. On iPad it opens over the current place. Signing out resets the navigator to Library.
+- Spotlight items carry no thumbnails, which keeps the index small and fast; the widget has its own covers.
+- Widget and Spotlight updates are skipped in unit-test hosts and for synthetic libraries.
+
+### Visual review
+
+Reviewed iPhone light and dark, the largest accessibility text size, iPad portrait and landscape (light and dark), the scan sheet and lookup result, and the widget (gallery sizes, home screen light and dark). Fixed during the review:
+
+- the cramped large widget;
+- the wide gap in the wishlist's "In library" badge;
+- the acquisition rule above;
+- from the full UI run: `LargeLibraryScrollTests.testScrollGrid` failed once. A fast scroll that started while the grid was loading landed as a tap and opened a book. The test passed 4 of 4 times on its own. The likely cause was the Phase 5 drag modifier: it switched on when a row loaded, which replaced the cell under the finger. It is now always attached, keyed by id. The scroll tests then passed 2 of 2, the iPad drag tour passed and the full suite was re-run (results below).
+
+Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/phase5-*.png`.
+
+### Test results (end of Phase 5)
+
+- `make test`: passes.
+
+  | Suite | Tests |
+  |---|---|
+  | App unit tests | 147 |
+  | CWAClient | 138 |
+  | LibraryStore | 82 |
+  | LibrarySync | 67 |
+  | UploadKit | 4 |
+
+  The package suites also pass on the simulator. The 23 CWAClient contract tests compile into the host run and skip without the test server's settings.
+- `make test-contract`: 23 CWAClient and 3 UploadKit/admin tests pass, run before and after a server restart.
+  - The library snapshot (`test-server/snapshot.py`) shows 0 differences from the baseline before the run, after the full UI suite and after the final contract run.
+  - One `This session is in 'prepared' state` worker error appeared after the upload contract test's admin delete. It is the known Phase 4 pattern; no edit was affected and the snapshot was clean. The server was restarted and the contract tests re-run cleanly.
+- `make test-ui` (iPhone 18 Pro): 16 tests, 0 failures, 1 skipped (the iPad tour, which skips on iPhone); 22 minutes.
+- iPad: `IPadTourTests` passes on iPad Pro 13-inch (M5).
+- Extensions: `Colophon.app/PlugIns` contains `ShareUpload.appex` and `Widgets.appex`.
+
+### Deviations from the brief (Phase 5)
+
+- Duplicate resolution is preview-only (allowed by the brief when the route cannot be verified safely; it cannot be scoped to one group).
+- Keyboard shortcuts are view-level buttons, not a menu-bar `Commands` group, so they do not appear in the iPad ⌘ shortcut overlay.
+- No needs-attention rules per custom column.
+
+### Unverified (Phase 5)
+
+- **The camera scanner**: the simulator has no camera; scanning is covered with a simulated scan, and VisionKit's scanner itself has not run on a device.
+- **App Intents from Siri or Shortcuts**: the intents build, their logic is unit-tested and the entities are tested, but they were not run from the Shortcuts app or Siri.
+- **Spotlight results in the system search UI**: indexing is unit-tested with a fake index; continuing from a result uses the same path as a deep link but was not tapped in Spotlight.
+- **Widget on a device** and its refresh budget (the timeline asks for hourly reloads; the app reloads after a sync that changed the list).
+- **Drag and drop with a real pointer and keyboard**: covered by the iPad UI test (touch drag) and simulator keyboard.
+- **Admin pages in Safari**: open, but signing in there was not exercised.
+- **Duplicate resolution**: never executed (by design).
+
+### Known issues (Phase 5)
+
+- The wishlist lives on one device. It is in the App Group database, not synced through iCloud or the server.
+- In a ranked lookup, a provider can return a record whose title is in another script (the test server's Douban provider answered one lookup). The first record that carries the ISBN wins, whatever its language.
+- At the largest accessibility text sizes, wishlist and library rows keep the cover beside the text, so long titles wrap word by word. This is readable but long.
+
+### What Phase 6 must know
+
+- **Wishlist extension point**: `App/Features/Wishlist/WishlistExtensionPoint.swift`, marked "PHASE 6 EXTENSION POINT". Implement `WishlistFinder` (id, title, image, `isAvailable`, `find(WishlistQuery)`) and append it to `WishlistFinders.registered` (e.g. from `AppModel` once a Shelfmark connection exists). Every finder then appears as a button on the ISBN result screen and on a wishlist item, with the ISBN, title and authors. When a requested book arrives in CWA, the normal sync marks the wish acquired. A newly added book matches by ISBN or by title, because its `dateAdded` is after the wish.
+- **Settings and admin structure**: `SettingsView` is one `Form` with these sections:
+  - Account (server, user, version, permissions)
+  - Library (Needs Attention, Recent Sends, Uploads)
+  - Server Administration (admins only; `AdminView` + `AdminModel`, made by `AppModel.makeAdminModel()`)
+  - Offline (`OfflineSettingsSection`)
+  - Sync
+  - Sign Out
+
+  A Shelfmark section belongs between Library and Server Administration, as a "Connections" or "Shelfmark" section with its own sign-in screen. On iPad the same places are sidebar rows, and `pushesPlaces` lets the iPhone push them from Settings.
+- **A second server connection**: everything is single-server today. The pieces are:
+  - `AppModel.session` (client + sync engine)
+  - `AccountStore` (one Keychain item in the shared access group)
+  - App Group cookie storage shared with the share extension
+  - `ServerReachability` (probes CWA's `/health`)
+  - `LoginRateLimiter` (per username)
+
+  Shelfmark needs its own Keychain item (a different `account` key), its **own cookie storage** (never the CWA one: different session protection), its own reachability instance and its own transport and User-Agent rules. Signing out of CWA must not sign out of Shelfmark unless the user asks. Keep it out of the GRDB library database except for wishlist links.
+- **Sidebar place for Shelfmark**:
+  1. Add `AppNavigator.Destination.shelfmark`, with a sidebar row in the first section after Wishlist (`SidebarRootView`; give it the id `sidebar.shelfmark`), and keyboard shortcut ⌘7.
+  2. Add a `DeepLink` case `shelfmark`.
+  3. On iPhone there is no room for a sixth tab. Reach it from the Wishlist tab's toolbar and from Settings (`pushesPlaces`).
+- Navigation: always go through `AppNavigator.open(_:)` / `openBook(_:)`; deep links, Spotlight, intents and the widget already do.
 
 ## Open questions for the owner
 

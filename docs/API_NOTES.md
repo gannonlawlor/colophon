@@ -276,6 +276,7 @@ The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
 - `GET /metadata/provider` → `[{"name", "active", "initial", "id", "globally_enabled"}]` (11 providers on the test server).
 - `POST /metadata/search`, form `query=<text>` → JSON list. One query took **15.8 s** and returned 34 results (ibdb 20, kobo 5, litres 7, amazon 2). An empty query → `[]`. Result keys: `title`, `authors[]`, `description`, `publisher`, `publishedDate`, `series`, `series_index`, `tags[]`, `rating`, `languages[]`, `identifiers{}`, `cover` (URL), `url`, `format`, `id`, `source{id, description, link}`, `confidence_score`, `match_reason`. Show a progress state and allow cancel; consider a long timeout (60 s).
 - Applying a result is done by the client through the edit routes (cover via `cover_url`).
+- **ISBN lookup (Phase 5 wishlist)** uses the same per-provider route with the bare ISBN-13 as the query. Most providers treat it as free text and return unrelated or no records. The app keeps the first record whose `identifiers` carry the ISBN (either form). On the test server a Penguin Classics ISBN was answered within about 10 s, by the Douban provider (title and authors in English, source description in Chinese). How many providers answer ISBN queries depends on the server's active providers; it was not measured systematically.
 
 ## 7. Upload
 
@@ -377,3 +378,5 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 - Behaviour behind a reverse proxy, SSO/header auth, LDAP or OAuth logins.
 - Book conversion (`/admin/book/convert/<id>`) and `POST /duplicates/execute-resolution` (read from source and from the preview it mirrors; never called).
 - Behaviour with thousands of shelves or very long descriptions; listbooks was timed only up to 3,034 books.
+- The CWA HTML pages the admin panel links to (`/cwa-stats-show`, `/tasks`, `/duplicates`, `/cwa-settings`, `/cwa-check-monitoring`) opened in a Safari view: they need their own sign-in there (no shared cookies), which was not exercised.
+- Which metadata providers answer an ISBN-only query (§6).
