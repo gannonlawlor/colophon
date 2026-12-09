@@ -373,6 +373,12 @@ final class AppModel {
         discoverCustomColumnsIfNeeded()
         updateWishlist()
         updateSystemIntegration()
+        #if SHELFMARK
+        // A downloaded book that arrived with this sync resolves its hand-off at once.
+        if let handoff = shelfmark?.handoff, !handoff.watch.waiting.isEmpty {
+            Task { await handoff.libraryDidSync() }
+        }
+        #endif
     }
 
     /// A fresh model for the ISBN scan sheet.

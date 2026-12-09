@@ -23,7 +23,10 @@ extension AppModel {
         }
         #if DEBUG
         // The UI-test stub server's "downloads" are books already in the test library.
-        if ShelfmarkStubServer.isActive { center.handoff.requiresNewArrival = false; center.handoff.window = 20 }
+        if ShelfmarkStubServer.isActive {
+            center.handoff.requiresNewArrival = false
+            center.handoff.schedule = ShelfmarkImportSchedule(firstCheck: 2, multiplier: 1.5, maximumInterval: 5, giveUpAfter: 20)
+        }
         #endif
         return center
     }
@@ -51,6 +54,7 @@ extension AppModel {
     /// The scene became active or inactive: polling runs only in the foreground.
     func shelfmarkForeground(_ active: Bool) {
         shelfmark.downloads.setForeground(active)
+        shelfmark.handoff.setForeground(active)
     }
 
     /// `colophon://shelfmark…` links. Returns whether the link was handled.

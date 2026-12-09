@@ -51,7 +51,7 @@ final class ShelfmarkCenter {
         self.makeTransport = makeTransport
         self.navigator = navigator
         self.preferences = ShelfmarkPreferences(defaults: defaults)
-        self.handoff = ShelfmarkHandoff(bridge: bridge, navigator: navigator, clock: clock)
+        self.handoff = ShelfmarkHandoff(bridge: bridge, navigator: navigator, clock: clock, defaults: defaults)
         self.downloads = ShelfmarkDownloadsModel(defaults: defaults, clock: clock)
         let handoff = self.handoff
         downloads.onEvent = { event, watched in handoff.handle(event, for: watched) }

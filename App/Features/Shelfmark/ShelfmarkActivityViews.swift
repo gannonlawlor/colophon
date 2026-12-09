@@ -88,6 +88,9 @@ struct ShelfmarkDownloadRow: View {
                         .accessibilityLabel("Progress")
                         .accessibilityValue("\(Int(task.progress)) percent")
                 }
+                if task.state == .complete, let item = app.shelfmark.handoff.importState(taskID: task.id) {
+                    ShelfmarkImportStateLabel(item: item)
+                }
                 // Speed, ETA, the step being tried, or the failure reason: as the server says it.
                 if let message = task.statusMessage, !message.isEmpty, message.lowercased() != task.state.rawValue {
                     Text(message)
@@ -127,6 +130,27 @@ struct ShelfmarkDownloadRow: View {
         case .cancelled: .secondary
         default: .accentColor
         }
+    }
+}
+
+/// Where a completed download is on its way into the library (the hand-off's watch).
+struct ShelfmarkImportStateLabel: View {
+    let item: ShelfmarkImportWatchItem
+
+    var body: some View {
+        Group {
+            switch item.state {
+            case .waiting:
+                Label("Downloaded, waiting for the library to import", systemImage: "hourglass")
+            case .arrived:
+                Label("In your library", systemImage: "checkmark.circle")
+            case .gaveUp:
+                Label("Not in your library yet; stopped checking", systemImage: "exclamationmark.circle")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("shelfmark.download.import")
     }
 }
 
@@ -379,6 +403,11 @@ private struct ShelfmarkNoticeCard: View {
                 .accessibilityLabel("Dismiss")
                 .accessibilityIdentifier("shelfmark.notice.dismiss")
             }
+            if case .gaveUp = notice.kind {
+                Button("Check Again") { handoff.checkAgain(notice.id) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("shelfmark.notice.checkAgain")
+            }
             if case .arrived(let bookID, let needsAttention) = notice.kind {
                 HStack {
                     Button("Open Book") { handoff.openBook(notice) }
@@ -405,18 +434,18 @@ private struct ShelfmarkNoticeCard: View {
 
     private var text: String {
         switch notice.kind {
-        case .arriving: "“\(notice.title)” finished downloading. Looking for it in your library…"
+        case .waitingForImport: "“\(notice.title)” downloaded, waiting for the library to import it. This can take several minutes; Colophon keeps checking."
         case .arrived(_, let attention): "“\(notice.title)” is in your library." + (attention ? " Some of its metadata is missing." : "")
-        case .stillProcessing: "“\(notice.title)” finished downloading, but it is not in your library yet. The server may still be processing it; it will appear after a later sync."
+        case .gaveUp(let minutes): "“\(notice.title)” downloaded, but it hasn’t reached your library after \(minutes) minutes, so Colophon stopped checking. The server may be holding it (a scan, or an import problem): check Shelfmark’s incoming folder and the library’s import log. If it arrives later, it appears after a sync."
         case .failed(let reason): "“\(notice.title)” could not be downloaded: \(reason)"
         }
     }
 
     private var icon: String {
         switch notice.kind {
-        case .arriving: "arrow.down.circle"
+        case .waitingForImport: "hourglass"
         case .arrived: "checkmark.circle.fill"
-        case .stillProcessing: "hourglass"
+        case .gaveUp: "exclamationmark.circle"
         case .failed: "exclamationmark.triangle.fill"
         }
     }
@@ -425,6 +454,7 @@ private struct ShelfmarkNoticeCard: View {
         switch notice.kind {
         case .arrived: .green
         case .failed: .red
+        case .gaveUp: .orange
         default: .accentColor
         }
     }

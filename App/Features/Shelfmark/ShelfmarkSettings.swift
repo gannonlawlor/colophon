@@ -39,6 +39,15 @@ struct ShelfmarkSettingsSection: View {
                     LabeledContent("Preferred Formats", value: center.preferences.formatOrder.prefix(3).map { $0.uppercased() }.joined(separator: ", "))
                 }
                 .accessibilityIdentifier("settings.shelfmark.formats")
+                Picker("Wait for Import", selection: Binding(
+                    get: { center.handoff.giveUpMinutes },
+                    set: { center.handoff.giveUpMinutes = $0 }
+                )) {
+                    ForEach(ShelfmarkImportSchedule.giveUpChoices, id: \.self) { minutes in
+                        Text(minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h").tag(minutes)
+                    }
+                }
+                .accessibilityIdentifier("settings.shelfmark.importWait")
                 NavigationLink {
                     ShelfmarkConnectionScreen(existing: connection)
                 } label: {
@@ -59,7 +68,7 @@ struct ShelfmarkSettingsSection: View {
             Text("Shelfmark")
         } footer: {
             Text(center.isConfigured
-                 ? "Search for books and send them to your library through your Shelfmark server. Only obtain books you are entitled to; you are responsible for what you download."
+                 ? "Search for books and send them to your library through your Shelfmark server. Wait for Import is how long Colophon looks for a downloaded book in your library before it stops checking. Only obtain books you are entitled to; you are responsible for what you download."
                  : "Optional. Connect your own Shelfmark server to search for books and send them to your library. Only obtain books you are entitled to; you are responsible for what you download.")
         }
         .confirmationDialog("Remove the Shelfmark connection?", isPresented: $confirmRemove, titleVisibility: .visible) {

@@ -41,6 +41,11 @@ final class ManualShelfmarkClock: ShelfmarkClock, @unchecked Sendable {
         }
     }
 
+    /// Moves the time on without waking anyone (time passing while the app is in the background).
+    func move(by seconds: TimeInterval) {
+        lock.withLock { _now = _now.addingTimeInterval(seconds) }
+    }
+
     /// Wakes every sleeper, moving the time on by the longest sleep.
     func advance() {
         let woken = lock.withLock { () -> [CheckedContinuation<Void, any Error>] in
@@ -112,6 +117,11 @@ private func connect(_ center: ShelfmarkCenter) async throws {
     center.start()
     await waitUntil { center.state == .connected || { if case .unavailable = center.state { true } else { false } }() }
     #expect(center.state == .connected)
+}
+
+private func watchedDownload(at date: Date) -> WatchedShelfmarkDownload {
+    WatchedShelfmarkDownload(taskID: "t", title: "Frankenstein", authors: "Mary Shelley", isbns: [],
+                             source: "direct_download", format: "epub", startedAt: date)
 }
 
 private let frankenstein = ShelfmarkBook(provider: "openlibrary", providerID: "OL450063W", title: "Frankenstein",
@@ -458,18 +468,92 @@ struct ShelfmarkFlowTests {
         #expect(center.handoff.current == nil)
     }
 
-    @Test func handoffSaysStillProcessingWhenTheBookNeverArrives() async throws {
+    @Test func handoffGivesUpWithAClearMessageAfterTheConfiguredTime() async throws {
         let clock = InstantShelfmarkClock()
         let bridge = FakeShelfmarkBridge(bookID: nil)
         let (center, _) = makeCenter(bridge: bridge, clock: clock)
-        let watched = WatchedShelfmarkDownload(taskID: "t", title: "Frankenstein", authors: "Mary Shelley", isbns: [],
-                                               source: "direct_download", format: "epub", startedAt: clock.now)
-        center.handoff.window = 60
-        center.handoff.begin(watched)
-        #expect(center.handoff.current?.kind == .arriving)
-        await waitUntil { center.handoff.current?.kind == .stillProcessing }
-        #expect(bridge.syncs > 1, "kept syncing within the window")
-        #expect(bridge.syncs < 20, "with backoff")
+        let start = clock.now
+        center.handoff.giveUpMinutes = 15
+        center.handoff.begin(watchedDownload(at: start))
+        #expect(center.handoff.current?.kind == .waitingForImport)
+        #expect(center.handoff.importState(taskID: "t")?.state == .waiting, "the Downloads row shows it as waiting")
+        await waitUntil { center.handoff.current?.kind == .gaveUp(minutes: 15) }
+        #expect(clock.now.timeIntervalSince(start) == 15 * 60, "stops on the deadline, measured in minutes")
+        #expect(bridge.syncs > 5 && bridge.syncs < 15, "backs off: \(bridge.syncs) checks")
+        #expect(center.handoff.importState(taskID: "t")?.state == .gaveUp)
+
+        // Check Again: a fresh watch with a new deadline.
+        let checksBefore = bridge.syncs
+        center.handoff.checkAgain("t")
+        #expect(center.handoff.current?.kind == .waitingForImport)
+        await waitUntil { center.handoff.current?.kind == .gaveUp(minutes: 15) }
+        #expect(bridge.syncs > checksBefore)
+        #expect(clock.now.timeIntervalSince(start) == 30 * 60)
+    }
+
+    @Test func handoffPausesInTheBackgroundAndResumesInTheForeground() async throws {
+        let clock = ManualShelfmarkClock()
+        let bridge = FakeShelfmarkBridge(bookID: 84, foundAfter: 3)
+        let (center, _) = makeCenter(bridge: bridge, clock: clock)
+        let handoff = center.handoff
+        handoff.begin(watchedDownload(at: clock.now))
+        await waitUntil { clock.pendingCount == 1 }
+        #expect(bridge.syncs == 1, "the first check is immediate")
+        #expect(clock.sleeps.last == 20)
+
+        handoff.setForeground(false)
+        await waitUntil { clock.pendingCount == 0 }
+        clock.move(by: 600)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(bridge.syncs == 1, "nothing runs in the background")
+
+        handoff.setForeground(true)
+        await waitUntil { bridge.syncs == 2 && clock.pendingCount == 1 }
+        #expect(clock.sleeps.last == 32, "the overdue check ran at once, then the schedule continued")
+        clock.advance()
+        await waitUntil { if case .arrived = handoff.current?.kind { true } else { false } }
+        #expect(handoff.current?.kind == .arrived(bookID: 84, needsAttention: false))
+    }
+
+    @Test func handoffSurvivesARelaunch() async throws {
+        let clock = ManualShelfmarkClock()
+        let defaults = freshDefaults()
+        let navigator = AppNavigator()
+        let first = ShelfmarkHandoff(bridge: FakeShelfmarkBridge(bookID: nil), navigator: navigator, clock: clock, defaults: defaults)
+        first.giveUpMinutes = 30
+        first.begin(watchedDownload(at: clock.now))
+        await waitUntil { clock.pendingCount == 1 }
+        first.setForeground(false) // the app is suspended, then terminated
+        await waitUntil { clock.pendingCount == 0 }
+
+        let bridge = FakeShelfmarkBridge(bookID: 84)
+        let relaunched = ShelfmarkHandoff(bridge: bridge, navigator: navigator, clock: clock, defaults: defaults)
+        #expect(relaunched.current?.kind == .waitingForImport, "the item is still shown after the relaunch")
+        #expect(relaunched.giveUpMinutes == 30)
+        await waitUntil { clock.pendingCount == 1 }
+        clock.advance()
+        await waitUntil { if case .arrived = relaunched.current?.kind { true } else { false } }
+        #expect(navigator.highlightedBook == 84)
+        #expect(bridge.lookups.first?.since != nil, "the arrival rule survived too")
+    }
+
+    @Test func anyLibrarySyncResolvesAWaitingDownload() async throws {
+        let clock = ManualShelfmarkClock()
+        let bridge = FakeShelfmarkBridge(bookID: 84, foundAfter: 2)
+        let (center, _) = makeCenter(bridge: bridge, clock: clock)
+        let handoff = center.handoff
+        handoff.begin(watchedDownload(at: clock.now))
+        await waitUntil { clock.pendingCount == 1 }
+        // Hiding the notice keeps the watch.
+        handoff.dismiss("t")
+        #expect(handoff.current == nil)
+        #expect(handoff.importState(taskID: "t")?.state == .waiting)
+
+        await handoff.libraryDidSync()
+        #expect(handoff.current?.kind == .arrived(bookID: 84, needsAttention: false), "brought back when it arrives")
+        #expect(bridge.syncs == 1, "found by the app's own sync: no extra sync")
+        #expect(handoff.watch.waiting.isEmpty)
+        await waitUntil { clock.pendingCount == 0 }
     }
 
     @Test func failedDownloadPostsTheReason() async throws {
