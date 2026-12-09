@@ -1,5 +1,5 @@
 # Thin wrappers around scripts/. See README.md.
-.PHONY: generate build build-store test test-contract test-ui test-all
+.PHONY: generate build build-store test test-optimized test-contract test-ui test-all
 
 generate:
 	scripts/generate.sh
@@ -14,13 +14,17 @@ build-store:
 test:
 	scripts/test.sh
 
+# The same unit tests compiled with optimisation, as Release and TestFlight builds are.
+test-optimized:
+	scripts/test-optimized.sh
+
 test-contract:
 	scripts/test-contract.sh
 
 test-ui:
 	scripts/test-ui.sh
 
-test-all: test test-contract test-ui
+test-all: test test-optimized test-contract test-ui
 
 # Archive the personal (Release) variant and upload it to TestFlight.
 # Needs an app record for com.jackabee.colophon on App Store Connect and Xcode signed in to the team.

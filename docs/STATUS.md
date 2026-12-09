@@ -10,7 +10,7 @@
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
 | 6 Shelfmark | done 2026-12-09 | Against a local Shelfmark v1.8.0 test server (no release sources). `ShelfmarkClient` package, Settings connection, search with In Library marks, releases and confirmation, downloads and requests, hand-off into the library, wishlist/scan/series/intent/deep-link entry points, Store build without Shelfmark. Release → queue → ingest is fixture- and stub-tested only. Details below. |
 
-**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -746,6 +746,14 @@ Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screen
 - Library snapshot: 0 differences from `.cache/phase7/baseline-a3.json` after the UI runs.
 - Test servers: `colophon-cwa-test` and `colophon-shelfmark-test` are Ready in `devctl status`. The CWA one was restarted once through devctl; its volumes are kept.
 - CWA's header-login setting is back to off.
+
+## TestFlight 0.1 (1): crash on Fetch Metadata (fixed 2026-12-09)
+
+- **Symptom**: the app closed as soon as Fetch Metadata started searching. Crash log: `SIGABRT`, `__cxa_pure_virtual` under `swift::AsyncTask::completeFuture`.
+- **Cause**: a Swift 6.4.2 (Xcode 27.2) optimiser fault, so only Release and TestFlight builds had it. The provider search's child task was written inline as `do { return (id, .success(try await …)) } catch { return (id, .failure(error)) }`. Optimised, that closure loses its result: `group.next()` returns nil with providers still running, the task group is torn down, and the next provider to answer completes into the destroyed group.
+- **Fix**: the child task calls a function that builds its result after the call (`MetadataSearchModel.answer`). It was the only child task of that shape; the other task groups (sync, bulk jobs, ISBN lookup, address probes, offline covers, Shelfmark) use shapes that were checked in an optimised build and return their results.
+- **Why the tests missed it**: every test ran unoptimised. New: `make test-optimized` runs the app scheme's unit tests with `-O`. Before the fix, `searchesEachActiveProviderAndKeepsPartialResults` aborts there with "Pure virtual function called!"; after it, all suites pass. **Run it before `make testflight`.**
+- **Verified**: Release build on the simulator against the local test server (admin account, The Time Machine): without the fix the app aborts on the tap with the same stack as the TestFlight log; with it the search finishes (11 providers, 42 results). `make test` passes. `make test-contract` and `make test-ui` were not re-run (the editor account's daily sign-in limit was already used up). Not verified on a device: that needs a new TestFlight build (`make testflight BUILD=2`).
 
 ## Unverified (all phases)
 

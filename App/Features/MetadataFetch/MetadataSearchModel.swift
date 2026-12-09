@@ -155,9 +155,7 @@ final class MetadataSearchModel {
                 let provider = targets[next]
                 next += 1
                 self.states[provider.id] = .searching
-                group.addTask {
-                    do { return (provider.id, .success(try await service.search(text, provider.id))) } catch { return (provider.id, .failure(error)) }
-                }
+                group.addTask { await Self.answer(from: provider.id, to: text, service: service) }
             }
             for _ in 0..<Self.concurrency { startNext(&group) }
             while let (provider, result) = await group.next() {
@@ -172,6 +170,22 @@ final class MetadataSearchModel {
                 startNext(&group)
             }
         }
+    }
+
+    /// One provider's answer, as the search's task group collects it.
+    ///
+    /// Keep this a function that builds its result after the call. Written inline in the child
+    /// task as `do { return (id, .success(try await …)) } catch { return (id, .failure(error)) }`,
+    /// Swift 6.4.2 loses the result in optimised builds: `group.next()` then returns nil with
+    /// providers still running, the group is torn down, and the app aborts ("Pure virtual
+    /// function called") when the next provider answers. Debug builds are not affected;
+    /// `make test-optimized` covers it.
+    private nonisolated static func answer(
+        from providerID: String, to query: String, service: MetadataFetchService
+    ) async -> (String, Result<[ProviderRecord], any Error>) {
+        let result: Result<[ProviderRecord], any Error>
+        do { result = .success(try await service.search(query, providerID)) } catch { result = .failure(error) }
+        return (providerID, result)
     }
 
     private func merge(_ records: [ProviderRecord]) {

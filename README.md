@@ -89,9 +89,10 @@ SIMULATOR="iPhone 17e" make test
 | `make build` | Builds the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default) with Shelfmark enabled. |
 | `make build-store` | Builds the `Store` configuration (no Shelfmark) for `generic/platform=iOS`, unsigned, and fails if any Shelfmark symbol or string exists in the product. |
 | `make test` | Runs `swift test` in `CWAClient`, `ShelfmarkClient`, and `LibraryStore`, then runs the `Colophon` scheme on the simulator (app unit tests + package tests on iOS), followed by `make build-store`. Completely offline. |
+| `make test-optimized` | Runs the `Colophon` scheme's unit tests compiled with optimisation (`-O`), as Release and TestFlight builds are. Catches faults that only optimised builds have; run it before `make testflight`. Completely offline. |
 | `make test-contract` | Runs `CWAClient`, `UploadKit`, and `ShelfmarkClient` contract tests against the live local test servers (opt-in; reads `.env.test`; restores all mutations; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
 | `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, Shelfmark (live connection/search + DEBUG stub releases/queue/Open Book), a 5,000-book synthetic scroll measurement, the sign-in smoke test, the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). |
-| `make test-all` | Runs `test`, `test-contract`, and `test-ui`. |
+| `make test-all` | Runs `test`, `test-optimized`, `test-contract`, and `test-ui`. |
 
 ### Live Test Servers & iPad UI Tour
 
