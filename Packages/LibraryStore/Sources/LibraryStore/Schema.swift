@@ -14,6 +14,9 @@ import GRDB
 /// - `bookEnrichment`: when each enrichment source last filled a book (incremental enrichment).
 /// - `syncState`: key/value bookkeeping for the sync engine.
 /// - `attentionDismissal` (v2): books the user dismissed from a needs-attention rule.
+/// - `customColumnDefinition` (v3): custom column definitions from the edit form.
+/// - `wishlistItem` (v4): books the user wants, local only (never sent to the server); kept
+///   across sign-out (see `LibraryStore.eraseAll`).
 /// - `bookSearch`: FTS5 index over title, authors, series, tags and description (rowid = book id).
 enum Schema {
     static var migrator: DatabaseMigrator {
@@ -152,6 +155,25 @@ enum Schema {
                 t.column("options", .text).notNull().defaults(to: "[]")
                 t.column("position", .integer).notNull()
             }
+        }
+        migrator.registerMigration("v4") { db in
+            // Phase 5: the wishlist (ISBN scan). `isbn` is ISBN-13; `acquiredBookId` is the
+            // library book that matched it (cleared when that book goes away).
+            try db.create(table: "wishlistItem") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("isbn", .text)
+                t.column("title", .text).notNull()
+                t.column("authors", .text).notNull().defaults(to: "")
+                t.column("publisher", .text)
+                t.column("year", .integer)
+                t.column("coverURL", .text)
+                t.column("note", .text)
+                t.column("addedAt", .datetime).notNull()
+                t.column("acquiredBookId", .integer).references("book", onDelete: .setNull)
+                t.column("acquiredAt", .datetime)
+            }
+            try db.create(index: "wishlistItem_isbn", on: "wishlistItem", columns: ["isbn"], unique: true,
+                          condition: Column("isbn") != nil)
         }
         return migrator
     }

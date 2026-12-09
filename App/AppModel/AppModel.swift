@@ -356,6 +356,25 @@ final class AppModel {
         if route == .initialSync { route = .main }
         if serverInfo == nil { refreshServerInfo() }
         discoverCustomColumnsIfNeeded()
+        updateWishlist()
+    }
+
+    /// A fresh model for the ISBN scan sheet.
+    func makeISBNLookupModel() -> ISBNLookupModel {
+        ISBNLookupModel(service: .live(store: store, fetch: metadataFetch))
+    }
+
+    /// Wanted wishlist items whose book is now in the library become acquired.
+    private func updateWishlist() {
+        let store = self.store
+        Task.detached { [logger] in
+            do {
+                let marked = try store.updateWishlistAcquisitions()
+                if !marked.isEmpty { logger.notice("Wishlist: \(marked.count) item(s) now in the library") }
+            } catch {
+                logger.error("Wishlist update failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     /// The admin panel's model (admin accounts; `nil` when signed out).

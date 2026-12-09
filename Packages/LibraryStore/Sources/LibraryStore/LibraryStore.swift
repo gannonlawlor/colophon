@@ -50,10 +50,19 @@ public final class LibraryStore: Sendable {
         return base.appendingPathComponent("Colophon/library.sqlite")
     }
 
-    /// Deletes every row (sign-out) and leaves an empty, migrated database.
-    public func eraseAll() throws {
+    /// Deletes every row (sign-out) and leaves an empty, migrated database. The wishlist is the
+    /// user's own data, not a copy of the server's, so it is kept unless `keepingWishlist` is
+    /// false; its links to library books are dropped (acquired items stay acquired).
+    public func eraseAll(keepingWishlist: Bool = true) throws {
+        let wishlist = keepingWishlist ? try wishlistItems() : []
         try writer.erase()
         try Schema.migrator.migrate(writer)
+        guard !wishlist.isEmpty else { return }
+        try writer.write { db in
+            for item in wishlist {
+                try Self.insert(db, item: item, acquiredBookID: nil)
+            }
+        }
     }
 
     // MARK: - Sync state

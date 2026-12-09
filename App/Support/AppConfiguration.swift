@@ -68,6 +68,19 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_SCAN=<barcode>` (or the launch argument
+    /// `-ColophonSimulatedScan <barcode>`): the ISBN scanner offers "Simulate Scan", which
+    /// delivers this payload as if the camera read it. The simulator has no camera. Debug only.
+    static var simulatedScan: String? {
+        #if DEBUG
+        let value = ProcessInfo.processInfo.environment["COLOPHON_UITEST_SCAN"]
+            ?? UserDefaults.standard.string(forKey: "ColophonSimulatedScan")
+        return value.flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

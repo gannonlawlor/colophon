@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The signed-in app: Library, Recently Added, Shelves, Settings.
+/// The signed-in app: Library, Recently Added, Shelves, Wishlist, Settings.
 struct MainTabView: View {
     enum Tab: Hashable {
-        case library, recentlyAdded, shelves, settings
+        case library, recentlyAdded, shelves, wishlist, settings
     }
 
     @Environment(AppModel.self) private var app
@@ -25,6 +25,9 @@ struct MainTabView: View {
             .badge(newBooks.value)
             SwiftUI.Tab("Shelves", systemImage: "square.stack", value: Tab.shelves) {
                 ShelvesView()
+            }
+            SwiftUI.Tab("Wishlist", systemImage: "star", value: Tab.wishlist) {
+                WishlistView()
             }
             SwiftUI.Tab("Settings", systemImage: "gear", value: Tab.settings) {
                 SettingsView()

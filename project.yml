@@ -79,7 +79,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: Colophon uses the camera to photograph a book cover when you replace one.
+        NSCameraUsageDescription: Colophon uses the camera to scan the barcode (ISBN) on a book and to photograph a cover when you replace one.
         NSAppTransportSecurity:
           # Plain http is allowed only for local addresses (LAN servers, the local test server).
           NSAllowsLocalNetworking: true

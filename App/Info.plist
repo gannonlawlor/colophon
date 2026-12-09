@@ -30,7 +30,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Colophon uses the camera to photograph a book cover when you replace one.</string>
+	<string>Colophon uses the camera to scan the barcode (ISBN) on a book and to photograph a cover when you replace one.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
