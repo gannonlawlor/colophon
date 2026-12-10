@@ -58,6 +58,22 @@ struct ProviderNormalisationTests {
         #expect(proposal.languages == ["English", "French"])
     }
 
+    @Test func languageNamesFollowTheAccountLocale() {
+        // A German account: the server lists and accepts "Englisch", not "English".
+        #expect(LanguageNames.displayName("eng", locale: "de") == "Englisch")
+        #expect(LanguageNames.displayName("English", locale: "de") == "Englisch", "provider names in English are translated")
+        #expect(LanguageNames.displayName("fre", locale: "de") == "Französisch")
+        #expect(LanguageNames.displayName("en", locale: "de", known: ["englisch"]) == "englisch", "the library's spelling wins")
+        #expect(LanguageNames.displayName("Klingonisch", locale: "de") == "Klingonisch", "kept for the server check to refuse")
+        let german = LibraryVocabulary(languages: ["Deutsch"], accountLocale: "de")
+        let proposal = ProviderMetadataNormaliser(vocabulary: german).proposal(from: record { $0.languages = ["en", "German", "de"] })
+        #expect(proposal.languages == ["Englisch", "Deutsch"])
+        let choices = LanguageNames.choices(known: [(name: "Deutsch", count: 3)], locale: "de")
+        #expect(choices.first == "Deutsch")
+        #expect(choices.contains("Englisch") && !choices.contains("English") && !choices.contains("Deutsch".lowercased()))
+        #expect(LanguageNames.choices(known: [], locale: nil).contains("English"))
+    }
+
     @Test func stripsTrackingFromCoverURLs() {
         let clean = ProviderMetadataNormaliser.cleanCoverURL("https://img.example.com/c/1.jpg?utm_source=x&size=L&fbclid=y&tag=aff-20#top")
         #expect(clean == "https://img.example.com/c/1.jpg?size=L")

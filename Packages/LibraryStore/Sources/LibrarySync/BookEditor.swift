@@ -308,6 +308,10 @@ public struct BookEditor: Sendable {
             }
             return true
         }
+        if pending.contains(.languages), let problem = await Self.checkLanguages(edited.languages, remote: remote) {
+            fail(.languages, problem)
+            pending.removeAll { $0 == .languages }
+        }
         pendingColumns = pendingColumns.filter { column in
             let existing = column.isMultiple
                 ? ((try? store.customColumnValues(key: column.key, multiple: true)) ?? []).map(\.name) : []
@@ -650,6 +654,37 @@ public struct BookEditor: Sendable {
             if types.contains(where: \.isEmpty) { return "Every identifier needs a type." }
             if Set(types).count != types.count { return "Each identifier type can be used once." }
             if edited.identifiers.contains(where: { $0.value.trimmingCharacters(in: .whitespaces).isEmpty }) { return "Every identifier needs a value." }
+        }
+        return nil
+    }
+
+    /// Why the server would not store `names` exactly, or `nil` when every name is one it knows.
+    ///
+    /// CWA matches language names against its table for the account's locale ("Englisch" for a
+    /// German account) and does not refuse the rest: it commits the known names, drops the
+    /// unknown ones and, with no known name at all, clears the book's languages. So every name is
+    /// confirmed with the server's own list first and nothing is sent unless all of them are.
+    static func checkLanguages(_ names: [String], remote: any EditingRemote) async -> String? {
+        let cleaned = names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if let bad = cleaned.first(where: { $0.contains(",") }) {
+            return "“\(bad)” contains a comma, which the server treats as a separator between languages."
+        }
+        for name in cleaned {
+            let matches: [String]
+            do {
+                matches = try await remote.languageNames(matching: name)
+            } catch {
+                return "Could not check the language “\(name)” with the server, so it was not saved. \(message(for: error))"
+            }
+            if matches.contains(where: { $0.lowercased() == name.lowercased() }) { continue }
+            // "Spanisch" for "Spanisch; Kastilianisch": the server's name has more parts.
+            let fuller = matches.filter { match in
+                match.split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } == name.lowercased()
+            }
+            if fuller.count == 1 {
+                return "The server calls this language “\(fuller[0])”. Choose that name instead of “\(name)”."
+            }
+            return "The server does not know a language called “\(name)” in your account's interface language. Choose one of the suggested names."
         }
         return nil
     }

@@ -247,6 +247,29 @@ extension CWAClient {
         return name
     }
 
+    /// The signed-in account's locale (`<html lang>` on `/me`, e.g. "de", "pt_BR"): the language
+    /// CWA uses for language names in listings and expects in language writes.
+    public func accountLocale() async throws -> String {
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        let page = try HTMLPageParser().parse(response.bodyText)
+        guard page.layoutRoles.isLayoutPage, let locale = page.pageLanguage else {
+            throw CWAError.unsupportedServer("/me did not name the account's language")
+        }
+        return locale
+    }
+
+    /// Up to five language names in the account's locale that contain `query`
+    /// (`/get_languages_json?q=`, case-insensitive; names starting with it come first). These are
+    /// the only names a languages write accepts (API_NOTES §14).
+    public func languageNames(matching query: String) async throws -> [String] {
+        let response = try await session.send(HTTPRequest(
+            path: "/get_languages_json", query: [URLQueryItem(name: "q", value: query)], expects: .json))
+        guard let rows = try? JSONSerialization.jsonObject(with: response.body) as? [[String: Any]] else {
+            throw CWAError.unsupportedServer("/get_languages_json did not answer with a list")
+        }
+        return rows.compactMap { $0["name"] as? String }
+    }
+
     /// Shelves from the layout's sidebar (session auth). `/me` is the lightest layout page.
     public func htmlShelves() async throws -> [RemoteShelf] {
         let response = try await session.send(HTTPRequest(path: "/me", expects: .html))

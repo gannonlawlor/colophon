@@ -73,8 +73,21 @@ public actor SyncEngine {
         try begin()
         defer { end() }
         var report = try await listingPass(progress: progress)
+        await recordAccountLocale()
         report.enrichment = try await enrichmentPasses(fullRefresh: true, progress: progress)
         return report
+    }
+
+    /// Remembers the account's locale; the language names just listed are in it. A failure only
+    /// leaves the previous value (language writes are checked with the server either way).
+    private func recordAccountLocale() async {
+        do {
+            if let locale = try await remote.fetchAccountLocale() {
+                try store.setSyncValue(locale, for: SyncStateKey.accountLocale)
+            }
+        } catch {
+            logger.warning("Could not read the account's locale: \(error)")
+        }
     }
 
     /// Only the enrichment passes (e.g. to finish an interrupted enrichment on launch).

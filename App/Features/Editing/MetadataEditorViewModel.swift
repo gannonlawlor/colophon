@@ -41,20 +41,21 @@ struct EditorVocabulary: Sendable {
     var series: [FacetValue] = []
     var publishers: [FacetValue] = []
     var languages: [FacetValue] = []
+    /// The account's locale from the last full sync: the language of the server's language names.
+    var accountLocale: String?
 
     static func load(from store: LibraryStore) -> EditorVocabulary {
         func values(_ kind: FacetKind) -> [FacetValue] { (try? store.facetValues(kind)) ?? [] }
         return EditorVocabulary(authors: values(.author), tags: values(.tag), series: values(.series),
-                                publishers: values(.publisher), languages: values(.language))
+                                publishers: values(.publisher), languages: values(.language),
+                                accountLocale: try? store.syncValue(SyncStateKey.accountLocale))
     }
 
-    /// Language names the server accepts (display names in its interface language), those in the
-    /// library first.
+    /// Language names the server accepts (display names in the account's interface language),
+    /// those in the library first. The common ones are suggestions in the account's locale; the
+    /// save pipeline confirms every name with the server before writing it.
     var languageChoices: [String] {
-        let known = languages.sorted { $0.bookCount > $1.bookCount }.map(\.name)
-        let common = ["English", "French", "German", "Spanish", "Italian", "Portuguese", "Dutch", "Russian", "Japanese",
-                      "Chinese", "Latin", "Ancient Greek", "Swedish", "Danish", "Norwegian", "Finnish", "Polish", "Czech"]
-        return known + common.filter { name in !known.contains { $0.lowercased() == name.lowercased() } }.sorted()
+        LanguageNames.choices(known: languages.map { (name: $0.name, count: $0.bookCount) }, locale: accountLocale)
     }
 }
 

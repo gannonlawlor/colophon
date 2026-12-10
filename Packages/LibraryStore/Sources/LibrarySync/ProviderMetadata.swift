@@ -92,8 +92,12 @@ public struct LibraryVocabulary: Sendable, Equatable {
     public var series: [String]
     public var publishers: [String]
     public var languages: [String]
+    /// The account's locale (`SyncStateKey.accountLocale`): the language of language names.
+    public var accountLocale: String?
 
-    public init(authors: [String] = [], tags: [String] = [], series: [String] = [], publishers: [String] = [], languages: [String] = []) {
+    public init(authors: [String] = [], tags: [String] = [], series: [String] = [], publishers: [String] = [], languages: [String] = [],
+                accountLocale: String? = nil) {
+        self.accountLocale = accountLocale
         self.authors = authors
         self.tags = tags
         self.series = series
@@ -133,7 +137,7 @@ public struct ProviderMetadataNormaliser: Sendable {
         }
         var languages: [String] = []
         for raw in record.languages {
-            guard let name = Self.languageName(raw, known: vocabulary.languages),
+            guard let name = Self.languageName(raw, known: vocabulary.languages, locale: vocabulary.accountLocale),
                   !languages.contains(where: { $0.lowercased() == name.lowercased() }) else { continue }
             languages.append(name)
         }
@@ -189,29 +193,11 @@ public struct ProviderMetadataNormaliser: Sendable {
         return "\(parts[1]) \(parts[0])"
     }
 
-    /// An English display name ("English") for a language code (`en`, `eng`, `en-GB`) or name,
-    /// preferring the spelling already used in the library. `nil` when unrecognised.
-    public static func languageName(_ raw: String, known: [String] = []) -> String? {
-        let text = clean(raw)
-        guard !text.isEmpty else { return nil }
-        if let match = known.first(where: { $0.lowercased() == text.lowercased() }) { return match }
-        let english = Locale(identifier: "en")
-        let code = text.replacingOccurrences(of: "_", with: "-").split(separator: "-").first.map(String.init) ?? text
-        if code.count <= 3, code.allSatisfy(\.isLetter) {
-            let lowered = code.lowercased()
-            let fixed = ["ger": "deu", "fre": "fra", "dut": "nld", "chi": "zho", "cze": "ces", "gre": "ell", "per": "fas", "rum": "ron"][lowered] ?? lowered
-            if let name = english.localizedString(forLanguageCode: fixed), name.lowercased() != fixed {
-                return known.first { $0.lowercased() == name.lowercased() } ?? name
-            }
-            return nil
-        }
-        // A name: capitalised the way the server lists names ("english" → "English").
-        for identifier in Locale.LanguageCode.isoLanguageCodes {
-            if let name = english.localizedString(forLanguageCode: identifier.identifier), name.lowercased() == text.lowercased() {
-                return name
-            }
-        }
-        return text.prefix(1).uppercased() + text.dropFirst()
+    /// A display name for a language code (`en`, `eng`, `en-GB`) or name in the account's
+    /// locale (English when unknown), preferring the spelling already used in the library.
+    /// `nil` when unrecognised. The save pipeline confirms it with the server before writing.
+    public static func languageName(_ raw: String, known: [String] = [], locale: String? = nil) -> String? {
+        LanguageNames.displayName(raw, locale: locale ?? "en", known: known)
     }
 
     /// Query parameters that only track the click (removed from cover URLs).

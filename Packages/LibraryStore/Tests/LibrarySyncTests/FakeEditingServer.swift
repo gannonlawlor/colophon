@@ -42,6 +42,9 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     private var _shelves: [(shelf: RemoteShelf, books: [Int])] = []
     private var _writes: [String] = []
     private var _reads = 0
+    private var _languageQueries: [String] = []
+    /// An error answered after the write was committed (CWA's partial language write).
+    private var _afterCommit: CWAError?
     /// First descriptions the single-field route left uncommitted, by book.
     private var _uncommittedComments: [Int: String] = [:]
 
@@ -187,6 +190,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
                 _books[bookID] = book
             }
             if let failure = saveThenFail.removeValue(forKey: route) { throw failure }
+            if let failure = _afterCommit { _afterCommit = nil; throw failure }
         }
     }
 
@@ -222,11 +226,15 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
             case .tags: book.tags = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             case .publishers: book.publisher = value.isEmpty ? nil : value
             case .languages:
-                let names = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                if let bad = names.first(where: { !knownLanguages.contains($0) }) {
-                    throw CWAError.rejected("Invalid languages in request: \(bad)")
+                // Like CWA: the known names are committed, the unknown ones dropped and reported;
+                // with no known name the languages are cleared (API_NOTES §14).
+                let names = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                let known = names.compactMap { name in knownLanguages.first { $0.lowercased() == name.lowercased() } }
+                let unknown = names.filter { name in !knownLanguages.contains { $0.lowercased() == name.lowercased() } }
+                book.languages = known
+                if !unknown.isEmpty {
+                    _afterCommit = CWAError.rejected("Invalid languages in request: \(unknown.map { $0.lowercased() }.joined(separator: ", "))")
                 }
-                book.languages = names
             case .comments:
                 if (book.comments ?? "").isEmpty, !value.isEmpty {
                     // CWA 4.0.8: IndexError before the commit.
@@ -338,6 +346,17 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
         try write("shelfDelete", bookID: nil) { _ in }
         lock.withLock { _shelves.removeAll { $0.shelf.id == shelfID } }
     }
+
+    /// Like `/get_languages_json`: names starting with the query first, then containing it, five at most.
+    func languageNames(matching query: String) async throws -> [String] {
+        let q = query.lowercased()
+        lock.withLock { _languageQueries.append(query) }
+        let starting = knownLanguages.filter { $0.lowercased().hasPrefix(q) }
+        let containing = knownLanguages.filter { $0.lowercased().contains(q) && !$0.lowercased().hasPrefix(q) }
+        return Array((starting + containing).prefix(5))
+    }
+
+    var languageQueries: [String] { lock.withLock { _languageQueries } }
 
     func fetchShelves() async throws -> [RemoteShelf] {
         lock.withLock { _shelves.map(\.shelf) }
