@@ -42,6 +42,7 @@ targets:
     type: application
     platform: iOS
     sources:
+      # Includes App/PrivacyInfo.xcprivacy (XcodeGen copies it as a resource; docs/DISTRIBUTION.md).
       - path: App
         excludes:
           - Info.plist
@@ -98,6 +99,9 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: Colophon uses the camera to scan the barcode (ISBN) on a book and to photograph a cover when you replace one.
+        # Covers the share extension too: extensions share the app's Local Network privilege, and
+        # Apple puts this key in the app's Info.plist, not the extension's (TN3179).
+        NSLocalNetworkUsageDescription: Colophon connects to your Calibre-Web server when it is on your local network, for example at home. It does not look for or contact other devices.
         NSAppTransportSecurity:
           # Plain http is allowed only for local addresses (LAN servers, the local test server)
           # and Tailscale names (WireGuard already encrypts them). See docs/DISTRIBUTION.md.
@@ -133,6 +137,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # Includes ShareUpload/PrivacyInfo.xcprivacy (copied as a resource).
       - path: ShareUpload
         excludes:
           - Info.plist
@@ -182,6 +187,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # Includes Widgets/PrivacyInfo.xcprivacy (copied as a resource).
       - path: Widgets
         excludes:
           - Info.plist

@@ -99,6 +99,7 @@ struct SettingsView: View {
                 }
                 SessionDiagnosticsSection()
                 DiagnosticsSettingsSection()
+                AboutSettingsSection()
                 Section {
                     Button("Sign Out", role: .destructive) { confirmSignOut = true }
                         .accessibilityIdentifier("settings.signOut")

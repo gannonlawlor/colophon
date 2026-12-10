@@ -55,7 +55,7 @@ struct ReadingSettingsSection: View {
         } header: {
             Text("Reading")
         } footer: {
-            Text("Your reading position is shared with your Kobo through the server's Kobo sync, so you can pick up on either. The Kobo edition (KEPUB, converted by the server and kept in your library, as for the Kobo) matches the Kobo's position to the sentence; with plain EPUB and PDF only the percentage is shared. Removing downloads keeps your positions.")
+            Text(Self.footer)
         }
         .confirmationDialog("Remove all downloaded books from this device?", isPresented: $confirmRemoveAll, titleVisibility: .visible) {
             Button("Remove All Downloads", role: .destructive) { reading.removeAllDownloads() }
@@ -84,6 +84,18 @@ struct ReadingSettingsSection: View {
             Text("Paste the token itself (a long run of letters and numbers) or the whole api_endpoint line: …/kobo/<token>.")
         }
     }
+
+    static let footer = """
+        Sync Position with Kobo stores your reading position for each book you open on your server, \
+        in its Kobo sync data, so you can pick up on your Kobo or here.
+
+        Download Kobo Edition is off unless you turn it on. When on, the server converts a book to \
+        KEPUB the first time you read it here and adds that format to the book in your library, as \
+        it does when a Kobo downloads the book. In return, your position matches your Kobo's to the \
+        sentence; otherwise only the percentage is shared.
+
+        Removing downloads keeps your positions.
+        """
 
     static func describe(_ link: ReadingCenter.KoboLink) -> String {
         switch link {

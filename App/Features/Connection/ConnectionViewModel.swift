@@ -139,6 +139,11 @@ final class ConnectionViewModel {
         state = .editing
     }
 
+    /// Example addresses: one with a public name, one on a home network.
+    static let addressPlaceholder = "https://books.example.com"
+    static let addressExamples = "Your server’s address with its port and any path, for example https://books.example.com or http://192.168.1.20:8083."
+    static let invalidAddressMessage = "Enter a server address such as https://books.example.com or http://192.168.1.20:8083."
+
     /// Runs the validation against the server. For a web-page sign-in, `browser` is what the
     /// sign-in sheet produced (its cookies are already in the app's storage).
     func validate(using app: AppModel, browser: BrowserSignInResult? = nil) async {
@@ -146,7 +151,7 @@ final class ConnectionViewModel {
         do {
             configuration = try ServerConfiguration(serverURL: serverURL, customHeaders: customHeaders)
         } catch {
-            state = .failed("Enter a server address such as https://books.example.ts.net.")
+            state = .failed(Self.invalidAddressMessage)
             return
         }
         let addresses = [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders,

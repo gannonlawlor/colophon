@@ -83,6 +83,9 @@ final class ReadingCenter {
     private var pushTasks: [Int: Task<Void, Never>] = [:]
     private var lastPush: [Int: Date] = [:]
     private var tokenTask: Task<String?, Never>?
+    /// The sweep of stray files at the start of a session; a download waits for it before
+    /// storing its file, or the sweep could delete a book downloaded right after sign-in.
+    private var cleanupTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "Reading")
 
     /// Minimum time between two position updates of one book while reading (the reader always
@@ -111,9 +114,16 @@ final class ReadingCenter {
     }
 
     /// Download the Kobo edition (KEPUB, converted by the server) so positions match the Kobo to
-    /// the sentence (default on).
+    /// the sentence. Off unless the user turns it on: the first KEPUB download makes the server add
+    /// a KEPUB format to the book in the library. A value stored by an earlier build (where the
+    /// default was on) is kept.
+    static let prefersKEPUBByDefault = false
+
     var prefersKEPUB: Bool {
-        get { access(keyPath: \.prefersKEPUB); return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? true }
+        get {
+            access(keyPath: \.prefersKEPUB)
+            return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? Self.prefersKEPUBByDefault
+        }
         set { withMutation(keyPath: \.prefersKEPUB) { defaults.set(newValue, forKey: Self.preferKEPUBKey) } }
     }
 
@@ -154,7 +164,7 @@ final class ReadingCenter {
     private func cleanUpFiles() {
         let store = self.store
         let files = self.files
-        Task.detached {
+        cleanupTask = Task.detached {
             guard let records = try? store.downloadedBooks() else { return }
             for missing in files.sweep(keeping: records) {
                 try? store.removeDownloadedBook(id: missing)
@@ -212,6 +222,7 @@ final class ReadingCenter {
                         guard let expected, expected > 0 else { return }
                         report(format, min(1, Double(received) / Double(expected)))
                     }
+                    await self?.cleanupTask?.value
                     guard let self else { return }
                     let stored = try self.files.adopt(file.fileURL, bookID: bookID, format: format)
                     try self.store.saveDownloadedBook(DownloadedBookRecord(

@@ -191,6 +191,94 @@ struct AddressDiagnosisTests {
         #expect(!AddressDiagnosis.looksLikeTailscale("192.168.1.2"))
     }
 
+    @Test func plainHTTPWordingMentionsTailscaleOnlyForTailscaleAddresses() {
+        let lan = AddressDiagnosis.report(address: "http://192.168.1.20:8083", probe: probe(nil, version: .tested), rootProbe: nil, signIn: nil)
+        let lanWarning = lan.lines.first { $0.title == "Plain HTTP" }
+        #expect(lanWarning?.detail?.contains("travel unencrypted") == true)
+        #expect(lanWarning?.detail?.contains("Tailscale") == false)
+        let tailnet = AddressDiagnosis.report(address: "http://books.tail1234.ts.net:8083", probe: probe(nil, version: .tested), rootProbe: nil, signIn: nil)
+        #expect(tailnet.lines.first { $0.title == "Plain HTTP" }?.detail?.contains("Tailscale encrypts") == true)
+        let refused = AddressDiagnosis.report(address: "http://books.example.com", probe: probe(.plainHTTPNotAllowed, answered: false), rootProbe: nil, signIn: nil)
+        #expect(refused.lines.first?.detail?.contains("Tailscale") == false)
+    }
+
+    @MainActor
+    @Test func addressExamplesAreNeutral() {
+        for text in [ConnectionViewModel.addressPlaceholder, ConnectionViewModel.addressExamples,
+                     ConnectionViewModel.invalidAddressMessage, PlainHTTPToggle.warning] {
+            #expect(!text.contains("ts.net") && !text.contains("Tailscale"), "\(text)")
+        }
+        #expect(ConnectionViewModel.invalidAddressMessage.contains("http://192.168.1.20:8083"))
+    }
+
+    @Test func aDeniedLocalNetworkPrivilegeIsNamedWithWhereToTurnItOn() {
+        // iOS reports it as no answer, as "offline" or (for .local names) as a failed lookup.
+        for problem: AddressProbeResult.Problem in [.noAnswer("The request timed out."), .offline, .nameNotFound] {
+            let report = AddressDiagnosis.report(address: "http://192.168.1.20:8083", probe: probe(problem, answered: false),
+                                                 rootProbe: nil, signIn: nil, localNetwork: .denied)
+            #expect(report.lines.count == 1)
+            #expect(report.lines[0].kind == .failure)
+            #expect(report.lines[0].title == "Local Network access is off")
+            #expect(report.lines[0].detail?.contains("Settings → Privacy & Security → Local Network") == true)
+            #expect(report.lines[0].detail?.contains("Nothing answered") == false)
+        }
+    }
+
+    @Test func noAnswerFromALocalAddressMentionsLocalNetworkOnlyWhenUndecided() {
+        let unknown = AddressDiagnosis.report(address: "http://192.168.1.20:8083", probe: probe(.noAnswer("timed out"), answered: false),
+                                              rootProbe: nil, signIn: nil, localNetwork: .unknown)
+        #expect(unknown.lines[0].title == "No answer")
+        #expect(unknown.lines[0].detail?.contains("Nothing answered at 192.168.1.20") == true)
+        #expect(unknown.lines[0].detail?.contains("Local Network is on for Colophon") == true)
+
+        let notDenied = AddressDiagnosis.report(address: "http://192.168.1.20:8083", probe: probe(.noAnswer("timed out"), answered: false),
+                                                rootProbe: nil, signIn: nil, localNetwork: .notDenied)
+        #expect(notDenied.lines[0].detail?.contains("Local Network") == false)
+
+        // Not on the local network: a public name, Tailscale (a VPN), this device.
+        for address in ["https://books.example.com", "http://100.101.102.103:8083", "http://127.0.0.1:18083"] {
+            let report = AddressDiagnosis.report(address: address, probe: probe(.noAnswer("timed out"), answered: false),
+                                                 rootProbe: nil, signIn: nil)
+            #expect(report.lines[0].detail?.contains("Local Network") == false, "\(address)")
+        }
+        // Without the check settled, "offline" for a local address suggests the privilege too.
+        let offline = AddressDiagnosis.report(address: "http://nas.local:8083", probe: probe(.offline, answered: false),
+                                              rootProbe: nil, signIn: nil)
+        #expect(offline.lines[0].title == "This device is offline")
+        #expect(offline.lines[0].detail?.contains("Local Network is on for Colophon") == true)
+    }
+
+    @Test func localNetworkAddressesAreRecognised() {
+        for host in ["192.168.1.20", "10.0.0.5", "172.16.0.1", "172.31.255.1", "169.254.3.4", "nas.local", "nas", "[fe80::1]", "fd12::3"] {
+            #expect(LocalNetworkAccess.mayBeLocal(host: host), "\(host)")
+        }
+        for host in ["books.example.com", "172.32.0.1", "8.8.8.8", "100.101.102.103", "books.tail1234.ts.net",
+                     "127.0.0.1", "localhost", "[::1]", "2001:db8::1", ""] {
+            #expect(!LocalNetworkAccess.mayBeLocal(host: host), "\(host)")
+        }
+    }
+
+    @Test func theBannerNamesADeniedLocalNetworkPrivilege() {
+        let denied = ServerUnavailableBanner.content(reason: .deviceOffline, localNetwork: .denied, serverMayBeLocal: true)
+        #expect(denied.title == "Local Network access is off")
+        #expect(denied.detail.contains("Settings → Privacy & Security → Local Network"))
+        #expect(denied.showsRetry)
+
+        let undecided = ServerUnavailableBanner.content(reason: .serverUnreachable("timed out"), localNetwork: .unknown, serverMayBeLocal: true)
+        #expect(undecided.title == "Server unavailable")
+        #expect(undecided.detail.contains("check that Local Network is on"))
+
+        let remote = ServerUnavailableBanner.content(reason: .serverUnreachable("timed out"), localNetwork: .unknown, serverMayBeLocal: false)
+        #expect(!remote.detail.contains("Local Network"))
+        let offline = ServerUnavailableBanner.content(reason: .deviceOffline, localNetwork: .notDenied, serverMayBeLocal: true)
+        #expect(offline.title == "You’re offline")
+    }
+
+    @Test func theCheckSkipsAddressesThatCannotBeLocal() async {
+        #expect(await LocalNetworkAccess.check(URL(string: "http://127.0.0.1:9")!) == .unknown)
+        #expect(await LocalNetworkAccess.check(URL(string: "https://books.example.com")!) == .unknown)
+    }
+
     @Test func certificateProblemsAreExplained() {
         let report = AddressDiagnosis.report(address: "https://10.0.0.5", probe: probe(.tls("untrusted"), answered: false), rootProbe: nil, signIn: nil)
         #expect(report.lines.map(\.title) == ["Secure connection failed"])

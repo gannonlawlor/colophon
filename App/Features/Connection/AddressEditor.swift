@@ -50,7 +50,7 @@ struct AddressEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://books.example.ts.net", text: $url)
+                    TextField(ConnectionViewModel.addressPlaceholder, text: $url)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -266,11 +266,13 @@ struct AddressRow: View {
 struct PlainHTTPToggle: View {
     @Binding var accepted: Bool
 
+    static let warning = "Your password, session and books travel unencrypted. Use it only on a network you trust, such as your home network."
+
     var body: some View {
         Toggle(isOn: $accepted) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Use Plain HTTP")
-                Text("Your password, session and books travel unencrypted. Only on a network you trust, such as Tailscale or your home network.")
+                Text(Self.warning)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
