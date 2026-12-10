@@ -876,7 +876,7 @@ Asked for by the owner after TestFlight 0.1 (3): "I actually hate the shelfmark 
 - `IPadTourTests` on the iPad: passes.
 - By hand on the simulator: swipes from the list header, Settings and grid cells; a tap on a grid cell still opens the book and a swipe does not; vertical scrolling in the grid; no tab change on a pushed book, and its back swipe.
 - `make test-contract` was not run (nothing in `CWAClient` or `UploadKit` changed; the Shelfmark contract tests are gone).
-- **Not verified**: on a device (how the swipe feels with a finger: distance 70 pt or a quick flick); the Keychain cleanup on a phone that has a Shelfmark connection saved; the Recently Added tab badge with a nonzero count. **Not on TestFlight**: build 3 still has Shelfmark; the next upload is `make testflight BUILD=4`. Not pushed.
+- **Not verified**: on a device (how the swipe feels with a finger: distance 70 pt or a quick flick); the Keychain cleanup on a phone that has a Shelfmark connection saved; the Recently Added tab badge with a nonzero count. **TestFlight**: 0.1 (4) archived from commit `bdbb0c2` and uploaded with `make testflight BUILD=4` on 2026-12-10; App Store Connect accepted the upload ("Upload succeeded"). The next build is 5. Commit `bdbb0c2` was not pushed by the agent.
 
 ## Unverified (all phases)
 
