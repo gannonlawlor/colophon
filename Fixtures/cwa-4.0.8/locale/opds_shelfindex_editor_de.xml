@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
+  <icon>/static/favicon.ico</icon>
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <updated>2026-12-10T23:00:11+00:00</updated>
+  <link rel="self"
+        href="/opds/shelfindex?"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="start"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="up"
+        href="/opds"
+        type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+
+
+
+    <link rel="search"
+      href="/opds/osd"
+      type="application/opensearchdescription+xml"/>
+  <link type="application/atom+xml" rel="search" title="Suchen" href="/opds/search/{searchTerms}" />
+  <title>Calibre-Web Automated</title>
+  <author>
+    <name>Calibre-Web Automated</name>
+    <uri>https://github.com/crocodilestick/calibre-web-automated</uri>
+  </author>
+
+  
+  
+  <entry>
+    
+    
+    
+    <title>Detective Fiction (Öffentlich)</title>
+    
+    
+    
+      
+    
+    <id>/opds/shelf/1</id>
+    <link rel="subsection" type="application/atom+xml;profile=opds-catalog" href="/opds/shelf/1"/>
+  </entry>
+  
+  <entry>
+    
+    
+    
+    <title>Editor Picks</title>
+    
+    
+    
+      
+    
+    <id>/opds/shelf/4</id>
+    <link rel="subsection" type="application/atom+xml;profile=opds-catalog" href="/opds/shelf/4"/>
+  </entry>
+  
+  <entry>
+    
+    
+    
+    <title>Kobo Reading</title>
+    
+    
+    
+      
+    
+    <id>/opds/shelf/5</id>
+    <link rel="subsection" type="application/atom+xml;profile=opds-catalog" href="/opds/shelf/5"/>
+  </entry>
+  
+  
+</feed>
