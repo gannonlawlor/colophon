@@ -1016,6 +1016,17 @@ Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the wh
 - Tests (in the worktree, iPhone Air): `make build`, `make test`, `make test-optimized` pass. New UI test `AboutTests` passes. Not run: the contract tests and the full UI suite.
 - Open: confirm the "Data Not Collected" privacy label; whether to fetch the missing licence texts listed above.
 
+### Locale-independent parsing and fail-safe reads (items 0.4–0.5, merged 2026-12-10)
+
+- CWA answers in the account's `user.locale` (signed-out pages follow Accept-Language). The client no longer recognises answers by English words. It reads the rate-limit headers, the login form's structure, redirect targets and flash categories, the sidebar's `title` attribute for shelf names and the public flag, a `/send_selected` probe for "mail not set up", task shape and ids, and all of CWA's translations of "Unknown". English matches remain only as harmless fallbacks (rate limit without the header, SMTP when the probe fails, duplicate scan without an id). Details in API_NOTES §15.
+- Language names are per locale, and CWA half-commits writes with unknown names (or clears the languages when none are known). `BookEditor` confirms every name with `/get_languages_json` and sends nothing otherwise. The account's language is stored in `syncState` (`sync.accountLocale`) at each full sync and drives provider and editor language choices (iOS's names for that language, as suggestions; the save check catches spellings CWA does not know).
+- Fail safe: a listing without a total is an error; an empty listing never deletes stored books unless the OPDS feed agrees; unreadable shelf-feed or index entries, empty feeds the sidebar contradicts, unending feeds and shelf pages without `div.discover` all throw instead of reading as empty. `FailSafeSyncTests` cover 15 altered or truncated fixtures.
+- `make test-contract` runs `CWAClientContractTests` a second time with the editor switched to German (`test-server/account_locale.py`, restored on exit), plus `CWALocaleContractTests`. German fixtures are in `Fixtures/cwa-4.0.8/locale/`.
+- Tests (in the worktree, iPhone 17): `make build`, `make test`, `make test-optimized` pass; `make test-contract` passes (36 English, 36 German, header login, TLS, Kobo and session checks, UploadKit 3).
+- Test server: one restart was needed for CWA's stale in-process custom-column value (500 on `/admin/book/19`); the snapshot is clean and all accounts are back to `en`.
+- Unverified: locales other than German; the standard-login-disabled page on a real non-English server; a server with SMTP configured (the send probe is unit-tested only).
+- Open: a library emptied on a server without OPDS access (browser sign-in) is never emptied locally (the safe side); whether the editor should fetch language suggestions from the server.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
