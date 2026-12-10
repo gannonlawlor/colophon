@@ -39,6 +39,8 @@ struct AppDependencies: Sendable {
     var reachabilityReporter = ReachabilityReporter(simulatesUnreachableServer: AppConfiguration.simulatesUnreachableServer)
     /// Where "Keep Covers Offline" stores thumbnails.
     var offlineCoverRoot: URL = OfflineCoverStore.defaultRoot()
+    /// Where downloaded books for the reader are kept.
+    var bookFilesRoot: URL = BookFileStore.defaultRoot()
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {
@@ -85,7 +87,7 @@ struct AppDependencies: Sendable {
         try store.setSyncDate(Date(), for: SyncStateKey.lastFullSync)
         logger.info("Synthetic library: \(count) books in \(clock.now - start, privacy: .public)")
         let account = StoredAccount(serverURL: "http://127.0.0.1:9", username: "synthetic", password: "synthetic", customHeaders: [])
-        return AppDependencies(
+        var dependencies = AppDependencies(
             accountStore: InMemoryAccountStore(account),
             libraryStore: store,
             rateLimiter: LoginRateLimiter(),
@@ -93,6 +95,8 @@ struct AppDependencies: Sendable {
             coverPipeline: CoverLoader.makePipeline(diskCacheName: nil),
             preferencesSuite: "com.jackabee.colophon.synthetic"
         )
+        dependencies.bookFilesRoot = directory.appendingPathComponent("Books", isDirectory: true)
+        return dependencies
     }
     #endif
 

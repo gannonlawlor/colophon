@@ -26,6 +26,11 @@ packages:
   SwiftSoup:
     url: https://github.com/scinfu/SwiftSoup.git
     exactVersion: 2.14.8
+  # In-app reader (approved 2026-12-10): ReadiumShared, ReadiumStreamer, ReadiumNavigator only,
+  # on the app target. No ReadiumAdapterGCDWebServer (the navigator serves through WKURLSchemeHandler).
+  Readium:
+    url: https://github.com/readium/swift-toolkit.git
+    exactVersion: 3.11.1
   CWAClient:
     path: Packages/CWAClient
   LibraryStore:
@@ -58,6 +63,12 @@ targets:
         product: NukeUI
       - package: SwiftSoup
         product: SwiftSoup
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
       - target: ShareUpload
       - target: Widgets
     entitlements:

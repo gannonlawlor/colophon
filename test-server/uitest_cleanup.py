@@ -10,7 +10,9 @@ with "Colophon UI Test" so nothing real can match:
 - the bulk-edit test tag on any book;
 - books uploaded by the upload test (title "Colophon UI Test Upload"), deleted as admin;
 - books the Send To test added to the editor's "Kobo Reading" shelf (the seed puts only Emma
-  there; Phase 7).
+  there; Phase 7);
+- the KEPUB format CWA stores when the reader test downloads Emma's Kobo edition (the seed has
+  none; removed as admin). The reader test puts Emma's Kobo reading position back itself.
 
 Uses the stored sessions (.cache/cookies-<user>.txt); talks only to the local test server.
 """
@@ -77,10 +79,24 @@ def main() -> None:
             editor.post(f"/shelf/remove/{sid}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"})
             print(f"took book {book_id} off the Kobo shelf")
             fixed += 1
+    emma_row = next((r for r in rows if r["title"] == "Emma"), None)
+    admin = None
+    if emma_row:
+        details = json.loads(basic(load_env(), "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD",
+                                   f"/ajax/book/{emma_row['uuid']}") or b"{}")
+        if "KEPUB" in [f.upper() for f in details.get("formats") or []]:
+            admin = CWA.from_env("admin")
+            admin.ensure_login()
+            r = admin.post(f"/delete/{emma_row['id']}/KEPUB", data={})
+            if r.status not in (200, 302):
+                raise SystemExit(f"delete KEPUB of {emma_row['id']}: HTTP {r.status}")
+            print(f"removed the KEPUB format the reader test created on book {emma_row['id']}")
+            fixed += 1
     uploads = [r for r in rows if r.get("title", "").startswith(UPLOAD_TITLE)]
     if uploads:
-        admin = CWA.from_env("admin")
-        admin.ensure_login()
+        if admin is None:
+            admin = CWA.from_env("admin")
+            admin.ensure_login()
         for row in uploads:
             r = admin.post(f"/ajax/delete/{row['id']}", data={}, headers={"X-Requested-With": "XMLHttpRequest"})
             if r.status != 200 or "Successfully" not in r.text:

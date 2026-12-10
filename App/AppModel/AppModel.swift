@@ -72,6 +72,8 @@ final class AppModel {
     let offlineCovers: OfflineCovers
     /// Which of the profile's addresses is used (failover between them).
     let connection: ConnectionCoordinator
+    /// The in-app reader: downloaded books, positions, and position sync with the Kobo.
+    let reading: ReadingCenter
 
     /// Why write controls are disabled right now (`nil` when they can be used).
     var writeBlockReason: String? { reachability.writeBlockReason }
@@ -175,6 +177,8 @@ final class AppModel {
             credentials: StoredCredentialProvider(store: dependencies.accountStore),
             sharedDefaults: AppConfiguration.appGroup.flatMap(UserDefaults.init(suiteName:))
         )
+        self.reading = ReadingCenter(store: dependencies.libraryStore, files: BookFileStore(root: dependencies.bookFilesRoot),
+                                     defaults: dependencies.preferences)
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
         let reachability = self.reachability
@@ -182,6 +186,7 @@ final class AppModel {
         reachability.onPathChange = { connection.pathChanged() }
         bulk.isServerAvailable = { reachability.isAvailable }
         uploads.isServerAvailable = { reachability.isAvailable }
+        reading.isServerAvailable = { reachability.isAvailable }
         reachability.onRecovered = { [weak self] in self?.serverRecovered() }
         connection.expectedVersion = { [weak self] in self?.serverInfo?.version }
         connection.knownBooks = { [weak self] in
@@ -198,6 +203,7 @@ final class AppModel {
         uploads.resumeWaiting()
         offlineCovers.resumeIfNeeded()
         if serverInfo == nil { refreshServerInfo() }
+        Task { await reading.flushPending() }
     }
 
     // MARK: - Launch
@@ -269,6 +275,15 @@ final class AppModel {
         send.reset(service: dependencies.sendService?(session.client) ?? .live(client: session.client),
                    user: session.account.username, store: store)
         uploads.reset(client: session.client, store: store, sync: { [weak self] in await self?.syncNow() })
+        reading.reset(
+            service: .live(client: session.client),
+            loadToken: { [weak self] in self?.session?.account.koboToken },
+            saveToken: { [weak self] token in
+                guard let self, var account = self.session?.account, account.koboToken != token else { return }
+                account.koboToken = token
+                self.keepAccount(account)
+            }
+        )
         lastSyncDate = Self.lastSyncDate(in: store)
     }
 
@@ -382,6 +397,7 @@ final class AppModel {
             bulk.showPendingReport()
             send.follow()
             uploads.reload()
+            Task { await reading.flushPending() }
         }
         guard route == .main, session != nil, !isSyncing else { return }
         if !reachability.isAvailable {
@@ -577,6 +593,7 @@ final class AppModel {
         shelfOptions = nil
         send.reset(service: nil, user: "", store: nil)
         uploads.reset(client: nil, store: nil, sync: nil)
+        reading.reset(service: nil, loadToken: { nil }, saveToken: { _ in })
         lastSyncDate = nil
         serverInfo = nil
         syncActivity = .idle
@@ -594,6 +611,7 @@ final class AppModel {
         dependencies.coverPipeline.cache.removeAll()
         offlineCovers.store.removeAll()
         offlineCovers.turnOff()
+        reading.files.removeAll()
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
         dependencies.preferences.removeObject(forKey: DismissedDuplicates.key)
         await clearSystemIntegration()

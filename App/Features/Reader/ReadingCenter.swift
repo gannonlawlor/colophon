@@ -1,0 +1,424 @@
+import CWAClient
+import Foundation
+import LibraryStore
+import Observation
+import os
+
+/// The network calls reading needs. `live` wires the signed-in client; tests pass closures.
+struct ReadingService: Sendable {
+    /// Downloads one format to a temporary file.
+    var download: @Sendable (_ bookID: Int, _ format: String, _ title: String, _ progress: @escaping DownloadProgressHandler) async throws -> DownloadedBook
+    /// The account's Kobo token ("Create/View", never regenerated).
+    var koboToken: @Sendable () async throws -> String
+    var readState: @Sendable (_ token: String, _ uuid: String) async throws -> KoboReadingState?
+    var writeState: @Sendable (_ token: String, _ update: KoboStateUpdate) async throws -> Void
+
+    static func live(client: CWAClient) -> ReadingService {
+        ReadingService(
+            download: { bookID, format, title, progress in
+                try await client.downloadBook(bookID: bookID, format: format, fallbackName: title, progress: progress)
+            },
+            koboToken: { try await client.koboAuthToken() },
+            readState: { token, uuid in try await client.koboReadingState(token: token, bookUUID: uuid) },
+            writeState: { token, update in try await client.updateKoboReadingState(token: token, update: update) }
+        )
+    }
+}
+
+/// A book the reader can open.
+struct ReaderBook: Identifiable, Equatable {
+    let bookID: Int
+    let uuid: String
+    let title: String
+    let authors: String
+    let format: String
+    let fileURL: URL
+    var id: Int { bookID }
+}
+
+/// Reading across the app: downloaded files, the reader's saved positions, the open reader, and
+/// two-way position sync with the user's Kobo through CWA's Kobo reading-state API.
+@MainActor
+@Observable
+final class ReadingCenter {
+    enum DownloadActivity: Equatable {
+        /// `fraction` is `nil` while the size is unknown.
+        case downloading(format: String, fraction: Double?)
+        case failed(String)
+    }
+
+    /// Whether Kobo sync can be used, for Settings and the reader.
+    enum KoboLink: Equatable {
+        case unknown
+        case linked
+        /// Switched off in Settings.
+        case off
+        /// The server's Kobo sync is off (no token to use).
+        case serverDisabled
+        /// The server refused the token.
+        case invalidToken
+        case failed(String)
+    }
+
+    /// Progress badges, downloaded books and Continue Reading, kept current from the store.
+    private(set) var overview: ReadingOverview = .empty
+    private(set) var activities: [Int: DownloadActivity] = [:]
+    /// The book open in the reader (presented full screen by the root view).
+    var presented: ReaderBook?
+    private(set) var koboLink: KoboLink = .unknown
+
+    let store: LibraryStore
+    let files: BookFileStore
+    private let defaults: UserDefaults
+    private var service: ReadingService?
+    private var loadToken: () -> String? = { nil }
+    private var saveToken: (String?) -> Void = { _ in }
+    /// Whether requests may go out now (the server is reachable).
+    var isServerAvailable: () -> Bool = { true }
+
+    private var downloadTasks: [Int: Task<Void, Never>] = [:]
+    private var pushTasks: [Int: Task<Void, Never>] = [:]
+    private var lastPush: [Int: Date] = [:]
+    private var tokenTask: Task<String?, Never>?
+    private let logger = Logger(subsystem: "com.jackabee.colophon", category: "Reading")
+
+    /// Minimum time between two position updates of one book while reading (the reader always
+    /// sends the latest position when it closes or the app goes to the background).
+    static let pushInterval: TimeInterval = 20
+
+    init(store: LibraryStore, files: BookFileStore, defaults: UserDefaults) {
+        self.store = store
+        self.files = files
+        self.defaults = defaults
+        Task { [weak self] in await self?.followOverview() }
+    }
+
+    // MARK: - Preferences
+
+    static let syncKey = "reader.koboSync"
+    static let preferKEPUBKey = "reader.preferKEPUB"
+
+    /// Settings → Reading: keep the reading position in step with the Kobo (default on).
+    var syncsWithKobo: Bool {
+        get { access(keyPath: \.syncsWithKobo); return defaults.object(forKey: Self.syncKey) as? Bool ?? true }
+        set {
+            withMutation(keyPath: \.syncsWithKobo) { defaults.set(newValue, forKey: Self.syncKey) }
+            koboLink = newValue ? (loadToken() == nil ? .unknown : .linked) : .off
+        }
+    }
+
+    /// Download the Kobo edition (KEPUB, converted by the server) so positions match the Kobo to
+    /// the sentence (default on).
+    var prefersKEPUB: Bool {
+        get { access(keyPath: \.prefersKEPUB); return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? true }
+        set { withMutation(keyPath: \.prefersKEPUB) { defaults.set(newValue, forKey: Self.preferKEPUBKey) } }
+    }
+
+    var koboToken: String? { loadToken() }
+
+    // MARK: - Session
+
+    /// A new account session (or `nil` when signed out).
+    func reset(service: ReadingService?, loadToken: @escaping () -> String?, saveToken: @escaping (String?) -> Void) {
+        for task in downloadTasks.values { task.cancel() }
+        for task in pushTasks.values { task.cancel() }
+        downloadTasks = [:]
+        pushTasks = [:]
+        lastPush = [:]
+        activities = [:]
+        tokenTask = nil
+        presented = nil
+        self.service = service
+        self.loadToken = loadToken
+        self.saveToken = saveToken
+        koboLink = !syncsWithKobo ? .off : (loadToken() == nil ? .unknown : .linked)
+        if service == nil {
+            files.removeAll()
+        } else {
+            cleanUpFiles()
+        }
+    }
+
+    private func followOverview() async {
+        do {
+            for try await value in store.observeReadingOverview() {
+                overview = value
+            }
+        } catch {}
+    }
+
+    /// Removes files whose book left the library and records whose file is gone.
+    private func cleanUpFiles() {
+        let store = self.store
+        let files = self.files
+        Task.detached {
+            guard let records = try? store.downloadedBooks() else { return }
+            for missing in files.sweep(keeping: records) {
+                try? store.removeDownloadedBook(id: missing)
+            }
+        }
+    }
+
+    // MARK: - Downloads
+
+    func isDownloaded(_ bookID: Int) -> Bool { overview.downloaded[bookID] != nil }
+
+    /// The formats to try, best first: the Kobo edition (KEPUB) for exact Kobo positions, then
+    /// EPUB, then PDF. CWA converts EPUB to KEPUB on request (and keeps the result in the library,
+    /// as it does for the Kobo itself).
+    static func formatsToTry(available: [String], prefersKEPUB: Bool) -> [String] {
+        let formats = Set(available.map { $0.uppercased() })
+        let hasEPUB = formats.contains("EPUB"), hasKEPUB = formats.contains("KEPUB")
+        var order: [String] = []
+        if prefersKEPUB, hasEPUB || hasKEPUB { order.append("KEPUB") }
+        if hasEPUB { order.append("EPUB") }
+        if !prefersKEPUB, hasKEPUB { order.append("KEPUB") }
+        if formats.contains("PDF") { order.append("PDF") }
+        return order
+    }
+
+    /// Whether a book with these formats can be read (unknown formats: assume so).
+    static func canRead(formats: [String]) -> Bool {
+        formats.isEmpty || !formatsToTry(available: formats, prefersKEPUB: true).isEmpty
+    }
+
+    /// Downloads a book for reading (no-op while one is running).
+    func download(bookID: Int, thenOpen: Bool = false) {
+        guard downloadTasks[bookID] == nil, let service else { return }
+        guard let detail = try? store.bookDetail(id: bookID) else { return }
+        // Formats come from enrichment; before it ran, ask the server for each in turn.
+        let known = detail.formats.map(\.format)
+        let formats = Self.formatsToTry(available: known.isEmpty ? ["EPUB", "PDF"] : known, prefersKEPUB: prefersKEPUB)
+        guard let first = formats.first else {
+            activities[bookID] = .failed("This book has no EPUB or PDF to read.")
+            return
+        }
+        activities[bookID] = .downloading(format: first, fraction: nil)
+        let title = detail.item.title
+        let lastModified = detail.item.lastModified
+        let report: @Sendable (String, Double) -> Void = { [weak self] format, fraction in
+            Task { @MainActor in self?.reportProgress(bookID: bookID, format: format, fraction: fraction) }
+        }
+        downloadTasks[bookID] = Task { [weak self] in
+            defer { self?.downloadTasks[bookID] = nil }
+            var lastError: (any Error)?
+            for format in formats {
+                self?.activities[bookID] = .downloading(format: format, fraction: nil)
+                do {
+                    let file = try await service.download(bookID, format, title) { received, expected in
+                        guard let expected, expected > 0 else { return }
+                        report(format, min(1, Double(received) / Double(expected)))
+                    }
+                    guard let self else { return }
+                    let stored = try self.files.adopt(file.fileURL, bookID: bookID, format: format)
+                    try self.store.saveDownloadedBook(DownloadedBookRecord(
+                        bookID: bookID, format: format, fileName: stored.fileName, fileSize: stored.size,
+                        downloadedAt: Date(), bookLastModified: lastModified
+                    ))
+                    self.activities[bookID] = nil
+                    self.logger.info("Downloaded book \(bookID) as \(format, privacy: .public)")
+                    if thenOpen { self.open(bookID: bookID) }
+                    return
+                } catch is CancellationError {
+                    self?.activities[bookID] = nil
+                    return
+                } catch CWAError.server(let status, _) where status == 404 {
+                    // No such format (a PDF-only book has no KEPUB): try the next one.
+                    lastError = CWAError.server(status: status, message: nil)
+                    continue
+                } catch {
+                    lastError = error
+                    break
+                }
+            }
+            self?.activities[bookID] = .failed("Download failed. \(AppModel.message(for: lastError ?? CWAError.decoding("no format")))")
+        }
+    }
+
+    private func reportProgress(bookID: Int, format: String, fraction: Double) {
+        guard case .downloading(let current, _) = activities[bookID], current == format else { return }
+        activities[bookID] = .downloading(format: format, fraction: fraction)
+    }
+
+    func cancelDownload(bookID: Int) {
+        downloadTasks[bookID]?.cancel()
+        downloadTasks[bookID] = nil
+        activities[bookID] = nil
+    }
+
+    func dismissFailure(bookID: Int) {
+        if case .failed = activities[bookID] { activities[bookID] = nil }
+    }
+
+    /// Deletes the local file (the reading position is kept).
+    func removeDownload(bookID: Int) {
+        if presented?.bookID == bookID { return }
+        files.remove(bookID: bookID)
+        try? store.removeDownloadedBook(id: bookID)
+    }
+
+    func removeAllDownloads() {
+        let keep = presented?.bookID
+        for record in (try? store.downloadedBooks()) ?? [] where record.bookID != keep {
+            files.remove(bookID: record.bookID)
+            try? store.removeDownloadedBook(id: record.bookID)
+        }
+    }
+
+    var downloadedSize: Int64 { overview.downloaded.values.reduce(0) { $0 + $1.fileSize } }
+
+    // MARK: - Opening
+
+    /// Opens the reader, downloading the book first when needed.
+    func read(bookID: Int) {
+        if let record = overview.downloaded[bookID] ?? (try? store.downloadedBook(id: bookID)), files.exists(record) {
+            open(bookID: bookID)
+        } else {
+            if let record = try? store.downloadedBook(id: bookID), !files.exists(record) {
+                try? store.removeDownloadedBook(id: bookID)
+            }
+            download(bookID: bookID, thenOpen: true)
+        }
+    }
+
+    private func open(bookID: Int) {
+        guard let record = try? store.downloadedBook(id: bookID), files.exists(record),
+              let detail = try? store.bookDetail(id: bookID) else { return }
+        presented = ReaderBook(bookID: bookID, uuid: detail.item.uuid, title: detail.item.title,
+                               authors: detail.item.authors, format: record.format, fileURL: files.fileURL(for: record))
+    }
+
+    // MARK: - Kobo sync
+
+    /// The Kobo token: the stored one, or read once from the server's "Create/View" page.
+    func token() async -> String? {
+        guard syncsWithKobo, let service else { return nil }
+        if let token = loadToken() { return token }
+        if let tokenTask { return await tokenTask.value }
+        let task = Task<String?, Never> { [weak self] in
+            do {
+                let token = try await service.koboToken()
+                self?.saveToken(token)
+                self?.koboLink = .linked
+                return token
+            } catch KoboSyncError.syncDisabled {
+                self?.koboLink = .serverDisabled
+            } catch {
+                self?.koboLink = .failed(AppModel.message(for: error))
+            }
+            return nil
+        }
+        tokenTask = task
+        let value = await task.value
+        if value == nil { tokenTask = nil }
+        return value
+    }
+
+    /// Settings: use a pasted token (or the token in a pasted `api_endpoint` line); `nil` clears
+    /// it so it is read from the server again.
+    @discardableResult
+    func setToken(_ text: String?) -> Bool {
+        guard let text, !text.isEmpty else {
+            saveToken(nil)
+            koboLink = syncsWithKobo ? .unknown : .off
+            return true
+        }
+        guard let token = KoboToken.parse(text) else { return false }
+        saveToken(token)
+        koboLink = .linked
+        return true
+    }
+
+    /// Reads the server's position for a book (one request; never for books not being opened).
+    func serverState(uuid: String) async -> KoboReadingState? {
+        guard isServerAvailable(), let service, let token = await token() else { return nil }
+        do {
+            let state = try await service.readState(token, uuid)
+            koboLink = .linked
+            return state
+        } catch KoboSyncError.invalidToken {
+            await tokenRefused()
+        } catch KoboSyncError.syncDisabled {
+            koboLink = .serverDisabled
+        } catch {
+            logger.notice("Kobo state not read: \(error.localizedDescription, privacy: .public)")
+        }
+        return nil
+    }
+
+    /// The server refused the stored token (deleted or regenerated there): forget it so the next
+    /// attempt reads the current one.
+    private func tokenRefused() async {
+        saveToken(nil)
+        koboLink = .invalidToken
+    }
+
+    /// Saves a position here; it is sent to the server shortly (at most every `pushInterval`
+    /// seconds per book while reading) or at once with `immediately`.
+    func savePosition(_ record: ReadingProgressRecord, uuid: String, immediately: Bool = false) {
+        do { try store.saveReadingProgress(record) } catch {
+            logger.error("Position not saved: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard record.needsPush else { return }
+        schedulePush(bookID: record.bookID, uuid: uuid, immediately: immediately)
+    }
+
+    func schedulePush(bookID: Int, uuid: String, immediately: Bool) {
+        guard syncsWithKobo, service != nil else { return }
+        let wait: TimeInterval
+        if immediately {
+            wait = 0
+        } else if let last = lastPush[bookID] {
+            wait = max(0, Self.pushInterval - Date().timeIntervalSince(last))
+        } else {
+            wait = 1
+        }
+        if !immediately, pushTasks[bookID] != nil { return }
+        pushTasks[bookID]?.cancel()
+        pushTasks[bookID] = Task { [weak self] in
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard !Task.isCancelled, let self else { return }
+            self.pushTasks[bookID] = nil
+            await self.push(bookID: bookID, uuid: uuid)
+        }
+    }
+
+    /// Sends a book's saved position if it still needs sending. Returns whether it is stored.
+    @discardableResult
+    func push(bookID: Int, uuid: String) async -> Bool {
+        guard syncsWithKobo, isServerAvailable(), let service,
+              let record = try? store.readingProgress(bookID: bookID), record.needsPush else { return false }
+        guard let token = await token() else { return false }
+        lastPush[bookID] = Date()
+        do {
+            try await service.writeState(token, record.koboUpdate(bookUUID: uuid))
+            try store.markReadingProgressPushed(bookID: bookID, localUpdatedAt: record.localUpdatedAt, serverTimestamp: nil)
+            koboLink = .linked
+            return true
+        } catch KoboSyncError.invalidToken {
+            await tokenRefused()
+        } catch {
+            logger.notice("Position not sent: \(error.localizedDescription, privacy: .public)")
+        }
+        return false
+    }
+
+    /// Sends every position still waiting (foreground, server back, reader closed).
+    func flushPending() async {
+        guard syncsWithKobo, service != nil, isServerAvailable() else { return }
+        guard let pending = try? store.readingProgressNeedingPush(), !pending.isEmpty else { return }
+        let uuids = (try? store.bookIDsByUUID()).map { Dictionary($0.map { ($0.value, $0.key) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
+        for record in pending {
+            guard let uuid = uuids[record.bookID] else { continue }
+            pushTasks[record.bookID]?.cancel()
+            pushTasks[record.bookID] = nil
+            await push(bookID: record.bookID, uuid: uuid)
+        }
+    }
+
+    /// Records that a pulled server position is now this device's position.
+    func adoptServerPosition(_ record: ReadingProgressRecord) {
+        try? store.saveReadingProgress(record)
+    }
+}

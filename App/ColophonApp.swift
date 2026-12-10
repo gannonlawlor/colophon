@@ -59,7 +59,12 @@ struct RootView: View {
         case .initialSync:
             InitialSyncView()
         case .main:
+            @Bindable var reading = model.reading
             AdaptiveRootView()
+                .fullScreenCover(item: $reading.presented) { book in
+                    ReaderScreen(book: book)
+                        .environment(model)
+                }
         }
     }
 }

@@ -20,6 +20,9 @@ export TEST_RUNNER_COLOPHON_UITEST_PASSWORD="$CWA_EDITOR_PASSWORD"
 # UploadTests deletes the book it uploads as the admin (the editor has no delete role).
 export TEST_RUNNER_COLOPHON_UITEST_ADMIN_USER="$CWA_ADMIN_USER"
 export TEST_RUNNER_COLOPHON_UITEST_ADMIN_PASSWORD="$CWA_ADMIN_PASSWORD"
+# ReaderTests plays the Kobo: it reads and writes Emma's reading state with the editor's Kobo
+# token (read from CWA's "Create/View" page, never regenerated).
+export TEST_RUNNER_COLOPHON_UITEST_KOBO_TOKEN="$(cd "$ROOT" && mise exec -- python test-server/kobo_token.py 2>/dev/null || true)"
 [ -d Colophon.xcodeproj ] || "$ROOT/scripts/generate.sh"
 # EditingTourTests replaces the cover of The war of the worlds (book 32); keep the original and
 # put it back afterwards, whatever the outcome.

@@ -358,6 +358,7 @@ private struct BookActionBar: View {
     var body: some View {
         let writesBlocked = app.writeBlockReason != nil
         VStack(alignment: .leading, spacing: 8) {
+            ReadControl(detail: detail)
             FlowLayout(spacing: 10) {
                 if app.mayEditBooks, app.editor != nil {
                     Button(action: onEdit) {
@@ -529,6 +530,99 @@ private struct BookActionBar: View {
             .disabled(model.isDownloading)
             .accessibilityIdentifier("detail.download")
         }
+    }
+}
+
+/// The reader: Read (downloading first when needed) or Continue with the progress, the
+/// download's progress, and the local copy with a way to remove it.
+private struct ReadControl: View {
+    let detail: BookDetail
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let reading = app.reading
+        let bookID = detail.id
+        let downloaded = reading.overview.downloaded[bookID]
+        let progress = reading.overview.progress[bookID]
+        let finished = reading.overview.finished.contains(bookID)
+        let activity = reading.activities[bookID]
+        let canDownload = app.serverInfo?.permissions.canDownload != false && app.reachability.isAvailable
+        if downloaded != nil || ReadingCenter.canRead(formats: detail.formats.map(\.format)) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    reading.read(bookID: bookID)
+                } label: {
+                    Label(title(progress: progress, finished: finished), systemImage: "book")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(isDownloading(activity) || (downloaded == nil && !canDownload))
+                .accessibilityIdentifier("detail.read")
+                if let progress, !finished {
+                    ProgressView(value: min(100, max(0, progress)), total: 100)
+                        .tint(.accentColor)
+                        .accessibilityLabel("Reading progress")
+                        .accessibilityValue("\(Int(progress.rounded())) percent")
+                        .accessibilityIdentifier("detail.readingProgress")
+                }
+                switch activity {
+                case .downloading(let format, let fraction):
+                    HStack {
+                        let label = Text("Downloading \(format == "KEPUB" ? "Kobo edition" : format)…").font(.footnote)
+                        if let fraction {
+                            ProgressView(value: fraction) { label }
+                        } else {
+                            ProgressView { label }
+                        }
+                        Button("Cancel", role: .cancel) { reading.cancelDownload(bookID: bookID) }
+                            .font(.footnote)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("detail.readDownloadProgress")
+                case .failed(let message):
+                    HStack(alignment: .firstTextBaseline) {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("OK") { reading.dismissFailure(bookID: bookID) }.font(.footnote)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("detail.readDownloadError")
+                case nil:
+                    if let downloaded {
+                        HStack(alignment: .firstTextBaseline) {
+                            Label("On this device · \(downloaded.format == "KEPUB" ? "Kobo edition" : downloaded.format) · \(downloaded.fileSize.formatted(.byteCount(style: .file)))",
+                                  systemImage: "iphone")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Remove", role: .destructive) { reading.removeDownload(bookID: bookID) }
+                                .font(.footnote)
+                                .accessibilityIdentifier("detail.removeDownload")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("detail.downloaded")
+                    } else if !canDownload {
+                        Text("Connect to the server to download this book for reading.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func title(progress: Double?, finished: Bool) -> String {
+        if finished { return "Read Again" }
+        if let progress, progress > 0 { return "Continue Reading · \(Int(progress.rounded()))%" }
+        return "Read"
+    }
+
+    private func isDownloading(_ activity: ReadingCenter.DownloadActivity?) -> Bool {
+        if case .downloading = activity { return true }
+        return false
     }
 }
 

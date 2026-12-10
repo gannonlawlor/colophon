@@ -61,6 +61,16 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_READER_DEBUG=1`: the reader shows (invisibly, for
+    /// UI tests) the saved Kobo span, chapter and percentage. Debug builds only.
+    static var exposesReaderDebug: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_READER_DEBUG"] == "1"
+        #else
+        false
+        #endif
+    }
+
     /// Launch environment `COLOPHON_UITEST_UPLOAD=1`: Add Books offers a generated test EPUB
     /// (UI tests cannot drive the document picker). Debug builds only.
     static var offersTestUploadBook: Bool {

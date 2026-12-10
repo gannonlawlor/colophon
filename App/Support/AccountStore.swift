@@ -81,6 +81,9 @@ struct StoredAccount: Codable, Sendable, Equatable {
     var signIn: SignInMethod = .password
     /// The cookies a browser sign-in obtained (the CWA session and any gateway's); empty otherwise.
     var browserCookies: [StoredCookie] = []
+    /// The account's Kobo sync token (the `<token>` in a Kobo's `api_endpoint`), read from the
+    /// server's "Create/View" page or pasted in Settings; used for reading-position sync.
+    var koboToken: String?
 
     var credentials: Credentials {
         Credentials(username: username, password: password)
@@ -117,7 +120,7 @@ struct StoredAccount: Codable, Sendable, Equatable {
     // MARK: Codable (with the single-URL layout of Phases 0–6)
 
     private enum CodingKeys: String, CodingKey {
-        case addresses, username, password, verifiedAddressIDs, cacheHost, signIn, browserCookies
+        case addresses, username, password, verifiedAddressIDs, cacheHost, signIn, browserCookies, koboToken
         case serverURL, customHeaders // legacy, still written for a share extension of an older build
     }
 
@@ -127,6 +130,7 @@ struct StoredAccount: Codable, Sendable, Equatable {
         password = try container.decode(String.self, forKey: .password)
         signIn = try container.decodeIfPresent(SignInMethod.self, forKey: .signIn) ?? .password
         browserCookies = try container.decodeIfPresent([StoredCookie].self, forKey: .browserCookies) ?? []
+        koboToken = try container.decodeIfPresent(String.self, forKey: .koboToken)
         if let list = try container.decodeIfPresent([ServerAddress].self, forKey: .addresses), !list.isEmpty {
             addresses = list
             verifiedAddressIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .verifiedAddressIDs) ?? [list[0].id]
@@ -151,6 +155,7 @@ struct StoredAccount: Codable, Sendable, Equatable {
         try container.encode(cacheHost, forKey: .cacheHost)
         try container.encode(signIn, forKey: .signIn)
         if !browserCookies.isEmpty { try container.encode(browserCookies, forKey: .browserCookies) }
+        try container.encodeIfPresent(koboToken, forKey: .koboToken)
         try container.encode(serverURL, forKey: .serverURL)
         try container.encode(customHeaders, forKey: .customHeaders)
     }
