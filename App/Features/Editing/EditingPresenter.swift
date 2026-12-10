@@ -11,6 +11,7 @@ final class EditingPresenter {
     var editor: MetadataEditorViewModel?
     var fetch: MetadataSearchModel?
     var coverEditor: CoverEditorModel?
+    var autoTag: AutoTagBookModel?
     /// "Apply and Review" choices waiting for the fetch sheet to close before the editor opens.
     var reviewAfterFetch: ReviewedProposal?
     fileprivate var fetchSetup: MetadataFetchSetup?
@@ -56,6 +57,17 @@ final class EditingPresenter {
         }
     }
 
+    func openAutoTag(_ detail: BookDetail, app: AppModel) {
+        guard app.mayEditBooks, let service = app.autoTag else { return }
+        let (top, all) = AutoTagNormalizer.loadLibraryTags(from: app.store)
+        autoTag = AutoTagBookModel(
+            input: AutoTagBookInput(detail: detail),
+            service: service,
+            topLibraryTags: top,
+            allLibraryTags: all
+        )
+    }
+
     fileprivate func fetchClosed(app: AppModel) {
         guard let reviewed = reviewAfterFetch, let book = pendingBook else { return }
         reviewAfterFetch = nil
@@ -86,6 +98,10 @@ private struct EditingSheets: ViewModifier {
                                       service: setup.service, vocabulary: setup.vocabulary, canEdit: setup.canEdit)
                         .presentationSizing(.page)
                 }
+            }
+            .sheet(item: $presenter.autoTag) { model in
+                AutoTagBookSheet(model: model)
+                    .presentationSizing(.form)
             }
     }
 }

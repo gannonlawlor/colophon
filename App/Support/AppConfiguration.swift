@@ -46,6 +46,21 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_AUTOTAGS=<comma-separated tags>`: on-device auto-tagging
+    /// reports available and returns these tags deterministically (the iOS Simulator cannot run the
+    /// Apple Intelligence Neural Engine model). Debug builds only.
+    static var stubbedAutoTags: [String]? {
+        #if DEBUG
+        guard let raw = ProcessInfo.processInfo.environment["COLOPHON_UITEST_AUTOTAGS"], !raw.isEmpty else {
+            return nil
+        }
+        let tags = raw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return tags.isEmpty ? nil : tags
+        #else
+        nil
+        #endif
+    }
+
     /// Launch environment `COLOPHON_UITEST_UPLOAD=1`: Add Books offers a generated test EPUB
     /// (UI tests cannot drive the document picker). Debug builds only.
     static var offersTestUploadBook: Bool {

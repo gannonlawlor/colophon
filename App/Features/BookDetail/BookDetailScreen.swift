@@ -95,7 +95,8 @@ private struct BookDetailContent: View {
         BookActionBar(model: model, detail: detail,
                       onEdit: { presenter.openEditor(editingBook(detail), app: app) },
                       onReplaceCover: { presenter.openCoverEditor(editingBook(detail), app: app) },
-                      onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) })
+                      onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) },
+                      onAutoTag: { presenter.openAutoTag(detail, app: app) })
         if case .failed(let message) = model.refreshState {
             Label(message, systemImage: "wifi.exclamationmark")
                 .font(.footnote)
@@ -341,6 +342,7 @@ private struct BookActionBar: View {
     let onEdit: () -> Void
     let onReplaceCover: () -> Void
     let onFetchMetadata: () -> Void
+    let onAutoTag: () -> Void
     @Environment(AppModel.self) private var app
     @State private var addingFormat = false
 
@@ -354,23 +356,33 @@ private struct BookActionBar: View {
     }
 
     var body: some View {
+        let writesBlocked = app.writeBlockReason != nil
         VStack(alignment: .leading, spacing: 8) {
             FlowLayout(spacing: 10) {
                 if app.mayEditBooks, app.editor != nil {
                     Button(action: onEdit) {
                         Label("Edit", systemImage: "pencil")
                     }
+                    .disabled(writesBlocked)
                     .accessibilityIdentifier("detail.edit")
                     Button(action: onReplaceCover) {
                         Label("Cover", systemImage: "photo")
                     }
+                    .disabled(writesBlocked)
                     .accessibilityLabel("Replace Cover")
                     .accessibilityIdentifier("detail.replaceCover")
                     if app.metadataFetch != nil {
                         Button(action: onFetchMetadata) {
                             Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass")
                         }
+                        .disabled(writesBlocked)
                         .accessibilityIdentifier("detail.fetchMetadata")
+                    }
+                    if app.autoTag != nil {
+                        Button(action: onAutoTag) {
+                            Label("Auto-Tag", systemImage: "sparkles")
+                        }
+                        .accessibilityIdentifier("detail.autoTag")
                     }
                 }
                 if let actions = app.actions {
@@ -380,31 +392,34 @@ private struct BookActionBar: View {
                     } label: {
                         Label(item.isRead ? "Mark Unread" : "Mark Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
                     }
-                    .disabled(actions.isBusy(.read, bookID: item.id))
+                    .disabled(writesBlocked || actions.isBusy(.read, bookID: item.id))
                     .accessibilityIdentifier("detail.toggleRead")
                     Button {
                         actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
                     } label: {
                         Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
                     }
-                    .disabled(actions.isBusy(.archived, bookID: item.id))
+                    .disabled(writesBlocked || actions.isBusy(.archived, bookID: item.id))
                     .accessibilityIdentifier("detail.toggleArchived")
                     Button {
                         actions.shelfPickerBookID = item.id
                     } label: {
                         Label("Shelves", systemImage: "square.stack")
                     }
+                    .disabled(writesBlocked)
                     .accessibilityIdentifier("detail.shelves")
                     Button {
                         actions.sendBookID = item.id
                     } label: {
                         Label("Send", systemImage: "paperplane")
                     }
+                    .disabled(writesBlocked)
                     .accessibilityLabel("Send To")
                     .accessibilityIdentifier("detail.send")
                 }
                 if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
                     downloadControl
+                        .disabled(writesBlocked)
                 }
                 if app.serverInfo?.permissions.canUpload == true {
                     Button {
@@ -412,11 +427,11 @@ private struct BookActionBar: View {
                     } label: {
                         Label("Add Format", systemImage: "doc.badge.plus")
                     }
+                    .disabled(writesBlocked)
                     .accessibilityIdentifier("detail.addFormat")
                 }
             }
             .buttonStyle(.bordered)
-            .disabled(app.writeBlockReason != nil)
             .fileImporter(isPresented: $addingFormat, allowedContentTypes: BookFileTypes.all) { result in
                 if case .success(let url) = result {
                     app.uploads.add([url], target: .addFormat(bookID: detail.item.id))

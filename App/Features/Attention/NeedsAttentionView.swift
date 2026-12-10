@@ -6,9 +6,11 @@ import SwiftUI
 struct NeedsAttentionView: View {
     @Environment(AppModel.self) private var app
     @State private var counts = LiveQuery<[AttentionRule: AttentionCount]>([:])
+    @State private var batchAutoTag: BatchAutoTagModel?
 
     var body: some View {
         let settings = app.attention
+        let untaggedCount = counts.value[.noTags]?.matching ?? 0
         List {
             Section {
                 ForEach(settings.enabledRules) { rule in
@@ -26,6 +28,36 @@ struct NeedsAttentionView: View {
                 Text(settings.includesArchived ? "Archived books are included." : "Archived books are not included.")
             }
 
+            if app.mayEditBooks, let autoTag = app.autoTag, untaggedCount > 0 {
+                Section {
+                    Button {
+                        batchAutoTag = BatchAutoTagModel(store: app.store, service: autoTag, archived: settings.archivedFilter)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "sparkles")
+                                .foregroundStyle(.tint)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Auto-Tag Untagged Books")
+                                    .foregroundStyle(.primary)
+                                Text(untaggedCount == 1 ? "1 untagged book" : "\(untaggedCount.formatted()) untagged books")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("attention.autoTagAll")
+                } footer: {
+                    Text("Uses on-device Apple Intelligence to suggest tags for untagged books so you can review and save them together.")
+                }
+            }
+
             Section {
                 NavigationLink {
                     AttentionRulesSettings()
@@ -41,6 +73,10 @@ struct NeedsAttentionView: View {
         .navigationTitle("Needs Attention")
         .task(id: TaskKey(rules: AttentionRule.allCases, archived: settings.archivedFilter)) {
             await counts.follow(app.store.observeAttentionCounts(AttentionRule.allCases, archived: settings.archivedFilter))
+        }
+        .sheet(item: $batchAutoTag) { model in
+            BatchAutoTagSheet(model: model)
+                .presentationSizing(.page)
         }
         .accessibilityIdentifier("attention.list")
     }
@@ -117,6 +153,7 @@ struct AttentionRuleScreen: View {
     @Environment(AppModel.self) private var app
     @State private var counts = LiveQuery<[AttentionRule: AttentionCount]>([:])
     @State private var fixing: AttentionFixModel?
+    @State private var batchAutoTag: BatchAutoTagModel?
     @State private var showsDismissed = false
 
     var body: some View {
@@ -136,15 +173,39 @@ struct AttentionRuleScreen: View {
                 AnyView(
                     VStack(alignment: .leading, spacing: 8) {
                         if (count?.matching ?? 0) > 0 {
-                            Button {
-                                fixing = AttentionFixModel(rule: rule, store: app.store, archived: archived)
-                            } label: {
-                                Label("Fix One by One", systemImage: "wand.and.stars")
-                                    .frame(maxWidth: .infinity)
+                            let showsBatchTag = rule == .noTags && app.mayEditBooks && app.autoTag != nil
+                            if showsBatchTag, let autoTag = app.autoTag {
+                                Button {
+                                    batchAutoTag = BatchAutoTagModel(store: app.store, service: autoTag, archived: archived)
+                                } label: {
+                                    Label("Auto-Tag All Untagged", systemImage: "sparkles")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .buttonBorderShape(.capsule)
+                                .accessibilityIdentifier("attention.rule.autoTagAll")
                             }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.capsule)
-                            .accessibilityIdentifier("attention.fix")
+                            if showsBatchTag {
+                                Button {
+                                    fixing = AttentionFixModel(rule: rule, store: app.store, archived: archived)
+                                } label: {
+                                    Label("Fix One by One", systemImage: "wand.and.stars")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .accessibilityIdentifier("attention.fix")
+                            } else {
+                                Button {
+                                    fixing = AttentionFixModel(rule: rule, store: app.store, archived: archived)
+                                } label: {
+                                    Label("Fix One by One", systemImage: "wand.and.stars")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .buttonBorderShape(.capsule)
+                                .accessibilityIdentifier("attention.fix")
+                            }
                         }
                         if let dismissed = count?.dismissed, dismissed > 0 {
                             // A button, not a link: several controls share this list row, and a
@@ -170,6 +231,10 @@ struct AttentionRuleScreen: View {
         }
         .fullScreenCover(item: $fixing) { model in
             AttentionFixView(model: model)
+        }
+        .sheet(item: $batchAutoTag) { model in
+            BatchAutoTagSheet(model: model)
+                .presentationSizing(.page)
         }
     }
 }

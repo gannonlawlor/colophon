@@ -890,6 +890,24 @@ Asked for by the owner so the top card does not take up so much vertical space.
   - `NeedsAttentionTests.testFixSkipDismiss` updated for the collapsible header; not re-run against `colophon-cwa-test` (Docker/colima was stopped).
 - **Not verified**: on a device, and `NeedsAttentionTests.testFixSkipDismiss` against the live local test server.
 
+## On-device Apple Intelligence auto-tagging (2026-12-10)
+
+Asked for by the owner: an Auto-Tag button on Book Detail and a "Tag all untagged books" option alongside the 1-by-1 flow on Needs Attention, powered by Apple's on-device `FoundationModels` framework (iOS 26+).
+
+- **Engine** (`App/Features/AutoTagging/AutoTagEngine.swift`): uses `SystemLanguageModel(useCase: .contentTagging, guardrails: .permissiveContentTransformations)` with `@Generable` structured output (`BookTagOutput`) — no external dependencies, no API keys, offline-capable. `AutoTagNormalizer` strips HTML descriptions via `DescriptionRenderer`, trims prompts to fit the on-device context window, splits accidental commas, strips hashtags, drops tags already on the book, and adopts exact spellings from the library's existing tag vocabulary (`NameKey`) so CWA's case-insensitive SQL `LIKE` never renames an existing tag.
+- **Book Detail & 1-by-1 Fix Flow** (`App/Features/AutoTagging/AutoTagBookView.swift`, `EditingPresenter.swift`, `BookDetailScreen.swift`, `AttentionFixFlow.swift`):
+  - **Book Detail** has an **Auto-Tag** button (`detail.autoTag`) in `BookActionBar` (for accounts with edit permission; remains enabled offline so on-device suggestions can be previewed while the Save button stays disabled offline).
+  - **1-by-1 Fix Flow** (`AttentionFixView`) has **Auto-Tag** (`fix.autoTag`) — prominent on the `.noTags` rule, secondary on other rules.
+  - Opens `AutoTagBookSheet` with selectable chips (marking tags not yet in the library as `"New"`), Regenerate, and verified save through `BookEditor.bulkEdit(.addTags(...))`.
+- **Batch untagged tagging** (`App/Features/AutoTagging/BatchAutoTagView.swift`, `NeedsAttentionView.swift`):
+  - **Needs Attention** shows an **Auto-Tag Untagged Books** row (`attention.autoTagAll`) when untagged books exist; **No Tags** (`AttentionRuleScreen(rule: .noTags)`) shows **Auto-Tag All Untagged** (`attention.rule.autoTagAll`) right above **Fix One by One** (`attention.fix`).
+  - `BatchAutoTagSheet` generates suggestions sequentially on device across all untagged books with live progress and a Stop button, unifies new-tag spellings across books in the batch so two books never clash on casing, lets the user toggle individual chips or whole books before saving, and applies sequentially via `BookEditor` with per-book status and **Retry Failed**.
+- **Debug/UI-test stub**: `COLOPHON_UITEST_AUTOTAGS=<comma-separated tags>` (Debug builds only, `AppConfiguration.stubbedAutoTags`) lets simulator UI tests exercise the full flow without Neural Engine hardware.
+- **Tests** (iPhone 18 Pro, iOS 27.2):
+  - `make build` and `make test`: pass (app unit 198 tests in 45 suites, +10 across `AutoTagNormalizerTests`, `AutoTagBookModelTests`, `BatchAutoTagModelTests`; CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5).
+  - `ColophonUITests/NeedsAttentionTests`: both `testAutoTagBookDetailAndBatchNeedsAttention` and `testRecentlyAddedAttentionCardCollapses` pass on the simulator.
+- **Not verified**: real Apple Intelligence `SystemLanguageModel` inference on a physical Apple Intelligence-capable device (simulator has no Neural Engine model), and saving auto-tags end-to-end against a live CWA server (`colophon-cwa-test` was stopped).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

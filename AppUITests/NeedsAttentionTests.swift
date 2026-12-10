@@ -49,6 +49,58 @@ final class NeedsAttentionTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoTagBookDetailAndBatchNeedsAttention() {
+        app = XCUIApplication()
+        app.launchArguments += ["-ColophonSyntheticBooks", "30"]
+        app.launchEnvironment["COLOPHON_UITEST_AUTOTAGS"] = "Science Fiction,Classic Adventure"
+        app.launch()
+        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+
+        XCTContext.runActivity(named: "Auto-Tag button on Book Detail") { _ in
+            app.elements("library.book").firstMatch.tap()
+            let autoTag = app.element("detail.autoTag")
+            XCTAssertTrue(autoTag.waitForExistence(timeout: 10), "Auto-Tag button on book detail")
+            autoTag.tap()
+
+            let chip = app.element("autotag.chip.Classic Adventure")
+            XCTAssertTrue(chip.waitForExistence(timeout: 10), "suggested tag chip")
+            let apply = app.buttons["autotag.apply"]
+            XCTAssertTrue(apply.exists)
+            let beforeLabel = apply.label
+            chip.tap()
+            waitUntil(apply, "label != %@", beforeLabel)
+            app.buttons["autotag.cancel"].tap()
+            waitUntil(apply, "exists == false")
+        }
+
+        XCTContext.runActivity(named: "Needs Attention batch Auto-Tag and 1-by-1 flow") { _ in
+            app.tabBars.buttons["Settings"].tap()
+            app.element("settings.needsAttention").tap()
+            XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 10))
+
+            let batchButton = app.element("attention.autoTagAll")
+            XCTAssertTrue(batchButton.waitForExistence(timeout: 10), "Auto-Tag Untagged Books on Needs Attention")
+            batchButton.tap()
+            let batchApply = app.buttons["batchAutotag.apply"]
+            XCTAssertTrue(batchApply.waitForExistence(timeout: 15), "batch review ready to save")
+            XCTAssertTrue(batchApply.label.contains("Save Tags"), batchApply.label)
+            app.buttons["batchAutotag.close"].tap()
+            waitUntil(batchApply, "exists == false")
+
+            // Inside the No Tags rule: both Auto-Tag All and Fix One by One are present.
+            let noTagsRule = app.element("attention.rule.noTags")
+            XCTAssertTrue(noTagsRule.waitForExistence(timeout: 10))
+            noTagsRule.tap()
+            XCTAssertTrue(app.element("attention.rule.autoTagAll").waitForExistence(timeout: 10), "Auto-Tag All in No Tags rule")
+            let fixOneByOne = app.buttons["attention.fix"]
+            XCTAssertTrue(fixOneByOne.exists, "Fix One by One still present")
+            fixOneByOne.tap()
+            XCTAssertTrue(app.buttons["fix.autoTag"].waitForExistence(timeout: 10), "Auto-Tag in 1-by-1 fix flow")
+            app.buttons["fix.done"].tap()
+        }
+    }
+
+    @MainActor
     func testFixSkipDismiss() throws {
         guard let account = TestServerAccount.fromEnvironment else {
             throw XCTSkip("Run through scripts/test-ui.sh to provide the test server and account.")

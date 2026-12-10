@@ -189,14 +189,34 @@ struct AttentionFixView: View {
                                             isbn: book.identifiers.first { $0.type.lowercased() == "isbn" }?.value)
         let canEdit = app.mayEditBooks && app.editor != nil
         return VStack(spacing: 10) {
-            if canEdit, app.metadataFetch != nil {
+            let primaryAutoTag = canEdit && model.rule == .noTags && app.autoTag != nil
+            if primaryAutoTag {
                 Button {
-                    presenter.openFetch(editing, app: app)
+                    presenter.openAutoTag(book, app: app)
                 } label: {
-                    Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass").frame(maxWidth: .infinity)
+                    Label("Auto-Tag", systemImage: "sparkles").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("fix.fetch")
+                .accessibilityIdentifier("fix.autoTag")
+            }
+            if canEdit, app.metadataFetch != nil {
+                if primaryAutoTag {
+                    Button {
+                        presenter.openFetch(editing, app: app)
+                    } label: {
+                        Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("fix.fetch")
+                } else {
+                    Button {
+                        presenter.openFetch(editing, app: app)
+                    } label: {
+                        Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("fix.fetch")
+                }
             }
             if canEdit {
                 HStack(spacing: 10) {
@@ -213,6 +233,13 @@ struct AttentionFixView: View {
                             Label("Cover", systemImage: "photo").frame(maxWidth: .infinity)
                         }
                         .accessibilityIdentifier("fix.cover")
+                    } else if model.rule != .noTags, app.autoTag != nil {
+                        Button {
+                            presenter.openAutoTag(book, app: app)
+                        } label: {
+                            Label("Auto-Tag", systemImage: "sparkles").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("fix.autoTag")
                     }
                 }
                 .buttonStyle(.bordered)

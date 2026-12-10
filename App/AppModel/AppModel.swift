@@ -98,6 +98,16 @@ final class AppModel {
         return AppConfiguration.stubbedMetadataResults.map(live.stubbingProviders(json:)) ?? live
     }
 
+    /// On-device Apple Intelligence auto-tagging and verified save pipeline (`nil` when signed out).
+    var autoTag: AutoTagService? {
+        guard let editor else { return nil }
+        let live = AutoTagService.live(editor: editor)
+        #if DEBUG
+        if let stub = AppConfiguration.stubbedAutoTags { return live.stubbing(tags: stub) }
+        #endif
+        return live
+    }
+
     /// Verified shelf changes (`nil` when signed out).
     var shelfEditor: ShelfEditor? {
         session.map { ShelfEditor(remote: $0.client, store: store) }
