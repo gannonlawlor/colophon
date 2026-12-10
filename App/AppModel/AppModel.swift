@@ -75,8 +75,32 @@ final class AppModel {
     /// The in-app reader: downloaded books, positions, and position sync with the Kobo.
     let reading: ReadingCenter
 
-    /// Why write controls are disabled right now (`nil` when they can be used).
-    var writeBlockReason: String? { reachability.writeBlockReason }
+    /// Why write controls are disabled right now (`nil` when they can be used): the server
+    /// cannot be reached, or it runs a version Colophon has not been tested with and editing has
+    /// not been turned on for it (`versionWriteBlockReason`). The one place write controls,
+    /// intents and background writers ask.
+    var writeBlockReason: String? { reachability.writeBlockReason ?? versionWriteBlockReason }
+
+    /// The symbol shown next to `writeBlockReason`.
+    var writeBlockSymbol: String { reachability.writeBlockReason != nil ? "wifi.slash" : "lock" }
+
+    /// Why writes are off because of the server's version (`nil` when allowed, or signed out).
+    /// Until the version is read, the version the capabilities were probed for is used; with
+    /// neither, writes stay off.
+    var versionWriteBlockReason: String? {
+        guard let account = session?.account else { return nil }
+        return account.versionWriteBlockReason(current: serverInfo?.version)
+    }
+
+    /// Whether the server runs a version Colophon has not been tested with (same major).
+    var isUntestedServer: Bool { serverInfo?.version.compatibility == .untested }
+
+    /// What the server offers, as probed for this profile (`.unknown` until probed).
+    var capabilities: ServerCapabilities { session?.account.capabilities ?? .unknown }
+
+    /// Whether the Server Administration screens are offered: admin accounts on a server with
+    /// CWA's admin routes.
+    var showsAdmin: Bool { serverInfo?.permissions.isAdmin == true && capabilities.cwaAdminRoutes != false }
     var store: LibraryStore { dependencies.libraryStore }
     var preferences: BrowsingPreferences { BrowsingPreferences(defaults: dependencies.preferences) }
 
@@ -95,7 +119,7 @@ final class AppModel {
 
     /// Provider search and the pipeline for "Fetch Metadata" (`nil` when signed out).
     var metadataFetch: MetadataFetchService? {
-        guard let session, let editor else { return nil }
+        guard let session, let editor, capabilities.metadataProviders != false else { return nil }
         let live = MetadataFetchService.live(client: session.client, editor: editor)
         return AppConfiguration.stubbedMetadataResults.map(live.stubbingProviders(json:)) ?? live
     }
@@ -115,9 +139,10 @@ final class AppModel {
         session.map { ShelfEditor(remote: $0.client, store: store) }
     }
 
-    /// Whether the account may edit metadata; `true` while unknown (the server is the judge,
-    /// and the editor shows its refusal).
-    var mayEditBooks: Bool { serverInfo?.permissions.canEdit != false }
+    /// Whether the account may edit metadata on this server; `true` while unknown (the server is
+    /// the judge, and the editor shows its refusal). False without the edit role, or on a server
+    /// without the single-field edit routes the editor is built on.
+    var mayEditBooks: Bool { serverInfo?.permissions.canEdit != false && capabilities.singleFieldEdits != false }
 
     /// Whether this account may change a shelf's books, name or settings: its own private
     /// shelves always; public shelves only with the edit-shelves role. Magic shelves never.
@@ -187,6 +212,10 @@ final class AppModel {
         bulk.isServerAvailable = { reachability.isAvailable }
         uploads.isServerAvailable = { reachability.isAvailable }
         reading.isServerAvailable = { reachability.isAvailable }
+        // Writers that start without a control the user pressed check the version gate too.
+        bulk.writeBlockReason = { [weak self] in self?.versionWriteBlockReason }
+        uploads.mayUpload = { [weak self] in self?.versionWriteBlockReason == nil }
+        reading.mayWrite = { [weak self] in self?.versionWriteBlockReason == nil }
         reachability.onRecovered = { [weak self] in self?.serverRecovered() }
         connection.expectedVersion = { [weak self] in self?.serverInfo?.version }
         connection.knownBooks = { [weak self] in
@@ -300,6 +329,8 @@ final class AppModel {
             credentials: StoredCredentialProvider(store: dependencies.accountStore),
             signIn: account.signIn
         )
+        // Capabilities probed earlier for this profile apply from the first request.
+        client.capabilities = account.capabilities ?? .unknown
         return AccountSession(account: account, client: client, engine: SyncEngine(remote: client, store: store))
     }
 
@@ -471,7 +502,7 @@ final class AppModel {
         lastSyncDate = Self.lastSyncDate(in: store)
         offlineCovers.resumeIfNeeded()
         if route == .initialSync { route = .main }
-        if serverInfo == nil { refreshServerInfo() }
+        if serverInfo == nil { refreshServerInfo() } else { probeCapabilitiesIfNeeded() }
         discoverCustomColumnsIfNeeded()
         updateWishlist()
         updateSystemIntegration()
@@ -495,9 +526,9 @@ final class AppModel {
         }
     }
 
-    /// The admin panel's model (admin accounts; `nil` when signed out).
+    /// The admin panel's model (admin accounts; `nil` when signed out or without CWA's admin routes).
     func makeAdminModel() -> AdminModel? {
-        guard let session else { return nil }
+        guard let session, capabilities.cwaAdminRoutes != false else { return nil }
         return AdminModel(service: .live(client: session.client), store: store, defaults: dependencies.preferences)
     }
 
@@ -571,8 +602,71 @@ final class AppModel {
             if let info = try? await session.client.serverInfo(sampleBookID: sample) {
                 self?.serverInfo = info
                 self?.discoverCustomColumnsIfNeeded()
+                self?.probeCapabilitiesIfNeeded()
             }
         }
+    }
+
+    // MARK: - Capabilities and editing on untested versions
+
+    private var capabilityProbe: Task<Void, Never>?
+
+    /// Probes what the server offers when this profile has no capabilities for the server's
+    /// current version (first sign-in, a server update, or an earlier probe that could not tell).
+    /// Read-only, and it reuses the session (no login of its own).
+    func probeCapabilitiesIfNeeded() {
+        guard let session, let info = serverInfo, capabilityProbe == nil, !reachability.availability.isUnavailable else { return }
+        if let stored = session.account.capabilities, !stored.needsProbe(for: info.version) { return }
+        let client = session.client
+        let store = self.store
+        capabilityProbe = Task { [weak self] in
+            let sample = (try? store.bookIDs(matching: BookQuery()).first).flatMap { $0 }
+                .flatMap { try? store.books(ids: [$0]).first?.uuid }
+            let found = try? await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: sample)
+            guard let self else { return }
+            self.capabilityProbe = nil
+            guard let found, var account = self.session?.account, self.session?.client.session === client.session else { return }
+            account.capabilities = found
+            client.capabilities = found
+            self.keepAccount(account)
+            self.logger.notice("Server capabilities probed for \(info.version.raw, privacy: .public) (complete: \(found.isComplete))")
+        }
+    }
+
+    /// The book and the plain-language description of the write self-check (`nil` for an empty library).
+    func writeSelfCheckPlan() -> WriteSelfCheck.Plan? {
+        WriteSelfCheck.chooseBook(in: store)
+    }
+
+    /// Runs the write self-check and, when it passes on an untested version, turns editing on
+    /// for exactly that version (stored with the profile; a changed version asks again).
+    func turnOnEditing(_ plan: WriteSelfCheck.Plan) async -> WriteSelfCheck.Outcome {
+        guard let session, let info = serverInfo else {
+            return .failed("Colophon hasn’t read the server’s version yet. Try again in a moment.")
+        }
+        if let reason = reachability.writeBlockReason { return .failed(reason) }
+        guard info.version.compatibility == .untested else {
+            return .failed("Editing can only be turned on for a CWA \(ServerVersion.tested.major).x server.")
+        }
+        guard info.permissions.canEdit, capabilities.singleFieldEdits != false else {
+            return .failed("The check needs an account with the edit permission on a server with CWA’s edit routes. This account or server has neither, so editing can’t be turned on.")
+        }
+        let outcome = await WriteSelfCheck(remote: session.client).run(plan)
+        // The book's modification time changed: store the server's state of it.
+        _ = try? await BookEditor(remote: session.client, store: store).load(bookID: plan.bookID, titleHints: [plan.title])
+        if outcome.passed, var account = self.session?.account {
+            account.writeAccess = WriteAccessGrant(version: info.version.description, checkedBookID: plan.bookID)
+            keepAccount(account)
+            logger.notice("Editing turned on for CWA \(info.version.description, privacy: .public)")
+        }
+        return outcome
+    }
+
+    /// Turns editing off again for an untested version.
+    func turnOffEditing() {
+        guard var account = session?.account, account.writeAccess != nil else { return }
+        account.writeAccess = nil
+        keepAccount(account)
     }
 
     // MARK: - Sign out
@@ -596,6 +690,8 @@ final class AppModel {
         reading.reset(service: nil, loadToken: { nil }, saveToken: { _ in })
         lastSyncDate = nil
         serverInfo = nil
+        capabilityProbe?.cancel()
+        capabilityProbe = nil
         syncActivity = .idle
         route = .signedOut
     }

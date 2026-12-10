@@ -78,7 +78,7 @@ struct SidebarRootView: View {
                     }
                 }
                 Section {
-                    if app.serverInfo?.permissions.isAdmin == true {
+                    if app.showsAdmin {
                         row("Server Administration", "server.rack", .admin, id: "sidebar.admin")
                     }
                     row("Settings", "gear", .settings, id: "sidebar.settings")

@@ -35,6 +35,7 @@ struct SettingsView: View {
                         LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
                     }
                 }
+                EditingAccessSection()
                 Section {
                     NavigationLink(value: BrowseRoute.attention) {
                         Label("Needs Attention", systemImage: "wand.and.stars")
@@ -69,7 +70,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Books missing a cover, description, tags and more (also in Recently Added), which providers Fetch Metadata asks and in which order, what you have sent to your devices, books you have uploaded, and books you want (scan an ISBN to remember one).")
                 }
-                if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
+                if app.showsAdmin, let admin = app.makeAdminModel() {
                     Section {
                         NavigationLink {
                             AdminView(model: admin)

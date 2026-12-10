@@ -84,6 +84,18 @@ struct StoredAccount: Codable, Sendable, Equatable {
     /// The account's Kobo sync token (the `<token>` in a Kobo's `api_endpoint`), read from the
     /// server's "Create/View" page or pasted in Settings; used for reading-position sync.
     var koboToken: String?
+    /// What the server offers (probed after sign-in and again when its version changes).
+    var capabilities: ServerCapabilities?
+    /// Editing turned on for a server version Colophon has not been tested with (after the
+    /// write self-check). Covers exactly one version.
+    var writeAccess: WriteAccessGrant?
+
+    /// Why writes are off for this profile because of the server's version, or `nil`.
+    /// - Parameter version: the version just read from the server; the version the capabilities
+    ///   were probed for is used when nothing has been read yet (the share extension, a launch).
+    func versionWriteBlockReason(current version: ServerVersion?) -> String? {
+        WriteAccessPolicy.blockReason(version: version ?? capabilities?.version, grant: writeAccess)
+    }
 
     var credentials: Credentials {
         Credentials(username: username, password: password)
@@ -121,6 +133,7 @@ struct StoredAccount: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case addresses, username, password, verifiedAddressIDs, cacheHost, signIn, browserCookies, koboToken
+        case capabilities, writeAccess
         case serverURL, customHeaders // legacy, still written for a share extension of an older build
     }
 
@@ -131,6 +144,9 @@ struct StoredAccount: Codable, Sendable, Equatable {
         signIn = try container.decodeIfPresent(SignInMethod.self, forKey: .signIn) ?? .password
         browserCookies = try container.decodeIfPresent([StoredCookie].self, forKey: .browserCookies) ?? []
         koboToken = try container.decodeIfPresent(String.self, forKey: .koboToken)
+        // An unreadable value from a later build is dropped rather than losing the sign-in.
+        capabilities = (try? container.decodeIfPresent(ServerCapabilities.self, forKey: .capabilities)) ?? nil
+        writeAccess = (try? container.decodeIfPresent(WriteAccessGrant.self, forKey: .writeAccess)) ?? nil
         if let list = try container.decodeIfPresent([ServerAddress].self, forKey: .addresses), !list.isEmpty {
             addresses = list
             verifiedAddressIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .verifiedAddressIDs) ?? [list[0].id]
@@ -156,6 +172,8 @@ struct StoredAccount: Codable, Sendable, Equatable {
         try container.encode(signIn, forKey: .signIn)
         if !browserCookies.isEmpty { try container.encode(browserCookies, forKey: .browserCookies) }
         try container.encodeIfPresent(koboToken, forKey: .koboToken)
+        try container.encodeIfPresent(capabilities, forKey: .capabilities)
+        try container.encodeIfPresent(writeAccess, forKey: .writeAccess)
         try container.encode(serverURL, forKey: .serverURL)
         try container.encode(customHeaders, forKey: .customHeaders)
     }

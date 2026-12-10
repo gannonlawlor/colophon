@@ -420,7 +420,7 @@ private struct BookActionBar: View {
                 }
                 if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
                     downloadControl
-                        .disabled(writesBlocked)
+                        .disabled(app.reachability.writeBlockReason != nil) // a read: only the server's reachability matters
                 }
                 if app.serverInfo?.permissions.canUpload == true {
                     Button {
@@ -439,7 +439,7 @@ private struct BookActionBar: View {
                 }
             }
             if let reason = app.writeBlockReason {
-                Label(reason, systemImage: "wifi.slash")
+                Label(reason, systemImage: app.writeBlockSymbol)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("detail.writeBlocked")

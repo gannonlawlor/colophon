@@ -66,6 +66,12 @@ final class ShareUploadModel {
             return
         }
         server = URL(string: account.serverURL)?.host() ?? account.serverURL
+        // The same version gate as the app: an untested server version without editing turned on
+        // (or one whose version the app has not read yet) takes no uploads.
+        if let reason = account.versionWriteBlockReason(current: nil) {
+            phase = .failed(reason)
+            return
+        }
         let staging = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         self.staging = staging
