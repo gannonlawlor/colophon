@@ -13,10 +13,6 @@ enum DeepLink: Equatable {
     case book(Int)
     case shelf(serverID: Int, magic: Bool)
     case place(AppNavigator.Destination)
-    #if SHELFMARK
-    /// `colophon://shelfmark` and `colophon://shelfmark/search?q=<text>` (Shelfmark builds only).
-    case shelfmarkSearch(String?)
-    #endif
 
     static let scheme = "colophon"
 
@@ -40,13 +36,6 @@ enum DeepLink: Equatable {
         case ("shelves", 0): self = .place(.shelves)
         case ("uploads", 0): self = .place(.uploads)
         case ("settings", 0): self = .place(.settings)
-        #if SHELFMARK
-        case ("shelfmark", 0):
-            self = .shelfmarkSearch(nil)
-        case ("shelfmark", 1) where parts[0].lowercased() == "search":
-            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value
-            self = .shelfmarkSearch(query?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank)
-        #endif
         default: return nil
         }
     }
@@ -56,10 +45,6 @@ enum DeepLink: Equatable {
         case .book(let id): "book/\(id)"
         case .shelf(let id, let magic): magic ? "shelf/magic/\(id)" : "shelf/\(id)"
         case .place(let destination): Self.host(for: destination)
-        #if SHELFMARK
-        case .shelfmarkSearch(let query):
-            query.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) }.map { "shelfmark/search?q=\($0)" } ?? "shelfmark"
-        #endif
         }
         return URL(string: "\(Self.scheme)://\(path)")!
     }
@@ -73,9 +58,6 @@ enum DeepLink: Equatable {
         case .shelves, .shelf: "shelves"
         case .uploads: "uploads"
         case .settings: "settings"
-        #if SHELFMARK
-        case .shelfmark: "shelfmark"
-        #endif
         }
     }
 
@@ -95,17 +77,7 @@ enum DeepLink: Equatable {
             }
         case .place(let destination):
             navigator.open(destination)
-        #if SHELFMARK
-        case .shelfmarkSearch:
-            // AppModel.open hands these to the Shelfmark center (which checks the connection).
-            break
-        #endif
         }
     }
 }
 
-#if SHELFMARK
-private extension String {
-    var nilIfBlank: String? { isEmpty ? nil : self }
-}
-#endif

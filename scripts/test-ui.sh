@@ -20,14 +20,6 @@ export TEST_RUNNER_COLOPHON_UITEST_PASSWORD="$CWA_EDITOR_PASSWORD"
 # UploadTests deletes the book it uploads as the admin (the editor has no delete role).
 export TEST_RUNNER_COLOPHON_UITEST_ADMIN_USER="$CWA_ADMIN_USER"
 export TEST_RUNNER_COLOPHON_UITEST_ADMIN_PASSWORD="$CWA_ADMIN_PASSWORD"
-# ShelfmarkTests connects to the local Shelfmark test server with the admin API key (and removes
-# the connection again). Skipped when the server is not configured or not running.
-if [ -n "${SHELFMARK_URL:-}" ] && curl -fsS -m 5 "$SHELFMARK_URL/api/health" >/dev/null 2>&1; then
-  export TEST_RUNNER_COLOPHON_UITEST_SHELFMARK_URL="$SHELFMARK_URL"
-  export TEST_RUNNER_COLOPHON_UITEST_SHELFMARK_API_KEY="$SHELFMARK_API_KEY"
-else
-  echo "Shelfmark test server not reachable: the live Shelfmark UI test will skip." >&2
-fi
 [ -d Colophon.xcodeproj ] || "$ROOT/scripts/generate.sh"
 # EditingTourTests replaces the cover of The war of the worlds (book 32); keep the original and
 # put it back afterwards, whatever the outcome.

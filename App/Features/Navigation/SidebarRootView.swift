@@ -45,12 +45,6 @@ struct SidebarRootView: View {
                     row("Needs Attention", "wand.and.stars", .attention, id: "sidebar.attention")
                     row("Wishlist", "star", .wishlist, id: "sidebar.wishlist", badge: wanted.value)
                     row("Uploads", "arrow.up.doc", .uploads, id: "sidebar.uploads")
-                    #if SHELFMARK
-                    if app.shelfmark.isConfigured {
-                        row("Find Book", "magnifyingglass", .shelfmark, id: "sidebar.shelfmark",
-                            badge: app.shelfmark.downloads.activeCount)
-                    }
-                    #endif
                 }
                 Section {
                     let regular = shelves.value.filter { $0.kind == .regular }
@@ -104,9 +98,6 @@ struct SidebarRootView: View {
         .environment(\.coverLoader, app.covers)
         .libraryActionPresentation(app.actions)
         .bulkJobPresentation()
-        #if SHELFMARK
-        .shelfmarkNotices()
-        #endif
         .onDrop(of: BookFileTypes.all, delegate: FileDropDelegate(uploads: app.uploads, targeted: $dropTargeted))
         .overlay {
             if dropTargeted {
@@ -160,20 +151,20 @@ struct SidebarRootView: View {
         case .library:
             LibraryView(embedsStack: false)
         case .recentlyAdded:
-            RecentlyAddedView().browseDestinations().pendingBook(.library)
+            RecentlyAddedView().browseDestinations().pendingBook()
         case .attention:
-            NeedsAttentionView().browseDestinations().pendingBook(.settings)
+            NeedsAttentionView().browseDestinations().pendingBook()
         case .shelves:
-            ShelvesView().browseDestinations().pendingBook(.library)
+            ShelvesView().browseDestinations().pendingBook()
         case .shelf(let id):
             if let shelf = shelves.value.first(where: { $0.id == id }) {
-                ShelfBooksScreen(shelf: shelf).browseDestinations().pendingBook(.library)
+                ShelfBooksScreen(shelf: shelf).browseDestinations().pendingBook()
             } else {
                 ContentUnavailableView("Shelf Not Found", systemImage: "square.stack",
                                        description: Text("This shelf is no longer on the server."))
             }
         case .wishlist:
-            WishlistList().browseDestinations().pendingBook(.settings)
+            WishlistList().browseDestinations().pendingBook()
         case .uploads:
             UploadsScreen()
         case .admin:
@@ -182,15 +173,6 @@ struct SidebarRootView: View {
             }
         case .settings:
             SettingsView(embedsStack: false)
-        #if SHELFMARK
-        case .shelfmark:
-            if app.shelfmark.isConfigured {
-                ShelfmarkHomeView()
-            } else {
-                ContentUnavailableView("Not Connected", systemImage: "magnifyingglass.circle",
-                                       description: Text("Connect a server in Settings."))
-            }
-        #endif
         }
     }
 }
@@ -208,11 +190,6 @@ private struct KeyboardShortcuts: View {
             go("Shelves", .shelves, "4")
             go("Wishlist", .wishlist, "5")
             go("Uploads", .uploads, "6")
-            #if SHELFMARK
-            if app.shelfmark.isConfigured {
-                go("Find Book", .shelfmark, "7")
-            }
-            #endif
             go("Settings", .settings, ",")
             Button("Sync Now") { if !app.isSyncing { app.refresh() } }
                 .keyboardShortcut("r")
@@ -316,14 +293,15 @@ enum FileDrop {
 
 extension View {
     /// Opens `AppNavigator.pendingBook` on this navigation stack (deep links, Spotlight,
-    /// intents) when the stack belongs to the tab being shown.
-    func pendingBook(_ tab: AppNavigator.Tab) -> some View {
+    /// intents). With a tab, only while that tab is showing; without one (the sidebar's detail
+    /// column, which shows one place at a time), always.
+    func pendingBook(_ tab: AppNavigator.Tab? = nil) -> some View {
         modifier(PendingBookModifier(tab: tab))
     }
 }
 
 private struct PendingBookModifier: ViewModifier {
-    let tab: AppNavigator.Tab
+    let tab: AppNavigator.Tab?
     @Environment(AppModel.self) private var app
     @State private var shown: Int?
 
@@ -331,7 +309,7 @@ private struct PendingBookModifier: ViewModifier {
         content
             .navigationDestination(item: $shown) { id in BookDetailScreen(bookID: id) }
             .onChange(of: app.navigator.pendingBook, initial: true) { _, id in
-                guard let id, app.navigator.tab == tab else { return }
+                guard let id, tab == nil || app.navigator.tab == tab else { return }
                 shown = id
                 app.navigator.pendingBook = nil
             }
@@ -339,10 +317,10 @@ private struct PendingBookModifier: ViewModifier {
 }
 
 extension View {
-    /// On iPhone, the places that live under Settings (Needs Attention, the Wishlist, Uploads,
-    /// administration and, without its own tab, Find Book) are pushed onto its stack when the
-    /// navigator asks for them. The Library tab does the same for Recently Added and shelves
-    /// with its navigation path (`LibraryView`).
+    /// On iPhone, the places that live under Settings (Needs Attention, the Wishlist, Uploads
+    /// and administration) are pushed onto its stack when the navigator asks for them. The
+    /// other tabs do the same for Recently Added and shelves with their navigation paths
+    /// (`TabStack`).
     func pushesPlaces(_ places: [AppNavigator.Destination]) -> some View {
         modifier(PlacePusher(places: places))
     }
@@ -387,10 +365,6 @@ private struct PlacePusher: ViewModifier {
                     UploadsScreen()
                 case .admin:
                     if let admin = app.makeAdminModel() { AdminView(model: admin) }
-                #if SHELFMARK
-                case .shelfmark:
-                    if app.shelfmark.isConfigured { ShelfmarkHomeView() }
-                #endif
                 default:
                     EmptyView()
                 }
@@ -402,10 +376,6 @@ private struct PlacePusher: ViewModifier {
                 // The sidebar shows these places itself.
                 guard sizeClass != .regular else { return }
                 let destination = app.navigator.destination
-                #if SHELFMARK
-                // Find Book has its own tab; it is pushed here only without one.
-                if destination == .shelfmark, app.navigator.tab != .settings { return }
-                #endif
                 if places.contains(destination) { push(destination) }
             }
     }

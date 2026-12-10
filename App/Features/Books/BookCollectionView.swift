@@ -15,7 +15,8 @@ enum BrowseRoute: Hashable {
     case attentionRule(AttentionRule)
     /// Books dismissed from a rule.
     case attentionDismissed(AttentionRule)
-    /// Recently Added and the shelf list: on iPhone they are pushed on the Library tab.
+    /// Recently Added and the shelf list: on iPhone they are pushed on the Library tab when
+    /// they have no tab of their own.
     case recentlyAdded
     case shelves
 }
@@ -147,7 +148,7 @@ struct BookCollectionView<Header: View>: View {
                             .hoverEffect(.lift)
                             .onAppear { collection.willShow(id) }
                             .accessibilityIdentifier("library.book")
-                            .bookRowActions(collection.item(for: id))
+                            .bookRowActions(collection.item(for: id), swipes: false)
                             .bookDrag(id: id, title: collection.item(for: id)?.title)
                         }
                     }

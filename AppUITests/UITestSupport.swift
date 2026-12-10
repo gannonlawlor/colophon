@@ -107,9 +107,15 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars["Library"].waitForExistence(timeout: 10), "Library root", file: file, line: line)
     }
 
-    /// Recently Added and Shelves have no tab on iPhone: they open from the Library's Filters.
+    /// Recently Added and Shelves open from the Library's Filters, unless they are switched on
+    /// as tabs (off by default; `TabBarTests` switches them on and off again).
     @MainActor
-    private func openLibraryPlace(_ place: String, file: StaticString, line: UInt) {
+    private func openLibraryPlace(_ place: String, tab: String, file: StaticString, line: UInt) {
+        let ownTab = tabBars.buttons[tab].firstMatch
+        if ownTab.exists {
+            ownTab.tap()
+            return
+        }
         openLibraryRoot(file: file, line: line)
         let filters = buttons["library.filters"].firstMatch
         XCTAssertTrue(filters.waitForExistence(timeout: 10), "Filters", file: file, line: line)
@@ -121,14 +127,24 @@ extension XCUIApplication {
 
     @MainActor
     func openRecentlyAdded(file: StaticString = #filePath, line: UInt = #line) {
-        openLibraryPlace("recentlyAdded", file: file, line: line)
+        openLibraryPlace("recentlyAdded", tab: "Recently Added", file: file, line: line)
         XCTAssertTrue(element("recent.list").waitForExistence(timeout: 10), "Recently Added", file: file, line: line)
     }
 
     @MainActor
     func openShelves(file: StaticString = #filePath, line: UInt = #line) {
-        openLibraryPlace("shelves", file: file, line: line)
+        openLibraryPlace("shelves", tab: "Shelves", file: file, line: line)
         XCTAssertTrue(element("shelves.new").waitForExistence(timeout: 10), "Shelves", file: file, line: line)
+    }
+
+    /// The Settings tab at its root.
+    @MainActor
+    func openSettingsRoot(file: StaticString = #filePath, line: UInt = #line) {
+        let settings = tabBars.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "Settings tab", file: file, line: line)
+        settings.tap()
+        if !navigationBars["Settings"].waitForExistence(timeout: 3) { settings.tap() }
+        XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10), "Settings root", file: file, line: line)
     }
 
     /// Replaces the library search text; an empty string clears it and ends the search.

@@ -10,9 +10,10 @@ import UniformTypeIdentifiers
 @MainActor
 @Observable
 final class AppNavigator {
-    /// Top-level places. On iPhone most share a tab: Recently Added, the shelf list and a shelf
-    /// are pushed on the Library tab (from its Filters); Needs Attention, the Wishlist, Uploads
-    /// and administration live under Settings.
+    /// Top-level places. On iPhone most share a tab: Recently Added and the shelves have a tab
+    /// each when switched on in Settings, and are otherwise pushed on the Library tab (from
+    /// its Filters); Needs Attention, the Wishlist, Uploads and administration live under
+    /// Settings.
     enum Destination: Hashable {
         case library
         case recentlyAdded
@@ -24,27 +25,42 @@ final class AppNavigator {
         case uploads
         case admin
         case settings
-        #if SHELFMARK
-        /// Search, downloads and requests on the Shelfmark server (only while connected).
-        case shelfmark
-        #endif
     }
 
-    /// iPhone tabs.
-    enum Tab: Hashable {
+    /// iPhone tabs, in tab bar order. Recently Added and Shelves are optional.
+    enum Tab: Hashable, CaseIterable {
         case library
-        #if SHELFMARK
-        /// Search on the Shelfmark server; only while connected and switched on in Settings.
-        case findBook
-        #endif
+        case recentlyAdded
+        case shelves
         case settings
     }
 
-    #if SHELFMARK
-    /// Whether the tab bar has a Find Book tab now. Set by the Shelfmark center, which knows
-    /// the connection and the setting; without the tab, Shelfmark is pushed under Settings.
-    @ObservationIgnored var hasFindBookTab: @MainActor () -> Bool = { false }
-    #endif
+    /// Whether Recently Added and Shelves have a tab (Settings → Tab Bar; off by default).
+    /// Without one, the place is reached from the Library's Filters.
+    var showsRecentlyAddedTab = false
+    var showsShelvesTab = false
+
+    /// The tabs the tab bar shows, in order.
+    var visibleTabs: [Tab] {
+        Tab.allCases.filter { tab in
+            switch tab {
+            case .library, .settings: true
+            case .recentlyAdded: showsRecentlyAddedTab
+            case .shelves: showsShelvesTab
+            }
+        }
+    }
+
+    /// Moves to the tab after (`+1`) or before (`-1`) the current one; stops at either end.
+    /// Returns whether the tab changed.
+    @discardableResult
+    func selectAdjacentTab(_ offset: Int) -> Bool {
+        let tabs = visibleTabs
+        guard let index = tabs.firstIndex(of: tab), tabs.indices.contains(index + offset) else { return false }
+        tab = tabs[index + offset]
+        return true
+    }
+
 
     var destination: Destination = .library {
         didSet { if destination != oldValue { requestID += 1 } }
@@ -57,8 +73,6 @@ final class AppNavigator {
     /// The request that only chose a tab in the tab bar. Its stack keeps what it shows (coming
     /// back to the Library tab does not close Recently Added).
     private(set) var tabRequestID = -1
-    /// A book Recently Added marks as just arrived (set when a download reaches the library).
-    var highlightedBook: Int?
 
     var tab: Tab {
         get { tab(for: destination) }
@@ -66,9 +80,8 @@ final class AppNavigator {
             guard newValue != tab else { return }
             destination = switch newValue {
             case .library: .library
-            #if SHELFMARK
-            case .findBook: .shelfmark
-            #endif
+            case .recentlyAdded: .recentlyAdded
+            case .shelves: .shelves
             case .settings: .settings
             }
             tabRequestID = requestID
@@ -77,11 +90,10 @@ final class AppNavigator {
 
     func tab(for destination: Destination) -> Tab {
         switch destination {
-        case .library, .recentlyAdded, .shelves, .shelf: .library
+        case .library: .library
+        case .recentlyAdded: showsRecentlyAddedTab ? .recentlyAdded : .library
+        case .shelves, .shelf: showsShelvesTab ? .shelves : .library
         case .attention, .wishlist, .uploads, .admin, .settings: .settings
-        #if SHELFMARK
-        case .shelfmark: hasFindBookTab() ? .findBook : .settings
-        #endif
         }
     }
 
@@ -97,15 +109,12 @@ final class AppNavigator {
 
     func openBook(_ id: Int) {
         // A book opens over what is showing when that is a list of books. With tabs, a place
-        // pushed inside a tab (Recently Added, a shelf, Needs Attention) cannot take a second
-        // push, so the book opens on the Library itself, which pops that place first.
+        // pushed under Settings (Needs Attention, the Wishlist) cannot take a second push, so
+        // the book opens on the Library instead.
         let keeps: Bool = switch destination {
-        case .library: true
-        case .recentlyAdded, .shelves, .attention, .wishlist, .shelf: !usesTabs
+        case .library, .recentlyAdded, .shelves, .shelf: true
+        case .attention, .wishlist: !usesTabs
         case .uploads, .admin, .settings: false
-        #if SHELFMARK
-        case .shelfmark: false
-        #endif
         }
         if !keeps { destination = .library }
         pendingBook = id

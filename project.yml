@@ -5,21 +5,10 @@ options:
     iOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: en
-# Store is a Release build without the Shelfmark integration (docs/DISTRIBUTION.md).
 configs:
   Debug: debug
   Release: release
-  Store: release
 settings:
-  configs:
-    # SHELFMARK compiles the Shelfmark integration (App/Features/Shelfmark and the
-    # ShelfmarkClient sources). Store leaves it out entirely.
-    Debug:
-      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG SHELFMARK
-    Release:
-      SWIFT_ACTIVE_COMPILATION_CONDITIONS: SHELFMARK
-    Store:
-      SWIFT_ACTIVE_COMPILATION_CONDITIONS: ""
   base:
     DEVELOPMENT_TEAM: 6EFWX7FRKP
     CODE_SIGN_STYLE: Automatic
@@ -43,9 +32,6 @@ packages:
     path: Packages/LibraryStore
   UploadKit:
     path: Packages/UploadKit
-  # Not linked by the app (it compiles the sources itself, below); listed for its test target.
-  ShelfmarkClient:
-    path: Packages/ShelfmarkClient
 targets:
   Colophon:
     type: application
@@ -57,10 +43,6 @@ targets:
           - Colophon.entitlements
       # Shared with the widget extension.
       - path: Shared
-      # Compiled into the app, not linked as a package, so the Store configuration (no
-      # SHELFMARK condition) builds every file to nothing. See Packages/ShelfmarkClient/Package.swift.
-      - path: Packages/ShelfmarkClient/Sources/ShelfmarkClient
-        group: ShelfmarkClient
     dependencies:
       - package: CWAClient
         product: CWAClient
@@ -248,7 +230,6 @@ schemes:
         - package: LibraryStore/LibraryStoreTests
         - package: LibraryStore/LibrarySyncTests
         - package: UploadKit/UploadKitTests
-        - package: ShelfmarkClient/ShelfmarkClientTests
   ColophonUITests:
     build:
       targets:

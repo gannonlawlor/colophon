@@ -136,8 +136,7 @@ final class BrowsingTourTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Open Recently Added") { _ in
-            XCTAssertEqual(app.tabBars.buttons.count, app.tabBars.buttons["Find Book"].exists ? 3 : 2,
-                           "tabs: Library, Settings and, with Shelfmark, Find Book")
+            XCTAssertTrue(app.tabBars.buttons["Library"].exists && app.tabBars.buttons["Settings"].exists, "tabs: Library and Settings")
             app.openRecentlyAdded()
             XCTAssertTrue(app.element("recent.list").waitForExistence(timeout: 10))
             XCTAssertTrue(app.element("recent.section").waitForExistence(timeout: 10), "day sections")

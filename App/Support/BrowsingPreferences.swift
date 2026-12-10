@@ -16,6 +16,8 @@ struct BrowsingPreferences {
         static let sort = "browsing.sort"
         static let ascending = "browsing.ascending"
         static let recentVisit = "browsing.recentlyAdded.lastVisit"
+        static let recentlyAddedTab = "tabs.recentlyAdded"
+        static let shelvesTab = "tabs.shelves"
     }
 
     var layout: BookLayout {
@@ -38,6 +40,17 @@ struct BrowsingPreferences {
     var recentlyAddedLastVisit: Date? {
         get { defaults.object(forKey: Key.recentVisit) as? Date }
         nonmutating set { defaults.set(newValue, forKey: Key.recentVisit) }
+    }
+
+    /// Whether Recently Added and Shelves have a tab on iPhone (off: under the Library's Filters).
+    var showsRecentlyAddedTab: Bool {
+        get { defaults.bool(forKey: Key.recentlyAddedTab) }
+        nonmutating set { defaults.set(newValue, forKey: Key.recentlyAddedTab) }
+    }
+
+    var showsShelvesTab: Bool {
+        get { defaults.bool(forKey: Key.shelvesTab) }
+        nonmutating set { defaults.set(newValue, forKey: Key.shelvesTab) }
     }
 
     /// The visit marker belongs to the library that was signed out of; layout and sort stay.

@@ -1,8 +1,0 @@
-{
-  "auth_mode": "builtin",
-  "auth_required": true,
-  "authenticated": true,
-  "display_name": "Reader",
-  "is_admin": false,
-  "username": "reader"
-}

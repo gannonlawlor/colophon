@@ -93,11 +93,6 @@ struct WishlistList: View {
                 Button("Copy ISBN", systemImage: "doc.on.doc") { UIPasteboard.general.string = isbn.isbn13 }
             }
             ShareLink(item: WishlistItem.shareText([item])) { Label("Share", systemImage: "square.and.arrow.up") }
-            ForEach(WishlistFinders.shared.finders, id: \.id) { finder in
-                Button(finder.title, systemImage: finder.systemImage) {
-                    Task { await finder.find(WishlistQuery(isbn: item.isbn, title: item.title, authors: item.authors)) }
-                }
-            }
             Divider()
             Button("Remove", systemImage: "trash", role: .destructive) { pendingDelete = item }
         }
@@ -208,7 +203,6 @@ struct WishlistItemDetail: View {
                         .onSubmit { saveNote() }
                         .accessibilityIdentifier("wishlist.note")
                 }
-                WishlistExtensionActions(isbn: item.isbn, title: item.title, authors: item.authors)
                 Section {
                     ShareLink(item: WishlistItem.shareText([item])) {
                         Label("Share", systemImage: "square.and.arrow.up")

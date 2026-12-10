@@ -48,7 +48,6 @@ App/                    SwiftUI app target
 Packages/
   CWAClient/            HTTP, auth, CSRF, route wrappers, HTML/OPDS parsing. No UI.
   LibraryStore/         GRDB schema, sync engine, queries
-  ShelfmarkClient/      Phase 6
 Extensions/
   ShareUpload/          Phase 4
   Widgets/              Phase 5
@@ -264,6 +263,8 @@ Done; see `docs/STATUS.md` for decisions and deviations (no CI without a remote,
 - Display on detail, edit through `/ajax/editbooks/<column>`, available as filters.
 
 ### Phase 6: Shelfmark (last)
+
+**Removed 2026-12-10.** The owner found it too slow to be useful and had the whole integration taken out of the app (see `docs/STATUS.md`, "Shelfmark removed"). The text below is the original plan, kept as history; the code, the `ShelfmarkClient` package, its fixtures, API notes and test server scripts are in git history up to commit `e877aea`.
 
 **Done 2026-12-09** against a local Shelfmark v1.8.0 test server (see `docs/STATUS.md` Phase 6 and `docs/SHELFMARK_API_NOTES.md`). Corrections to the plan below, found in the spike: the session login route is `POST /api/auth/login` (verified); `/api/auth/check` ignores the API key, so the key's identity comes from `/api/users/me/edit-context`; progress is polled from `/api/activity/snapshot` (queue plus requests in one call); `POST /api/releases/download` takes the release object plus book context and the queued task id is the release's `source_id`; the request/approval flow was built (the owner may share the instance); "find missing books" needs the provider's `view_series` capability (Hardcover only in v1.8.0), so it is hidden otherwise. The build flag exists: the `Store` configuration compiles without Shelfmark (`docs/DISTRIBUTION.md`).
 

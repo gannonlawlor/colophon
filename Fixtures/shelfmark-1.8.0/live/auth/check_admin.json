@@ -1,8 +1,0 @@
-{
-  "auth_mode": "builtin",
-  "auth_required": true,
-  "authenticated": true,
-  "display_name": "Smadmin",
-  "is_admin": true,
-  "username": "smadmin"
-}

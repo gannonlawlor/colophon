@@ -1,5 +1,0 @@
-{
-  "code": "policy_requires_request",
-  "error": "Download not allowed by policy",
-  "required_mode": "request_book"
-}

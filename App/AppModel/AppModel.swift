@@ -72,10 +72,6 @@ final class AppModel {
     let offlineCovers: OfflineCovers
     /// Which of the profile's addresses is used (failover between them).
     let connection: ConnectionCoordinator
-    #if SHELFMARK
-    /// The Shelfmark connection, downloads and hand-off (Shelfmark builds only).
-    private(set) var shelfmark: ShelfmarkCenter!
-    #endif
 
     /// Why write controls are disabled right now (`nil` when they can be used).
     var writeBlockReason: String? { reachability.writeBlockReason }
@@ -136,11 +132,28 @@ final class AppModel {
         }
     }
 
+    /// Gives Recently Added or Shelves a tab of its own, or takes it away (Settings → Tab Bar).
+    func setTab(_ tab: AppNavigator.Tab, shown: Bool) {
+        switch tab {
+        case .recentlyAdded:
+            preferences.showsRecentlyAddedTab = shown
+            navigator.showsRecentlyAddedTab = shown
+        case .shelves:
+            preferences.showsShelvesTab = shown
+            navigator.showsShelvesTab = shown
+        case .library, .settings:
+            break
+        }
+    }
+
     private var syncTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "AppModel")
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
+        let browsing = BrowsingPreferences(defaults: dependencies.preferences)
+        navigator.showsRecentlyAddedTab = browsing.showsRecentlyAddedTab
+        navigator.showsShelvesTab = browsing.showsShelvesTab
         self.attention = AttentionSettings(defaults: dependencies.preferences)
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
@@ -156,12 +169,7 @@ final class AppModel {
                                   makeOperation: BulkJobCenter.operations(app: self))
         let reachability = self.reachability
         let connection = self.connection
-        reachability.onPathChange = { [weak self] in
-            connection.pathChanged()
-            #if SHELFMARK
-            self?.shelfmark.pathChanged()
-            #endif
-        }
+        reachability.onPathChange = { connection.pathChanged() }
         bulk.isServerAvailable = { reachability.isAvailable }
         uploads.isServerAvailable = { reachability.isAvailable }
         reachability.onRecovered = { [weak self] in self?.serverRecovered() }
@@ -171,9 +179,6 @@ final class AppModel {
             return Dictionary(map.prefix(200).map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
         }
         connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
-        #if SHELFMARK
-        shelfmark = makeShelfmarkCenter()
-        #endif
     }
 
     /// The server answered again after being unavailable: catch up and continue paused work.
@@ -216,9 +221,6 @@ final class AppModel {
         }
         await restoreBrowserCookies(account)
         adopt(session)
-        #if SHELFMARK
-        startShelfmark()
-        #endif
         let hasCompletedSync = (try? store.syncDate(SyncStateKey.lastFullSync)) != nil
         route = hasCompletedSync ? .main : .initialSync
         if connection.hasAlternatives {
@@ -327,9 +329,6 @@ final class AppModel {
         try dependencies.accountStore.save(account)
         guard let session = makeSession(for: account) else { return }
         adopt(session)
-        #if SHELFMARK
-        startShelfmark()
-        #endif
         self.serverInfo = serverInfo
         startupMessage = nil
         route = .initialSync
@@ -450,12 +449,6 @@ final class AppModel {
         discoverCustomColumnsIfNeeded()
         updateWishlist()
         updateSystemIntegration()
-        #if SHELFMARK
-        // A downloaded book that arrived with this sync resolves its hand-off at once.
-        if let handoff = shelfmark?.handoff, !handoff.watch.waiting.isEmpty {
-            Task { await handoff.libraryDidSync() }
-        }
-        #endif
     }
 
     /// A fresh model for the ISBN scan sheet.
@@ -563,9 +556,6 @@ final class AppModel {
         syncTask?.cancel()
         syncTask = nil
         if let session { await session.client.logout() }
-        #if SHELFMARK
-        await removeShelfmark()
-        #endif
         await eraseLocalState()
         session = nil
         coverLoader = nil

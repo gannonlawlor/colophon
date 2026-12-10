@@ -8,9 +8,9 @@
 | 3 Editing and organising | done 2026-12-09 | Metadata editor with a verified save pipeline, cover replacement, read/archive with undo, shelves (add/remove/create/rename/delete). Details below. |
 | 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
-| 6 Shelfmark | done 2026-12-09 | Against a local Shelfmark v1.8.0 test server (no release sources). `ShelfmarkClient` package, Settings connection, search with In Library marks, releases and confirmation, downloads and requests, hand-off into the library, wishlist/scan/series/intent/deep-link entry points, Store build without Shelfmark. Release → queue → ingest is fixture- and stub-tested only. Details below. |
+| 6 Shelfmark | **removed 2026-12-10** | Built and working on 2026-12-09, then taken out of the app at the owner's request (too slow to be useful). See [Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10). The Phase 6 section below is history. |
 
-**Current state (2026-12-09): all phases done.** Start here: [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [Tab bar](#tab-bar-library-find-book-settings-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Build variants: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-10): all phases done; Shelfmark (Phase 6) removed again.** Start here: [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -501,6 +501,8 @@ Screenshots are in `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screen
 
 ## Phase 6: Shelfmark
 
+**Removed from the app on 2026-12-10** ([Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10)). This section, and what Phase 7 and the later sections say about Shelfmark, the `SHELFMARK` flag, the Store build and `make build-store`, describe code that is now only in git history (up to commit `e877aea`).
+
 Built against a disposable **Shelfmark v1.8.0** server (`colophon-shelfmark-test`, lite image, `127.0.0.1:18084`, devctl-managed; `docs/TEST_SERVER.md`). Not against the owner's server. **No release source was ever enabled** and no book was downloaded: the test server has Open Library metadata only.
 
 | Item | State | Verified by |
@@ -804,6 +806,8 @@ Reported by the owner after the crash fix: the search still does not work for th
 
 ## Tab bar: Library, Find Book, Settings (2026-12-09)
 
+**Superseded on 2026-12-10**: Find Book is gone with Shelfmark, and Recently Added and Shelves can be tabs again ([Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10)). What this section says about the Wishlist, the Filters rows and the navigation path still holds.
+
 Asked for by the owner. This replaces what the phase sections above say about iPhone tabs (five tabs; Shelfmark reached from the Wishlist toolbar).
 
 - **iPhone tabs**: Library, **Find Book** (only with a Shelfmark connection, and only while Settings → Shelfmark → Show Find Book Tab is on; on by default, badge = active downloads) and Settings. The Store build has Library and Settings.
@@ -829,11 +833,56 @@ Tests on the final code (iPhone 18 Pro and iPad Pro 13-inch (M5), iOS 27.2, loca
 - TestFlight: 0.1 (3) archived from commit `3012e56` and uploaded with `make testflight BUILD=3` on 2026-12-09; App Store Connect accepted the upload ("Upload succeeded", processing). The next build is 4.
 - Not verified: on a device, and the Recently Added badge with a nonzero count (no book arrived during testing; the count uses the same query the tab badge used).
 
+## Shelfmark removed, optional tabs and swiping between tabs (2026-12-10)
+
+Asked for by the owner after TestFlight 0.1 (3): "I actually hate the shelfmark in the app. It's too slow to make any actual changes."
+
+**Shelfmark is gone from the app and the repository.** Do not bring it back unasked (`CLAUDE.md` says so too).
+
+- Removed: `App/Features/Shelfmark/`, `AppModel+Shelfmark.swift`, the `ShelfmarkClient` package, its unit, contract and UI tests, `Fixtures/shelfmark-1.8.0/`, `docs/SHELFMARK_API_NOTES.md`, the spike scripts, the test-server scripts (`create-shelfmark-container.sh`, `reset-shelfmark.sh`, `shelfmark_setup.py`, `shelfmark.env`) and every `#if SHELFMARK` block (navigator destination and tab, deep link `colophon://shelfmark…`, sidebar row and ⌘7, Settings section, the series button on a book, the scene-phase hook).
+- With it went things that existed only for it: the `SHELFMARK` compilation condition, the **Store configuration** and `make build-store` (the app is one variant now, `Debug` and `Release`; `docs/DISTRIBUTION.md`), the wishlist's "Find in …" extension point (`WishlistFinder`; Shelfmark was its only finder) and the "Just arrived" highlight in Recently Added (only the download hand-off set it).
+- The last commit with Shelfmark is `e877aea` (TestFlight 0.1 (3) was built from `3012e56`).
+- **Leftover data on devices**: the old builds kept the Shelfmark address with its API key or password in a Keychain item (service `com.jackabee.colophon.shelfmark`) and five `shelfmark.*` preferences. An update does not remove those, so the live app deletes them at launch (`RetiredData`, called from `AppDependencies.live()`). The Keychain deletion has no test (the test host has no such item); the preferences part has one.
+- **Test server**: the scripts are gone from this repo. The devctl service `colophon-shelfmark-test` was stopped but is **still registered** in `mac-mini-dev` (`projects/colophon.yaml`, `bin/colophon-shelfmark.sh`, the README there), and its Docker container and the volume `colophon-shelfmark-config` still exist. They were left for the owner to decide: the registration is in another repository with other uncommitted work, and removing the container and volume cannot be undone. To remove the data: `docker rm colophon-shelfmark-test && docker volume rm colophon-shelfmark-config`. The `SHELFMARK_*` lines in the untracked `.env.test` are unused now.
+- The wishlist stays (Settings → Library → Wishlist, with the ISBN scanner), now without any "find" action.
+
+**Recently Added and Shelves are optional tabs.** Settings → **Tab Bar** has a switch for each (`settings.tabs.recentlyAdded`, `settings.tabs.shelves`; shown only where the app has tabs, so not in the iPad sidebar layout). Both are **off by default**, which is the layout of build 3.
+
+- Off: the place is a row in the "Browse" section of the Library's Filters, as before. On: it is a tab between Library and Settings (Recently Added with the new-books badge) and its row leaves the Filters; with both on, the Browse section is gone.
+- `AppNavigator.Tab` is `library`, `recentlyAdded`, `shelves`, `settings`; `showsRecentlyAddedTab` / `showsShelvesTab` (loaded from `BrowsingPreferences` in `AppModel.init`, changed through `AppModel.setTab(_:shown:)`) decide `visibleTabs` and where `tab(for:)` puts Recently Added, the shelf list and a shelf.
+- The path handling that the Library tab got on 2026-12-09 is now `TabStack` (`App/Features/Navigation/TabStack.swift`), shared by the Library, Recently Added and Shelves tabs. A shelf asked for by a link opens on the Shelves tab when there is one, otherwise on the Library tab.
+- Changed behaviour: a book opened from outside (link, Spotlight, intent) while Recently Added or a shelf is showing now opens over that place, on whichever tab shows it (before, with tabs, the Library popped to its root first). Over Needs Attention or the Wishlist (pushed under Settings) it still opens on the Library.
+- `pendingBook()` without a tab is for the sidebar's detail column; with the tab-dependent mapping a fixed `.library` there would have stopped books opening over Recently Added on iPad when its iPhone tab is switched on.
+
+**Swiping between tabs, and no swipe actions on grid cells.**
+
+- A sideways swipe on the first screen of a tab moves to the tab beside it (left: next, right: previous; it stops at the ends). `TabSwipeInstaller` in `TabStack.swift`; why it is a UIKit recogniser and what it gives way to is in `docs/ARCHITECTURE.md` ("Swiping between tabs").
+- **Grid**: cells take no swipe actions (`bookRowActions(_:swipes: false)`); read, archive, shelves and Send To are in the cell's context menu (touch and hold), as before. In fact SwiftUI never showed swipe actions on grid cells (they only work in a `List`), so nothing visible was lost; the code now says so.
+- **List**: rows keep their swipe actions (read on the leading side, archive on the trailing side), so a swipe that starts on a book row does not change the tab. The tab changes where a row has no action for that direction: the header above the rows, Settings rows, a shelf row swiped right, the Needs Attention entry in Recently Added. In Recently Added a right swipe on a book row is still "Read" (a full swipe marks it read).
+- Not on a pushed screen (the swipe there is the system's "back"), not while selecting books (the tab bar is hidden), not on the search field, a switch, the navigation or tab bar, or the filter chips row (it scrolls sideways).
+- Found while building it: over a grid cell SwiftUI's own gesture recogniser has already begun (for the button) when the finger starts to move, and a second recogniser that does not run simultaneously with it never starts. Hence simultaneous recognition, and cancelling that press when the swipe begins so the cell is not opened as well.
+- The switch is the system's ordinary tab change (no sliding page animation follows the finger).
+
+**Found while testing**
+
+- `LargeLibraryScrollTests.testScrollGrid` failed once in the first full UI run: a fast scroll right after switching to the grid opened a book. It is the Phase 5 flake (a cell whose view is replaced when its row loads takes the scroll as a tap); it passed 6 of 6 times afterwards under the same conditions. `bookRowActions` still switched structure when a row loaded, so grid cells now use `BookCellActionsModifier`, which keeps one structure. Whether that ends the flake is not proven (it was already rare).
+- The same flattening applied to **list rows** made the app abort when a book was removed from a shelf by its swipe action (`UICollectionView`: "invalid number of items in section"; `IPadTourTests`, twice in a row). List rows therefore keep their old branching structure (`BookRowActionsModifier`, with a comment saying why).
+- `SignInMethodTests.testWebSignInThroughAnSSOGatewayAndSigningInAgain` failed once in the first full run (the server's sign-in page stayed up after Login was tapped; the test then sat for 24 minutes). It passed alone and in the two later full runs. Not explained; nothing in this change touches the connection screen.
+
+**Tests on the final code** (iPhone 18 Pro and iPad Pro 13-inch (M5), iOS 27.2, local CWA test server only):
+
+- `make test`: passes. App unit 187 tests in 42 suites (214 before: 30 Shelfmark tests are gone; 3 new: optional tabs, tab swipe order, retired preferences), CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5. `make test-optimized`: passes.
+- `make test-ui`, the whole suite in one run: 19 of 19 pass (the iPad tour skips on iPhone), including the new `TabBarTests.testOptionalTabsAndSwipingBetweenTabs` (switches, Filters rows, the tabs' contents, a shelf opened on the Shelves tab, grid swipe to the next tab, no swipe past the first tab, swipe from Settings, back swipe on a pushed screen, a list row's swipe actions still shown, switches off again).
+- `IPadTourTests` on the iPad: passes.
+- By hand on the simulator: swipes from the list header, Settings and grid cells; a tap on a grid cell still opens the book and a swipe does not; vertical scrolling in the grid; no tab change on a pushed book, and its back swipe.
+- `make test-contract` was not run (nothing in `CWAClient` or `UploadKit` changed; the Shelfmark contract tests are gone).
+- **Not verified**: on a device (how the swipe feels with a finger: distance 70 pt or a quick flick); the Keychain cleanup on a phone that has a Shelfmark connection saved; the Recently Added tab badge with a nonzero count. **Not on TestFlight**: build 3 still has Shelfmark; the next upload is `make testflight BUILD=4`. Not pushed.
+
 ## Unverified (all phases)
 
-Nothing has touched the owner's servers. Against the local test servers everything is verified except:
+Nothing has touched the owner's servers. Against the local test server everything is verified except:
 
-- Earlier phases: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, real e-mail delivery and conversion (CWA); and for Shelfmark, every item under "Unverified (Phase 6)".
+- Earlier phases: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, real e-mail delivery and conversion (CWA).
 - Phase 7:
   - A real Kobo device (the sync endpoint was called with the editor's token instead).
   - Address failover on real networks (Wi-Fi ↔ cellular, Tailscale on/off): simulated with a port nothing listens on and two loopback names.
@@ -842,9 +891,9 @@ Nothing has touched the owner's servers. Against the local test servers everythi
   - A self-signed server on a device, and plain HTTP to a `*.ts.net` name on a device (the ATS exception): the simulator runs loopback only; the TLS checks ran in the package against the TLS stand-in.
   - mTLS: not built.
 
-## First run against your real servers
+## First run against your real server
 
-Do these yourself; no agent has contacted your servers. Nothing below changes a server setting.
+Do these yourself; no agent has contacted your server. Nothing below changes a server setting.
 
 1. **Connect**: Settings shows nothing until you sign in. Enter your CWA `https://…ts.net` address (Password method: your server uses the standard form), tap **Test Address** first: it should read Reachable, Secure connection (HTTPS), CWA 4.0.8 and Signed in as you. Then Connect → Continue. A newer CWA version gets a warning.
 2. Let the first sync finish; compare the book count (33) with the web UI. Check the two books whose author names contain a comma read correctly (no `|`).
@@ -853,18 +902,16 @@ Do these yourself; no agent has contacted your servers. Nothing below changes a 
 5. Make one reversible edit (a tag on a test book), check it in the web UI, undo it.
 6. **Kobo**: on a book, Send To → Kobo adds it to your Kobo shelf (selected-shelves mode). Check on the device after its next sync, then remove it again.
 7. **Send to e-reader** should say that both mail settings and an e-reader address are missing; nothing to do unless you want the feature.
-8. **Shelfmark**: Settings → Shelfmark → Connect with your `https://` address; it should suggest **My Library Sign-In** (Calibre-Web sign-in) and show v1.8.0 and "Signed in as". Search a book you own (In Library), Find Releases on one you are entitled to and lack, download one. The hand-off waits up to 45 minutes (scanning gate plus ingest); the notice tells you where to look if it takes longer.
-9. Remove the Shelfmark connection once (Settings → Shelfmark → Remove Shelfmark) and check every Shelfmark entry point disappears; connect again.
 
 ## Run on your iPhone
 
 1. `make generate`, open `Colophon.xcodeproj`, scheme **Colophon**.
 2. Signing & Capabilities, for **all three targets** (Colophon, ShareUpload, Widgets): team **6EFWX7FRKP**, automatic signing. Bundle ids: `com.jackabee.colophon`, `com.jackabee.colophon.ShareUpload`, `com.jackabee.colophon.Widgets`.
 3. **App Group** `group.com.jackabee.colophon` on all three (the database, upload inbox and widget snapshot live there). Xcode registers it on first automatic signing; if not, add it in the developer portal.
-4. **Keychain sharing** group `$(AppIdentifierPrefix)com.jackabee.colophon.shared` on the app and the share extension (the CWA account and the Shelfmark connection; the widget needs no Keychain).
+4. **Keychain sharing** group `$(AppIdentifierPrefix)com.jackabee.colophon.shared` on the app and the share extension (the CWA account; the widget needs no Keychain).
 5. The camera string (`NSCameraUsageDescription`, ISBN scan and cover photos) is in `project.yml`; iOS asks on first scan.
-6. Run the Release configuration for day-to-day use (Product → Scheme → Edit Scheme → Run → Release) or Archive; both include Shelfmark. The Store configuration does not.
-7. The phone must reach both servers (Tailscale or LAN). Plain `http://` to a LAN or Tailscale address works for the CWA password and the Shelfmark password; the Shelfmark API key needs `https://`.
+6. Run the Release configuration for day-to-day use (Product → Scheme → Edit Scheme → Run → Release) or Archive.
+7. The phone must reach the server (Tailscale or LAN). Plain `http://` to a LAN or Tailscale address works (see `docs/DISTRIBUTION.md`).
 8. Add the widget and try the share sheet ("Add to Colophon") once; they use the App Group, so a signing mistake shows up there first.
 
 ## Open questions for the owner
@@ -875,9 +922,7 @@ Do these yourself; no agent has contacted your servers. Nothing below changes a 
 4. Answered: no SMTP and no e-reader address; the app says both are missing (A4).
 5. Answered: Kobo sync with selected shelves (A3).
 6. May a later phase run the read-only contract checks (`/health`, one listbooks page, OPDS shelf index) against your real server with a dedicated account, to confirm your configuration? Nothing has touched it so far.
-7. Answered: Shelfmark signs in with Calibre-Web accounts (`AUTH_METHOD=cwa`); the app suggests My Library Sign-In (A1).
-8. Answered: Open Library only; "Find Missing Books" for a series needs Hardcover and stays hidden.
-9. Answered: minutes (incoming folder, ClamAV, ingest). The hand-off waits up to 45 minutes by default, adjustable (A5). Tell us if your imports regularly take longer.
+7. to 9. were about Shelfmark (sign-in, metadata source, import time): moot since it was removed on 2026-12-10.
 10. New: do you want a second address for CWA (for example the home-network one next to Tailscale), and do you need several profiles (B5 is not built)? Do you want client-certificate (mTLS) support (not built)?
 11. New (2026-12-09): Fetch Metadata depends on the server's providers, and on the test server only IBDb and Kobo answer (Google is rate-limited, Amazon blocks, Hardcover needs a token; see [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09)). What does Search Details show on your server? Options: add a Hardcover token in CWA (free, from hardcover.app; user profile or admin settings); or let the app ask Open Library and Google Books itself, from the phone (new code, no new dependency, but the phone then contacts those services directly). Not built; say if you want it.
 

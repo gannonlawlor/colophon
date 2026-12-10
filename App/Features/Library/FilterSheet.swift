@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Read state, archived state and the value facets. Edits apply live to the collection behind.
 /// On the Library itself (iPhone) it starts with the places that have no tab: Recently Added
-/// and Shelves.
+/// and Shelves, unless they are switched on as tabs in Settings.
 struct FilterSheet: View {
     @Binding var filters: FilterSelection
     let store: LibraryStore
@@ -251,8 +251,9 @@ struct ColumnValuePickerView: View {
     }
 }
 
-/// Recently Added (with the count of books added since the last visit) and Shelves: places the
-/// tab bar has no room for. Choosing one closes the sheet and opens it on the Library tab.
+/// Recently Added (with the count of books added since the last visit) and Shelves, each only
+/// while it has no tab (Settings → Tab Bar). Choosing one closes the sheet and opens it on the
+/// Library tab.
 struct LibraryPlacesSection: View {
     @Environment(AppModel.self) private var app
     @Environment(RecentlyAddedVisits.self) private var visits: RecentlyAddedVisits?
@@ -261,8 +262,12 @@ struct LibraryPlacesSection: View {
 
     var body: some View {
         Section {
-            place("Recently Added", "clock", .recentlyAdded, id: "filter.place.recentlyAdded", count: newBooks.value)
-            place("Shelves", "square.stack", .shelves, id: "filter.place.shelves")
+            if !app.navigator.showsRecentlyAddedTab {
+                place("Recently Added", "clock", .recentlyAdded, id: "filter.place.recentlyAdded", count: newBooks.value)
+            }
+            if !app.navigator.showsShelvesTab {
+                place("Shelves", "square.stack", .shelves, id: "filter.place.shelves")
+            }
         } header: {
             Text("Browse")
         }

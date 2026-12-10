@@ -35,9 +35,7 @@ private struct RecentlyAddedList: View {
     private var order: [Int] { model.sections.flatMap { $0.entries.map(\.id) } }
 
     var body: some View {
-        let highlighted = app.navigator.highlightedBook
         TimelineView(.everyMinute) { context in
-            ScrollViewReader { proxy in
             List {
                 Section {
                     NeedsAttentionEntry()
@@ -53,15 +51,12 @@ private struct RecentlyAddedList: View {
                                     }
                                 } else {
                                     NavigationLink(value: BrowseRoute.book(entry.id)) {
-                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item),
-                                                         justArrived: entry.id == highlighted)
+                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
                                     }
-                                    .accessibilityIdentifier(entry.id == highlighted ? "recent.book.highlighted" : "recent.book")
+                                    .accessibilityIdentifier("recent.book")
                                     .bookRowActions(entry.item)
                                 }
                             }
-                            .id(entry.id)
-                            .listRowBackground(entry.id == highlighted ? Color.accentColor.opacity(0.15) : nil)
                             .onAppear {
                                 if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
                             }
@@ -74,15 +69,6 @@ private struct RecentlyAddedList: View {
             }
             .listStyle(.insetGrouped)
             .environment(\.startSelection) { id in selection.begin(with: id) }
-            // A book that just arrived (from a download) is scrolled to and marked.
-            .onChange(of: model.sections.count + (highlighted ?? 0), initial: true) {
-                guard let highlighted, order.contains(highlighted) else { return }
-                withAnimation { proxy.scrollTo(highlighted, anchor: .center) }
-            }
-            }
-        }
-        .onDisappear {
-            if let highlighted, order.contains(highlighted) { app.navigator.highlightedBook = nil }
         }
         .safeAreaInset(edge: .bottom) {
             if selection.isActive {
@@ -115,7 +101,6 @@ private struct RecentlyAddedList: View {
 private struct RecentlyAddedRow: View {
     let entry: RecentlyAddedEntry
     let isNew: Bool
-    var justArrived = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -144,11 +129,6 @@ private struct RecentlyAddedRow: View {
                     if !gaps.isEmpty {
                         GapIcons(gaps: gaps)
                     }
-                    if justArrived {
-                        Text("Just arrived")
-                            .font(.caption.bold())
-                            .foregroundStyle(.tint)
-                    }
                 }
             }
             Spacer(minLength: 0)
@@ -157,7 +137,6 @@ private struct RecentlyAddedRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([
             isNew ? "New" : nil,
-            justArrived ? "Just arrived" : nil,
             BookText.accessibilityLabel(entry.item),
             "added \(entry.item.dateAdded.formatted(date: .omitted, time: .shortened))",
             MetadataGap.accessibilityDescription(gaps),

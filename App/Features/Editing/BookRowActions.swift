@@ -9,13 +9,24 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Swipe actions (in lists) and a context menu for a book row: read/unread (leading swipe),
-    /// archive (trailing swipe), add to shelf, and remove from the shelf being shown.
-    func bookRowActions(_ item: BookListItem?) -> some View {
-        modifier(BookRowActionsModifier(item: item))
+    /// Actions for a book in a list or grid: read/unread, archive, shelves, Send To, and remove
+    /// from the shelf being shown. List rows get swipe actions (read on the leading side,
+    /// archive on the trailing side) and a context menu. Grid cells pass `swipes: false` and
+    /// get the context menu only: there a sideways swipe moves between tabs.
+    @ViewBuilder
+    func bookRowActions(_ item: BookListItem?, swipes: Bool = true) -> some View {
+        if swipes {
+            modifier(BookRowActionsModifier(item: item))
+        } else {
+            modifier(BookCellActionsModifier(item: item))
+        }
     }
 }
 
+/// A list row. The branches differ in structure, which a `List` copes with; do not flatten
+/// them into one chain with conditional swipe-action contents: with that, removing a book
+/// from a shelf by its swipe action made the list's collection view abort ("invalid number
+/// of items in section", found by `IPadTourTests`).
 private struct BookRowActionsModifier: ViewModifier {
     let item: BookListItem?
     @Environment(AppModel.self) private var app
@@ -23,19 +34,10 @@ private struct BookRowActionsModifier: ViewModifier {
     @Environment(\.startSelection) private var startSelection
 
     func body(content: Content) -> some View {
-        if let item, app.actions != nil, let reason = app.writeBlockReason {
+        if let item, let actions = app.actions, let reason = app.writeBlockReason {
             // Server unavailable: no write actions; say why in the context menu.
             content
-                .contextMenu {
-                    if let startSelection {
-                        Button {
-                            startSelection(item.id)
-                        } label: {
-                            Label("Select", systemImage: "checkmark.circle")
-                        }
-                    }
-                    Text(reason)
-                }
+                .contextMenu { BookActionsMenu(item: item, actions: actions, blocked: reason, shelf: shelf, startSelection: startSelection) }
         } else if let item, let actions = app.actions {
             content
                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -64,44 +66,7 @@ private struct BookRowActionsModifier: ViewModifier {
                     .tint(.orange)
                     .accessibilityIdentifier("row.toggleArchived")
                 }
-                .contextMenu {
-                    if let startSelection {
-                        Button {
-                            startSelection(item.id)
-                        } label: {
-                            Label("Select", systemImage: "checkmark.circle")
-                        }
-                        .accessibilityIdentifier("row.select")
-                    }
-                    Button {
-                        actions.setRead(!item.isRead, bookID: item.id, title: item.title)
-                    } label: {
-                        Label(item.isRead ? "Mark as Unread" : "Mark as Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
-                    }
-                    Button {
-                        actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
-                    } label: {
-                        Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
-                    }
-                    Button {
-                        actions.shelfPickerBookID = item.id
-                    } label: {
-                        Label("Shelves…", systemImage: "square.stack")
-                    }
-                    Button {
-                        actions.sendBookID = item.id
-                    } label: {
-                        Label("Send To…", systemImage: "paperplane")
-                    }
-                    .accessibilityIdentifier("row.sendTo")
-                    if let shelf, app.mayModify(shelf) {
-                        Button(role: .destructive) {
-                            actions.remove(bookID: item.id, title: item.title, from: shelf)
-                        } label: {
-                            Label("Remove from \(shelf.name)", systemImage: "minus.circle")
-                        }
-                    }
-                }
+                .contextMenu { BookActionsMenu(item: item, actions: actions, blocked: nil, shelf: shelf, startSelection: startSelection) }
                 .accessibilityAction(named: item.isRead ? "Mark as Unread" : "Mark as Read") {
                     actions.setRead(!item.isRead, bookID: item.id, title: item.title)
                 }
@@ -110,6 +75,92 @@ private struct BookRowActionsModifier: ViewModifier {
                 }
         } else {
             content
+        }
+    }
+}
+
+/// A grid cell: no swipe actions, and one view structure whatever the state (the modifiers
+/// are always attached; only their contents change). Branching here would replace the cell's
+/// view when its row loads, and a scroll starting at that moment could land as a tap and open
+/// the book (see `bookDrag`; seen again in `LargeLibraryScrollTests` on 2026-12-10).
+private struct BookCellActionsModifier: ViewModifier {
+    let item: BookListItem?
+    @Environment(AppModel.self) private var app
+    @Environment(\.shelfContext) private var shelf
+    @Environment(\.startSelection) private var startSelection
+
+    func body(content: Content) -> some View {
+        let actions = app.actions
+        let blocked = app.writeBlockReason
+        content
+            .contextMenu {
+                if let item, let actions {
+                    BookActionsMenu(item: item, actions: actions, blocked: blocked, shelf: shelf, startSelection: startSelection)
+                }
+            }
+            .accessibilityActions {
+                if blocked == nil, let item, let actions {
+                    Button(item.isRead ? "Mark as Unread" : "Mark as Read") {
+                        actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+                    }
+                    Button(item.isArchived ? "Unarchive" : "Archive") {
+                        actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+                    }
+                }
+            }
+    }
+}
+
+/// The context menu of a book in a list or grid. `blocked` is why writes are unavailable
+/// (then only Select and the reason are shown).
+private struct BookActionsMenu: View {
+    let item: BookListItem
+    let actions: LibraryActions
+    let blocked: String?
+    let shelf: ShelfSummary?
+    let startSelection: ((Int) -> Void)?
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let startSelection {
+            Button {
+                startSelection(item.id)
+            } label: {
+                Label("Select", systemImage: "checkmark.circle")
+            }
+            .accessibilityIdentifier("row.select")
+        }
+        if let blocked {
+            Text(blocked)
+        } else {
+            Button {
+                actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+            } label: {
+                Label(item.isRead ? "Mark as Unread" : "Mark as Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
+            }
+            Button {
+                actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+            } label: {
+                Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
+            }
+            Button {
+                actions.shelfPickerBookID = item.id
+            } label: {
+                Label("Shelves…", systemImage: "square.stack")
+            }
+            Button {
+                actions.sendBookID = item.id
+            } label: {
+                Label("Send To…", systemImage: "paperplane")
+            }
+            .accessibilityIdentifier("row.sendTo")
+            if let shelf, app.mayModify(shelf) {
+                Button(role: .destructive) {
+                    actions.remove(bookID: item.id, title: item.title, from: shelf)
+                } label: {
+                    Label("Remove from \(shelf.name)", systemImage: "minus.circle")
+                }
+            }
         }
     }
 }

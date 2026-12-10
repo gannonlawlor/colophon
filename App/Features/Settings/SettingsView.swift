@@ -14,11 +14,7 @@ struct SettingsView: View {
 
     /// Places the navigator can ask this tab to show (deep links, intents, other screens).
     private static var pushedPlaces: [AppNavigator.Destination] {
-        #if SHELFMARK
-        [.attention, .wishlist, .uploads, .admin, .shelfmark]
-        #else
         [.attention, .wishlist, .uploads, .admin]
-        #endif
     }
 
     var body: some View {
@@ -85,11 +81,9 @@ struct SettingsView: View {
                         Text("Library refresh, server tasks, background jobs and duplicates. Shown to admin accounts only.")
                     }
                 }
-                #if SHELFMARK
-                // After Server Administration, so the admin row stays where admins (and the UI
-                // tests) expect it, just below Library.
-                ShelfmarkSettingsSection()
-                #endif
+                if app.navigator.usesTabs {
+                    TabBarSettingsSection()
+                }
                 OfflineSettingsSection()
                 AppIconSettingsSection()
                 Section("Sync") {
@@ -122,5 +116,28 @@ struct SettingsView: View {
             }
         }
         .inNavigationStack(embedsStack)
+    }
+}
+
+
+/// Which optional tabs the iPhone tab bar shows. Library and Settings are always there.
+struct TabBarSettingsSection: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { app.navigator.showsRecentlyAddedTab }, set: { app.setTab(.recentlyAdded, shown: $0) })) {
+                Label("Recently Added", systemImage: "clock")
+            }
+            .accessibilityIdentifier("settings.tabs.recentlyAdded")
+            Toggle(isOn: Binding(get: { app.navigator.showsShelvesTab }, set: { app.setTab(.shelves, shown: $0) })) {
+                Label("Shelves", systemImage: "square.stack")
+            }
+            .accessibilityIdentifier("settings.tabs.shelves")
+        } header: {
+            Text("Tab Bar")
+        } footer: {
+            Text("Without a tab, Recently Added and Shelves are in the Library's Filters. Swipe sideways on a tab's first screen to move between tabs.")
+        }
     }
 }

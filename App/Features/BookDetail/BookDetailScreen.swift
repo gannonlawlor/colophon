@@ -146,11 +146,6 @@ private struct BookDetailContent: View {
             }
         }
 
-        #if SHELFMARK
-        if let series = detail.series {
-            ShelfmarkSeriesButton(seriesName: series.name, authors: detail.authors.map(\.name))
-        }
-        #endif
     }
 
     @ViewBuilder private func sideColumn(_ detail: BookDetail) -> some View {

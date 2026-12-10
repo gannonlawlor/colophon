@@ -1,5 +1,0 @@
-{
-  "_fixture": "source-derived from Shelfmark v1.8.0; synthetic values; not recorded from a server",
-  "code": "queue_failed",
-  "error": "Prowlarr is unavailable. Enable and configure the source in Settings."
-}

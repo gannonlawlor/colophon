@@ -268,11 +268,6 @@ struct ISBNResultView: View {
             if model.existing == nil && (model.libraryBooks.isEmpty || !model.candidates.isEmpty) {
                 wishlistSection
             }
-
-            // Looking elsewhere only makes sense for a book the library does not have.
-            if model.offersFinders {
-                WishlistExtensionActions(isbn: model.isbn, title: model.title, authors: model.authors, onFind: { dismiss() })
-            }
         }
     }
 

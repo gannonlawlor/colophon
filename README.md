@@ -9,7 +9,6 @@
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2026%2B%20%7C%20iPadOS%2026%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)](https://developer.apple.com)
 [![CWA](https://img.shields.io/badge/Calibre--Web--Automated-v4.0.8-2E7D32?style=flat-square)](docs/API_NOTES.md)
-[![Shelfmark](https://img.shields.io/badge/Shelfmark-v1.8.0%20(Personal)-6B4C9A?style=flat-square)](docs/SHELFMARK_API_NOTES.md)
 
 [Features](#features) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Commands](#commands) · [Debug & Simulator Tools](#debug--simulator-tools) · [Documentation](#documentation)
 
@@ -26,7 +25,6 @@
 | **Curation & Maintenance** | Multi-provider **Fetch Metadata** with side-by-side field comparison; **Needs Attention** SQL rules queue with one-by-one fixing and per-rule dismissals; **Bulk Edit** jobs with range selection, bounded concurrency, and crash-resilient journaling; read-only duplicate preview in the Admin panel. |
 | **Uploads, Wishlist & Send To** | Background uploads from the app or the **Share Extension** (*Add to Colophon*); **Send To** e-reader (email, Kobo sync shelves, or system share sheet) with history and email task tracking; **ISBN Barcode Scanner** and persistent **Wishlist** that auto-matches new acquisitions. |
 | **Native iOS & iPadOS** | Adaptive iPad `NavigationSplitView` sidebar with keyboard shortcuts and drag-to-shelf; **Recently Added** Home Screen widget, Spotlight search indexing, App Intents / Shortcuts, VoiceOver & Dynamic Type support, and `colophon://` deep links. |
-| **Build Variants** | Ships as two compile-time variants: **Personal** (`Debug`/`Release`, with optional [Shelfmark](docs/SHELFMARK_API_NOTES.md) search, release ranking, downloads, and library hand-off) and **Store** (`Store` configuration, where Shelfmark is completely excluded at compile time). See [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md). |
 
 ---
 
@@ -43,11 +41,10 @@ colophon/
 ├── Packages/
 │   ├── CWAClient/              HTTP transport, session/CSRF/rate-limit guard, routes, HTML/OPDS parsers
 │   ├── LibraryStore/           GRDB SQLite/FTS5 schema, queries, observation + LibrarySync (SyncEngine, BookEditor)
-│   ├── UploadKit/              App Group upload inbox & background URLSession multipart uploader
-│   └── ShelfmarkClient/        Shelfmark v1.8.0 client & tracker (compiled under #if SHELFMARK only)
-├── Fixtures/                   Recorded CWA v4.0.8 and Shelfmark v1.8.0 test fixtures
+│   └── UploadKit/              App Group upload inbox & background URLSession multipart uploader
+├── Fixtures/                   Recorded CWA v4.0.8 test fixtures
 ├── AppTests/ & AppUITests/     Swift Testing unit suite & XCUITest end-to-end suite
-└── test-server/                Disposable local CWA & Shelfmark container scripts & seeders
+└── test-server/                Disposable local CWA container scripts & seeders
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data-flow diagram, sync design, and extension guides.
@@ -69,7 +66,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data-flow diagra
 ```sh
 mise install          # Install pinned XcodeGen and Python versions
 make generate         # Generate Colophon.xcodeproj
-make build            # Build the Personal (Debug) variant for the iOS Simulator
+make build            # Build (Debug) for the iOS Simulator
 make test             # Run all offline unit tests + Store isolation check
 ```
 
@@ -86,23 +83,22 @@ SIMULATOR="iPhone 17e" make test
 | Command | Description |
 |---|---|
 | `make generate` | Runs `xcodegen generate` to create `Colophon.xcodeproj`. |
-| `make build` | Builds the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default) with Shelfmark enabled. |
-| `make build-store` | Builds the `Store` configuration (no Shelfmark) for `generic/platform=iOS`, unsigned, and fails if any Shelfmark symbol or string exists in the product. |
-| `make test` | Runs `swift test` in `CWAClient`, `ShelfmarkClient`, and `LibraryStore`, then runs the `Colophon` scheme on the simulator (app unit tests + package tests on iOS), followed by `make build-store`. Completely offline. |
+| `make build` | Builds the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default). |
+| `make test` | Runs `swift test` in `CWAClient` and `LibraryStore`, then runs the `Colophon` scheme on the simulator (app unit tests + package tests on iOS). Completely offline. |
 | `make test-optimized` | Runs the `Colophon` scheme's unit tests compiled with optimisation (`-O`), as Release and TestFlight builds are. Catches faults that only optimised builds have; run it before `make testflight`. Completely offline. |
-| `make test-contract` | Runs `CWAClient`, `UploadKit`, and `ShelfmarkClient` contract tests against the live local test servers (opt-in; reads `.env.test`; restores all mutations; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
-| `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, Shelfmark (live connection/search + DEBUG stub releases/queue/Open Book), a 5,000-book synthetic scroll measurement, the sign-in smoke test, the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). |
+| `make test-contract` | Runs `CWAClient` and `UploadKit` contract tests against the live local test server (opt-in; reads `.env.test`; restores all mutations; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
+| `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, the optional tabs and swiping between tabs, a 5,000-book synthetic scroll measurement, the sign-in smoke test, the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). |
 | `make test-all` | Runs `test`, `test-optimized`, `test-contract`, and `test-ui`. |
 
-### Live Test Servers & iPad UI Tour
+### Live Test Server & iPad UI Tour
 
 > [!CAUTION]
-> **Never point contract or UI tests at a real server.** Always use the disposable local test containers bound to `127.0.0.1`.
+> **Never point contract or UI tests at a real server.** Always use the disposable local test container bound to `127.0.0.1`.
 
-Contract and UI tests require the local test servers to be running (see [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md)). Without `.env.test` or a reachable server, they are automatically skipped.
+Contract and UI tests require the local test server to be running (see [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md)). Without `.env.test` or a reachable server, they are automatically skipped.
 
 ```sh
-devctl start colophon-cwa-test colophon-shelfmark-test
+devctl start colophon-cwa-test
 ```
 
 > [!TIP]
@@ -134,20 +130,6 @@ Launch a `Debug` build with the following argument to browse 5,000 deterministic
 -ColophonSyntheticBooks 5000
 ```
 
-### Shelfmark Stub Server
-
-Try the Shelfmark screens without running a Shelfmark server by launching a `Debug` build with:
-
-```text
--ColophonShelfmarkStub 1          # or: -ColophonShelfmarkStub requester
-```
-
-Then open a search directly via deep link:
-
-```sh
-xcrun simctl openurl booted 'colophon://shelfmark/search?q=frankenstein'
-```
-
 ---
 
 ## Documentation
@@ -158,6 +140,5 @@ xcrun simctl openurl booted 'colophon://shelfmark/search?q=frankenstein'
 | [`docs/PLAN.md`](docs/PLAN.md) | Original build plan, product scope, and core design decisions |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Targets, packages, data flow, key types, sync design, and extension how-tos |
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Verified Calibre-Web-Automated v4.0.8 route behavior and server quirks |
-| [`docs/SHELFMARK_API_NOTES.md`](docs/SHELFMARK_API_NOTES.md) | Verified Shelfmark v1.8.0 API reference |
-| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Personal vs. Store build variants and App Store submission checklist |
-| [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md) | Disposable local CWA & Shelfmark test server setup |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Building, App Transport Security and the App Store submission checklist |
+| [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md) | Disposable local CWA test server setup |

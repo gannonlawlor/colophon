@@ -98,8 +98,6 @@ final class ISBNLookupModel {
     private(set) var isbn: ISBN?
 
     private(set) var libraryBooks: [BookListItem] = []
-    /// "Find in …" actions (Shelfmark) only for a book the library does not have.
-    var offersFinders: Bool { libraryBooks.isEmpty }
     private(set) var existing: WishlistItem?
     private(set) var isSearching = false
     private(set) var lookupError: String?
