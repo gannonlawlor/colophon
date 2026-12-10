@@ -978,6 +978,20 @@ Known issues / not built:
 - Progress bars show only books with a local record (opened here at least once); Kobo-only progress for books never opened here is not fetched, by design (no bulk GET).
 - A position read on the Kobo while the reader is open is noticed when the app returns to the foreground or via "Sync Position with Kobo", not live.
 
+## Public release preparation (started 2026-12-10)
+
+The list and the decisions are in `docs/RELEASE_PLAN.md`. The first batch runs in parallel worktrees; each part gets a section here when it is merged.
+
+### Safe writes on untested CWA versions (items 0.1–0.3, merged 2026-12-10)
+
+- **Read-only by default.** On any CWA version other than 4.0.8 (same major) every write is off, with the reason shown, until the user turns editing on in Settings → Editing. `AppModel.writeBlockReason` (the offline gate) now also carries the version gate (`WriteAccessPolicy`); bulk jobs, held uploads, Kobo position pushes and the share extension check it too. Downloads follow reachability only. The grant (`WriteAccessGrant`) is stored in the profile and covers exactly one version: a server update asks again. With no version known yet (an older profile before the first read) writes stay off. Another major: still refused at sign-in; a profile whose server is upgraded to one stays read-only.
+- **Write self-check** (`LibrarySync/WriteSelfCheck`), explained before it runs: on the oldest book without a series, check the edit form is understood (nothing written otherwise), raise the series number by one through the single-field route, verify only that changed, write back the form's exact text, verify the book is as before. Deliberately not in the check: the full form, read/archive state, shelves, covers, descriptions, uploads (none can be undone exactly). Unavoidable: a new modification time, and CWA may rewrite the details stored inside the book file.
+- **Capabilities** (`ServerCapabilities`, API_NOTES §14): read-only GET probes on the existing session (no login), after the first sync and when the version changes, stored per profile. They gate the editor, read/archive routes, OPDS, magic shelves, `/ajax/book`, Fetch Metadata and admin. Kobo and upload are recorded only. Unknown keeps the 4.0.8 behaviour.
+- **4.0.8 quirks both ways**: `FakeEditingServer.Quirks` (`.cwa408` / `.fixed`), `ServerQuirkTests`. Fixed: a form showing a half star ("3.5") was refused; both forms are now accepted. Tags with a comma stay refused on every server.
+- **Tests** (in the worktree, iPhone 18 Pro Max): `make test` and `make test-optimized` pass (app 227, CWAClient 215, LibrarySync 109, LibraryStore 76, UploadKit 5). Not run: the contract and UI suites, and nothing after the merge into `main` yet.
+- **Unverified live**: the probes (405 for a GET to a POST-only route), the value-route fallback, the self-check on real CWA, the Settings screens (no UI test exists), the share-extension refusal on a device.
+- **Open questions**: enabling editing needs the edit role, so an account with only read state and shelves cannot enable writes on an untested version; a profile whose server moves to another major is read-only; Kobo position sync is behind the same gate (positions are kept on the device and sent later).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
