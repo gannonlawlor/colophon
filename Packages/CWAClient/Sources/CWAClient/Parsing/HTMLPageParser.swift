@@ -49,6 +49,15 @@ public struct ParsedPage: @unchecked Sendable {
         return value
     }
 
+    /// The layout's `<html lang>`: CWA writes the signed-in account's locale there
+    /// (`current_user.locale`, e.g. "de", "pt_BR"); `nil` when absent.
+    public var pageLanguage: String? {
+        guard let html = try? document.select("html").first(),
+              let lang = try? html.attr("lang").trimmingCharacters(in: .whitespaces), !lang.isEmpty
+        else { return nil }
+        return lang
+    }
+
     /// All flash messages on the page, in document order.
     public var flashMessages: [FlashMessage] {
         guard let elements = try? document.select("div[id^=flash_]") else { return [] }

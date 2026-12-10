@@ -53,11 +53,14 @@ public enum AttentionRule: String, CaseIterable, Sendable, Codable, Identifiable
                 AND (book.pubdate IS NULL OR book.pubdate < '0102-01-01')
                 """
         case .unknownAuthor:
+            // SQLite's lower() folds ASCII only, so the list carries each placeholder both as
+            // written and lower-cased (`AuthorPlaceholders.matchForms`).
+            let names: SQL = AuthorPlaceholders.matchForms.map { "\($0)" as SQL }.joined(separator: ", ")
             return """
                 NOT EXISTS (SELECT 1 FROM bookAuthor WHERE bookAuthor.bookId = book.id)
                 OR EXISTS (SELECT 1 FROM bookAuthor JOIN author ON author.id = bookAuthor.authorId
                            WHERE bookAuthor.bookId = book.id
-                             AND lower(trim(author.name)) IN ('unknown', 'unknown author', 'anonymous author', 'n/a', ''))
+                             AND (lower(trim(author.name)) IN (\(names)) OR trim(author.name) IN (\(names))))
                 """
         case .fileNameTitle:
             // A title that still looks like the uploaded file's name.
@@ -186,5 +189,38 @@ extension LibraryStore {
             counts[rule] = count
         }
         return counts
+    }
+}
+
+/// Author names that stand for "no author".
+///
+/// CWA writes its translated `_('Unknown')` as the author of a book that has none: on upload
+/// (`cps/uploader.py`) and when an edit leaves the authors empty (`cps/editbooks.py`), in the
+/// language of the account that did it; calibre's own import writes its "Unknown". So the
+/// placeholder depends on who added the book, not on the reader's language, and every
+/// translation CWA v4.0.8 ships (`cps/translations/*/messages.po`, msgid "Unknown") counts.
+public enum AuthorPlaceholders {
+    static let names: [String] = [
+        "Unknown", "Unknown Author", "Anonymous Author", "N/A",
+        // CWA v4.0.8 translations of "Unknown".
+        "غير معروف", "Neznámý", "Unbekannt", "ʼΑγνωστο", "Άγνωστο", "Desconocido", "Tuntematon", "Inconnu",
+        "Descoñecido", "Ismeretlen", "Tidak diketahui", "Sconosciuto", "不明", "មិនដឹង", "알 수 없음", "Onbekend",
+        "Ukjent", "Nieznany", "Desconhecido", "Неизвестно", "Neznámy", "Neznano", "Okänd", "Bilinmeyen",
+        "Невідомий", "Không rõ", "未知",
+    ]
+
+    /// Each name as written and lower-cased, plus the empty name.
+    static let matchForms: [String] = {
+        var forms: [String] = [""]
+        for name in names {
+            for form in [name, name.lowercased()] where !forms.contains(form) { forms.append(form) }
+        }
+        return forms
+    }()
+
+    /// Whether an author name is a placeholder (case-insensitive, trimmed).
+    public static func isPlaceholder(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty || names.contains { $0.lowercased() == trimmed }
     }
 }

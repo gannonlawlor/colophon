@@ -5,7 +5,8 @@ import SwiftSoup
 /// from `cps/templates/login.html` (v4.0.8) and verified against the test server.
 ///
 /// - The username/password fields are left out when "Disable standard login" is on, and an
-///   info box says so.
+///   info box (`.cwa-login-alert-info` inside the form) says so in the visitor's language; the
+///   client reads the structure, never the words.
 /// - OAuth buttons appear only while OAuth is the active login type (`config_login_type == 2`):
 ///   `a.generic` (`/login/generic`, labelled with the server's button text or "Log in with
 ///   SSO"), `a.github`, `a.google`. "Magic link" is `a#remote_login`.
@@ -30,7 +31,8 @@ public struct LoginPageInfo: Sendable, Equatable {
 
     /// The page has username and password fields.
     public var hasPasswordForm: Bool
-    /// "Standard login is disabled" is shown.
+    /// Standard login is switched off: the login form has no password fields, or carries the
+    /// info box CWA shows only then.
     public var standardLoginDisabled: Bool
     /// The "Forgot Password?" button is shown.
     public var offersPasswordReset: Bool
@@ -66,7 +68,10 @@ public struct LoginPageInfo: Sendable, Equatable {
         func has(_ query: String) -> Bool { (try? document.select(query).isEmpty()) == false }
         let hasUser = (try? form.select("input[name=username]").isEmpty()) == false
         let hasPassword = (try? form.select("input[name=password]").isEmpty()) == false
-        let disabledText = ((try? form.text()) ?? "").localizedCaseInsensitiveContains("Standard login is disabled")
+        // The page is localized (logged out it follows Accept-Language), so the notice is found by
+        // its element, not its text. A CWA login form without the password fields is the same case.
+        let disabledText = (try? form.select(".cwa-login-alert-info").isEmpty()) == false
+            || (form.hasClass("cwa-login-form") && !hasUser && !hasPassword)
         var providers: [OAuthProvider] = []
         var genericLabel: String?
         if let generic = try? document.select("a.generic, a[href$=/login/generic]").first() {

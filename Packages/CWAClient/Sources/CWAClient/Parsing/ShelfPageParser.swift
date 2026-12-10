@@ -4,8 +4,20 @@ import SwiftSoup
 /// Shelves and their books read from CWA's HTML pages (session auth), for profiles without a
 /// password: the OPDS feeds need HTTP Basic, which a browser sign-in cannot provide.
 public enum ShelfPageParser {
-    /// The shelves in the layout's sidebar: `a[href=/shelf/<id>]` ("Name (Public) (6)") and
-    /// `a[href=/magicshelf/<id>]` ("📖 Name (0)"). A path prefix in front of the links is allowed.
+    /// The shelves in the layout's sidebar: `a[href=/shelf/<id>]` and `a[href=/magicshelf/<id>]`.
+    /// A path prefix in front of the links is allowed.
+    ///
+    /// CWA v4.0.8 (`layout.html`) renders each link as
+    /// `<a href="/shelf/1" title="Name (6)"><span class="glyphicon…"></span> Name (Public) <span>(6)</span></a>`
+    /// (a magic shelf has its icon in the first `<span>`). "(Public)" is translated into the
+    /// account's language ("(Öffentlich)"), so the exact name comes from the `title` attribute
+    /// (name plus count) and a shelf is public when the link's own text carries one more
+    /// parenthesised group after that name. Without a `title` (another layout) the English
+    /// suffix is the fallback.
+    ///
+    /// Throws `unsupportedServer` when the page is not a layout page with the shelves section
+    /// (`#nav_createshelf` or any shelf link): an empty list must mean "no shelves", not "the page
+    /// changed".
     public static func sidebarShelves(_ html: String) throws -> [RemoteShelf] {
         let document = try SwiftSoup.parse(html)
         var shelves: [RemoteShelf] = []
@@ -13,22 +25,57 @@ public enum ShelfPageParser {
         for link in try document.select("a[href]") {
             let href = try link.attr("href")
             guard let (kind, id) = shelfLink(href), seen.insert("\(kind.rawValue)/\(id)").inserted else { continue }
-            var name = try link.text().trimmingCharacters(in: .whitespacesAndNewlines)
-            // Trailing "(6)" count.
-            if let range = name.range(of: #"\s*\(\d+\)$"#, options: .regularExpression) { name.removeSubrange(range) }
-            var isPublic = false
-            if kind == .regular, name.hasSuffix(" (Public)") {
-                isPublic = true
-                name = String(name.dropLast(" (Public)".count))
-            }
+            let shown = collapse(link.ownText())
             var icon: String?
-            if kind == .magic, let first = name.first, first.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation }) {
-                icon = String(first)
-                name = String(name.dropFirst()).trimmingCharacters(in: .whitespaces)
+            if kind == .magic, let span = try link.select("span").first() {
+                let text = try span.text().trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { icon = text }
+            }
+            let title = collapse(try link.attr("title"))
+            var name: String
+            var isPublic = false
+            if !title.isEmpty {
+                name = title
+                if let range = name.range(of: #"\s*\(\d+\)$"#, options: .regularExpression) { name.removeSubrange(range) }
+                isPublic = hasSuffixGroup(shown: shown, name: name)
+            } else {
+                // No title attribute: the link text, with the English suffix as the only clue.
+                name = collapse(try link.text())
+                if let range = name.range(of: #"\s*\(\d+\)$"#, options: .regularExpression) { name.removeSubrange(range) }
+                if name.hasSuffix(" (Public)") {
+                    isPublic = true
+                    name = String(name.dropLast(" (Public)".count))
+                }
+                if kind == .magic, let first = name.first, first.unicodeScalars.contains(where: { $0.properties.isEmojiPresentation }) {
+                    icon = String(first)
+                    name = String(name.dropFirst()).trimmingCharacters(in: .whitespaces)
+                }
             }
             shelves.append(RemoteShelf(id: id, kind: kind, name: name, isPublic: isPublic, icon: icon))
         }
+        if shelves.isEmpty {
+            let hasSection = (try? document.getElementById("nav_createshelf")) != nil
+                || (try? document.select("li.nav-head.public-shelves").isEmpty()) == false
+            guard hasSection else {
+                throw CWAError.unsupportedServer("the page has no shelves section (not a CWA layout page)")
+            }
+        }
         return shelves.sorted { ($0.kind == .regular ? 0 : 1, $0.id) < ($1.kind == .regular ? 0 : 1, $1.id) }
+    }
+
+    /// Whether the link text shows the (possibly shortened) name followed by one more
+    /// parenthesised group: the translated "(Public)". CWA shortens long names (`shortentitle`,
+    /// ending in "...") before adding it.
+    static func hasSuffixGroup(shown: String, name: String) -> Bool {
+        guard shown != name, shown.hasSuffix(")"), let open = shown.range(of: " (", options: .backwards) else { return false }
+        let head = String(shown[..<open.lowerBound])
+        if head == name { return true }
+        if head.hasSuffix("..."), name.hasPrefix(String(head.dropLast(3))) { return true }
+        return false
+    }
+
+    static func collapse(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     /// Book ids linked from a shelf page (`/shelf/<id>`), in page order, without repeats.

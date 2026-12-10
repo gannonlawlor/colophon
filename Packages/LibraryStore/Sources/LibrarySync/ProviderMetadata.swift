@@ -1,4 +1,5 @@
 import CWAClient
+import LibraryStore
 import Foundation
 
 // MARK: - Names
@@ -281,7 +282,7 @@ public enum ProviderRanking {
 
     /// 0…1: the best match between any proposed and any current author (surname weighs most).
     public static func authorScore(_ candidates: [String], _ targets: [String]) -> Double {
-        let usable = targets.filter { NameKey.key($0) != "unknown" }
+        let usable = targets.filter { !AuthorPlaceholders.isPlaceholder($0) && NameKey.key($0) != "unknown" }
         guard !candidates.isEmpty, !usable.isEmpty else { return 0 }
         var best = 0.0
         for candidate in candidates {
@@ -547,7 +548,7 @@ public struct ProposalComparison: Sendable, Equatable {
 
     static func isPlaceholder(_ text: String) -> Bool {
         let key = NameKey.key(text)
-        return key.isEmpty || key == "unknown"
+        return key.isEmpty || key == "unknown" || AuthorPlaceholders.isPlaceholder(text)
     }
 
     /// Why the full edit form cannot be used for this book (the protector's refusals, checked up

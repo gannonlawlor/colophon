@@ -26,7 +26,6 @@ struct SendToTests {
 
     @Test func refusalsAreRecognised() {
         #expect(SendRefusal.isSMTPNotConfigured("Please configure the SMTP mail settings first..."))
-        #expect(SendRefusal.isMissingAddress("Oops! Please update your profile with a valid eReader Email."))
         #expect(!SendRefusal.isSMTPNotConfigured("Oops! Please update your profile with a valid eReader Email."))
     }
 

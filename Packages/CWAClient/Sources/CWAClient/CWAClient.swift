@@ -149,10 +149,26 @@ public struct CWAClient: Sendable {
     // MARK: - Shelves
 
     /// Regular shelves (own and public) followed by magic shelves.
+    ///
+    /// The OPDS indexes give the shelves (ids and kinds); their titles carry the suffixes
+    /// "(Public)" and "(Magic)" translated into the account's language ("(Öffentlich)",
+    /// "(Magisch)"). The exact names and the public flag are therefore taken from the layout's
+    /// sidebar (`ShelfPageParser.sidebarShelves`, one light page). If the sidebar cannot be read,
+    /// the feed titles are used with the English suffixes stripped (correct for English accounts;
+    /// for others a public shelf then shows its suffix and reads as private).
     public func shelves() async throws -> [RemoteShelf] {
         async let regular = shelfIndex(path: "/opds/shelfindex", kind: .regular)
         async let magic = shelfIndex(path: "/opds/magicshelfindex", kind: .magic)
-        return try await regular + magic
+        let feeds = try await regular + magic
+        guard !feeds.isEmpty, let sidebar = try? await htmlShelves() else { return feeds }
+        return feeds.map { shelf in
+            guard let named = sidebar.first(where: { $0.kind == shelf.kind && $0.id == shelf.id }) else { return shelf }
+            var merged = shelf
+            merged.name = named.name
+            merged.isPublic = shelf.kind == .regular ? named.isPublic : shelf.isPublic
+            merged.icon = named.icon ?? shelf.icon
+            return merged
+        }
     }
 
     /// Every book on a shelf, following the feed's pages. Archived books are omitted by the server.
@@ -231,9 +247,9 @@ extension CWAClient {
         return name
     }
 
-    /// Shelves from the layout's sidebar (session auth).
+    /// Shelves from the layout's sidebar (session auth). `/me` is the lightest layout page.
     public func htmlShelves() async throws -> [RemoteShelf] {
-        let response = try await session.send(HTTPRequest(path: "/", expects: .html))
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
         return try ShelfPageParser.sidebarShelves(response.bodyText)
     }
 

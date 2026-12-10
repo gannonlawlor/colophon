@@ -99,7 +99,31 @@ public struct ServerTask: Sendable, Equatable, Identifiable {
     }
 
     /// An e-mail task (send to e-reader), as opposed to uploads and conversions.
-    public var isEmail: Bool { message.hasPrefix("E-mail") || message.localizedCaseInsensitiveContains("eReader") }
+    ///
+    /// The task's name is translated ("E-mail", "E-Mail", "Courriel"), so it is told apart by its
+    /// shape (`cps/tasks_status.py`, `cps/helper.py`): an e-mail task's message links the book
+    /// (`/book/<id>`); a new-book upload links nothing; a conversion names the format pair
+    /// ("EPUB -> MOBI: <a …>"), whatever the language. A format added to an existing book also
+    /// links it and cannot be told from an e-mail without the words; callers only consider tasks
+    /// for the book just sent, by the same user, that appeared after the send.
+    public var isEmail: Bool {
+        guard bookID != nil else { return false }
+        return !Self.isConversion(message)
+    }
+
+    /// "Convert: EPUB -> MOBI: Title" (any language): two upper-case formats around "->".
+    static func isConversion(_ message: String) -> Bool {
+        message.range(of: #"\b[A-Z0-9]{2,8} -> [A-Z0-9]{2,8}\b"#, options: .regularExpression) != nil
+    }
+}
+
+/// Why the server refused a send, told apart without reading its words (which are in the
+/// account's language).
+public enum EReaderRefusalReason: Sendable, Equatable {
+    /// The server's mail (SMTP) settings are not set up: the refusal applies to every book.
+    case mailNotConfigured
+    /// Something else (no e-reader address, a missing file, a conversion error…).
+    case other
 }
 
 extension CWAClient {
@@ -124,6 +148,27 @@ extension CWAClient {
     public func sendToEReader(bookID: Int, format: String, convert: Int) async throws -> EReaderSendResponse {
         let response = try await session.send(Self.sendToEReaderRequest(bookID: bookID, format: format, convert: convert))
         return try EReaderSendParser().parseSendResponse(response.body)
+    }
+
+    /// Classifies a refusal from `sendToEReader` without reading its (localized) words.
+    ///
+    /// `POST /send/...` checks the mail settings first, and `POST /send_selected/<id>` makes the
+    /// same check first with the same message; with mail set up, `/send_selected` without any
+    /// address refuses with a different one ("No email addresses selected") before it could send
+    /// anything (`cps/web.py`). So the refusal is "mail not configured" exactly when an empty
+    /// `/send_selected` answers with the same message. Sends nothing in either case.
+    /// `nil` when the probe itself failed (then the caller keeps the server's message as it is).
+    public func classifySendRefusal(bookID: Int, message: String) async -> EReaderRefusalReason? {
+        let probe = HTTPRequest(
+            method: .post, path: "/send_selected/\(bookID)",
+            body: .form([FormField("book_format", "epub"), FormField("convert", "0")]),
+            expects: .json, headers: Self.xhrHeaders
+        )
+        guard let response = try? await session.send(probe),
+              let answer = try? EReaderSendParser().parseSendResponse(response.body),
+              case .refused(let probeMessage) = answer
+        else { return nil }
+        return probeMessage == message ? .mailNotConfigured : .other
     }
 
     /// The server's task list as this account sees it (`GET /ajax/emailstat`).

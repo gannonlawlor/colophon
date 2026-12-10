@@ -148,6 +148,8 @@ final class AdminModel {
     private(set) var duplicateGroups: [DuplicateGroup] = []
     private(set) var hasLoadedGroups = false
     private(set) var scanMessage: String?
+    /// The server task of the scan this screen started (from the trigger's answer).
+    private(set) var scanTaskID: String?
     private(set) var preview: DuplicatePreviewModel?
     private(set) var isPreviewing = false
     private(set) var dismissed: [DismissedDuplicates.Entry] = []
@@ -232,7 +234,9 @@ final class AdminModel {
     func scan() async {
         do {
             switch try await service.scan() {
-            case .queued: scanMessage = "Scan started. Results appear when the task finishes."
+            case .queued(let taskID):
+                scanTaskID = taskID
+                scanMessage = "Scan started. Results appear when the task finishes."
             case .completed(let count): scanMessage = "Scan finished: \(count) \(count == 1 ? "group" : "groups")."
             case .blocked(let reason): scanMessage = reason
             }
@@ -242,11 +246,16 @@ final class AdminModel {
         await loadTasks()
     }
 
-    /// Waits for running scan tasks, then reloads the status and groups.
+    /// Waits for the scan task, then reloads the status and groups. The task is followed by the
+    /// id the trigger answered with: its name on the task list is in the account's language
+    /// ("Duplicate scan", "Duplikatsuche"). Only an answer without an id falls back to the English name.
     func followScan(poll: Duration = .seconds(2), limit: Int = 60) async {
         for _ in 0..<limit {
             await loadTasks()
-            let scanning = tasks.contains { $0.message.localizedCaseInsensitiveContains("duplicate scan") && ($0.state == .running || $0.state == .waiting) }
+            let scanning = tasks.contains { task in
+                let isScan = scanTaskID.map { task.id == $0 } ?? task.message.localizedCaseInsensitiveContains("duplicate scan")
+                return isScan && (task.state == .running || task.state == .waiting)
+            }
             if !scanning { break }
             try? await Task.sleep(for: poll)
         }
