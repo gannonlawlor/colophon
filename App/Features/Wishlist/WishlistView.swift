@@ -1,25 +1,8 @@
 import LibraryStore
 import SwiftUI
 
-/// The Wishlist: books the user wants, scanned or typed. Local to this device.
-struct WishlistView: View {
-    /// False inside the iPad sidebar, whose detail column provides the stack.
-    var embedsStack = true
-
-    var body: some View {
-        Group {
-            WishlistList()
-                .browseDestinations()
-                .pendingBook(.wishlist)
-                #if SHELFMARK
-                .pushesPlaces([.shelfmark])
-                #endif
-        }
-        .inNavigationStack(embedsStack)
-    }
-}
-
-/// The list itself, also used as the iPad sidebar destination.
+/// The Wishlist: books the user wants, scanned or typed. Local to this device. A place under
+/// Settings on iPhone and a sidebar row on iPad; both provide the navigation stack.
 struct WishlistList: View {
     @Environment(AppModel.self) private var app
     @State private var items = LiveQuery<[WishlistItem]>([])
@@ -29,10 +12,6 @@ struct WishlistList: View {
     @State private var pendingDelete: WishlistItem?
 
     var body: some View {
-        #if SHELFMARK
-        // Read here, in the body, so the toolbar follows the connection being added or removed.
-        let showsShelfmark = app.shelfmark?.isConfigured == true
-        #endif
         List {
             let wanted = items.value.filter { !$0.isAcquired }
             let acquired = items.value.filter(\.isAcquired)
@@ -70,21 +49,14 @@ struct WishlistList: View {
             }
         }
         .navigationTitle("Wishlist")
-        .searchable(text: $search, prompt: "Title, author, ISBN, note")
+        // Always shown: pushed under Settings, the bar would otherwise hide the field.
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, ISBN, note")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Scan ISBN", systemImage: "barcode.viewfinder") { startScan() }
                     .accessibilityIdentifier("wishlist.scan")
                     .keyboardShortcut("b", modifiers: [.command, .shift])
             }
-            #if SHELFMARK
-            if showsShelfmark {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Shelfmark", systemImage: "magnifyingglass.circle") { app.shelfmark.openSearch(nil) }
-                        .accessibilityIdentifier("wishlist.shelfmark")
-                }
-            }
-            #endif
             ToolbarItem(placement: .secondaryAction) {
                 ShareLink(item: WishlistItem.shareText(all.value)) {
                     Label("Share Wishlist", systemImage: "square.and.arrow.up")

@@ -97,6 +97,40 @@ extension XCUIApplication {
         XCTAssertTrue(element("library.list").waitForExistence(timeout: 10), "list layout", file: file, line: line)
     }
 
+    /// The Library tab at its root: a second tap on the selected tab pops what is pushed there.
+    @MainActor
+    func openLibraryRoot(file: StaticString = #filePath, line: UInt = #line) {
+        let library = tabBars.buttons["Library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 10), "Library tab", file: file, line: line)
+        library.tap()
+        if !navigationBars["Library"].waitForExistence(timeout: 3) { library.tap() }
+        XCTAssertTrue(navigationBars["Library"].waitForExistence(timeout: 10), "Library root", file: file, line: line)
+    }
+
+    /// Recently Added and Shelves have no tab on iPhone: they open from the Library's Filters.
+    @MainActor
+    private func openLibraryPlace(_ place: String, file: StaticString, line: UInt) {
+        openLibraryRoot(file: file, line: line)
+        let filters = buttons["library.filters"].firstMatch
+        XCTAssertTrue(filters.waitForExistence(timeout: 10), "Filters", file: file, line: line)
+        filters.tap()
+        let row = element("filter.place.\(place)")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(place) under Filters", file: file, line: line)
+        row.tap()
+    }
+
+    @MainActor
+    func openRecentlyAdded(file: StaticString = #filePath, line: UInt = #line) {
+        openLibraryPlace("recentlyAdded", file: file, line: line)
+        XCTAssertTrue(navigationBars["Recently Added"].waitForExistence(timeout: 10), "Recently Added", file: file, line: line)
+    }
+
+    @MainActor
+    func openShelves(file: StaticString = #filePath, line: UInt = #line) {
+        openLibraryPlace("shelves", file: file, line: line)
+        XCTAssertTrue(navigationBars["Shelves"].waitForExistence(timeout: 10), "Shelves", file: file, line: line)
+    }
+
     /// Replaces the library search text; an empty string clears it and ends the search.
     @MainActor
     func searchLibrary(_ text: String, file: StaticString = #filePath, line: UInt = #line) {

@@ -12,6 +12,15 @@ struct SettingsView: View {
     /// False inside the iPad sidebar, whose detail column provides the stack.
     var embedsStack = true
 
+    /// Places the navigator can ask this tab to show (deep links, intents, other screens).
+    private static var pushedPlaces: [AppNavigator.Destination] {
+        #if SHELFMARK
+        [.attention, .wishlist, .uploads, .admin, .shelfmark]
+        #else
+        [.attention, .wishlist, .uploads, .admin]
+        #endif
+    }
+
     var body: some View {
         Group {
             Form {
@@ -53,10 +62,16 @@ struct SettingsView: View {
                         Label("Uploads", systemImage: "arrow.up.doc")
                     }
                     .accessibilityIdentifier("settings.uploads")
+                    NavigationLink {
+                        WishlistList()
+                    } label: {
+                        Label("Wishlist", systemImage: "star")
+                    }
+                    .accessibilityIdentifier("settings.wishlist")
                 } header: {
                     Text("Library")
                 } footer: {
-                    Text("Books missing a cover, description, tags and more (also in Recently Added), which providers Fetch Metadata asks and in which order, what you have sent to your devices, and books you have uploaded.")
+                    Text("Books missing a cover, description, tags and more (also in Recently Added), which providers Fetch Metadata asks and in which order, what you have sent to your devices, books you have uploaded, and books you want (scan an ISBN to remember one).")
                 }
                 if app.serverInfo?.permissions.isAdmin == true, let admin = app.makeAdminModel() {
                     Section {
@@ -98,7 +113,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .browseDestinations()
             .pendingBook(.settings)
-            .pushesPlaces([.attention, .uploads, .admin])
+            .pushesPlaces(Self.pushedPlaces)
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
             }

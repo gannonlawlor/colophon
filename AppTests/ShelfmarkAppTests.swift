@@ -217,8 +217,16 @@ struct ShelfmarkConnectionTests {
         let navigator = AppNavigator()
         let (center, _) = makeCenter(navigator: navigator)
         try await connect(center)
+        #expect(navigator.tab(for: .shelfmark) == .findBook, "connected: Find Book has a tab")
+        let before = center.searchRequestID
         center.openSearch(ShelfmarkSearchRequest(text: "frankenstein"))
         #expect(navigator.destination == .shelfmark)
+        #expect(navigator.tab == .findBook)
+        #expect(center.searchRequestID == before + 1, "the tab returns to its search")
+        center.preferences.showsFindBookTab = false
+        #expect(!center.showsFindBookTab)
+        #expect(navigator.tab == .settings, "switched off: Find Book is pushed under Settings")
+        center.preferences.showsFindBookTab = true
         #expect(center.pendingSearch?.text == "frankenstein")
         await center.remove()
         #expect(!center.isConfigured && center.client == nil && center.info == nil)

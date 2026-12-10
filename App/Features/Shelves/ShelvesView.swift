@@ -3,17 +3,15 @@ import LibraryStore
 import Observation
 import SwiftUI
 
-/// The Shelves tab (read-only in Phase 2): regular shelves with counts from the index, and magic
-/// shelves, whose contents the server computes and the app fetches when one is opened.
+/// The shelf list: regular shelves with counts from the index, and magic shelves, whose contents
+/// the server computes and the app fetches when one is opened. Pushed on the Library tab on
+/// iPhone, a sidebar place on iPad; both provide the navigation stack.
 struct ShelvesView: View {
     @Environment(AppModel.self) private var app
     @State private var shelves = LiveQuery<[ShelfSummary]>([])
     @State private var showsCreate = false
     @State private var renaming: ShelfSummary?
     @State private var deleting: ShelfSummary?
-
-    /// False inside the iPad sidebar, whose detail column provides the stack.
-    var embedsStack = true
 
     var body: some View {
         Group {
@@ -110,13 +108,9 @@ struct ShelvesView: View {
                 default: Text("The shelf is removed from the server for everyone who can see it. Its \(shelf.bookCount) books stay in the library.")
                 }
             }
-            .browseDestinations()
-            .pendingBook(.shelves)
-            .pushesPlaces([], shelves: true)
             .task { await shelves.follow(app.store.observeShelves()) }
             .task { await app.loadShelfOptions() }
         }
-        .inNavigationStack(embedsStack)
     }
 
     private func delete(_ shelf: ShelfSummary) {

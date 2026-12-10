@@ -27,6 +27,8 @@ final class ShelfmarkCenter {
     /// A search another screen asked for (wishlist, scan, intent, link, series); the search
     /// screen takes it.
     var pendingSearch: ShelfmarkSearchRequest?
+    /// Counts those requests, so the Find Book tab returns to its search for each one.
+    private(set) var searchRequestID = 0
     /// The address in use when the connection has several (`nil` with one).
     private(set) var activeAddress: ServerAddress?
     /// Why an address was passed over in the last choice (no answer, another server).
@@ -42,6 +44,8 @@ final class ShelfmarkCenter {
 
     /// Shelfmark screens and actions show only when a connection is configured.
     var isConfigured: Bool { connection != nil }
+    /// The tab bar's Find Book tab: connected, and not switched off in Settings.
+    var showsFindBookTab: Bool { isConfigured && preferences.showsFindBookTab }
     var capabilities: ShelfmarkCapabilities? { info?.capabilities }
 
     private let store: any ShelfmarkConnectionStoring
@@ -63,6 +67,7 @@ final class ShelfmarkCenter {
         self.downloads = ShelfmarkDownloadsModel(defaults: defaults, clock: clock)
         let handoff = self.handoff
         downloads.onEvent = { event, watched in handoff.handle(event, for: watched) }
+        navigator.hasFindBookTab = { [weak self] in self?.showsFindBookTab ?? false }
     }
 
     /// A client for the connection screen (not stored until saved).
@@ -282,6 +287,7 @@ final class ShelfmarkCenter {
     func openSearch(_ request: ShelfmarkSearchRequest?) {
         guard isConfigured else { return }
         pendingSearch = request
+        if request != nil { searchRequestID += 1 }
         navigator.open(.shelfmark)
     }
 
@@ -303,12 +309,18 @@ final class ShelfmarkCenter {
 final class ShelfmarkPreferences {
     private let defaults: UserDefaults
     private static let formatsKey = "shelfmark.formatOrder"
+    private static let findBookTabKey = "shelfmark.showsFindBookTab"
 
     /// Preferred formats, EPUB first.
     private(set) var formatOrder: [String]
+    /// Whether Find Book gets a tab of its own (on unless switched off).
+    var showsFindBookTab: Bool {
+        didSet { defaults.set(showsFindBookTab, forKey: Self.findBookTabKey) }
+    }
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        showsFindBookTab = defaults.object(forKey: Self.findBookTabKey) as? Bool ?? true
         formatOrder = ShelfmarkReleaseArrangement.normalizedOrder(
             defaults.stringArray(forKey: Self.formatsKey) ?? ShelfmarkReleaseArrangement.defaultFormatOrder)
     }

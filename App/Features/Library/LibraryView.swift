@@ -15,10 +15,12 @@ struct LibraryView: View {
                 makeModel: { app in
                     LibraryViewModel(store: app.store, preferences: app.preferences)
                 },
-                showsSyncStatus: true
+                showsSyncStatus: true,
+                showsPlaces: true
             )
             .browseDestinations()
             .pendingBook(.library)
+            .pushesPlaces([.recentlyAdded, .shelves], shelves: true, root: .library)
         }
         .inNavigationStack(embedsStack)
     }
@@ -49,6 +51,8 @@ struct CollectionScreen: View {
     let title: String
     let makeModel: @MainActor (AppModel) -> LibraryViewModel
     var showsSyncStatus = false
+    /// The Library itself: its Filters also lead to Recently Added and Shelves (with tabs).
+    var showsPlaces = false
     /// Shown above the results (e.g. a magic shelf's note).
     var note: String?
     /// Extra controls above the results (e.g. the needs-attention fix button).
@@ -60,7 +64,8 @@ struct CollectionScreen: View {
     var body: some View {
         Group {
             if let model {
-                CollectionContent(model: model, title: title, showsSyncStatus: showsSyncStatus, note: note, accessory: accessory)
+                CollectionContent(model: model, title: title, showsSyncStatus: showsSyncStatus, showsPlaces: showsPlaces,
+                                  note: note, accessory: accessory)
             } else {
                 Color.clear
             }
@@ -76,6 +81,7 @@ private struct CollectionContent: View {
     @Bindable var model: LibraryViewModel
     let title: String
     let showsSyncStatus: Bool
+    let showsPlaces: Bool
     let note: String?
     let accessory: (() -> AnyView)?
 
@@ -110,7 +116,8 @@ private struct CollectionContent: View {
                 .presentationSizing(.form)
         }
         .sheet(isPresented: $showsFilters) {
-            FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary)
+            FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary,
+                        showsPlaces: showsPlaces && app.navigator.usesTabs)
                 .presentationSizing(.form)
         }
         .task(id: model.collection.generation) { await model.collection.run() }

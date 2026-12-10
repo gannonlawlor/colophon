@@ -22,7 +22,7 @@ final class NeedsAttentionTests: XCTestCase {
         app.openLibraryList(account)
 
         XCTContext.runActivity(named: "Recently Added leads to the queue") { _ in
-            app.tabBars.buttons["Recently Added"].tap()
+            app.openRecentlyAdded()
             let entry = app.element("recent.needsAttention")
             XCTAssertTrue(entry.waitForExistence(timeout: 10), "Needs Attention entry")
             waitUntil(app.element("recent.attentionCount"), "label CONTAINS %@", "to look at")
@@ -120,7 +120,7 @@ final class NeedsAttentionTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Put the publisher back") { _ in
-            app.tabBars.buttons["Library"].tap()
+            app.openLibraryRoot()
             app.searchLibrary(fixedTitle)
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             app.elements("library.book").firstMatch.tap()

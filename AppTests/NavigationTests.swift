@@ -7,23 +7,44 @@ import Testing
 @MainActor
 struct NavigatorTests {
     @Test func destinationsMapToIPhoneTabs() {
-        #expect(AppNavigator.tab(for: .library) == .library)
-        #expect(AppNavigator.tab(for: .recentlyAdded) == .recentlyAdded)
-        #expect(AppNavigator.tab(for: .shelf(4)) == .shelves)
-        #expect(AppNavigator.tab(for: .shelves) == .shelves)
-        #expect(AppNavigator.tab(for: .wishlist) == .wishlist)
-        for destination: AppNavigator.Destination in [.attention, .uploads, .admin, .settings] {
-            #expect(AppNavigator.tab(for: destination) == .settings, "\(destination) lives under Settings on iPhone")
+        let navigator = AppNavigator()
+        for destination: AppNavigator.Destination in [.library, .recentlyAdded, .shelves, .shelf(4)] {
+            #expect(navigator.tab(for: destination) == .library, "\(destination) is on the Library tab on iPhone")
+        }
+        for destination: AppNavigator.Destination in [.attention, .wishlist, .uploads, .admin, .settings] {
+            #expect(navigator.tab(for: destination) == .settings, "\(destination) lives under Settings on iPhone")
         }
     }
+
+    #if SHELFMARK
+    @Test func findBookHasATabOnlyWhenTheTabBarShowsOne() {
+        let navigator = AppNavigator()
+        #expect(navigator.tab(for: .shelfmark) == .settings, "no tab: pushed under Settings")
+        var shows = true
+        navigator.hasFindBookTab = { shows }
+        #expect(navigator.tab(for: .shelfmark) == .findBook)
+        navigator.tab = .findBook
+        #expect(navigator.destination == .shelfmark)
+        shows = false
+        #expect(navigator.tab == .settings, "switched off while showing: falls back to Settings")
+    }
+    #endif
 
     @Test func choosingATabShowsItsRoot() {
         let navigator = AppNavigator()
         navigator.open(.shelf(3))
-        navigator.tab = .shelves
+        navigator.tab = .library
         #expect(navigator.destination == .shelf(3), "same tab: unchanged")
-        navigator.tab = .wishlist
-        #expect(navigator.destination == .wishlist)
+        navigator.tab = .settings
+        #expect(navigator.destination == .settings)
+        navigator.open(.wishlist)
+        navigator.tab = .settings
+        #expect(navigator.destination == .wishlist, "the Wishlist is under Settings: unchanged")
+        navigator.tab = .library
+        #expect(navigator.destination == .library)
+        #expect(navigator.tabRequestID == navigator.requestID, "a tab choice: the stack keeps what it shows")
+        navigator.open(.library)
+        #expect(navigator.tabRequestID != navigator.requestID, "an explicit request pops to the root")
     }
 
     @Test func everyOpenIsANewRequest() {
@@ -37,9 +58,11 @@ struct NavigatorTests {
 
     @Test func aBookOpensOverAUsefulPlace() {
         let navigator = AppNavigator()
-        navigator.open(.wishlist)
         navigator.openBook(5)
-        #expect(navigator.destination == .wishlist && navigator.pendingBook == 5)
+        #expect(navigator.destination == .library && navigator.pendingBook == 5)
+        navigator.open(.recentlyAdded)
+        navigator.openBook(4)
+        #expect(navigator.destination == .library, "tabs: Recently Added is pushed on the Library, which pops it")
         navigator.open(.settings)
         navigator.openBook(6)
         #expect(navigator.destination == .library && navigator.pendingBook == 6)

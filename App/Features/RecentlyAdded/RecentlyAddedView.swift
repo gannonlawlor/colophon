@@ -2,30 +2,23 @@ import LibraryStore
 import SwiftUI
 
 /// Books by date added, grouped by day, with "new since last visit" markers and per-book
-/// missing-metadata indicators.
+/// missing-metadata indicators. Pushed on the Library tab on iPhone, a sidebar place on iPad;
+/// both provide the navigation stack and the visits (in the environment).
 struct RecentlyAddedView: View {
-    let visits: RecentlyAddedVisits
     @Environment(AppModel.self) private var app
+    @Environment(RecentlyAddedVisits.self) private var visits: RecentlyAddedVisits?
     @State private var model: RecentlyAddedViewModel?
-
-    /// False inside the iPad sidebar, whose detail column provides the stack.
-    var embedsStack = true
 
     var body: some View {
         Group {
-            Group {
-                if let model {
-                    RecentlyAddedList(model: model, visits: visits)
-                } else {
-                    Color.clear
-                }
+            if let model, let visits {
+                RecentlyAddedList(model: model, visits: visits)
+            } else {
+                Color.clear
             }
-            .serverStatusBanner()
-            .navigationTitle("Recently Added")
-            .browseDestinations()
-            .pendingBook(.recentlyAdded)
         }
-        .inNavigationStack(embedsStack)
+        .serverStatusBanner()
+        .navigationTitle("Recently Added")
         .onAppear {
             if model == nil { model = RecentlyAddedViewModel(store: app.store) }
         }

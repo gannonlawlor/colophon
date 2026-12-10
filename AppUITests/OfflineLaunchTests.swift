@@ -77,7 +77,7 @@ final class OfflineLaunchTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Shelves and Needs Attention offline") { _ in
-            app.tabBars.buttons["Shelves"].firstMatch.tap()
+            app.openShelves()
             let detective = app.elements("shelf.row").matching(NSPredicate(format: "label BEGINSWITH %@", "Detective Fiction")).firstMatch
             XCTAssertTrue(detective.waitForExistence(timeout: 10))
             detective.tap()

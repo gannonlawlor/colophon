@@ -19,7 +19,7 @@ The personal build shows an entitlement note in Settings → Shelfmark ("Only do
 
 - `project.yml` sets `SWIFT_ACTIVE_COMPILATION_CONDITIONS` per configuration: `Debug` → `DEBUG SHELFMARK`, `Release` → `SHELFMARK`, `Store` → empty.
 - The `ShelfmarkClient` package's sources are compiled **into the app target** (not linked as a library product), and every file in the package and in `App/Features/Shelfmark/` is wrapped in `#if SHELFMARK`. The package defines `SHELFMARK` for its own `swift build` / `swift test`. A linked package could not see the app's per-configuration flag, and a library product would still be linked into the Store app.
-- The app's touch points (`AppNavigator.Destination.shelfmark`, `DeepLink.shelfmarkSearch`, `AppModel.shelfmark`, Settings, the sidebar, the Wishlist toolbar, the scan result, the series button, `AppDependencies`) are each inside `#if SHELFMARK`.
+- The app's touch points (`AppNavigator.Destination.shelfmark`, `DeepLink.shelfmarkSearch`, `AppModel.shelfmark`, Settings, the sidebar, the Find Book tab (`AppNavigator.Tab.findBook`), the scan result, the series button, `AppDependencies`) are each inside `#if SHELFMARK`.
 - The wishlist talks to Shelfmark only through the generic `WishlistFinder` extension point, which exists in both variants and is empty in the Store build.
 - The Store configuration builds the same targets (app, share extension, widget) with Release settings.
 

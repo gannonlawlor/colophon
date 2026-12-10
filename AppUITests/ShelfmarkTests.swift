@@ -1,6 +1,6 @@
 import XCTest
 
-/// Shelfmark (Shelfmark builds only). Two parts:
+/// Shelfmark (Shelfmark builds only), which the app shows as the Find Book tab. Three parts:
 ///
 /// - Connection setup and metadata search against the local Shelfmark test server
 ///   (`COLOPHON_UITEST_SHELFMARK_URL` / `_API_KEY` from `.env.test`). The connection is removed
@@ -9,6 +9,8 @@ import XCTest
 ///   (`COLOPHON_UITEST_SHELFMARK=1`): Shelfmark v1.8.0 has no legal release source to download
 ///   from, so the queue is canned. The hand-off is real: a quick sync against the CWA test server
 ///   and a match of Frankenstein, which is in the test library.
+/// - The Find Book tab itself (stub server): a scan result's "Find in Shelfmark" lands on its
+///   search, and with the tab switched off in Settings, Find Book is reached from Settings.
 final class ShelfmarkTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -42,6 +44,40 @@ final class ShelfmarkTests: XCTestCase {
     private func openSettings(_ app: XCUIApplication) {
         tapTab("Settings", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings")
+    }
+
+    /// Settings at its root: a second tap pops what an earlier step left pushed there.
+    @MainActor
+    private func openSettingsRoot(_ app: XCUIApplication) {
+        tapTab("Settings", in: app)
+        if !app.navigationBars["Settings"].waitForExistence(timeout: 3) { tapTab("Settings", in: app) }
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings")
+    }
+
+    /// Switches "Show Find Book Tab" in Settings (which must be showing) when it is not `on`.
+    @MainActor
+    private func setFindBookTab(_ on: Bool, in app: XCUIApplication) {
+        let toggle = app.switches["settings.shelfmark.findBookTab"]
+        scrollTo(toggle, in: app)
+        let wanted = on ? "1" : "0"
+        // A tap that lands while the list is still scrolling only stops the scroll: try again.
+        for _ in 0..<3 where toggle.value as? String != wanted {
+            toggle.switches.firstMatch.tap()
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: toggle)], timeout: 3)
+        }
+        XCTAssertEqual(toggle.value as? String, wanted, "Find Book tab switch")
+    }
+
+    /// Opens the Find Book tab. An interrupted earlier run may have left the tab switched off
+    /// (the setting outlives a run); then it is switched on again first.
+    @MainActor
+    private func openFindBook(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        if !app.tabBars.buttons["Find Book"].waitForExistence(timeout: 10) {
+            openSettings(app)
+            setFindBookTab(true, in: app)
+        }
+        tapTab("Find Book", in: app, file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Find Book"].waitForExistence(timeout: 10), "Find Book", file: file, line: line)
     }
 
     /// Removes a Shelfmark connection a failed earlier run left in the Keychain.
@@ -90,10 +126,8 @@ final class ShelfmarkTests: XCTestCase {
         removeConnection(app)
 
         XCTContext.runActivity(named: "Without a connection there is no Shelfmark UI") { _ in
-            tapTab("Wishlist", in: app)
-            XCTAssertTrue(app.element("wishlist.scan").waitForExistence(timeout: 10))
-            XCTAssertFalse(app.buttons["wishlist.shelfmark"].exists, "no Shelfmark button on the wishlist")
-            openSettings(app)
+            XCTAssertFalse(app.tabBars.buttons["Find Book"].exists, "no Find Book tab")
+            XCTAssertFalse(app.switches["settings.shelfmark.findBookTab"].exists, "and no switch for it")
         }
 
         XCTContext.runActivity(named: "Connect with the API key") { _ in
@@ -137,10 +171,7 @@ final class ShelfmarkTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Search; library books are marked In Library") { _ in
-            tapTab("Wishlist", in: app)
-            let open = app.buttons["wishlist.shelfmark"]
-            XCTAssertTrue(open.waitForExistence(timeout: 10), "Shelfmark button on the wishlist")
-            open.tap()
+            openFindBook(app)
             let field = app.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 10), "Shelfmark search")
             field.tap()
@@ -163,8 +194,7 @@ final class ShelfmarkTests: XCTestCase {
             // The Settings tab may still show the pushed Shelfmark screens from Settings; pop to root.
             tapTab("Settings", in: app)
             removeConnection(app)
-            tapTab("Wishlist", in: app)
-            XCTAssertTrue(app.buttons["wishlist.shelfmark"].waitForNonExistence(timeout: 10), "Shelfmark button gone")
+            XCTAssertTrue(app.tabBars.buttons["Find Book"].waitForNonExistence(timeout: 10), "Find Book tab gone")
         }
     }
 
@@ -236,10 +266,7 @@ final class ShelfmarkTests: XCTestCase {
         app.openLibraryList(account)
 
         XCTContext.runActivity(named: "Search the stub server; Frankenstein is In Library") { _ in
-            tapTab("Wishlist", in: app)
-            let open = app.buttons["wishlist.shelfmark"]
-            XCTAssertTrue(open.waitForExistence(timeout: 10))
-            open.tap()
+            openFindBook(app)
             let field = app.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 10))
             field.tap()
@@ -279,6 +306,98 @@ final class ShelfmarkTests: XCTestCase {
             let title = app.element("detail.title")
             XCTAssertTrue(title.waitForExistence(timeout: 10), "book detail")
             XCTAssertTrue(title.label.hasPrefix("Frankenstein"), title.label)
+        }
+    }
+
+    /// The Find Book tab (stub server; simulated scan with a stubbed metadata provider). Nothing
+    /// is added to the wishlist and nothing is written to a server.
+    @MainActor
+    func testFindBookTabTakesSearchesAndCanBeSwitchedOff() throws {
+        guard let account = TestServerAccount.fromEnvironment else {
+            throw XCTSkip("Run through scripts/test-ui.sh to provide the test server and account.")
+        }
+        // Not the ISBN ScanWishlistTests adds: a leftover wishlist item would change the result screen.
+        let isbn = "9780000000019"
+        let wanted = "Colophon UI Test Find Book"
+        let records: [[String: Any]] = [[
+            "id": "uitest-find", "title": wanted, "authors": ["Test Author"], "publisher": "Colophon Test Press",
+            "publishedDate": "2021-03-04", "identifiers": ["isbn": isbn], "tags": [], "languages": [],
+            "source": ["id": "ibdb", "description": "IBDB"],
+        ]]
+        let app = XCUIApplication()
+        app.launchEnvironment["COLOPHON_UITEST_SHELFMARK"] = "1"
+        app.launchEnvironment["COLOPHON_UITEST_SCAN"] = isbn
+        app.launchEnvironment["COLOPHON_UITEST_METADATA"] = String(decoding: try JSONSerialization.data(withJSONObject: records), as: UTF8.self)
+        app.launch()
+        app.openLibraryList(account)
+
+        /// Settings → Wishlist → simulated scan → "Find in Shelfmark".
+        func scanAndFind() {
+            openSettingsRoot(app)
+            let wishlist = app.element("settings.wishlist")
+            XCTAssertTrue(wishlist.waitForExistence(timeout: 10), "Wishlist under Settings")
+            wishlist.tap()
+            let scan = app.element("wishlist.scan")
+            XCTAssertTrue(scan.waitForExistence(timeout: 10), "wishlist")
+            scan.tap()
+            let simulate = app.buttons["scan.simulate"]
+            XCTAssertTrue(simulate.waitForExistence(timeout: 10), "scan sheet")
+            simulate.tap()
+            XCTAssertTrue(app.element("scan.resultTitle").waitForExistence(timeout: 30), "provider result")
+            let find = app.buttons["wishlist.finder.shelfmark"]
+            for _ in 0..<5 where !(find.exists && find.isHittable) { app.swipeUp() }
+            XCTAssertTrue(find.isHittable, "Find in Shelfmark on the scan result")
+            find.tap()
+        }
+
+        /// The search ran with what was scanned (the stub knows no such book, so the ISBN gives
+        /// way to the title and author).
+        func expectWantedSearch(_ message: String) {
+            XCTAssertTrue(app.navigationBars["Find Book"].waitForExistence(timeout: 10), message)
+            let field = app.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10), "search field")
+            waitUntil(field, "value CONTAINS %@", wanted, timeout: 20, message)
+        }
+
+        XCTContext.runActivity(named: "The tab is there, with a book page open on it") { _ in
+            openFindBook(app)
+            let field = app.searchFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+            field.tap()
+            field.typeText("frankenstein\n")
+            let result = app.elements("shelfmark.result").firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 20))
+            result.tap()
+            XCTAssertTrue(app.element("shelfmark.book.title").waitForExistence(timeout: 10), "book page")
+        }
+
+        XCTContext.runActivity(named: "A scanned book is looked for on the Find Book tab") { _ in
+            scanAndFind()
+            expectWantedSearch("the search replaces the book page on the Find Book tab")
+            XCTAssertTrue(app.tabBars.buttons["Find Book"].isSelected, "Find Book tab selected")
+            XCTAssertFalse(app.element("shelfmark.book.title").exists, "the earlier book page is gone")
+        }
+
+        XCTContext.runActivity(named: "Switched off, the tab goes and Find Book is under Settings") { _ in
+            openSettingsRoot(app)
+            setFindBookTab(false, in: app)
+            XCTAssertTrue(app.tabBars.buttons["Find Book"].waitForNonExistence(timeout: 10), "tab gone")
+            app.element("settings.shelfmark.open").tap()
+            XCTAssertTrue(app.navigationBars["Find Book"].waitForExistence(timeout: 10), "Find Book from Settings")
+            XCTAssertTrue(app.tabBars.buttons["Settings"].isSelected)
+            app.navigationBars["Find Book"].buttons.firstMatch.tap()
+        }
+
+        XCTContext.runActivity(named: "Without the tab, a scanned book is looked for under Settings") { _ in
+            scanAndFind()
+            expectWantedSearch("Find Book pushed under Settings")
+            XCTAssertTrue(app.tabBars.buttons["Settings"].isSelected)
+        }
+
+        XCTContext.runActivity(named: "Switched on again, the tab is back") { _ in
+            openSettingsRoot(app)
+            setFindBookTab(true, in: app)
+            XCTAssertTrue(app.tabBars.buttons["Find Book"].waitForExistence(timeout: 10), "tab back")
         }
     }
 }

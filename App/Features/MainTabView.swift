@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The signed-in app: Library, Recently Added, Shelves, Wishlist, Settings.
+/// The signed-in app: Library, Find Book (with a Shelfmark connection, unless switched off in
+/// Settings) and Settings. Recently Added and Shelves are opened from the Library's Filters.
 /// The selected tab follows `AppNavigator` (keyboard commands, deep links).
 struct MainTabView: View {
     typealias Tab = AppNavigator.Tab
 
     @Environment(AppModel.self) private var app
     @State private var visits: RecentlyAddedVisits?
-    @State private var newBooks = LiveQuery(0)
 
     var body: some View {
         @Bindable var navigator = app.navigator
@@ -17,22 +17,19 @@ struct MainTabView: View {
                 LibraryView()
             }
             .accessibilityIdentifier("tab.library")
-            SwiftUI.Tab("Recently Added", systemImage: "clock", value: Tab.recentlyAdded) {
-                if let visits {
-                    RecentlyAddedView(visits: visits)
+            #if SHELFMARK
+            if app.shelfmark.showsFindBookTab {
+                SwiftUI.Tab("Find Book", systemImage: "magnifyingglass", value: Tab.findBook) {
+                    FindBookTab()
                 }
+                .badge(app.shelfmark.downloads.activeCount)
             }
-            .badge(newBooks.value)
-            SwiftUI.Tab("Shelves", systemImage: "square.stack", value: Tab.shelves) {
-                ShelvesView()
-            }
-            SwiftUI.Tab("Wishlist", systemImage: "star", value: Tab.wishlist) {
-                WishlistView()
-            }
+            #endif
             SwiftUI.Tab("Settings", systemImage: "gear", value: Tab.settings) {
                 SettingsView()
             }
         }
+        .environment(visits)
         .environment(\.coverLoader, app.covers)
         .libraryActionPresentation(app.actions)
         .bulkJobPresentation()
@@ -53,14 +50,11 @@ struct MainTabView: View {
         }
         .onAppear {
             if visits == nil { visits = RecentlyAddedVisits(preferences: app.preferences) }
+            if navigator.destination == .recentlyAdded { visits?.beginVisit() }
         }
-        .onChange(of: navigator.tab) { _, tab in
-            if tab == .recentlyAdded { visits?.beginVisit() }
-        }
-        // The badge counts books added since the last visit; restarts when a visit begins.
-        .task(id: visits?.lastVisit) {
-            guard let since = visits?.lastVisit else { return }
-            await newBooks.follow(app.store.observeBookCount(addedAfter: since))
+        // Every request for Recently Added is a visit (it is asked for again after going back).
+        .onChange(of: navigator.requestID) {
+            if navigator.destination == .recentlyAdded { visits?.beginVisit() }
         }
     }
 }

@@ -136,14 +136,16 @@ final class BrowsingTourTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Open Recently Added") { _ in
-            tab("Recently Added").tap()
+            XCTAssertEqual(app.tabBars.buttons.count, app.tabBars.buttons["Find Book"].exists ? 3 : 2,
+                           "tabs: Library, Settings and, with Shelfmark, Find Book")
+            app.openRecentlyAdded()
             XCTAssertTrue(app.element("recent.list").waitForExistence(timeout: 10))
             XCTAssertTrue(app.element("recent.section").waitForExistence(timeout: 10), "day sections")
             XCTAssertGreaterThan(app.elements("recent.book").count, 0)
         }
 
         XCTContext.runActivity(named: "Open a shelf") { _ in
-            tab("Shelves").tap()
+            app.openShelves()
             let detective = app.elements("shelf.row").matching(NSPredicate(format: "label BEGINSWITH %@", "Detective Fiction")).firstMatch
             XCTAssertTrue(detective.waitForExistence(timeout: 10), "Detective Fiction shelf")
             detective.tap()
@@ -169,10 +171,6 @@ final class BrowsingTourTests: XCTestCase {
     }
 
     private var firstBook: XCUIElement { app.elements("library.book").firstMatch }
-
-    private func tab(_ name: String) -> XCUIElement {
-        app.tabBars.buttons[name].firstMatch
-    }
 
     /// Replaces the library search text; an empty string clears it and ends the search.
     @MainActor

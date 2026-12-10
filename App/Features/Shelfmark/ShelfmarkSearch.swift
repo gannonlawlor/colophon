@@ -101,7 +101,21 @@ final class ShelfmarkSearchModel {
     }
 }
 
-/// The Shelfmark place: search, with Downloads and Requests in the toolbar.
+/// The Find Book tab: the Shelfmark place on a stack of its own. A search asked for elsewhere
+/// (scan, wishlist, link, intent) starts the stack again, so it is not hidden under a book page.
+struct FindBookTab: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        NavigationStack {
+            ShelfmarkHomeView()
+                .browseDestinations()
+        }
+        .id(app.shelfmark.searchRequestID)
+    }
+}
+
+/// The Shelfmark place ("Find Book"): search, with Downloads and Requests in the toolbar.
 struct ShelfmarkHomeView: View {
     @Environment(AppModel.self) private var app
     @State private var model: ShelfmarkSearchModel?
@@ -124,7 +138,7 @@ struct ShelfmarkHomeView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("Shelfmark")
+        .navigationTitle("Find Book")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {

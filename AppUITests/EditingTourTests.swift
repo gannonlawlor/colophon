@@ -156,7 +156,7 @@ final class EditingTourTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Create and delete a shelf") { _ in
-            app.tabBars.buttons["Shelves"].firstMatch.tap()
+            app.openShelves()
             app.element("shelves.new").tap()
             let name = app.textFields["shelfForm.name"]
             XCTAssertTrue(name.waitForExistence(timeout: 10))

@@ -30,9 +30,14 @@ struct ShelfmarkSettingsSection: View {
                 NavigationLink {
                     ShelfmarkHomeView()
                 } label: {
-                    Label("Search and Downloads", systemImage: "magnifyingglass.circle")
+                    Label("Find Book", systemImage: "magnifyingglass")
                 }
                 .accessibilityIdentifier("settings.shelfmark.open")
+                Toggle("Show Find Book Tab", isOn: Binding(
+                    get: { center.preferences.showsFindBookTab },
+                    set: { center.preferences.showsFindBookTab = $0 }
+                ))
+                .accessibilityIdentifier("settings.shelfmark.findBookTab")
                 NavigationLink {
                     ShelfmarkFormatOrderScreen()
                 } label: {
@@ -68,7 +73,7 @@ struct ShelfmarkSettingsSection: View {
             Text("Shelfmark")
         } footer: {
             Text(center.isConfigured
-                 ? "Search for books and send them to your library through your Shelfmark server. Wait for Import is how long Colophon looks for a downloaded book in your library before it stops checking. Only obtain books you are entitled to; you are responsible for what you download."
+                 ? "Search for books and send them to your library through your Shelfmark server. The Find Book tab puts that search in the tab bar; without it, Find Book stays here. Wait for Import is how long Colophon looks for a downloaded book in your library before it stops checking. Only obtain books you are entitled to; you are responsible for what you download."
                  : "Optional. Connect your own Shelfmark server to search for books and send them to your library. Only obtain books you are entitled to; you are responsible for what you download.")
         }
         .confirmationDialog("Remove the Shelfmark connection?", isPresented: $confirmRemove, titleVisibility: .visible) {

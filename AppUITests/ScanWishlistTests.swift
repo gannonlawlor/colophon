@@ -1,6 +1,6 @@
 import XCTest
 
-/// ISBN scan → wishlist with a simulated scan (`COLOPHON_UITEST_SCAN`; the simulator has no
+/// ISBN scan → wishlist (Settings → Wishlist) with a simulated scan (`COLOPHON_UITEST_SCAN`; the simulator has no
 /// camera) and stubbed metadata providers (`COLOPHON_UITEST_METADATA`). Rejects a mistyped ISBN,
 /// adds the scanned book, finds it with the wishlist search, then removes it. The wishlist is
 /// local; nothing is written to the server.
@@ -35,7 +35,11 @@ final class ScanWishlistTests: XCTestCase {
         app.launch()
         app.openLibraryList(account)
 
-        app.tabBars.buttons["Wishlist"].tap()
+        XCTAssertFalse(app.tabBars.buttons["Wishlist"].exists, "the Wishlist is not a tab")
+        app.tabBars.buttons["Settings"].tap()
+        let wishlist = app.element("settings.wishlist")
+        XCTAssertTrue(wishlist.waitForExistence(timeout: 10), "Wishlist under Settings")
+        wishlist.tap()
         XCTAssertTrue(app.element("wishlist.scan").waitForExistence(timeout: 10), "wishlist")
         removeLeftover(app)
 
