@@ -160,7 +160,12 @@ public struct CWAClient: Sendable {
         async let regular = shelfIndex(path: "/opds/shelfindex", kind: .regular)
         async let magic = shelfIndex(path: "/opds/magicshelfindex", kind: .magic)
         let feeds = try await regular + magic
-        guard !feeds.isEmpty, let sidebar = try? await htmlShelves() else { return feeds }
+        guard let sidebar = try? await htmlShelves() else { return feeds }
+        // No shelves in the feeds while the sidebar shows some: one of the answers is wrong, and
+        // the sync would delete every local shelf on the word of the empty one.
+        if feeds.isEmpty, !sidebar.isEmpty {
+            throw CWAError.unsupportedServer("the shelf feeds are empty but the sidebar lists \(sidebar.count) shelves")
+        }
         return feeds.map { shelf in
             guard let named = sidebar.first(where: { $0.kind == shelf.kind && $0.id == shelf.id }) else { return shelf }
             var merged = shelf
@@ -177,16 +182,23 @@ public struct CWAClient: Sendable {
         var books: [OPDSBookEntry] = []
         var seen = Set<String>()
         var offset = 0
+        var ended = false
         for _ in 0..<1_000 {
             let page = try await opdsBookPage(path: path, offset: offset)
+            // A shelf feed holds only books. An entry without a book id must not be dropped: the
+            // sync replaces the shelf's local membership with this list.
+            guard page.books.count == page.entryCount else {
+                throw CWAError.unsupportedServer("\(path) has \(page.entryCount - page.books.count) entries that are not books")
+            }
             let fresh = page.books.filter { seen.insert($0.uuid).inserted }
             books += fresh
             // CWA turns the offset into a fractional page number and back, so an offset that is
             // not a multiple of the page size can round down and repeat entries (API_NOTES §8.5).
             // Follow rel="next" (emitted for every full page) and stop when nothing new arrives.
-            guard page.hasNextLink, page.entryCount > 0, !fresh.isEmpty else { break }
+            guard page.hasNextLink, page.entryCount > 0, !fresh.isEmpty else { ended = true; break }
             offset += page.entryCount
         }
+        guard ended else { throw CWAError.unsupportedServer("\(path) did not end") } // never a cut-off list
         return books
     }
 
@@ -213,7 +225,13 @@ public struct CWAClient: Sendable {
     private func shelfIndex(path: String, kind: RemoteShelf.Kind) async throws -> [RemoteShelf] {
         let response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
         let feed = try OPDSParser().parse(response.body)
-        return feed.entries.compactMap { RemoteShelf(entry: $0, kind: kind) }
+        // Every entry of a shelf index is a shelf. One that cannot be read must not be dropped:
+        // the sync replaces the local shelves with this list.
+        let shelves = feed.entries.compactMap { RemoteShelf(entry: $0, kind: kind) }
+        guard shelves.count == feed.entries.count else {
+            throw CWAError.unsupportedServer("\(path) has \(feed.entries.count - shelves.count) entries that are not shelves")
+        }
+        return shelves
     }
 
     private func opdsBookPage(path: String, offset: Int) async throws -> OPDSBookPage {

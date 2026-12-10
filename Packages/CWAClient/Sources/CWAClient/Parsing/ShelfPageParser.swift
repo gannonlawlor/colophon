@@ -79,11 +79,17 @@ public enum ShelfPageParser {
     }
 
     /// Book ids linked from a shelf page (`/shelf/<id>`), in page order, without repeats.
+    /// Throws when the page has no book grid (`div.discover`, which `shelf.html` and
+    /// `index.html` always render, even for an empty shelf): an error page or a changed template
+    /// must not read as an empty shelf, which the sync would take as every book removed from it.
     public static func bookIDs(_ html: String) throws -> [Int] {
         let document = try SwiftSoup.parse(html)
+        guard let grid = try document.select("div.discover").first() else {
+            throw CWAError.unsupportedServer("the shelf page has no book list")
+        }
         var ids: [Int] = []
         var seen = Set<Int>()
-        for link in try document.select("a[href*=/book/]") {
+        for link in try grid.select("a[href*=/book/]") {
             let href = try link.attr("href")
             guard let range = href.range(of: #"/book/(\d+)$"#, options: .regularExpression),
                   let id = Int(href[range].dropFirst("/book/".count)), seen.insert(id).inserted

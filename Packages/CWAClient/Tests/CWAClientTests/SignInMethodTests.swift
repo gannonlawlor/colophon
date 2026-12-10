@@ -85,8 +85,12 @@ struct SignInMethodTests {
             RemoteShelf(id: 5, kind: .regular, name: "Kobo Reading", isPublic: false),
             RemoteShelf(id: 9, kind: .magic, name: "Currently Reading", isPublic: false, icon: "📖"),
         ])
-        let page = #"<a href="/book/6"><img></a><a href="/book/6">Title</a><a href="/book/7">B</a><a href="/book/7/edit">x</a>"#
+        let page = #"<div class="discover"><a href="/book/6"><img></a><a href="/book/6">Title</a><a href="/book/7">B</a><a href="/book/7/edit">x</a></div>"#
         #expect(try ShelfPageParser.bookIDs(page) == [6, 7])
+        #expect(try ShelfPageParser.bookIDs(#"<div class="discover"><h2>Leer</h2></div>"#).isEmpty, "an empty shelf")
+        #expect(throws: CWAError.self, "a page without the book grid is not an empty shelf") {
+            _ = try ShelfPageParser.bookIDs("<html><body><h1>502 Bad Gateway</h1></body></html>")
+        }
     }
 
     @Test func aBookPageGivesFormatsSizesRatingAndTags() throws {
