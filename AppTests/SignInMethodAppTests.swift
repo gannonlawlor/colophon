@@ -45,7 +45,8 @@ final class WebSessionTransport: HTTPTransport, @unchecked Sendable {
             }
             switch url.path {
             case "/me":
-                return html(#"<a id="top_user" href="/me"><span class="hidden-sm">\#(_accountName)</span></a><input name="csrf_token" value="t"><script>window.cwaUserData = {};</script>"#)
+                // Like every CWA layout page, /me carries the sidebar's shelves.
+                return html(#"<a id="top_user" href="/me"><span class="hidden-sm">\#(_accountName)</span></a><input name="csrf_token" value="t"><script>window.cwaUserData = {};</script><a href="/shelf/4" title="To Read (1)">To Read <span>(1)</span></a>"#)
             case "/ajax/listbooks":
                 let offset = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                     .queryItems?.first { $0.name == "offset" }?.value.flatMap(Int.init) ?? 0
@@ -54,7 +55,7 @@ final class WebSessionTransport: HTTPTransport, @unchecked Sendable {
             case "/":
                 return html(#"<a href="/shelf/4">To Read <span>(1)</span></a>"#)
             case "/shelf/4":
-                return html(#"<a href="/book/2">Pride and Prejudice</a>"#)
+                return html(#"<div class="discover"><a href="/book/2">Pride and Prejudice</a></div>"#)
             case let path where path.hasPrefix("/book/"):
                 let id = path.dropFirst("/book/".count)
                 return html(#"<button class="uuid-copy" data-uuid="u\#(id)"></button><div class="formats"><a href="/download/\#(id)/epub/\#(id).epub">EPUB (2.0 KiB)</a></div>"#)
