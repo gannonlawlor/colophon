@@ -9,8 +9,9 @@
 | 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
 | 6 Shelfmark | **removed 2026-12-10** | Built and working on 2026-12-09, then taken out of the app at the owner's request (too slow to be useful). See [Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10). The Phase 6 section below is history. |
+| R Reader | R0–R2 done 2026-12-10 | Offline Readium reader (KEPUB/EPUB/PDF) with two-way Kobo position sync. See [Phases R1–R2](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10). R3 (search, highlights, bookmarks) not started. |
 
-**Current state (2026-12-10): all phases done; Shelfmark (Phase 6) removed again.** Start here: [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-10): all phases done; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) built.** Start here: [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -931,13 +932,59 @@ Verified live against `colophon-cwa-test` (CWA v4.0.8) and upstream source (`cps
 - Gotchas documented in `docs/API_NOTES.md` §8.3: never call `/v1/library/sync` from Colophon (advances the Kobo sync cursor); never bulk-call `GET /state` across the library (`get_or_create_reading_state` inserts empty rows); send `/kobo/` routes with `httpShouldHandleCookies = false` because `@requires_kobo_auth` calls `login_user`.
 - Redacted fixtures saved under `Fixtures/cwa-4.0.8/kobo/`; test server state cleaned up afterwards.
 
+## Phases R1–R2: offline reader and two-way Kobo position sync (2026-12-10)
+
+Built per `docs/READER_PLAN.md` (Readium Swift Toolkit 3.11.1: `ReadiumShared`, `ReadiumStreamer`, `ReadiumNavigator`, app target only). Commits: `a1eea55` (CWAClient Kobo API), `687f3c6` (LibraryStore schema v5), `44763e2` (reader and sync), `1cbbc47` (Settings, progress, Continue Reading, tests), plus this documentation commit.
+
+What the owner gets:
+
+- **Book Detail → Read.** Downloads the book once (KEPUB, the "Kobo edition" the server converts, then EPUB, then PDF), with progress and Cancel, then opens it full screen. The button becomes "Continue Reading · 42%" / "Read Again"; a row shows "On this device · Kobo edition · 1.2 MB" with Remove. Removing keeps the position.
+- **Reader.** Paginated or scrolling; tap the edges or swipe to turn pages, tap the middle for the controls: Close, Contents, Appearance (Auto/Light/Sepia/Dark, text size, typeface incl. OpenDyslexic, line spacing, margins, scroll), a menu with "Sync Position with Kobo", the chapter title, percentage and a slider. Positions are saved locally ~0.5 s after a page settles.
+- **Kobo sync.** Colophon reads the account's Kobo token from the server ("Create/View" page; never regenerated, so the Kobo keeps working) and stores it in the Keychain. On open it asks the server once for the book's position:
+  - server has none or the same → stays put;
+  - the Kobo moved on and nothing here is unsent → jumps there, with a "Go Back" banner;
+  - both moved (an unsent position here) → stays, with a "Go There" banner.
+  With the Kobo edition the position is the Kobo's own sentence id (`kobo.12.3` in a chapter file), so both devices land on the same sentence; the reader keeps a sentence received from the Kobo while it is still on screen, so positions do not drift back and forth. With plain EPUB/PDF only percentages are shared. Positions go to the server at most every 20 s per book while reading and at once on close/background; unsent ones go when the app returns or the server is reachable again. "Finished" is sent at the very end, which also marks the book read in CWA.
+- **Settings → Reading**: Sync Position with Kobo (on), link status with Check Again, Enter/Change Kobo Token… (paste the token or the `api_endpoint` line, in case the page cannot be read), Download Kobo Edition (on), downloaded books and size, Remove All Downloads.
+- **Library**: a Continue Reading shelf at the top (most recently opened first; a tap opens or re-downloads the book), and a thin progress bar on list rows and grid covers for started books (Kobo positions count once a book has been opened here).
+
+Decisions:
+
+- One `GET /state` per book open (and when the reader returns to the foreground), never across the library, because CWA creates a reading-state row on every GET. `/v1/library/sync` is never called.
+- The first KEPUB download makes CWA add a KEPUB format to the book in the library, as the Kobo does. Turn off "Download Kobo Edition" to avoid that (positions are then percentages only).
+- Files live in `Application Support/Colophon/Books/<id>/` (app container, not the App Group, excluded from backup). Sign-out deletes them and the reading tables; the Kobo token goes with the Keychain account.
+- `@preconcurrency import` for the three Readium modules (their types are not `Sendable`); noted in `ARCHITECTURE.md` conventions.
+- `DownloadedBook` (CWAClient) gained a public initialiser for tests.
+
+Test results (2026-12-10, simulator, local test server `127.0.0.1:18083` only):
+
+- `make build`: BUILD SUCCEEDED.
+- `make test`: TEST SUCCEEDED. CWAClient 204, LibraryStore/LibrarySync 92 + 76, app 220 Swift Testing tests (new: `AppTests/ReadingTests.swift`, 20 tests: Kobo position decisions, path matching, finished threshold, update shape, formats, JS quoting, preferences, progress bar, and `ReadingCenter` with a fake service: KEPUB → EPUB fallback, download/remove, single push with the token read once, nothing sent with sync off, pasted-token validation). New package tests: `KoboTests` (14), `ReadingStoreTests` (7).
+- `make test-optimized`: TEST SUCCEEDED.
+- Contract: `CWAKoboContractTests` (2) passed live against the test server (token, GET/PUT state, Emma's previous position restored).
+- UI: `ReaderTests.testReadKoboEditionAndSyncPositionBothWays` passed (65 s): plays the Kobo with the editor's token. Sets Emma's position to a sentence in chapter VIII → Read downloads the KEPUB and opens exactly at that sentence without sending it back → three page turns → close sends a new sentence in the same chapter → the "Kobo" moves to chapter XV → reopening jumps there with a banner → Go Back returns to chapter VIII and that is sent → Remove → the Library's Continue Reading shelf re-downloads and reopens it. Emma's original position is restored and the KEPUB format removed afterwards.
+- `ReaderTests.testReadPDFOnlyBook` passed (25 s): The Gettysburg Address (PDF only) downloads as PDF, opens in the PDF navigator, records a position; Kobo sync off for that launch, so nothing is sent.
+- Full UI suite (`make test-ui`, 24 tests, ~32 min): 22 passed, 1 skipped (as before), 1 failed: `TabBarTests.testInteractiveTabSwipe` ("slid to Settings"). Not the reader: that test (from `f28065d`) switches both optional tabs on in the synthetic library's preferences suite, which persisted, so every run after its first started with four tabs. Fixed by clearing the synthetic suite at each synthetic launch (`AppDependencies.synthetic`); it then passed, with `LargeLibraryScrollTests` (both) and the PDF test, in a rerun of those tests. The whole suite was not run again after the fix.
+
+Unverified:
+
+- **A real Kobo.** The test played the Kobo through the same API with the editor's token; that a Kobo Libra/Clara actually lands on the span Colophon sent (and vice versa) after its Wi-Fi sync is expected from the protocol but not seen. Try it: read a few pages in Colophon, close, sync the Kobo, open the book there.
+- Reading feel on a physical device (page-turn smoothness, Dynamic Type in the chrome, VoiceOver inside the book), PDFs (the PDF navigator builds but no test opens a PDF), fixed-layout EPUBs, DRM-free EPUBs with unusual paths, and very large books.
+- The owner's server: untouched. Its Kobo sync is on (selected shelves); the state endpoint works for any book whether or not it is on a Kobo shelf (verified on the test server).
+
+Known issues / not built:
+
+- R3 (in-book search, highlights, bookmarks, iPad two-page spreads, tap-zone settings) is not started.
+- Progress bars show only books with a local record (opened here at least once); Kobo-only progress for books never opened here is not fetched, by design (no bulk GET).
+- A position read on the Kobo while the reader is open is noticed when the app returns to the foreground or via "Sync Position with Kobo", not live.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
 
 - Earlier phases: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, real e-mail delivery and conversion (CWA).
 - Phase 7:
-  - A real Kobo device (the sync endpoint was called with the editor's token instead).
+  - A real Kobo device (the sync endpoint was called with the editor's token instead). Also for reading-position sync (R2).
   - Address failover on real networks (Wi-Fi ↔ cellular, Tailscale on/off): simulated with a port nothing listens on and two loopback names.
   - Web-page sign-in through real identity providers (GitHub, a generic OIDC server) and real gateways (Authelia, Authentik, oauth2-proxy, Cloudflare Access): only the loopback stand-in. Google refuses embedded web views by policy.
   - Header-only sign-in behind a real gateway: verified against CWA's header login directly, with the header set by the app.

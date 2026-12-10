@@ -118,6 +118,60 @@ final class ReaderTests: XCTestCase {
             XCTAssertTrue(app.buttons["detail.read"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.element("detail.downloaded").exists)
         }
+
+        XCTContext.runActivity(named: "The Library's Continue Reading shelf opens Emma again") { _ in
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.searchLibrary("")
+            let shelf = app.element("library.continueReading")
+            XCTAssertTrue(shelf.waitForExistence(timeout: 10), "Continue Reading shelf")
+            let emmaCard = app.buttons.matching(identifier: "library.continueReading.book")
+                .matching(NSPredicate(format: "label CONTAINS %@", "Emma")).firstMatch
+            XCTAssertTrue(emmaCard.waitForExistence(timeout: 5), "Emma on the shelf")
+            emmaCard.tap()
+            // Removed above, so this downloads the book again before opening it.
+            XCTAssertTrue(app.element("reader.content").waitForExistence(timeout: 90), "reader open")
+            waitUntil(debug, "label CONTAINS %@", "h-8.htm.xhtml", timeout: 20)
+            app.buttons["reader.close"].tap()
+            XCTAssertTrue(shelf.waitForExistence(timeout: 10), "back in the library")
+        }
+        // Leave no copy behind.
+        openEmma()
+        let removeAgain = app.buttons["detail.removeDownload"]
+        if removeAgain.waitForExistence(timeout: 10) { removeAgain.tap() }
+    }
+
+    /// A PDF-only book opens in the PDF navigator and records a position. Kobo sync is switched
+    /// off for this launch (argument domain), so nothing is sent to the server.
+    @MainActor
+    func testReadPDFOnlyBook() throws {
+        guard let account = TestServerAccount.fromEnvironment else {
+            throw XCTSkip("Run through scripts/test-ui.sh to provide the test server and account.")
+        }
+        app = XCUIApplication()
+        app.launchEnvironment["COLOPHON_UITEST_READER_DEBUG"] = "1"
+        app.launchArguments += ["-reader.koboSync", "NO"]
+        app.launch()
+        app.openLibraryList(account)
+        app.searchLibrary("Gettysburg")
+        let row = app.elements("library.book").matching(NSPredicate(format: "label BEGINSWITH %@", "The Gettysburg Address")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the PDF-only book")
+        row.tap()
+        let read = app.buttons["detail.read"]
+        XCTAssertTrue(read.waitForExistence(timeout: 20), "Read button")
+        read.tap()
+        XCTAssertTrue(app.element("reader.content").waitForExistence(timeout: 60), "reader open")
+        let debug = app.element("reader.debug")
+        XCTAssertTrue(debug.waitForExistence(timeout: 10), "reader debug state")
+        // A position is recorded (no Kobo span in a PDF), and with sync off it stays unsent.
+        waitUntil(debug, "label BEGINSWITH %@", "span=-|", timeout: 15)
+        waitUntil(debug, "NOT (label CONTAINS %@)", "percent=-1", timeout: 15)
+        app.buttons["reader.close"].tap()
+        let downloaded = app.element("detail.downloaded")
+        XCTAssertTrue(downloaded.waitForExistence(timeout: 10), "downloaded row")
+        XCTAssertTrue(downloaded.label.contains("PDF") || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "PDF")).count > 0,
+                      "the PDF edition is on the device")
+        app.buttons["detail.removeDownload"].tap()
+        XCTAssertTrue(read.waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -68,13 +68,14 @@ Verified against `colophon-cwa-test` (CWA v4.0.8) and `cps/kobo.py` / `cps/kobo_
 ## Implementation Phases
 
 - **Phase R0 (Done 2026-12-10):** Local CWA v4.0.8 spike verifying token stability, on-demand KEPUB conversion, `GET`/`PUT /v1/library/<uuid>/state`, `PriorityTimestamp` advancement, `Finished` → `read_status`, and Readium 3.11.1 `WKURLSchemeHandler` packaging.
-- **Phase R1 — Offline Reader MVP:**
+- **Phase R1 — Offline Reader MVP (Done 2026-12-10):**
   - Add Readium 3.11.1 to `project.yml`, add `downloadedBook` + `readingProgress` tables (Schema v5) to `LibraryStore`.
   - Build `BookDownloadManager` (KEPUB → EPUB → PDF preference) and local storage management.
   - Build `ReaderView` + `EPUBNavigatorViewController` + `PDFNavigatorViewController` wrapper: themes, typography (`Aa`), TOC sheet, scrubber, progress persistence, and prominent **Read** button on `BookDetailScreen`.
-- **Phase R2 — Two-Way Kobo Position Sync:**
+- **Phase R2 — Two-Way Kobo Position Sync (Done 2026-12-10):**
   - Add Kobo token discovery (with Settings fallback) and `GET`/`PUT /kobo/<token>/v1/library/<uuid>/state` to `CWAClient` with unit + live contract tests.
   - Wire `KoboSpanBridge` (`evaluateJavaScript` for `.koboSpan` read/jump + chapter-% fallback), conflict banner, offline push queue, and `Finished` sync at ≥ 98% / end of book.
   - Surface subtle reading progress indicators (`42%`) on library/detail views and a "Continue Reading" entry.
-- **Phase R3 — Reader Polish:**
+- **As built (R1–R2):** see `docs/STATUS.md` "Phases R1–R2" for what differs from this plan: `ReadingCenter` instead of `BookDownloadManager`; positions recorded 450 ms after the page settles (not 1.5 s); "moved" auto-jumps with a Go Back banner when nothing here is unsent, and only an unsent local position gets the "Go There" offer; Finished at ≥ 99.5 % of the book or ≥ 98 % of the last chapter.
+- **Phase R3 — Reader Polish (not started):**
   - In-book search (Readium `SearchService`), local highlights & bookmarks stored in `LibraryStore`, iPad two-column spread, and configurable tap zones / page-turn animation.
