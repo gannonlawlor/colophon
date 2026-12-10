@@ -238,6 +238,13 @@ final class ServerReachability {
 
     /// Asks the server's `/health`; `nil` means "answered". Set per signed-in session.
     var probe: (@MainActor () async -> URLError?)?
+    /// After a failed probe: whether iOS's Local Network privilege is what stops the app
+    /// (`LocalNetworkAccess.check` on the address in use). Set per signed-in session.
+    var checkLocalNetwork: (@MainActor () async -> LocalNetworkAccess)?
+    /// What that check found during the current outage (`.unknown` while available).
+    private(set) var localNetwork: LocalNetworkAccess = .unknown
+    /// The host of the address in use may be on the local network (for the banner's hint).
+    var serverMayBeLocal: (@MainActor () -> Bool)?
     /// Called once when the server is back after being unavailable.
     var onRecovered: (@MainActor () -> Void)?
     /// Called when the system's network path changes while it is usable (failover between addresses).
@@ -325,6 +332,7 @@ final class ServerReachability {
     }
 
     private func publish() {
+        if machine.availability == .available, localNetwork != .unknown { localNetwork = .unknown }
         if availability != machine.availability {
             logger.info("Server availability: \(String(describing: self.machine.availability), privacy: .public)")
         }
@@ -344,6 +352,9 @@ final class ServerReachability {
             guard let self else { return }
             self.probeTask = nil
             if let failure {
+                // A denied Local Network privilege looks like any other failure (Apple documents
+                // no URLSession error for it); the check tells it apart.
+                if let check = self.checkLocalNetwork { self.localNetwork = await check() }
                 self.handle(.probeFailed(deviceOffline: ReachabilityTransport.isDeviceOffline(failure), message: failure.localizedDescription))
             } else {
                 self.handle(.probeSucceeded)

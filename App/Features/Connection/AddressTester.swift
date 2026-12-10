@@ -71,9 +71,12 @@ enum AddressDiagnosis {
         return parts.count == 4 && parts[0] == 100 && (64...127).contains(parts[1])
     }
 
+    /// - Parameter localNetwork: what the local network check found after a failure without an
+    ///   answer (`LocalNetworkAccess.check`); `.unknown` when it was not made or did not settle.
     static func report(address: String, probe: AddressProbeResult, rootProbe: AddressProbeResult?,
-                       signIn: SignInOutcome?, loginPage: LoginPageInfo? = nil, now: Date = .now) -> AddressTestReport {
-        var report = lines(address: address, probe: probe, rootProbe: rootProbe, signIn: signIn, now: now)
+                       signIn: SignInOutcome?, loginPage: LoginPageInfo? = nil,
+                       localNetwork: LocalNetworkAccess = .unknown, now: Date = .now) -> AddressTestReport {
+        var report = lines(address: address, probe: probe, rootProbe: rootProbe, signIn: signIn, localNetwork: localNetwork, now: now)
         report.suggestion = suggestion(probe: probe, signIn: signIn, loginPage: loginPage)
         switch probe.problem {
         case .untrustedCertificate(let info)?: report.certificate = .firstUse(info)
@@ -113,8 +116,21 @@ enum AddressDiagnosis {
         })
     }
 
+    /// The failure line when iOS refuses Colophon's connections to the local network.
+    static func localNetworkDenied(host: String) -> AddressTestReport.Line {
+        .init(kind: .failure, title: "Local Network access is off",
+              detail: "iOS is not letting Colophon reach \(host) on this network. Turn on Local Network for Colophon in \(LocalNetworkAccess.settingsPath), then test again.")
+    }
+
+    /// Added to "nothing answered" for an address that may be on the local network when the
+    /// check could not tell whether the privilege is off.
+    static func localNetworkHint(host: String, access: LocalNetworkAccess) -> String {
+        guard access == .unknown, LocalNetworkAccess.mayBeLocal(host: host) else { return "" }
+        return " If \(host) is on this Wi-Fi network, also check that Local Network is on for Colophon in \(LocalNetworkAccess.settingsPath)."
+    }
+
     private static func lines(address: String, probe: AddressProbeResult, rootProbe: AddressProbeResult?,
-                              signIn: SignInOutcome?, now: Date) -> AddressTestReport {
+                              signIn: SignInOutcome?, localNetwork: LocalNetworkAccess, now: Date) -> AddressTestReport {
         var lines: [AddressTestReport.Line] = []
         let configuration = try? ServerConfiguration(serverURL: address)
         let host = configuration?.baseURL.host() ?? address
@@ -122,6 +138,17 @@ enum AddressDiagnosis {
         let latency = "\(Int((probe.latency * 1000).rounded())) ms"
 
         // 1. Reachability and security.
+        // A denied Local Network privilege looks like any failure without an answer (a timeout,
+        // "offline", or for .local names a failed lookup); the check tells it apart.
+        switch probe.problem {
+        case .nameNotFound?, .offline?, .noAnswer?:
+            if localNetwork == .denied {
+                lines.append(localNetworkDenied(host: host))
+                return AddressTestReport(lines: lines)
+            }
+        default:
+            break
+        }
         switch probe.problem {
         case .nameNotFound?:
             lines.append(.init(kind: .failure, title: "Name not found",
@@ -130,11 +157,13 @@ enum AddressDiagnosis {
                                    : "The name \(host) does not resolve on this network. Check the spelling, or use an address that works here."))
             return AddressTestReport(lines: lines)
         case .offline?:
-            lines.append(.init(kind: .failure, title: "This device is offline", detail: nil))
+            let hint = localNetworkHint(host: host, access: localNetwork).trimmingCharacters(in: .whitespaces)
+            lines.append(.init(kind: .failure, title: "This device is offline", detail: hint.isEmpty ? nil : hint))
             return AddressTestReport(lines: lines)
         case .noAnswer(let message)?:
             lines.append(.init(kind: .failure, title: "No answer",
-                               detail: (looksLikeTailscale(host) ? "Is Tailscale on? " : "") + "Nothing answered at \(host) (\(message)). Check the port, and that the server is running."))
+                               detail: (looksLikeTailscale(host) ? "Is Tailscale on? " : "") + "Nothing answered at \(host) (\(message)). Check the port, and that the server is running."
+                                   + localNetworkHint(host: host, access: localNetwork)))
             return AddressTestReport(lines: lines)
         case .tls(let message)?:
             lines.append(.init(kind: .failure, title: "Secure connection failed",
@@ -238,6 +267,13 @@ enum AddressTester {
                                                    detail: "Enter an address such as https://books.example.ts.net.")])
         }
         let probe = await AddressProbe.run(configuration, transport: transport, timeout: 8)
+        var localNetwork = LocalNetworkAccess.unknown
+        switch probe.problem {
+        case .noAnswer?, .offline?, .nameNotFound?:
+            localNetwork = await LocalNetworkAccess.check(configuration.baseURL)
+        default:
+            break
+        }
         var rootProbe: AddressProbeResult?
         if case .notCWA? = probe.problem, !configuration.pathPrefix.isEmpty,
            var root = URLComponents(url: configuration.baseURL, resolvingAgainstBaseURL: false) {
@@ -253,7 +289,8 @@ enum AddressTester {
         } else if probe.isUsable {
             (signIn, loginPage) = await signInOutcome(configuration: configuration, credentials: credentials, method: method, app: app)
         }
-        return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn, loginPage: loginPage)
+        return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn, loginPage: loginPage,
+                                       localNetwork: localNetwork)
     }
 
     private static func signInOutcome(configuration: ServerConfiguration, credentials: Credentials?, method: SignInMethod,

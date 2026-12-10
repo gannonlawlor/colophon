@@ -5,6 +5,34 @@ import SwiftUI
 struct ServerUnavailableBanner: View {
     @Environment(AppModel.self) private var app
 
+    /// The banner's text for an outage (pure, unit-tested).
+    struct Content: Equatable {
+        var icon: String
+        var title: String
+        var detail: String
+        var showsRetry: Bool
+    }
+
+    static func content(reason: UnavailableReason, localNetwork: LocalNetworkAccess, serverMayBeLocal: Bool) -> Content {
+        if localNetwork == .denied {
+            // Reported by iOS as "offline" or as no answer; either way the fix is in Settings.
+            return Content(icon: "wifi.exclamationmark", title: "Local Network access is off",
+                           detail: "Colophon can’t reach your server on this network. Turn on Local Network for Colophon in \(LocalNetworkAccess.settingsPath). Browsing the library on this device meanwhile.",
+                           showsRetry: true)
+        }
+        switch reason {
+        case .deviceOffline:
+            return Content(icon: "wifi.slash", title: "You’re offline",
+                           detail: "Browsing the library on this device. Changes are off until you’re back online.", showsRetry: false)
+        case .serverUnreachable:
+            let hint = serverMayBeLocal && localNetwork == .unknown
+                ? " If the server is on this Wi-Fi network, check that Local Network is on for Colophon in \(LocalNetworkAccess.settingsPath)."
+                : ""
+            return Content(icon: "exclamationmark.icloud", title: "Server unavailable",
+                           detail: "Browsing the library on this device. Changes are off until the server is back." + hint, showsRetry: true)
+        }
+    }
+
     var body: some View {
         switch app.reachability.availability {
         case .available:
@@ -12,14 +40,9 @@ struct ServerUnavailableBanner: View {
         case .checking:
             banner(icon: "arrow.triangle.2.circlepath", title: "Checking the server…", detail: nil, showsRetry: false)
         case .unavailable(let reason, _):
-            switch reason {
-            case .deviceOffline:
-                banner(icon: "wifi.slash", title: "You’re offline",
-                       detail: "Browsing the library on this device. Changes are off until you’re back online.", showsRetry: false)
-            case .serverUnreachable:
-                banner(icon: "exclamationmark.icloud", title: "Server unavailable",
-                       detail: "Browsing the library on this device. Changes are off until the server is back.", showsRetry: true)
-            }
+            let content = Self.content(reason: reason, localNetwork: app.reachability.localNetwork,
+                                       serverMayBeLocal: app.reachability.serverMayBeLocal?() ?? false)
+            banner(icon: content.icon, title: content.title, detail: content.detail, showsRetry: content.showsRetry)
         }
     }
 

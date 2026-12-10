@@ -54,6 +54,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Colophon uses the camera to scan the barcode (ISBN) on a book and to photograph a cover when you replace one.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Colophon connects to your Calibre-Web server when it is on your local network, for example at home. It does not look for or contact other devices.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.apple.corespotlightitem</string>

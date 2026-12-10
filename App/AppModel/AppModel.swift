@@ -262,6 +262,12 @@ final class AppModel {
             // With several addresses the probe is a failover round: any address that answers will do.
             connection.hasAlternatives ? await connection.probeForReachability() : await client.probeReachability()
         }
+        reachability.checkLocalNetwork = {
+            await LocalNetworkAccess.check(client.session.endpoint.configuration.baseURL)
+        }
+        reachability.serverMayBeLocal = {
+            LocalNetworkAccess.mayBeLocal(host: client.session.endpoint.configuration.baseURL.host() ?? "")
+        }
         let reachability = self.reachability
         offlineCovers.reset(client: client, library: store, cacheHost: session.account.cacheHost, mayUseNetwork: { [weak self] in
             guard let self else { return false }
@@ -587,6 +593,8 @@ final class AppModel {
         coverLoader = nil
         actions = nil
         reachability.probe = nil
+        reachability.checkLocalNetwork = nil
+        reachability.serverMayBeLocal = nil
         reachability.reset()
         connection.reset()
         offlineCovers.reset(client: nil, library: nil, mayUseNetwork: { false })

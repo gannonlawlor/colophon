@@ -32,9 +32,17 @@ On top of ATS the app adds its own rules (Phase 7, B4):
 
 For review: none of this weakens TLS for servers with a valid certificate. A reviewer's demo server should use HTTPS with a public certificate.
 
+## Local network permission
+
+`NSLocalNetworkUsageDescription` is in the app's `Info.plist` (`project.yml`): iOS shows it the first time Colophon connects to a server on the Wi-Fi or Ethernet network. Following Apple's TN3179 it is only in the app, not the share extension: extensions share the app's Local Network privilege, and Apple says to put the key in the app's `Info.plist`, "not to the app extension's". The widget makes no network requests.
+
+If the user says Don't Allow (or turns it off later in Settings → Privacy & Security → Local Network), connections to a server on that network fail. URLSession does not report this as a distinct error (Apple documents none; it looks like a timeout, "offline" or, for `.local` names, a failed lookup). So after such a failure Colophon makes Apple's documented check (TN3179, "Check for local network access"): an `NWConnection` to the same host and port, which waits with `unsatisfiedReason == .localNetworkDenied` when the privilege is off (`App/Features/Connectivity/LocalNetworkAccess.swift`). When it is denied, Test Address and the server-unavailable banner say "Local Network access is off" and where to turn it on; when the check cannot decide and the address looks local (private IPv4, link-local, `.local`, single-label names), the "no answer" text mentions the setting as a possibility. Tailscale addresses are not "local network" for iOS (a VPN interface), so the hint is not shown for them.
+
+The simulator does not implement local network privacy (TN3179), so the denied path has only unit tests; check it once on a device: Settings → Privacy & Security → Local Network → Colophon off, then Test Address on a LAN address.
+
 ## Checklist before an App Store submission
 
 1. Screenshots and the App Store description show a library manager only.
-2. The privacy manifest and the camera string (ISBN scan, cover photos) are current.
+2. The privacy manifest and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
 3. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
 4. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.
