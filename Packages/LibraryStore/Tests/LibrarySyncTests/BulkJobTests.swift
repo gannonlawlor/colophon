@@ -10,16 +10,35 @@ private final class Probe: @unchecked Sendable {
     var started: [Int] = []
     var running = 0
     var maxRunning = 0
+    var finished = 0
+    /// For each book, how many books had finished when it started.
+    var finishedBeforeStart: [Int: Int] = [:]
 
     func begin(_ id: Int) {
         lock.withLock {
             started.append(id)
+            finishedBeforeStart[id] = finished
             running += 1
             maxRunning = max(maxRunning, running)
         }
     }
 
-    func end() { lock.withLock { running -= 1 } }
+    func end() {
+        lock.withLock {
+            running -= 1
+            finished += 1
+        }
+    }
+
+    var runningNow: Int { lock.withLock { running } }
+
+    /// Waits (up to two seconds) until `count` operations run at once.
+    func waitUntilRunning(_ count: Int) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while runningNow < count, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+    }
 }
 
 @Suite("bulk job runner")
@@ -34,7 +53,9 @@ struct BulkJobRunnerTests {
         let record = BulkJobRecord(action: .addTags(["X"]), bookIDs: Array(1...9))
         let result = await runner.run(record, concurrency: 3) { id, position in
             probe.begin(id)
-            #expect(position == id - 1, "position is the selection order")
+            #expect(position == id - 1, "each book is handed out with its selection position")
+            // The first three wait for each other, so three run at once whatever the scheduling.
+            if id <= 3 { await probe.waitUntilRunning(3) }
             try? await Task.sleep(for: .milliseconds(10))
             probe.end()
             switch id {
@@ -44,7 +65,14 @@ struct BulkJobRunnerTests {
             default: return .succeeded
             }
         }
-        #expect(probe.started == Array(1...9), "started in selection order")
+        // Books are handed out in selection order, at most three at a time. Books handed out
+        // together run concurrently, so the order in which their tasks begin is up to the
+        // scheduler (seen: [2, 1, 3, ...]); what holds is that book n starts only once n - 3
+        // books have finished.
+        #expect(probe.started.sorted() == Array(1...9), "every book attempted once")
+        for id in 4...9 {
+            #expect((probe.finishedBeforeStart[id] ?? -1) >= id - 3, "book \(id) waited for a free slot")
+        }
         #expect(probe.maxRunning == 3)
         #expect(result.state == .finished)
         #expect(result.succeeded == [1, 2, 3, 5, 8, 9])
