@@ -87,6 +87,11 @@ struct BookListRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(accessible ? nil : 1)
                 }
+                if let item {
+                    ReadingProgressBar(bookID: item.id)
+                        .frame(maxWidth: 160)
+                        .padding(.top, 4)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let item {
@@ -119,6 +124,11 @@ struct BookGridCell: View {
                                     .background(.ultraThinMaterial, in: .capsule)
                                     .padding(4)
                             }
+                        }
+                        .overlay(alignment: .bottom) {
+                            ReadingProgressBar(bookID: item.id)
+                                .padding(.horizontal, 6)
+                                .padding(.bottom, item.isRead || item.isArchived ? 30 : 6)
                         }
                 } else {
                     RoundedRectangle(cornerRadius: 6).fill(.quaternary).aspectRatio(2 / 3, contentMode: .fit)

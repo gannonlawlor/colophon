@@ -28,6 +28,11 @@ public struct DownloadedBook: Sendable {
     /// when it sent one.
     public var fileURL: URL
     public var byteCount: Int64
+
+    public init(fileURL: URL, byteCount: Int64) {
+        self.fileURL = fileURL
+        self.byteCount = byteCount
+    }
 }
 
 extension CWAClient {

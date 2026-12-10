@@ -61,6 +61,7 @@ struct RootView: View {
         case .main:
             @Bindable var reading = model.reading
             AdaptiveRootView()
+                .environment(model.reading)
                 .fullScreenCover(item: $reading.presented) { book in
                     ReaderScreen(book: book)
                         .environment(model)

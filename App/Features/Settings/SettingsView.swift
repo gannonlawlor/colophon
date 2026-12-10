@@ -84,6 +84,7 @@ struct SettingsView: View {
                 if app.navigator.usesTabs {
                     TabBarSettingsSection()
                 }
+                ReadingSettingsSection()
                 OfflineSettingsSection()
                 AppIconSettingsSection()
                 Section("Sync") {

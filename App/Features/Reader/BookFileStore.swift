@@ -43,7 +43,11 @@ struct BookFileStore: Sendable {
         let name = Self.fileName(format: format)
         let destination = directory.appendingPathComponent(name)
         try manager.moveItem(at: temporary, to: destination)
-        try? manager.removeItem(at: temporary.deletingLastPathComponent())
+        // The client downloads into a folder of its own; remove it once it is empty.
+        let folder = temporary.deletingLastPathComponent()
+        if (try? manager.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
+            try? manager.removeItem(at: folder)
+        }
         let size = (try? manager.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
         return (name, size)
     }

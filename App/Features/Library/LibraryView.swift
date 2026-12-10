@@ -135,6 +135,9 @@ private struct CollectionContent: View {
             if showsSyncStatus {
                 SyncStatusLine()
             }
+            if showsPlaces, !searchPresented, model.filters.chips.isEmpty {
+                ContinueReadingShelf()
+            }
             if searchPresented {
                 // The navigation bar hides its buttons while the search field is active; keep
                 // sort and filters reachable so they compose with the search.

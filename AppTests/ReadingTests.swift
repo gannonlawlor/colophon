@@ -1,0 +1,250 @@
+import CWAClient
+import Foundation
+import LibraryStore
+import Testing
+@testable import Colophon
+
+@Suite("Kobo position decisions")
+struct KoboPositionTests {
+    private let source = "OEBPS/ch8.xhtml"
+
+    private func server(span: String? = "kobo.40.9", source: String? = nil, percent: Double? = 15) -> KoboReadingState {
+        KoboReadingState(entitlementID: "u1", status: .reading, bookmark: KoboBookmark(
+            progressPercent: percent, contentSourceProgressPercent: 30,
+            location: span.map { KoboLocation(value: $0, source: source ?? self.source) }))
+    }
+
+    private func local(span: String? = "kobo.40.9", percent: Double? = 15, needsPush: Bool = false) -> ReadingProgressRecord {
+        ReadingProgressRecord(bookID: 1, locatorJSON: "{}", koboSource: span == nil ? nil : source, koboSpanID: span,
+                              progressPercent: percent, needsPush: needsPush)
+    }
+
+    @Test func noServerPositionStays() {
+        #expect(KoboPosition.decide(local: local(), server: nil) == .stay)
+        let empty = KoboReadingState(entitlementID: "u1")
+        #expect(KoboPosition.decide(local: local(), server: empty) == .stay)
+    }
+
+    @Test func firstOpenJumpsToTheKobo() {
+        #expect(KoboPosition.decide(local: nil, server: server()) == .jump(server()))
+    }
+
+    @Test func sameSpanStays() {
+        #expect(KoboPosition.decide(local: local(), server: server(source: "/OEBPS/ch8.xhtml")) == .stay)
+    }
+
+    @Test func kobosNewerPositionJumps() {
+        let newer = server(span: "kobo.24.1", source: "OEBPS/ch15.xhtml", percent: 40)
+        #expect(KoboPosition.decide(local: local(), server: newer) == .jump(newer))
+    }
+
+    @Test func unsentLocalPositionOnlyOffers() {
+        let newer = server(span: "kobo.24.1", percent: 40)
+        #expect(KoboPosition.decide(local: local(needsPush: true), server: newer) == .offer(newer))
+    }
+
+    @Test func withoutSpansPercentagesWithinHalfAPointMatch() {
+        let plain = local(span: nil, percent: 42.2)
+        #expect(KoboPosition.isSame(local: plain, server: server(span: nil, percent: 42.6)))
+        #expect(!KoboPosition.isSame(local: plain, server: server(span: nil, percent: 43)))
+    }
+
+    @Test func sourcesMatchAcrossEncodingAndPrefixes() {
+        #expect(KoboPosition.sourcesMatch("OEBPS/Text/Chapter%201.xhtml", "/oebps/text/chapter 1.xhtml"))
+        #expect(KoboPosition.sourcesMatch("Text/ch1.xhtml", "OEBPS/Text/ch1.xhtml"))
+        #expect(KoboPosition.sourcesMatch("OEBPS/ch1.xhtml#kobo.1.1", "OEBPS/ch1.xhtml"))
+        #expect(!KoboPosition.sourcesMatch("OEBPS/ch1.xhtml", "OEBPS/ch11.xhtml"))
+    }
+
+    @Test func readingOrderIndexPrefersExactThenSuffixThenUniqueName() {
+        let hrefs = ["OEBPS/cover.xhtml", "OEBPS/Text/ch1.xhtml", "OEBPS/Text/ch2.xhtml", "Other/ch2.xhtml"]
+        #expect(KoboPosition.readingOrderIndex(for: "OEBPS/Text/ch1.xhtml", hrefs: hrefs) == 1)
+        #expect(KoboPosition.readingOrderIndex(for: "Text/ch1.xhtml", hrefs: hrefs) == 1)
+        #expect(KoboPosition.readingOrderIndex(for: "Misc/cover.xhtml", hrefs: hrefs) == 0)
+        #expect(KoboPosition.readingOrderIndex(for: "Misc/ch2.xhtml", hrefs: hrefs) == nil)
+        #expect(KoboPosition.readingOrderIndex(for: "missing.xhtml", hrefs: hrefs) == nil)
+    }
+
+    @Test func finishedOnlyAtTheVeryEnd() {
+        #expect(KoboPosition.status(totalProgression: 0.999, isLastResource: false, progression: 0.1) == .finished)
+        #expect(KoboPosition.status(totalProgression: 0.97, isLastResource: true, progression: 0.99) == .finished)
+        #expect(KoboPosition.status(totalProgression: 0.97, isLastResource: true, progression: 0.5) == .reading)
+        #expect(KoboPosition.status(totalProgression: nil, isLastResource: false, progression: nil) == .reading)
+    }
+
+    @Test func updateCarriesTheSpanOnlyWithItsChapter() {
+        let full = local(percent: 15.25).koboUpdate(bookUUID: "u1")
+        #expect(full.location == KoboLocation(value: "kobo.40.9", source: source))
+        #expect(full.status == .reading)
+        var noSource = local()
+        noSource.koboSource = nil
+        #expect(noSource.koboUpdate(bookUUID: "u1").location == nil)
+        var unopened = local()
+        unopened.status = .readyToRead
+        #expect(unopened.koboUpdate(bookUUID: "u1").status == .reading)
+    }
+
+    @Test func bannerDescription() {
+        #expect(KoboPosition.describe(server(percent: 41.6), chapterTitle: "Chapter VIII") == "Chapter VIII · 42%")
+        #expect(KoboPosition.describe(server(percent: nil), chapterTitle: nil) == "a different page")
+    }
+}
+
+@MainActor
+@Suite("Reader helpers")
+struct ReaderHelperTests {
+    @Test func formatsPreferTheKoboEdition() {
+        #expect(ReadingCenter.formatsToTry(available: ["epub", "PDF"], prefersKEPUB: true) == ["KEPUB", "EPUB", "PDF"])
+        #expect(ReadingCenter.formatsToTry(available: ["EPUB", "KEPUB"], prefersKEPUB: false) == ["EPUB", "KEPUB"])
+        #expect(ReadingCenter.formatsToTry(available: ["PDF", "MOBI"], prefersKEPUB: true) == ["PDF"])
+        #expect(ReadingCenter.formatsToTry(available: ["MOBI"], prefersKEPUB: true).isEmpty)
+        #expect(ReadingCenter.canRead(formats: []))
+        #expect(!ReadingCenter.canRead(formats: ["MOBI", "AZW3"]))
+    }
+
+    @Test func javaScriptStringsAreQuoted() {
+        #expect(KoboSpanBridge.jsString("kobo.1.2") == "\"kobo.1.2\"")
+        #expect(KoboSpanBridge.jsString("a\"b\\c") == "\"a\\\"b\\\\c\"")
+        #expect(KoboSpanBridge.visibleSpanScript(preferred: nil).contains("})(null)"))
+        #expect(KoboSpanBridge.visibleSpanScript(preferred: "kobo.3.4").contains("})(\"kobo.3.4\")"))
+    }
+
+    @Test func preferencesRoundTripThroughDefaults() {
+        let defaults = freshDefaults()
+        #expect(ReaderPreferences.load(from: defaults) == ReaderPreferences())
+        var prefs = ReaderPreferences()
+        prefs.appearance = .sepia
+        prefs.fontSize = 1.4
+        prefs.typeface = .dyslexic
+        prefs.scroll = true
+        prefs.save(to: defaults)
+        #expect(ReaderPreferences.load(from: defaults) == prefs)
+    }
+
+    @Test func progressBarHidesFinishedAndUnstartedBooks() {
+        let overview = ReadingOverview(progress: [1: 42, 2: 100, 3: 0.1], finished: [2])
+        #expect(ReadingProgressBar.percent(bookID: 1, in: overview) == 42)
+        #expect(ReadingProgressBar.percent(bookID: 2, in: overview) == nil)
+        #expect(ReadingProgressBar.percent(bookID: 3, in: overview) == nil)
+        #expect(ReadingProgressBar.percent(bookID: 4, in: overview) == nil)
+    }
+
+    @Test func downloadedSummary() {
+        #expect(ReadingSettingsSection.downloadedSummary(count: 0, bytes: 0) == "None")
+        #expect(ReadingSettingsSection.downloadedSummary(count: 1, bytes: 1_500_000).hasPrefix("1 book · "))
+    }
+}
+
+/// Records Kobo requests made through a fake `ReadingService`.
+private final class FakeKobo: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _updates: [KoboStateUpdate] = []
+    private var _formats: [String] = []
+    private var _tokenReads = 0
+    var server: KoboReadingState?
+    var missingFormats: Set<String> = []
+
+    var updates: [KoboStateUpdate] { lock.withLock { _updates } }
+    var formats: [String] { lock.withLock { _formats } }
+    var tokenReads: Int { lock.withLock { _tokenReads } }
+
+    func service(directory: URL) -> ReadingService {
+        ReadingService(
+            download: { [self] _, format, _, progress in
+                lock.withLock { _formats.append(format) }
+                if missingFormats.contains(format) { throw CWAError.server(status: 404, message: nil) }
+                let folder = directory.appending(path: UUID().uuidString)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let url = folder.appending(path: "download.\(format.lowercased())")
+                try Data("book".utf8).write(to: url)
+                progress(4, 4)
+                return DownloadedBook(fileURL: url, byteCount: 4)
+            },
+            koboToken: { [self] in
+                lock.withLock { _tokenReads += 1 }
+                return "0123456789abcdef0123456789abcdef"
+            },
+            readState: { [self] _, _ in server },
+            writeState: { [self] _, update in lock.withLock { _updates.append(update) } }
+        )
+    }
+}
+
+@MainActor
+@Suite("Reading center")
+struct ReadingCenterTests {
+    let store: LibraryStore
+    let directory: URL
+    let center: ReadingCenter
+    private let kobo = FakeKobo()
+
+    init() throws {
+        store = try LibraryStore.inMemory()
+        _ = try store.upsertBooks([
+            BookInput(id: 1, uuid: "u1", title: "Emma", titleSort: "Emma", authors: ["Jane Austen"],
+                      authorSort: "Austen, Jane", dateAdded: Date(timeIntervalSince1970: 1_800_000_000)),
+        ])
+        directory = FileManager.default.temporaryDirectory.appending(path: "reader-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        center = ReadingCenter(store: store, files: BookFileStore(root: directory.appending(path: "Books")), defaults: freshDefaults())
+    }
+
+    private func connect(storedToken: String? = nil) {
+        var token = storedToken
+        center.reset(service: kobo.service(directory: directory), loadToken: { token }, saveToken: { token = $0 })
+    }
+
+    @Test func downloadFallsBackFromKEPUBAndOpens() async throws {
+        kobo.missingFormats = ["KEPUB"]
+        connect()
+        center.read(bookID: 1)
+        await waitUntil { center.presented != nil }
+        #expect(kobo.formats == ["KEPUB", "EPUB"])
+        let book = try #require(center.presented)
+        #expect(book.format == "EPUB")
+        #expect(FileManager.default.fileExists(atPath: book.fileURL.path()))
+        #expect(try store.downloadedBook(id: 1)?.format == "EPUB")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path()).sorted() == ["Books"])
+        await waitUntil { center.isDownloaded(1) }
+
+        center.presented = nil
+        center.removeDownload(bookID: 1)
+        #expect(!FileManager.default.fileExists(atPath: book.fileURL.path()))
+        #expect(try store.downloadedBook(id: 1) == nil)
+    }
+
+    @Test func positionIsPushedOnceWithTheTokenReadFromTheServer() async throws {
+        connect()
+        let record = ReadingProgressRecord(bookID: 1, koboSource: "OEBPS/ch8.xhtml", koboSpanID: "kobo.40.9",
+                                           progressPercent: 15, chapterProgressPercent: 30, needsPush: true)
+        center.savePosition(record, uuid: "u1", immediately: true)
+        await waitUntil { !kobo.updates.isEmpty }
+        await waitUntil { (try? store.readingProgress(bookID: 1))?.needsPush == false }
+        #expect(kobo.updates.first?.location?.value == "kobo.40.9")
+        #expect(kobo.tokenReads == 1)
+        #expect(center.koboLink == .linked)
+
+        await center.flushPending()
+        #expect(kobo.updates.count == 1)
+    }
+
+    @Test func nothingIsSentWithSyncOff() async throws {
+        connect(storedToken: "0123456789abcdef0123456789abcdef")
+        center.syncsWithKobo = false
+        #expect(center.koboLink == .off)
+        center.savePosition(ReadingProgressRecord(bookID: 1, progressPercent: 10, needsPush: true), uuid: "u1", immediately: true)
+        await center.flushPending()
+        #expect(await center.serverState(uuid: "u1") == nil)
+        #expect(kobo.updates.isEmpty)
+        #expect(try store.readingProgress(bookID: 1)?.needsPush == true)
+    }
+
+    @Test func pastedTokensAreValidated() {
+        connect()
+        #expect(center.setToken("api_endpoint=https://example.invalid/kobo/0123456789abcdef0123456789abcdef"))
+        #expect(center.koboToken == "0123456789abcdef0123456789abcdef")
+        #expect(!center.setToken("not a token!"))
+        #expect(center.setToken(nil))
+        #expect(center.koboToken == nil)
+    }
+}

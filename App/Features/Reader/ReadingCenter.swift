@@ -166,7 +166,7 @@ final class ReadingCenter {
     /// The formats to try, best first: the Kobo edition (KEPUB) for exact Kobo positions, then
     /// EPUB, then PDF. CWA converts EPUB to KEPUB on request (and keeps the result in the library,
     /// as it does for the Kobo itself).
-    static func formatsToTry(available: [String], prefersKEPUB: Bool) -> [String] {
+    nonisolated static func formatsToTry(available: [String], prefersKEPUB: Bool) -> [String] {
         let formats = Set(available.map { $0.uppercased() })
         let hasEPUB = formats.contains("EPUB"), hasKEPUB = formats.contains("KEPUB")
         var order: [String] = []
@@ -178,7 +178,7 @@ final class ReadingCenter {
     }
 
     /// Whether a book with these formats can be read (unknown formats: assume so).
-    static func canRead(formats: [String]) -> Bool {
+    nonisolated static func canRead(formats: [String]) -> Bool {
         formats.isEmpty || !formatsToTry(available: formats, prefersKEPUB: true).isEmpty
     }
 
