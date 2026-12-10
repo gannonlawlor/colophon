@@ -62,9 +62,16 @@ If the user says Don't Allow (or turns it off later in Settings → Privacy & Se
 
 The simulator does not implement local network privacy (TN3179), so the denied path has only unit tests; check it once on a device: Settings → Privacy & Security → Local Network → Colophon off, then Test Address on a LAN address.
 
+## Acknowledgements
+
+Settings → About shows the version and build and an Acknowledgements screen with every third-party package linked into the app and its licence text, plus the parts inside them with their own licences (the OpenDyslexic, AccessibleDfA and iA Writer Duospace fonts in Readium, MiniZip in Zip). The data is `App/Support/Acknowledgements.json`, generated from the resolved package checkouts by `mise exec -- python3 scripts/update-acknowledgements.py` (after `make build`); never edit it by hand. `AcknowledgementsTests` fails when `Package.resolved` lists a package without an entry or at another version, so rerun the script after any dependency change. GCDWebServer and SQLite.swift are resolved (Readium's package lists them) but not linked; they are in the file with `shipped: false` and not shown.
+
+Known gaps (owner to decide): the OpenDyslexic licence is the text embedded in the font (CC BY 3.0 for the changes, a Bitstream licence by URL); the full texts are not in the checkout. The npm packages Readium builds its navigator scripts with (`@juggle/resize-observer`, `approx-string-match`, `css-selector-generator`, `string.prototype.matchall` and their dependencies) are named but their licence texts are not in the checkout either. MiniZip's notice says "same license as zlib" without the text.
+
 ## Checklist before an App Store submission
 
 1. Screenshots and the App Store description show a library manager only.
 2. The privacy manifests (three, see above; Xcode's Product → Archive → Generate Privacy Report summarises them) and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
 3. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
-4. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.
+4. Settings → About → Acknowledgements is current (`scripts/update-acknowledgements.py`; `AcknowledgementsTests` passes).
+5. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.
