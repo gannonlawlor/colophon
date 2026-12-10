@@ -15,6 +15,7 @@ App/                        SwiftUI app target "Colophon" (com.jackabee.colophon
                             MetadataFetch, Attention, Bulk, SendTo, Uploads (Phase 4),
                             Connectivity, Offline, CustomColumns, Admin, Wishlist, Navigation,
                             SystemIntegration (Phase 5)
+  Features/Diagnostics      redacted diagnostics export
   Support/                  AppConfiguration (Info.plist ids, launch flags), AccountStore (Keychain),
                             LiveQuery (observation → @Observable), BrowsingPreferences, Debouncer
 AppTests/                   Swift Testing, hosted in the app; FakeServerTransport imitates CWA;
@@ -257,6 +258,24 @@ Design and protocol facts: `docs/READER_PLAN.md`; routes: `API_NOTES.md` §8.3.
   - `ReaderModel` (per open book): opens with Readium (`AssetRetriever` + `PublicationOpener`), builds `EPUBNavigatorViewController` / `PDFNavigatorViewController`, decides the start position with `KoboPosition.decide` (stay / jump with "Go Back" / offer with "Go There"), and records positions: for KEPUB, `KoboSpanBridge` JavaScript picks the Kobo span at the top of the page (keeping the span received from the Kobo while it is still visible, so positions do not drift between devices).
   - `ReaderScreen` (chrome, contents, appearance sheet, banner), `ReaderPreferences` (per device), `ReadingSettingsSection`, `ReadingProgressBar` and `ContinueReadingShelf`; Book Detail's `ReadControl`.
 - Readium's types are not `Sendable`: the reader files use `@preconcurrency import` for the three Readium modules (only there).
+
+## Diagnostics
+
+Settings → Diagnostics (`DiagnosticsSettingsSection`, below Sign-In) exports one JSON file for a support request. Nothing leaves the device unless the user shares the file.
+
+```
+DiagnosticsExporter.snapshot(of: AppModel)   reads models through their public surface → DiagnosticsSnapshot
+   (holds secrets: account, tokens; never written)   + OSLogStore (this process, last hour)
+        ▼
+DiagnosticsReportBuilder.build (pure)        DiagnosticsRedactor seeded with the account's hosts, secrets and the
+        ▼                                    library's titles, authors and series → DiagnosticsReport (Encodable)
+encoded() → tmp/Diagnostics/<uuid>/Colophon-Diagnostics-<date>.json → DiagnosticsExportSheet (preview of the exact
+                                                                        text) → ShareLink; folder deleted on close
+```
+
+- **Redaction by construction.** `DiagnosticsReport` holds runtime text only as `Scrubbed`, whose initialiser is private to `DiagnosticsRedactor.swift`; everything else is counts, flags, dates and fixed vocabularies (roles, scheme, sign-in method, bulk action kind). There is no field for a username, password, token, cookie, header name or value, address label, title or author. The redactor (pure, `DiagnosticsTests`) replaces known secrets, known library phrases (`PhraseMatcher`, a word trie, so 5,000 titles cost one pass per text), e-mail addresses, URLs (scheme and port kept, path dropped), file paths, query strings, `key=value` credentials, UUIDs and long tokens, quoted text, IP addresses and lower-case host names. Hosts get stable placeholders: the profile's addresses first (`host-1` is the first address).
+- **Log lines** (`DiagnosticsLog.swift`): `DiagnosticsLogCollector` reads `OSLogEntryLog`s of subsystem `com.jackabee.colophon` (info and above) and keeps the constant `formatString` plus typed arguments. `DiagnosticsLogRenderer` rebuilds each line: numbers are kept, arguments not marked public become `‹private›`, public strings are redacted, and in categories that log library content (`contentCategories`: MetadataFetch, Upload, Reader, …) public strings are dropped whole. Newest 400 lines / 96 KB.
+- **Adding a field**: add it to `DiagnosticsSnapshot` (raw) and `DiagnosticsReport` (as a count, flag or `Scrubbed`), map it in `DiagnosticsReportBuilder.build`, fill it in `DiagnosticsExporter.snapshot`, and if it brings a new secret or library string, feed it to `makeRedactor`. Extend `exportContainsNoSecretsOrNames`.
 
 ## Sync design in one paragraph
 
