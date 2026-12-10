@@ -209,6 +209,8 @@ struct BookEditorTests {
             func submitEditForm(_ submission: EditFormSubmission) async throws -> EditFormResponse { try await inner.submitEditForm(submission) }
             func toggleRead(bookID: Int) async throws { try await inner.toggleRead(bookID: bookID) }
             func toggleArchived(bookID: Int) async throws { try await inner.toggleArchived(bookID: bookID) }
+            func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws { try await inner.editBookState(field, bookID: bookID, value: value) }
+            var capabilities: ServerCapabilities { inner.capabilities }
             func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult { try await inner.addBook(bookID, toShelf: shelfID) }
             func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult { try await inner.removeBook(bookID, fromShelf: shelfID) }
             func shelfFormOptions() async throws -> ShelfFormOptions { try await inner.shelfFormOptions() }
