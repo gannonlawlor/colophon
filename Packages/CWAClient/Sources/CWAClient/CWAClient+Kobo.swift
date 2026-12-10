@@ -1,0 +1,87 @@
+import Foundation
+
+/// Why a Kobo reading-state request could not be used.
+public enum KoboSyncError: Error, Sendable, Equatable {
+    /// The server refused the token (it was deleted or regenerated on the server).
+    case invalidToken
+    /// The server's Kobo sync is off (no "Create/View" link on `/me`, or no Kobo routes).
+    case syncDisabled
+    /// The server does not know the book (it hands such requests on to the Kobo store).
+    case bookNotFound
+}
+
+/// CWA's Kobo reading-state API (API_NOTES §8.3), used to keep Colophon's reading position and
+/// the user's Kobo in step.
+///
+/// Rules this extension keeps:
+/// - It never calls `/kobo/<token>/v1/library/sync`: CWA tracks synced books per user, so a sync
+///   from Colophon would advance the cursor and the user's Kobo would skip new books.
+/// - Kobo routes are sent without cookies (`.anonymous`): `@requires_kobo_auth` signs the token's
+///   owner in and sets a cookie, which must not replace the app's own session.
+/// - `GET …/state` creates an empty state row on the server, so callers read one book at a
+///   time (when it is opened), never the whole library.
+/// - Token retrieval only reads the existing token ("Create/View"); it never deletes or
+///   regenerates one, which would disconnect the user's Kobo.
+extension CWAClient {
+    /// The user's Kobo sync token from the profile page's "Create/View" link (session auth).
+    /// CWA creates a token only when the user has none, and returns the existing one otherwise.
+    /// Throws `KoboSyncError.syncDisabled` when the server's Kobo sync is off.
+    public func koboAuthToken() async throws -> String {
+        let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        guard let path = KoboToken.tokenPagePath(inProfilePage: me.bodyText) else {
+            throw KoboSyncError.syncDisabled
+        }
+        let page = try await session.send(HTTPRequest(path: path, expects: .html))
+        guard let token = KoboToken.fromTokenPage(page.bodyText) else {
+            throw CWAError.decoding("no Kobo token on the token page")
+        }
+        return token
+    }
+
+    /// One book's reading state. `nil` when the server does not know the book (it then hands
+    /// the request to the Kobo store, so the answer is not a CWA state).
+    public func koboReadingState(token: String, bookUUID: String) async throws -> KoboReadingState? {
+        let response: HTTPResponse
+        do {
+            response = try await sendKobo(HTTPRequest(path: Self.koboStatePath(token: token, uuid: bookUUID),
+                                                      auth: .anonymous, expects: .any))
+        } catch KoboSyncError.bookNotFound {
+            return nil
+        }
+        guard response.statusCode == 200, ResponseClassifier.looksLikeJSON(response.body) else { return nil }
+        return try KoboStateParser.parse(response.body, uuid: bookUUID)
+    }
+
+    /// Stores a reading position on the server. The server stamps the time itself, so the
+    /// user's Kobo receives it as a changed reading state at its next sync. `Finished` also marks
+    /// the book read in CWA.
+    public func updateKoboReadingState(token: String, update: KoboStateUpdate) async throws {
+        let request = HTTPRequest(
+            method: .put, path: Self.koboStatePath(token: token, uuid: update.bookUUID),
+            body: .json(try update.jsonBody()), auth: .anonymous, expects: .json,
+            replaysAfterRelogin: false
+        )
+        let response = try await sendKobo(request)
+        guard KoboStateParser.updateSucceeded(response.body) else {
+            throw CWAError.rejected("The server did not store the reading position.")
+        }
+    }
+
+    static func koboStatePath(token: String, uuid: String) -> String {
+        let safeUUID = uuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? uuid
+        return "/kobo/\(token)/v1/library/\(safeUUID)/state"
+    }
+
+    private func sendKobo(_ request: HTTPRequest) async throws -> HTTPResponse {
+        do {
+            return try await session.send(request)
+        } catch CWAError.unauthorized(let reason) {
+            // 401: the token was refused. A redirect elsewhere (classified as "no credentials"
+            // for a cookie-less request) is CWA passing an unknown book on to the Kobo store.
+            throw reason == .noCredentials ? KoboSyncError.bookNotFound : KoboSyncError.invalidToken
+        } catch CWAError.server(let status, _) where status == 404 {
+            // The Kobo blueprint is only registered while Kobo sync is on.
+            throw KoboSyncError.syncDisabled
+        }
+    }
+}

@@ -1,0 +1,19 @@
+[
+  {
+    "Created": "2026-12-09T01:51:13Z",
+    "CurrentBookmark": {
+      "LastModified": "2026-12-10T20:58:41Z"
+    },
+    "EntitlementId": "b2f72b74-d029-4f30-b760-589cdab84ef1",
+    "LastModified": "2026-12-10T20:58:41Z",
+    "PriorityTimestamp": "2026-12-10T20:58:41Z",
+    "Statistics": {
+      "LastModified": "2026-12-10T20:58:41Z"
+    },
+    "StatusInfo": {
+      "LastModified": "2026-12-10T20:58:41Z",
+      "Status": "ReadyToRead",
+      "TimesStartedReading": 0
+    }
+  }
+]
