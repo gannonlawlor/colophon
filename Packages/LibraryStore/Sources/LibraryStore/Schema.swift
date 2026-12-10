@@ -17,6 +17,10 @@ import GRDB
 /// - `customColumnDefinition` (v3): custom column definitions from the edit form.
 /// - `wishlistItem` (v4): books the user wants, local only (never sent to the server); kept
 ///   across sign-out (see `LibraryStore.eraseAll`).
+/// - `downloadedBook` (v5): book files kept on this device for the reader (the file lives in
+///   the app's Books directory; the row says which format and file).
+/// - `readingProgress` (v5): the reader's position per book (Readium locator, Kobo span,
+///   percentages) and whether it still has to be sent to the server's Kobo reading state.
 /// - `bookSearch`: FTS5 index over title, authors, series, tags and description (rowid = book id).
 enum Schema {
     static var migrator: DatabaseMigrator {
@@ -174,6 +178,34 @@ enum Schema {
             }
             try db.create(index: "wishlistItem_isbn", on: "wishlistItem", columns: ["isbn"], unique: true,
                           condition: Column("isbn") != nil)
+        }
+        migrator.registerMigration("v5") { db in
+            // Phase R1/R2: the in-app reader. Both follow the book (a book deleted on the
+            // server loses its local file record and position).
+            try db.create(table: "downloadedBook") { t in
+                t.primaryKey("bookId", .integer).references("book", onDelete: .cascade)
+                t.column("format", .text).notNull()
+                t.column("fileName", .text).notNull()
+                t.column("fileSize", .integer).notNull()
+                t.column("downloadedAt", .datetime).notNull()
+                t.column("bookLastModified", .datetime)
+            }
+            try db.create(table: "readingProgress") { t in
+                t.primaryKey("bookId", .integer).references("book", onDelete: .cascade)
+                t.column("locatorJSON", .text)
+                t.column("koboSource", .text)
+                t.column("koboSpanID", .text)
+                t.column("progressPercent", .double)
+                t.column("chapterProgressPercent", .double)
+                t.column("chapterTitle", .text)
+                t.column("status", .text).notNull()
+                t.column("localUpdatedAt", .datetime).notNull()
+                t.column("serverSyncedAt", .datetime)
+                t.column("serverPriorityTimestamp", .datetime)
+                t.column("needsPush", .boolean).notNull().defaults(to: false)
+                t.column("lastOpenedAt", .datetime)
+            }
+            try db.create(index: "readingProgress_lastOpenedAt", on: "readingProgress", columns: ["lastOpenedAt"])
         }
         return migrator
     }
