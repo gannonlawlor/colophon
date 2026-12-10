@@ -13,6 +13,11 @@ public protocol EditingRemote: Sendable {
     func submitEditForm(_ submission: EditFormSubmission) async throws -> EditFormResponse
     func toggleRead(bookID: Int) async throws
     func toggleArchived(bookID: Int) async throws
+    /// `/ajax/editbooks/read_status` / `is_archived` with a value, for a server without the
+    /// toggle routes. Toggles on CWA 4.0.8; send only a value that differs from the current state.
+    func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws
+    /// What the server offers (`ServerCapabilities.unknown` keeps the behaviour verified on 4.0.8).
+    var capabilities: ServerCapabilities { get }
 
     func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult
     func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult

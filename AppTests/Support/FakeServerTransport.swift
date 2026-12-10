@@ -8,6 +8,13 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
     private var _cookieClears = 0
     private var _logins = 0
     var password = "secret"
+    /// The version `/health` reports.
+    var version = "CWA/v4.0.8"
+    private var _writes: [String] = []
+    /// POSTs other than the login, as paths.
+    var writes: [String] { lock.withLock { _writes } }
+    /// The series number the edit form shows for every book (`/ajax/editbooks/series_index` sets it).
+    private var seriesIndex = "1"
 
     var cookieClears: Int { lock.withLock { _cookieClears } }
     var logins: Int { lock.withLock { _logins } }
@@ -49,7 +56,7 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
         return lock.withLock {
             switch (method, path) {
             case ("GET", "/health"):
-                return json(Data(#"{"status": "ok", "version": "CWA/v4.0.8"}"#.utf8))
+                return json(Data(#"{"status": "ok", "version": "\#(version)"}"#.utf8))
             case ("GET", "/login"):
                 return html(loginPage)
             case ("POST", "/login"):
@@ -63,6 +70,8 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
             case (_, "/logout"):
                 loggedIn = false
                 return HTTPResponse(statusCode: 302, headers: ["Location": "/login"], url: url)
+            case ("GET", let route) where route.hasPrefix("/ajax/editbooks/") || route.hasPrefix("/ajax/toggle"):
+                return html("<title>405 Method Not Allowed</title>", status: 405) // POST-only routes exist
             default:
                 break
             }
@@ -72,7 +81,19 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
             guard loggedIn else {
                 return HTTPResponse(statusCode: 302, headers: ["Location": "/login?next=\(path)"], url: url)
             }
+            if method == "POST" {
+                _writes.append(path)
+                if path == "/ajax/editbooks/series_index" {
+                    let body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+                    seriesIndex = body.split(separator: "&").first { $0.hasPrefix("value=") }.map { String($0.dropFirst(6)) } ?? seriesIndex
+                }
+                return json(Data(#"{"success": true}"#.utf8))
+            }
             switch path {
+            case "/metadata/provider":
+                return json(Data(#"[{"name": "Kobo", "active": true, "initial": true, "id": "kobo", "globally_enabled": true}]"#.utf8))
+            case let form where form.hasPrefix("/admin/book/"):
+                return html(Self.editForm(seriesIndex: seriesIndex))
             case "/me":
                 return html(#"<a id="top_user">me</a><input id="btn-upload" type="file"><input name="csrf_token" value="t"><script>window.cwaUserData = {}; window.cwaUserData.canEditBooks = true;</script>"#)
             case "/ajax/listbooks":
@@ -85,6 +106,17 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
                 return html("<title>404</title>", status: 404)
             }
         }
+    }
+
+    /// An edit form with every field the full-form protector needs (an empty book).
+    static func editForm(seriesIndex: String) -> String {
+        """
+        <form id="book_edit_frm"><input name="csrf_token" value="t"><input name="title" value="Emma">
+        <input name="authors" value="Jane Austen"><input name="tags" value=""><input name="series" value="">
+        <input name="series_index" value="\(seriesIndex)"><input name="rating" value=""><input name="cover_url" value="">
+        <input name="pubdate" value=""><input name="publisher" value=""><input name="languages" value="English">
+        <textarea name="comments"></textarea></form>
+        """
     }
 
     func clearCookies() async {

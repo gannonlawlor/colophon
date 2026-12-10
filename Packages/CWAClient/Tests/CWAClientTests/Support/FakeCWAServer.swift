@@ -20,6 +20,34 @@ final class FakeCWAServer: @unchecked Sendable {
     var dropSessionOnRequest: (path: String, number: Int)?
     private var pathHits: [String: Int] = [:]
 
+    // MARK: Server variants (capability probes)
+
+    /// What this server offers. The defaults are CWA 4.0.8 with Kobo sync on.
+    struct Features {
+        var singleFieldEdits = true
+        var toggleRoutes = true
+        var opds = true
+        var magicShelves = true
+        var bookDetailsRoute = true
+        var koboSync = true
+        var cwaAdminRoutes = true
+        var metadataProviders = true
+    }
+    var features = Features()
+    /// The version `/health` reports.
+    var version = "CWA/v4.0.8"
+    /// Every request the server saw, as "METHOD path".
+    private(set) var requestLog: [String] = []
+
+    // MARK: Per-account book state (one book), for the value routes
+
+    /// CWA 4.0.8: `/ajax/editbooks/is_archived` toggles on anything but "True" and `read_status`
+    /// "False" marks a never-read book read. Off: a later server that sets the value.
+    var stateValueRoutesToggle = true
+    var bookIsRead = false
+    var bookHasReadRecord = false
+    var bookIsArchived = false
+
     func mutate(_ body: (FakeCWAServer) -> Void) {
         lock.withLock { body(self) }
     }
@@ -42,6 +70,7 @@ final class FakeCWAServer: @unchecked Sendable {
         let url = request.url ?? URL(string: "http://cwa.test/")!
         let path = url.path
         let method = request.httpMethod ?? "GET"
+        requestLog.append("\(method) \(path)")
         let loginPage = """
         <html><body><form action="/login" method="post">
         <input type="hidden" name="csrf_token" value="\(csrf)">
@@ -50,7 +79,7 @@ final class FakeCWAServer: @unchecked Sendable {
         """
         switch (method, path) {
         case ("GET", "/health"):
-            return .json(Data(#"{"status": "ok", "version": "CWA/v4.0.8"}"#.utf8), url: url)
+            return .json(Data(#"{"status": "ok", "version": "\#(version)"}"#.utf8), url: url)
         case ("GET", "/login"):
             return .html(loginPage, url: url)
         case ("POST", "/login"):
@@ -80,6 +109,24 @@ final class FakeCWAServer: @unchecked Sendable {
             }.joined()
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
                                 body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:feed</id>\(next)\(entries)</feed>".utf8), url: url)
+        case ("GET", let route) where route.hasPrefix("/ajax/editbooks/"):
+            return .html("<title>405 Method Not Allowed</title>", status: features.singleFieldEdits ? 405 : 404, url: url)
+        case ("GET", let route) where route.hasPrefix("/ajax/toggleread/") || route.hasPrefix("/ajax/togglearchived/"):
+            return .html("<title>405 Method Not Allowed</title>", status: features.toggleRoutes ? 405 : 404, url: url)
+        case ("GET", "/opds"):
+            guard features.opds else { return .html("<title>404</title>", status: 404, url: url) }
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
+                                body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:root</id></feed>".utf8), url: url)
+        case ("GET", "/opds/magicshelfindex"):
+            guard features.magicShelves else { return .html("<title>404</title>", status: 404, url: url) }
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
+                                body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:magic</id></feed>".utf8), url: url)
+        case ("GET", "/opds/shelfindex"):
+            return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
+                                body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:shelves</id></feed>".utf8), url: url)
+        case ("GET", let route) where route.hasPrefix("/ajax/book/"):
+            guard features.bookDetailsRoute else { return .html("<title>404</title>", status: 404, url: url) }
+            return .json(Data(#"{"id": 2, "uuid": "uuid-2", "formats": [], "rating": 0}"#.utf8), url: url)
         case (_, "/logout"):
             loggedIn = false
             return .redirect(to: "/login", url: url)
@@ -94,11 +141,18 @@ final class FakeCWAServer: @unchecked Sendable {
         guard loggedIn else { return .redirect(to: "/login?next=\(path)", url: url) }
         switch (method, path) {
         case ("GET", "/me"):
+            let kobo = features.koboSync ? "<a href=\"/kobo_auth/generate_auth_token/1\">Create/View</a>" : ""
             return .html("""
-            <html><body><a id="top_user" href="/me">me</a><input id="btn-upload" name="btn-upload" type="file">
+            <html><body>\(kobo)<a id="top_user" href="/me">me</a><input id="btn-upload" name="btn-upload" type="file">
             <form><input type="hidden" name="csrf_token" value="\(csrf)"></form>
             <script>window.cwaUserData = {}; window.cwaUserData.canEditBooks = true;</script></body></html>
             """, url: url)
+        case ("GET", "/duplicates/status"):
+            guard features.cwaAdminRoutes else { return .html("<title>404</title>", status: 404, url: url) }
+            return .json(Data(#"{"count": 0}"#.utf8), url: url)
+        case ("GET", "/metadata/provider"):
+            guard features.metadataProviders else { return .html("<title>404</title>", status: 404, url: url) }
+            return .json(Data(#"[{"name": "Kobo", "active": true, "initial": true, "id": "kobo", "globally_enabled": true}]"#.utf8), url: url)
         case ("GET", "/ajax/listbooks"):
             return .json(listbooksBody, url: url)
         case ("GET", let cover) where cover.hasPrefix("/cover/"):
@@ -120,6 +174,16 @@ final class FakeCWAServer: @unchecked Sendable {
             }
             if path == "/upload" { return .json(Data(#"{"location": "/tasks"}"#.utf8), url: url) }
             if path == "/metadata/search" { return .json(Data("[]".utf8), url: url) }
+            if path == "/ajax/editbooks/read_status" || path == "/ajax/editbooks/is_archived" {
+                let value = String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains("value=True")
+                if path.hasSuffix("read_status") {
+                    bookIsRead = stateValueRoutesToggle && !bookHasReadRecord ? true : value
+                    bookHasReadRecord = true
+                } else {
+                    bookIsArchived = stateValueRoutesToggle && !value ? !bookIsArchived : value
+                }
+                return HTTPResponse(statusCode: 200, headers: [:], body: Data(), url: url)
+            }
             return .json(Data(#"{"success": true, "newValue": "x"}"#.utf8), url: url)
         default:
             return .html("<title>404</title>", status: 404, url: url)

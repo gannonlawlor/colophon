@@ -78,6 +78,9 @@ final class UploadCenter {
     /// Whether the server can be reached. While it cannot, new and retried uploads stay waiting
     /// (starting one would fail and drop the staged file) until `resumeWaiting()`.
     var isServerAvailable: @MainActor () -> Bool = { true }
+    /// Whether this server version may be written to (editing on, or the tested version). Uploads
+    /// are held like an unavailable server's until it may; the Add Books controls are off then.
+    var mayUpload: @MainActor () -> Bool = { true }
     /// Items this process staged but has not started (waiting for the server).
     private(set) var held: Set<UUID> = []
     var pollInterval: Duration = .seconds(2)
@@ -148,7 +151,7 @@ final class UploadCenter {
 
     private func start(_ items: [UploadItem], client: CWAClient) {
         guard !items.isEmpty else { return }
-        guard isServerAvailable() else {
+        guard isServerAvailable(), mayUpload() else {
             held.formUnion(items.map(\.id))
             return
         }

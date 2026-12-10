@@ -21,6 +21,8 @@ public actor CWASession {
     private let rateLimiter: LoginRateLimiter
     /// How HTTP Basic routes (OPDS, `/ajax/book`) authenticate for this profile.
     public nonisolated let basicPolicy: BasicAuthPolicy
+    /// What this server offers (`ServerCapabilities`), shared by every client of the session.
+    public nonisolated let capabilityBox = ServerCapabilityBox()
 
     /// How HTTP Basic routes authenticate. They do not accept the session cookie.
     public enum BasicAuthPolicy: Sendable, Equatable {

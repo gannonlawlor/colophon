@@ -75,6 +75,9 @@ final class ReadingCenter {
     private var saveToken: (String?) -> Void = { _ in }
     /// Whether requests may go out now (the server is reachable).
     var isServerAvailable: () -> Bool = { true }
+    /// Whether positions may be written to the server (its version may be written to). Positions
+    /// stay saved on the device and are sent once it may.
+    var mayWrite: () -> Bool = { true }
 
     private var downloadTasks: [Int: Task<Void, Never>] = [:]
     private var pushTasks: [Int: Task<Void, Never>] = [:]
@@ -387,7 +390,7 @@ final class ReadingCenter {
     /// Sends a book's saved position if it still needs sending. Returns whether it is stored.
     @discardableResult
     func push(bookID: Int, uuid: String) async -> Bool {
-        guard syncsWithKobo, isServerAvailable(), let service,
+        guard syncsWithKobo, isServerAvailable(), mayWrite(), let service,
               let record = try? store.readingProgress(bookID: bookID), record.needsPush else { return false }
         guard let token = await token() else { return false }
         lastPush[bookID] = Date()
@@ -406,7 +409,7 @@ final class ReadingCenter {
 
     /// Sends every position still waiting (foreground, server back, reader closed).
     func flushPending() async {
-        guard syncsWithKobo, service != nil, isServerAvailable() else { return }
+        guard syncsWithKobo, service != nil, isServerAvailable(), mayWrite() else { return }
         guard let pending = try? store.readingProgressNeedingPush(), !pending.isEmpty else { return }
         let uuids = (try? store.bookIDsByUUID()).map { Dictionary($0.map { ($0.value, $0.key) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
         for record in pending {

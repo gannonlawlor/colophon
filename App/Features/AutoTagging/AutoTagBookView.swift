@@ -253,7 +253,7 @@ struct AutoTagBookSheet: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     if let reason = app.writeBlockReason {
-                        Label(reason, systemImage: "wifi.slash")
+                        Label(reason, systemImage: app.writeBlockSymbol)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

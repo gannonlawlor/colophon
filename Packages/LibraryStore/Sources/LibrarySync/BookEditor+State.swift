@@ -18,10 +18,13 @@ public enum FlagChange: Sendable, Equatable {
 extension BookEditor {
     /// Sets a book's read or archived flag to `value` for this account.
     ///
-    /// CWA only has toggle routes, and toggling twice undoes a change, so this reads the
-    /// current state first, toggles only when it differs, and reads it again to verify. A failed
-    /// toggle is never retried (a retry could flip it back); the re-read decides. The verified
-    /// row is written through to the store.
+    /// CWA 4.0.8 cannot be told a value: its toggle routes flip the state, and its value routes
+    /// (`/ajax/editbooks/read_status`, `is_archived`) also toggle on "False". So this reads the
+    /// current state first, sends a change only when it differs, and reads it again to verify.
+    /// Sent only on a difference, a toggle and a value both end in the requested state, whether
+    /// or not a later server fixed the value routes. The toggle routes are used unless the
+    /// server lacks them (`capabilities.toggleRoutes == false`). A failed change is never retried
+    /// (a retry could flip it back); the re-read decides. The verified row is written through.
     @discardableResult
     public func set(_ flag: BookFlag, to value: Bool, bookID: Int, titleHints: [String]) async throws -> FlagChange {
         guard let current = try await remote.book(id: bookID, titleHints: titleHints) else {
@@ -33,9 +36,11 @@ extension BookEditor {
         }
         var sendError: (any Error)?
         do {
-            switch flag {
-            case .read: try await remote.toggleRead(bookID: bookID)
-            case .archived: try await remote.toggleArchived(bookID: bookID)
+            switch (flag, remote.capabilities.toggleRoutes != false) {
+            case (.read, true): try await remote.toggleRead(bookID: bookID)
+            case (.archived, true): try await remote.toggleArchived(bookID: bookID)
+            case (.read, false): try await remote.editBookState(.readStatus, bookID: bookID, value: value)
+            case (.archived, false): try await remote.editBookState(.isArchived, bookID: bookID, value: value)
             }
         } catch let error as CWAError {
             switch error {

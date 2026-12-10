@@ -180,9 +180,9 @@ public actor SyncEngine {
     private func detailsPass(_ refs: [BookReference], progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> (fetched: Int, missing: Int) {
         guard !refs.isEmpty else { return (0, 0) }
         let remote = self.remote
-        let feeds = remote.supportsFeeds
+        let detailsRoute = remote.supportsDetailsRoute
         let fetch: @Sendable (BookReference) async throws -> RemoteBookDetails? = { ref in
-            feeds ? try await remote.fetchDetails(uuid: ref.uuid) : try await remote.fetchPageDetails(bookID: ref.id)
+            detailsRoute ? try await remote.fetchDetails(uuid: ref.uuid) : try await remote.fetchPageDetails(bookID: ref.id)
         }
         let concurrency = max(1, configuration.detailConcurrency)
         let batchSize = max(1, configuration.detailsBatchSize)

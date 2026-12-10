@@ -128,7 +128,7 @@ public struct MetadataDiscrepancy: Sendable, Equatable, CustomStringConvertible 
 ///    and the differences nothing can repair.
 public enum FullFormProtector {
     /// Fields whose omission changes data (API_NOTES §5.2), checked before posting.
-    static let requiredFields = ["title", "authors", "tags", "series", "series_index", "pubdate", "publisher", "languages", "rating", "comments"]
+    public static let requiredFields = ["title", "authors", "tags", "series", "series_index", "pubdate", "publisher", "languages", "rating", "comments"]
 
     /// - Parameters:
     ///   - form: the edit form, fetched just now.
@@ -164,10 +164,10 @@ public enum FullFormProtector {
         where normalisedList(formValue, unordered: unordered) != normalisedList(expected, unordered: unordered) {
             return .failure(FullFormRefusal(.formMismatch(field: field, form: formValue, expected: expected)))
         }
-        // The form shows whole stars (truncated); it must agree with the true rating, or the
-        // rating we are about to send back is not the book's (e.g. the details were missing).
-        let formStars = Int(form.value(of: "rating") ?? "") ?? 0
-        if formStars != (current.rating ?? 0) / 2 {
+        // The form must agree with the true rating, or the rating we are about to send back is
+        // not the book's (e.g. the details were missing). CWA 4.0.8's template truncates half
+        // stars (`|int`, "3" for 3.5); a server that fixed it shows "3.5". Both agree.
+        if !formRatingAgrees(form.value(of: "rating"), with: current.rating) {
             return .failure(FullFormRefusal(.formMismatch(field: "the rating", form: form.value(of: "rating") ?? "",
                                                           expected: RatingValue.stars(current.rating))))
         }
@@ -282,6 +282,22 @@ public enum FullFormProtector {
             }
         }
         return (repairs.enumerated().sorted { (order($0.element), $0.offset) < (order($1.element), $1.offset) }.map(\.element), unrepairable)
+    }
+
+    /// Whether the edit form's rating (stars, whole or with a half) describes `rating` (half
+    /// stars, 0–10): exactly, or truncated to whole stars as CWA 4.0.8's template does.
+    static func formRatingAgrees(_ formValue: String?, with rating: Int?) -> Bool {
+        let text = (formValue ?? "").trimmingCharacters(in: .whitespaces)
+        let halfStars: Int
+        if text.isEmpty {
+            halfStars = 0
+        } else if let stars = Double(text), stars.isFinite {
+            halfStars = Int((stars * 2).rounded())
+        } else {
+            return false
+        }
+        let actual = rating ?? 0
+        return halfStars == actual || halfStars == (actual / 2) * 2
     }
 
     static func normalisedList(_ text: String, unordered: Bool = false) -> String {

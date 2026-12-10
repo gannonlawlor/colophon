@@ -246,6 +246,8 @@ POST as multipart with every field from the GET. Response: with `detail_view=on`
 
 Other behaviour: a malformed `pubdate` → flash "time data … does not match format '%Y-%m-%d'". Identifier rows: a new pair can use any key suffix; omitting a pair deletes that identifier; types are case-insensitive and a duplicate type overwrites with the warning flash "Identifiers are not Case Sensitive, Overwriting Old Identifier".
 
+The app's protector accepts the form's `rating` either truncated to whole stars (4.0.8's template) or exact (`3.5`, a server that fixed the template), and always sends the true rating from `/ajax/book`; before 2026-12-10 a form showing `3.5` was refused as a mismatch. Tags with commas stay refused on every server: the form's comma-joined text cannot say whether a comma separates tags.
+
 Use the full form only for pubdate, identifiers, description on a book without one, and covers, and always send back every field from a fresh GET. Re-send the half-star rating through 5.1 afterwards if it had one; avoid the full form for books with comma tags.
 
 ### 5.3 Covers
@@ -273,6 +275,8 @@ The editor should produce only `p`, `b`, `i`, `ul`/`li`, `a` and `blockquote`.
 ### 5.5 Toggles
 
 `POST /ajax/toggleread/<id>`, `POST /ajax/togglearchived/<id>`: no body, 200 with an empty body, flips the requesting user's state. A nonexistent id also returns 200.
+
+How the app sets a state (since 2026-12-10, valid whether or not a later server fixes the value routes): re-read the state, send a change only when it differs, re-read to verify. It uses the toggle routes; on a server whose capability probe found no toggle routes (§14) it sends `/ajax/editbooks/read_status` or `is_archived` with `True`/`False` instead. Sent only on a difference, 4.0.8's toggling value routes and a value-setting server end in the same state. The value-route fallback has run only against the fakes, never a live server.
 
 ### 5.6 Bulk routes (edit role, JSON body)
 
@@ -409,6 +413,8 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 
 ## 13. Not verified
 
+- The capability probes (§14) against a live server: written from Flask's routing rules (405 for a POST-only route asked with GET, before the login check) and checked against the fakes only. Run the read-only contract suite with a probe check before relying on an absence observed on a new server version.
+
 - CSRF token expiry (3600 s from source).
 - The 40-per-day login limit.
 - Kobo sync with a real device (the sync endpoint was called with a device token; reading state, covers and kepub downloads were not).
@@ -418,3 +424,23 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 - Behaviour with thousands of shelves or very long descriptions; listbooks was timed only up to 3,034 books.
 - The CWA HTML pages the admin panel links to (`/cwa-stats-show`, `/tasks`, `/duplicates`, `/cwa-settings`, `/cwa-check-monitoring`) opened in a Safari view: they need their own sign-in there (no shared cookies), which was not exercised.
 - Which metadata providers answer an ISBN-only query (§6).
+
+## 14. Capability probes (2026-12-10; not verified live)
+
+After the first sync, and whenever `/health` reports a version other than the one probed (or an earlier probe could not tell), the app probes once with `GET` requests on the existing session and stores the result with the profile (`ServerCapabilities`). No login, no write.
+
+| Capability | Probe | Present / absent |
+|---|---|---|
+| Single-field edit routes | `GET /ajax/editbooks/title` | 405 / 404 |
+| Toggle routes | `GET /ajax/toggleread/0` | 405 / 404 |
+| OPDS (Basic) | `GET /opds` | 200 / 404 |
+| Magic shelves (Basic) | `GET /opds/magicshelfindex` | 200 / 404 |
+| `/ajax/book` (Basic) | `GET /ajax/book/<uuid of a library book>` | 200 / 404 |
+| Kobo sync | the Kobo "Create/View" link on `/me` | link / none |
+| CWA admin routes (admin accounts only) | `GET /duplicates/status` | 200 / 404 |
+| Metadata providers | `GET /metadata/provider` | a searchable provider / 404 or none |
+| Upload | the account's upload role from `/me` | |
+
+403 counts as present (the route exists). Anything else (network error, 500, 401) leaves the capability unknown; unknown keeps the 4.0.8 behaviour. Without HTTP Basic (web-page sign-in) the Basic probes are skipped.
+
+What an observed absence changes: no editor (single-field routes), value routes for read/archive (toggle routes), no formats pass and HTML shelves (OPDS), no magic-shelf index request (magic shelves), book-page details in the sync and the editor's snapshot (`/ajax/book`), no Fetch Metadata (providers), no admin screens (admin routes). Kobo and upload are recorded for display only: the reader already learns from Kobo's answers, and uploads follow the role.

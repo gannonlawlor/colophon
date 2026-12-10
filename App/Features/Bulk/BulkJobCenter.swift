@@ -23,6 +23,9 @@ final class BulkJobCenter {
     private(set) var isPaused = false
     /// Whether the server can be reached; jobs pause (before the next book) while it cannot.
     var isServerAvailable: @MainActor () -> Bool = { true }
+    /// Why writes are off for this server version (`AppModel.versionWriteBlockReason`); a job
+    /// does not start while it is set. The bulk bar is disabled then too; this covers resumes.
+    var writeBlockReason: @MainActor () -> String? = { nil }
     var pausePollInterval: Duration = .seconds(1)
     private var cancelRequested = false
 
@@ -116,6 +119,10 @@ final class BulkJobCenter {
     }
 
     private func run(_ record: BulkJobRecord) {
+        if let reason = writeBlockReason() {
+            logger.notice("Bulk job not started: \(reason, privacy: .public)")
+            return
+        }
         guard let operation = makeOperation(record.action) else {
             logger.error("No operation for \(record.action.title, privacy: .public)")
             return
