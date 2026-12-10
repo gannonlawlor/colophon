@@ -141,6 +141,80 @@ struct DiagnosticsLogTests {
     }
 }
 
+@Suite("crash report store")
+struct CrashReportStoreTests {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("crash-\(UUID().uuidString)")
+
+    func payload(_ marker: Int, padding: Int = 0, message: String = "") -> Data {
+        let object: [String: Any] = [
+            "timeStampBegin": "2026-12-09 00:00:00", "timeStampEnd": "2026-12-10 00:00:00",
+            "crashDiagnostics": [[
+                "version": "1.0.0",
+                "diagnosticMetaData": ["appBuildVersion": "\(marker)", "osVersion": "iPhone OS 26.1", "deviceType": "iPhone17,1",
+                                       "exceptionType": 1, "signal": 11, "pad": String(repeating: "x", count: padding),
+                                       "objectiveCexceptionReason": ["composedMessage": message, "formatString": "key %@ missing",
+                                                                     "arguments": [message], "exceptionName": "NSInvalidArgumentException"]],
+                "callStackTree": ["callStackPerThread": true, "callStacks": []],
+            ]],
+            "hangDiagnostics": [["diagnosticMetaData": ["hangDuration": "3 sec"]], ["diagnosticMetaData": ["hangDuration": "5 sec"]]],
+        ]
+        return try! JSONSerialization.data(withJSONObject: object)
+    }
+
+    @Test func savesSanitisesAndCountsKinds() throws {
+        let store = CrashReportStore(directory: directory)
+        defer { store.deleteAll() }
+        guard case .saved(let url) = store.save(payload: payload(1, message: "The Zorblax Chronicles")) else {
+            Issue.record("not saved")
+            return
+        }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(!text.contains("Zorblax"))
+        #expect(text.contains("key %@ missing"))
+        #expect(text.contains("NSInvalidArgumentException"))
+        let reports = store.reports()
+        #expect(reports.count == 1)
+        #expect(reports.first?.kinds == ["crash": 1, "hang": 2])
+        #expect(store.save(payload: payload(1, message: "The Zorblax Chronicles")) == .duplicate)
+        #expect(store.save(payload: Data("not json".utf8)) == .rejected)
+        store.deleteAll()
+        #expect(store.count == 0)
+    }
+
+    @Test func keepsTheNewestWithinCountAndSize() throws {
+        let store = CrashReportStore(directory: directory, maximumCount: 3, maximumBytes: 10_000)
+        defer { store.deleteAll() }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for index in 0..<5 {
+            store.save(payload: payload(index), receivedAt: start.addingTimeInterval(Double(index) * 60))
+        }
+        var reports = store.reports()
+        #expect(reports.count == 3)
+        #expect(reports.map(\.receivedAt) == [4, 3, 2].map { start.addingTimeInterval(Double($0) * 60) })
+
+        // Two large ones: the budget keeps only the newest that fit.
+        store.save(payload: payload(10, padding: 4_700), receivedAt: start.addingTimeInterval(600))
+        store.save(payload: payload(11, padding: 4_700), receivedAt: start.addingTimeInterval(660))
+        reports = store.reports()
+        #expect(reports.reduce(0) { $0 + $1.byteCount } <= 10_000)
+        #expect(reports.first?.receivedAt == start.addingTimeInterval(660))
+        #expect(reports.count < 3, "the oldest no longer fit")
+
+        // Larger than the whole budget on its own: not stored.
+        #expect(store.save(payload: payload(12, padding: 20_000), receivedAt: start.addingTimeInterval(700)) == .rejected)
+    }
+
+    @Test @MainActor func reportsModelCountsAndDeletes() {
+        let store = CrashReportStore(directory: directory)
+        store.save(payload: payload(1))
+        let model = DiagnosticReports(store: store)
+        #expect(model.count == 1)
+        #expect(!model.isSubscribed)
+        model.deleteAll()
+        #expect(model.count == 0)
+    }
+}
+
 @MainActor
 @Suite("diagnostics export")
 struct DiagnosticsExportTests {
@@ -195,6 +269,16 @@ struct DiagnosticsExportTests {
         job.state = .finished
         try BulkJobJournal(directory: journalDirectory).save(job)
 
+        let reportsDirectory = root.appendingPathComponent("reports")
+        let crash = CrashReportStore(directory: reportsDirectory)
+        let payload: [String: Any] = ["crashDiagnostics": [["diagnosticMetaData": [
+            "exceptionType": 1,
+            "objectiveCexceptionReason": ["composedMessage": "missing key \(Self.title)", "arguments": [Self.title],
+                                          "formatString": "missing key %@"],
+            "terminationReason": "Namespace SIGNAL, connecting to \(Self.secondHost) as \(Self.username)",
+        ]]]]
+        crash.save(payload: try JSONSerialization.data(withJSONObject: payload))
+
         var dependencies = AppDependencies(
             accountStore: accounts,
             libraryStore: try LibraryStore.inMemory(),
@@ -203,6 +287,7 @@ struct DiagnosticsExportTests {
         )
         dependencies.bulkJournalDirectory = journalDirectory
         dependencies.uploadInbox = inbox
+        dependencies.diagnosticReportsDirectory = reportsDirectory
         dependencies.trust = CertificateTrustStore()
         dependencies.trust?.trust(CertificateInfo(host: Self.secondHost, port: 8443, sha256: "ab", subject: "CN=\(Self.secondHost)"))
         try dependencies.libraryStore.setSyncDate(Date(), for: SyncStateKey.lastFullSync)
@@ -255,6 +340,8 @@ struct DiagnosticsExportTests {
         #expect(report.uploads.failed == 1 && report.uploads.finished == 1)
         #expect(report.bulkJobs.first?.action == "addToShelf")
         #expect(report.bulkJobs.first?.failed == 1)
+        #expect(report.crashReports.count == 1)
+        #expect(text.contains("missing key %@"))
         #expect(report.log.lines.contains { $0.text.contains("[MetadataFetch] Book 1: searching for") })
         #expect(text.contains(DiagnosticsReport.format))
     }

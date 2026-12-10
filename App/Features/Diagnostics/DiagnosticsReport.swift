@@ -54,6 +54,7 @@ struct DiagnosticsSnapshot: Sendable {
     var userText: [String] = []
 
     var logRecords: [DiagnosticsLogRecord] = []
+    var crashReports: [(report: CrashReportStore.Report, json: Data)] = []
 }
 
 /// The export itself. Every runtime string in it is `Scrubbed` (it went through the redactor);
@@ -154,6 +155,12 @@ struct DiagnosticsReport: Encodable, Sendable {
         var errors: [Scrubbed]
     }
 
+    struct CrashReport: Encodable, Sendable {
+        var receivedAt: Date
+        var kinds: [String: Int]
+        var payload: JSONValue
+    }
+
     struct Log: Encodable, Sendable {
         var subsystem: String
         var window: String
@@ -174,6 +181,7 @@ struct DiagnosticsReport: Encodable, Sendable {
     var features: Features
     var uploads: Uploads
     var bulkJobs: [BulkJob]
+    var crashReports: [CrashReport]
     var log: Log
 
     static let redactionNote = "Host names and IP addresses are replaced by host-1, host-2, … (host-1 is the first address). "
@@ -186,6 +194,70 @@ struct DiagnosticsReport: Encodable, Sendable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         return try encoder.encode(self)
+    }
+}
+
+/// A JSON value whose strings are all `Scrubbed` (MetricKit payloads in the export).
+enum JSONValue: Encodable, Sendable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case integer(Int64)
+    case string(Scrubbed)
+    case array([JSONValue])
+    case object([(String, JSONValue)])
+
+    /// Converts `JSONSerialization` output; strings go through the redactor. Keys are MetricKit's
+    /// own field names.
+    static func make(_ value: Any, redactor: inout DiagnosticsRedactor) -> JSONValue {
+        switch value {
+        case let dictionary as [String: Any]:
+            return .object(dictionary.keys.sorted().map { key in (key, make(dictionary[key] as Any, redactor: &redactor)) })
+        case let array as [Any]:
+            return .array(array.map { make($0, redactor: &redactor) })
+        case let string as String:
+            return .string(redactor.redact(string))
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
+            if CFNumberIsFloatType(number) { return .number(number.doubleValue) }
+            return .integer(number.int64Value)
+        default:
+            return .null
+        }
+    }
+
+    private struct Key: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(_ string: String) { stringValue = string }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        switch self {
+        case .null:
+            var container = encoder.singleValueContainer()
+            try container.encodeNil()
+        case .bool(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .number(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .integer(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .string(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .array(let values):
+            var container = encoder.unkeyedContainer()
+            for value in values { try container.encode(value) }
+        case .object(let pairs):
+            var container = encoder.container(keyedBy: Key.self)
+            for (key, value) in pairs { try container.encode(value, forKey: Key(key)) }
+        }
     }
 }
 
@@ -239,6 +311,12 @@ enum DiagnosticsReportBuilder {
             shelvesTab: snapshot.shelvesTab
         )
 
+        let crashReports = snapshot.crashReports.map { entry in
+            let object = (try? JSONSerialization.jsonObject(with: entry.json)).map(CrashReportStore.sanitise) ?? [:]
+            return DiagnosticsReport.CrashReport(receivedAt: entry.report.receivedAt, kinds: entry.report.kinds,
+                                                 payload: JSONValue.make(object, redactor: &redactor))
+        }
+
         let log = DiagnosticsLogRenderer.render(snapshot.logRecords, redactor: &redactor)
 
         return DiagnosticsReport(
@@ -255,6 +333,7 @@ enum DiagnosticsReportBuilder {
             features: features,
             uploads: uploads(snapshot.uploads, redactor: &redactor),
             bulkJobs: snapshot.bulkJobs.map { bulkJob($0, redactor: &redactor) },
+            crashReports: crashReports,
             log: .init(subsystem: DiagnosticsLogCollector.subsystem, window: "last hour, this launch",
                        omittedLines: log.omitted, lines: log.lines)
         )

@@ -68,6 +68,10 @@ enum DiagnosticsExporter {
         snapshot.uploads = app.uploads.items
         snapshot.bulkJobs = ([app.bulk.active].compactMap { $0 } + app.bulk.unseen)
 
+        let reports = app.diagnosticReports.store
+        snapshot.crashReports = reports.reports().compactMap { report in
+            (try? Data(contentsOf: report.url)).map { (report, $0) }
+        }
         snapshot.logRecords = await Task.detached(priority: .userInitiated) {
             DiagnosticsLogCollector.collect(now: now)
         }.value

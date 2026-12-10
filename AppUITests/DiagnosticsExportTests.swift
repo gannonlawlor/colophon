@@ -1,7 +1,7 @@
 import XCTest
 
-/// Settings → Diagnostics on the synthetic library (no server, no login): Export Diagnostics shows
-/// the whole file, and the file names no host.
+/// Settings → Diagnostics on the synthetic library (no server, no login): the section shows the
+/// stored report count, Export Diagnostics shows the whole file, and the file names no host.
 final class DiagnosticsExportTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -20,6 +20,8 @@ final class DiagnosticsExportTests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(export.isHittable, "Export Diagnostics is in Settings")
+        XCTAssertEqual(app.element("settings.crashReportCount").label.contains("None"), true,
+                       "no MetricKit reports in synthetic mode")
         export.tap()
 
         let preview = app.element("diagnostics.preview")
