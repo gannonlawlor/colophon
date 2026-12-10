@@ -7,22 +7,64 @@ struct LibraryView: View {
 
     /// False inside the iPad sidebar, whose detail column provides the stack.
     var embedsStack = true
+    /// What is pushed on the Library tab. Places and books the navigator asks for go through
+    /// the same path as the links inside them: a place pushed any other way ends up above
+    /// what is opened from it.
+    @State private var path = NavigationPath()
+    /// The navigator request this stack last acted on.
+    @State private var handledRequest: Int?
 
     var body: some View {
-        Group {
-            CollectionScreen(
-                title: "Library",
-                makeModel: { app in
-                    LibraryViewModel(store: app.store, preferences: app.preferences)
-                },
-                showsSyncStatus: true,
-                showsPlaces: true
-            )
-            .browseDestinations()
-            .pendingBook(.library)
-            .pushesPlaces([.recentlyAdded, .shelves], shelves: true, root: .library)
+        if embedsStack {
+            NavigationStack(path: $path) {
+                screen.browseDestinations()
+            }
+            .onChange(of: app.navigator.requestID, initial: true) { follow(app.navigator) }
+        } else {
+            screen
+                .browseDestinations()
+                .pendingBook(.library)
         }
-        .inNavigationStack(embedsStack)
+    }
+
+    private var screen: some View {
+        CollectionScreen(
+            title: "Library",
+            makeModel: { app in
+                LibraryViewModel(store: app.store, preferences: app.preferences)
+            },
+            showsSyncStatus: true,
+            showsPlaces: true
+        )
+    }
+
+    /// Shows what the navigator asks of this tab: Recently Added, the shelf list or a shelf
+    /// (from the Filters sheet, links, the widget), and a book on top.
+    private func follow(_ navigator: AppNavigator) {
+        // Once per request: this also runs each time the tab comes back on screen, and a second
+        // pass would take the book it has just pushed off again.
+        guard navigator.requestID != handledRequest else { return }
+        handledRequest = navigator.requestID
+        guard navigator.tab == .library else { return }
+        switch navigator.destination {
+        case .recentlyAdded:
+            path = NavigationPath([BrowseRoute.recentlyAdded])
+        case .shelves:
+            path = NavigationPath([BrowseRoute.shelves])
+        case .shelf(let id):
+            let shelf = try? app.store.shelves().first { $0.id == id }
+            path = NavigationPath([shelf.map(BrowseRoute.shelf) ?? .shelves])
+        case .library:
+            // Asked for itself, the Library starts from its root. Only choosing its tab keeps
+            // what it shows.
+            if navigator.requestID != navigator.tabRequestID { path = NavigationPath() }
+        default:
+            return
+        }
+        if let book = navigator.pendingBook {
+            navigator.pendingBook = nil
+            path.append(BrowseRoute.book(book))
+        }
     }
 }
 

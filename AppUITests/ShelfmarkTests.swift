@@ -62,7 +62,8 @@ final class ShelfmarkTests: XCTestCase {
         let wanted = on ? "1" : "0"
         // A tap that lands while the list is still scrolling only stops the scroll: try again.
         for _ in 0..<3 where toggle.value as? String != wanted {
-            toggle.switches.firstMatch.tap()
+            // The control itself, at the trailing edge of the row (a tap on the title does nothing).
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
             _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", wanted), object: toggle)], timeout: 3)
         }
         XCTAssertEqual(toggle.value as? String, wanted, "Find Book tab switch")

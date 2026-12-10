@@ -35,7 +35,11 @@ struct ShelfmarkSettingsSection: View {
                 .accessibilityIdentifier("settings.shelfmark.open")
                 Toggle("Show Find Book Tab", isOn: Binding(
                     get: { center.preferences.showsFindBookTab },
-                    set: { center.preferences.showsFindBookTab = $0 }
+                    set: {
+                        // A Find Book visit from Settings would otherwise move to the new tab.
+                        if app.navigator.destination == .shelfmark { app.navigator.open(.settings) }
+                        center.preferences.showsFindBookTab = $0
+                    }
                 ))
                 .accessibilityIdentifier("settings.shelfmark.findBookTab")
                 NavigationLink {

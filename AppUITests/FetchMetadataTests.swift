@@ -70,7 +70,15 @@ final class FetchMetadataTests: XCTestCase {
             details.tap()
             waitUntil(app.element("fetch.detail.google"), "label CONTAINS %@", "1 result · ")
             waitUntil(app.element("fetch.detail.ibdb"), "label CONTAINS %@", "1 result · ")
-            XCTAssertTrue(app.element("fetch.shareDetails").exists, "the details can be sent")
+            // The share row is the last of the section and may be below the screen (rows are lazy).
+            let share = app.element("fetch.shareDetails")
+            var shareSwipes = 0
+            while !share.exists, shareSwipes < 3 {
+                app.swipeUp()
+                shareSwipes += 1
+            }
+            XCTAssertTrue(share.exists, "the details can be sent")
+            for _ in 0..<shareSwipes { app.swipeDown() }
             details.tap()
             results.element(boundBy: 0).tap()
         }

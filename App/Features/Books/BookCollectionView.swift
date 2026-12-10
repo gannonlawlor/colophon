@@ -15,6 +15,9 @@ enum BrowseRoute: Hashable {
     case attentionRule(AttentionRule)
     /// Books dismissed from a rule.
     case attentionDismissed(AttentionRule)
+    /// Recently Added and the shelf list: on iPhone they are pushed on the Library tab.
+    case recentlyAdded
+    case shelves
 }
 
 /// A filtered collection opened from elsewhere in the app.
@@ -47,6 +50,10 @@ extension View {
                 AttentionRuleScreen(rule: rule)
             case .attentionDismissed(let rule):
                 AttentionDismissedScreen(rule: rule)
+            case .recentlyAdded:
+                RecentlyAddedView()
+            case .shelves:
+                ShelvesView()
             }
         }
     }

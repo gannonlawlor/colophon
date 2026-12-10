@@ -279,8 +279,11 @@ struct LibraryPlacesSection: View {
             app.navigator.open(destination)
         } label: {
             HStack {
-                Label(title, systemImage: image)
-                    .foregroundStyle(.primary)
+                Label {
+                    Text(title).foregroundStyle(Color.primary)
+                } icon: {
+                    Image(systemName: image)
+                }
                 Spacer()
                 if count > 0 {
                     Text(count.formatted())
@@ -294,7 +297,7 @@ struct LibraryPlacesSection: View {
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color(.tertiaryLabel))
             }
             .contentShape(.rect)
         }

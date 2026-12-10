@@ -122,13 +122,13 @@ extension XCUIApplication {
     @MainActor
     func openRecentlyAdded(file: StaticString = #filePath, line: UInt = #line) {
         openLibraryPlace("recentlyAdded", file: file, line: line)
-        XCTAssertTrue(navigationBars["Recently Added"].waitForExistence(timeout: 10), "Recently Added", file: file, line: line)
+        XCTAssertTrue(element("recent.list").waitForExistence(timeout: 10), "Recently Added", file: file, line: line)
     }
 
     @MainActor
     func openShelves(file: StaticString = #filePath, line: UInt = #line) {
         openLibraryPlace("shelves", file: file, line: line)
-        XCTAssertTrue(navigationBars["Shelves"].waitForExistence(timeout: 10), "Shelves", file: file, line: line)
+        XCTAssertTrue(element("shelves.new").waitForExistence(timeout: 10), "Shelves", file: file, line: line)
     }
 
     /// Replaces the library search text; an empty string clears it and ends the search.

@@ -339,33 +339,46 @@ private struct PendingBookModifier: ViewModifier {
 }
 
 extension View {
-    /// On iPhone, places that live inside a tab (Recently Added, the shelf list and a shelf
-    /// under Library; Needs Attention, the Wishlist, Uploads, administration and, without its
-    /// own tab, Find Book under Settings) are pushed onto that tab's stack when the navigator
-    /// asks for them. `shelves`: this stack also pushes any `.shelf`. `root`: the tab's own
-    /// place; asking for it pops what was pushed here (so a book can open over the root).
-    func pushesPlaces(_ places: [AppNavigator.Destination], shelves: Bool = false,
-                      root: AppNavigator.Destination? = nil) -> some View {
-        modifier(PlacePusher(places: places, shelves: shelves, root: root))
+    /// On iPhone, the places that live under Settings (Needs Attention, the Wishlist, Uploads,
+    /// administration and, without its own tab, Find Book) are pushed onto its stack when the
+    /// navigator asks for them. The Library tab does the same for Recently Added and shelves
+    /// with its navigation path (`LibraryView`).
+    func pushesPlaces(_ places: [AppNavigator.Destination]) -> some View {
+        modifier(PlacePusher(places: places))
     }
 }
 
 private struct PlacePusher: ViewModifier {
     let places: [AppNavigator.Destination]
-    let shelves: Bool
-    let root: AppNavigator.Destination?
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var pushed: AppNavigator.Destination?
+    /// Whether the pushed place is on screen. A second tap on the tab pops the stack to its
+    /// root but leaves `pushed` set, and a place asked for after that would not be shown.
+    @State private var pushedIsVisible = false
+    @State private var pendingPush: Task<Void, Never>?
+
+    /// Pushes `destination`. When the item is set but its place is not showing (popped by the
+    /// tab, or under something pushed over it), the item is cleared first.
+    private func push(_ destination: AppNavigator.Destination) {
+        pendingPush?.cancel()
+        guard pushed != nil, !pushedIsVisible else {
+            pushed = destination
+            return
+        }
+        pushed = nil
+        pendingPush = Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            pushed = destination
+        }
+    }
 
     func body(content: Content) -> some View {
         content
             .navigationDestination(item: $pushed) { destination in
+                Group {
                 switch destination {
-                case .recentlyAdded:
-                    RecentlyAddedView()
-                case .shelves:
-                    ShelvesView()
                 case .attention:
                     NeedsAttentionView()
                 case .wishlist:
@@ -374,10 +387,6 @@ private struct PlacePusher: ViewModifier {
                     UploadsScreen()
                 case .admin:
                     if let admin = app.makeAdminModel() { AdminView(model: admin) }
-                case .shelf(let id):
-                    if let shelf = try? app.store.shelves().first(where: { $0.id == id }) {
-                        ShelfBooksScreen(shelf: shelf)
-                    }
                 #if SHELFMARK
                 case .shelfmark:
                     if app.shelfmark.isConfigured { ShelfmarkHomeView() }
@@ -385,6 +394,9 @@ private struct PlacePusher: ViewModifier {
                 default:
                     EmptyView()
                 }
+                }
+                .onAppear { pushedIsVisible = true }
+                .onDisappear { pushedIsVisible = false }
             }
             .onChange(of: app.navigator.requestID, initial: true) {
                 // The sidebar shows these places itself.
@@ -394,13 +406,7 @@ private struct PlacePusher: ViewModifier {
                 // Find Book has its own tab; it is pushed here only without one.
                 if destination == .shelfmark, app.navigator.tab != .settings { return }
                 #endif
-                if places.contains(destination) {
-                    pushed = destination
-                } else if case .shelf = destination, shelves {
-                    pushed = destination
-                } else if destination == root, app.navigator.requestID != app.navigator.tabRequestID {
-                    pushed = nil
-                }
+                if places.contains(destination) { push(destination) }
             }
     }
 }
