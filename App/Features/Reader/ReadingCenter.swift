@@ -108,9 +108,16 @@ final class ReadingCenter {
     }
 
     /// Download the Kobo edition (KEPUB, converted by the server) so positions match the Kobo to
-    /// the sentence (default on).
+    /// the sentence. Off unless the user turns it on: the first KEPUB download makes the server add
+    /// a KEPUB format to the book in the library. A value stored by an earlier build (where the
+    /// default was on) is kept.
+    static let prefersKEPUBByDefault = false
+
     var prefersKEPUB: Bool {
-        get { access(keyPath: \.prefersKEPUB); return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? true }
+        get {
+            access(keyPath: \.prefersKEPUB)
+            return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? Self.prefersKEPUBByDefault
+        }
         set { withMutation(keyPath: \.prefersKEPUB) { defaults.set(newValue, forKey: Self.preferKEPUBKey) } }
     }
 

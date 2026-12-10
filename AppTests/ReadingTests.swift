@@ -194,7 +194,34 @@ struct ReadingCenterTests {
         center.reset(service: kobo.service(directory: directory), loadToken: { token }, saveToken: { token = $0 })
     }
 
+    @Test func koboEditionIsOffByDefaultButAStoredChoiceIsKept() throws {
+        // New install: plain EPUB first, so reading never adds a KEPUB format on the server.
+        #expect(!center.prefersKEPUB)
+        let defaults = freshDefaults()
+        defaults.set(true, forKey: ReadingCenter.preferKEPUBKey)
+        let upgraded = ReadingCenter(store: store, files: BookFileStore(root: directory.appending(path: "Other")), defaults: defaults)
+        #expect(upgraded.prefersKEPUB)
+        defaults.set(false, forKey: ReadingCenter.preferKEPUBKey)
+        #expect(!upgraded.prefersKEPUB)
+    }
+
+    @Test func downloadAsksForEPUBFirstByDefault() async throws {
+        connect()
+        center.read(bookID: 1)
+        await waitUntil { center.presented != nil }
+        #expect(kobo.formats == ["EPUB"])
+        #expect(try #require(center.presented).format == "EPUB")
+    }
+
+    @Test func settingsExplainWhatKoboOptionsDoOnTheServer() {
+        let footer = ReadingSettingsSection.footer
+        #expect(footer.contains("stores your reading position"))
+        #expect(footer.contains("adds that format to the book in your library"))
+        #expect(footer.contains("off unless you turn it on"))
+    }
+
     @Test func downloadFallsBackFromKEPUBAndOpens() async throws {
+        center.prefersKEPUB = true
         kobo.missingFormats = ["KEPUB"]
         connect()
         center.read(bookID: 1)

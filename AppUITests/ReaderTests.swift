@@ -52,6 +52,8 @@ final class ReaderTests: XCTestCase {
 
         app = XCUIApplication()
         app.launchEnvironment["COLOPHON_UITEST_READER_DEBUG"] = "1"
+        // The Kobo edition is off by default (it adds a KEPUB format on the server); this test is about it.
+        app.launchArguments += ["-reader.preferKEPUB", "YES"]
         app.launch()
         app.openLibraryList(account)
         openEmma()
