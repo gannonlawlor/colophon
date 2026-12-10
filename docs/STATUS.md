@@ -826,6 +826,7 @@ Tests on the final code (iPhone 18 Pro and iPad Pro 13-inch (M5), iOS 27.2, loca
 - UI, run in groups because the editor test account's sign-in budget (30 a day in the app's own limiter) was used up by the day's runs, and one refused sign-in leaves every later test signed out: BrowsingTour, EditingTour, NeedsAttention, OfflineLaunch, ScanWishlist and the four Shelfmark tests (one new: `testFindBookTabTakesSearchesAndCanBeSwitchedOff`) pass; Address, AdminPanel, both SignInMethod tests, SignInSmoke and Upload pass; `IPadTourTests` passes on the iPad.
 - BulkEdit (2), CustomColumnEdit, FetchMetadata, LargeLibraryScroll (2) and SendTo passed on the build just before the last change (the Library handling each navigator request once); they were not run again after it.
 - Checked by hand on the simulator: Filters → Recently Added and Shelves, repeatedly and after a second tap on the Library tab; a shelf opened from Shelves; a book opened from Recently Added; `colophon://book/32`, `colophon://recently-added` and `colophon://shelves` from the Settings tab.
+- TestFlight: 0.1 (3) archived from commit `3012e56` and uploaded with `make testflight BUILD=3` on 2026-12-09; App Store Connect accepted the upload ("Upload succeeded", processing). The next build is 4.
 - Not verified: on a device, and the Recently Added badge with a nonzero count (no book arrived during testing; the count uses the same query the tab badge used).
 
 ## Unverified (all phases)
