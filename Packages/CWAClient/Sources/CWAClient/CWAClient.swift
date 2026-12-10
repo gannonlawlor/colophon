@@ -150,6 +150,11 @@ public struct CWAClient: Sendable {
 
     /// Regular shelves (own and public) followed by magic shelves.
     public func shelves() async throws -> [RemoteShelf] {
+        // A server without Magic Shelves (`capabilities.magicShelves == false`) has no magic
+        // index; asking would fail the whole shelf sync.
+        guard capabilities.magicShelves != false else {
+            return try await shelfIndex(path: "/opds/shelfindex", kind: .regular)
+        }
         async let regular = shelfIndex(path: "/opds/shelfindex", kind: .regular)
         async let magic = shelfIndex(path: "/opds/magicshelfindex", kind: .magic)
         return try await regular + magic
@@ -215,10 +220,14 @@ public struct CWAClient: Sendable {
 // MARK: - Profiles without a password (Phase 7, B3)
 
 extension CWAClient {
-    /// Whether the OPDS feeds and `/ajax/book` (HTTP Basic) can be used. A browser sign-in has
-    /// no password for them; the sync then skips the formats/details passes and reads shelves
-    /// from the HTML pages.
-    public var supportsFeeds: Bool { session.basicPolicy != .unavailable }
+    /// Whether the OPDS feeds (HTTP Basic) can be used. A browser sign-in has no password for
+    /// them, and a server may not offer them (`capabilities.opdsFeeds`); the sync then skips the
+    /// formats pass and reads shelves from the HTML pages.
+    public var supportsFeeds: Bool { session.basicPolicy != .unavailable && capabilities.opdsFeeds != false }
+
+    /// Whether `/ajax/book/<uuid>` (HTTP Basic) can be used for book details; otherwise the
+    /// details pass reads `/book/<id>` pages.
+    public var supportsDetailsRoute: Bool { session.basicPolicy != .unavailable && capabilities.bookDetailsRoute != false }
 
     /// The account name on `/me` (session auth): the check for a header-only or browser sign-in.
     /// Throws `unauthorized` when the request is not signed in.

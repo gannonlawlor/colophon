@@ -17,6 +17,13 @@ public enum BookField: String, Sendable, CaseIterable, Hashable {
     case rating
 }
 
+/// The per-account state fields of `/ajax/editbooks/<field>` (API_NOTES §5.1). They are not
+/// `BookField`s: on CWA 4.0.8 they toggle rather than set (see `CWAClient.editBookState`).
+public enum BookStateField: String, Sendable, CaseIterable {
+    case readStatus = "read_status"
+    case isArchived = "is_archived"
+}
+
 /// The answer to a single-field edit.
 public struct FieldEditResult: Sendable, Equatable {
     /// The value as the server stored it (`newValue`), `nil` when the server answered with an
@@ -150,6 +157,21 @@ extension CWAClient {
         return try FieldEditParser().parse(response.body)
     }
 
+    /// `POST /ajax/editbooks/read_status` or `is_archived` with an explicit value: the fallback for
+    /// a server without the toggle routes. On CWA 4.0.8 these routes toggle on "False" (and
+    /// `read_status` marks a never-read book read whatever is sent), so callers send a value only
+    /// when the current state differs from it; then a toggling and a value-setting server end
+    /// in the same state.
+    public func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws {
+        _ = try await session.send(Self.editBookStateRequest(field, bookID: bookID, value: value))
+    }
+
+    /// The request for `editBookState`.
+    public static func editBookStateRequest(_ field: BookStateField, bookID: Int, value: Bool) -> HTTPRequest {
+        HTTPRequest(method: .post, path: "/ajax/editbooks/\(field.rawValue)",
+                    body: .form([FormField("pk", String(bookID)), FormField("value", value ? "True" : "False")]), expects: .any)
+    }
+
     /// Flips the read state. Prefer a set-to-value helper that reads the current state first.
     public func toggleRead(bookID: Int) async throws {
         _ = try await session.send(Self.toggleReadRequest(bookID: bookID))
@@ -206,7 +228,10 @@ extension CWAClient {
         guard let listing = try await book(id: bookID, titleHints: titleHints) else {
             throw CWAError.rejected("The book is no longer on the server.")
         }
-        async let details = bookDetails(uuid: listing.uuid)
+        // A server without `/ajax/book` (observed by the capability probe) gives details on
+        // the book page instead (no publication date or modification time there).
+        async let details = capabilities.bookDetailsRoute == false
+            ? pageDetails(bookID: bookID) : bookDetails(uuid: listing.uuid)
         async let form: BookEditForm? = includeForm ? editForm(bookID: bookID) : nil
         return BookSnapshot(listing: listing, details: try await details, form: try await form)
     }

@@ -17,13 +17,18 @@ public protocol LibraryRemote: Sendable {
     /// Whether the OPDS and details routes (HTTP Basic) can be used; false for a profile signed in
     /// with the browser (no password). The sync then skips those passes.
     var supportsFeeds: Bool { get }
-    /// A book's details from its HTML page, used instead of `fetchDetails` when `supportsFeeds`
-    /// is false.
+    /// Whether `/ajax/book/<uuid>` can be used for details; otherwise the details pass reads
+    /// book pages (`fetchPageDetails`). False without HTTP Basic, or when the server lacks the
+    /// route (`ServerCapabilities.bookDetailsRoute`).
+    var supportsDetailsRoute: Bool { get }
+    /// A book's details from its HTML page, used instead of `fetchDetails` when
+    /// `supportsDetailsRoute` is false.
     func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails?
 }
 
 extension LibraryRemote {
     public var supportsFeeds: Bool { true }
+    public var supportsDetailsRoute: Bool { supportsFeeds }
     public func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? { nil }
 }
 

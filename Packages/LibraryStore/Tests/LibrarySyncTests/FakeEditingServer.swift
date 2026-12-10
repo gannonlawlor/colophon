@@ -7,7 +7,30 @@ import Foundation
 /// truncates half stars when the rating field shows the template's value, and adding a first
 /// description through the single-field route answers 500 without committing: the edit form
 /// shows the text, the listing does not, and it is stored only when a later write commits it.
+///
+/// Each CWA 4.0.8 bug has a switch in `quirks`, so the pipeline is tested both against 4.0.8 and
+/// against a later server that fixed it (`Quirks.fixed`).
 final class FakeEditingServer: EditingRemote, @unchecked Sendable {
+    /// The CWA 4.0.8 bugs the editing pipeline works around (API_NOTES §5, STATUS "Known issues").
+    struct Quirks: Sendable {
+        /// `/ajax/editbooks/is_archived` toggles on anything but "True"; `read_status` "False" on a
+        /// book that was never read marks it read.
+        var stateValueRoutesToggle = true
+        /// `/ajax/editbooks/comments` for a book with no description answers 500 and leaves the
+        /// text uncommitted.
+        var firstDescriptionUncommitted = true
+        /// The full form splits tags that contain a comma.
+        var formSplitsCommaTags = true
+        /// The full form recomputes the author sort.
+        var formRecomputesAuthorSort = true
+        /// The edit form shows the rating truncated to whole stars (the web UI then saves that).
+        var formTruncatesHalfStars = true
+
+        static let cwa408 = Quirks()
+        static let fixed = Quirks(stateValueRoutesToggle: false, firstDescriptionUncommitted: false, formSplitsCommaTags: false,
+                                  formRecomputesAuthorSort: false, formTruncatesHalfStars: false)
+    }
+
     struct Book {
         var id: Int
         var uuid: String
@@ -26,6 +49,8 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
         var identifiers: [BookIdentifier] = []
         var hasCover = true
         var isRead = false
+        /// The account has a read record for the book (created by the first read change).
+        var hasReadRecord = false
         var isArchived = false
         var lastModified = Date(timeIntervalSince1970: 1_800_000_000)
         /// Custom column values as the listing serialises them, by key.
@@ -52,6 +77,14 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     /// Runs after every write (to simulate concurrent changes or server side effects).
     var afterWrite: (@Sendable (String, inout Book) -> Void)?
     var knownLanguages = ["English", "French", "German"]
+    /// Which 4.0.8 bugs this server has.
+    var quirks = Quirks.cwa408
+    /// `/ajax/toggleread` and `/ajax/togglearchived` exist (404 otherwise).
+    var hasToggleRoutes = true
+    /// What the client believes about the server (normally from the capability probe).
+    var capabilities = ServerCapabilities.unknown
+    /// Fields the edit form leaves out (a server whose form changed).
+    var formOmits: Set<String> = []
 
     init(books: [Book], shelves: [(RemoteShelf, [Int])] = []) {
         for book in books { _books[book.id] = book }
@@ -134,7 +167,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
             FormField("tags", book.tags.joined(separator: ", ")),
             FormField("series", book.series ?? ""),
             FormField("series_index", SeriesIndexValue.text(book.seriesIndex)),
-            FormField("rating", book.rating.map { String($0 / 2) } ?? ""),
+            FormField("rating", book.rating.map { quirks.formTruncatesHalfStars ? String($0 / 2) : RatingValue.stars($0) } ?? ""),
             FormField("cover_url", ""),
             FormField("pubdate", book.pubdate?.formValue ?? ""),
             FormField("publisher", book.publisher ?? ""),
@@ -149,6 +182,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
             fields.append(FormField(definition.key, book.columns[definition.key].map { formValue(definition, $0) } ?? ""))
         }
         fields.append(FormField("detail_view", "on"))
+        fields.removeAll { formOmits.contains($0.name) }
         return BookEditForm(bookID: book.id, fields: fields, identifiers: book.identifiers, customColumns: columnDefinitions)
     }
 
@@ -228,7 +262,7 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
                 }
                 book.languages = names
             case .comments:
-                if (book.comments ?? "").isEmpty, !value.isEmpty {
+                if quirks.firstDescriptionUncommitted, (book.comments ?? "").isEmpty, !value.isEmpty {
                     // CWA 4.0.8: IndexError before the commit.
                     pendingComment = (bookID, value)
                     throw CWAError.server(status: 500, message: nil)
@@ -249,9 +283,14 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
         try write("form", bookID: submission.bookID) { book in
             let value = { (name: String) in submission.value(of: name) ?? "" }
             book.title = value("title")
-            book.authors = value("authors").split(separator: "&").map { $0.trimmingCharacters(in: .whitespaces) }
-            book.authorSort = Self.authorSort(book.authors) // always recomputed by the form
-            book.tags = value("tags").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let authors = value("authors").split(separator: "&").map { $0.trimmingCharacters(in: .whitespaces) }
+            if quirks.formRecomputesAuthorSort || authors != book.authors {
+                book.authorSort = Self.authorSort(authors) // 4.0.8: always recomputed by the form
+            }
+            book.authors = authors
+            if quirks.formSplitsCommaTags || value("tags") != book.tags.joined(separator: ", ") {
+                book.tags = value("tags").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            } // a fixed server keeps tags it was sent back unchanged, commas included
             book.series = value("series").isEmpty ? nil : value("series")
             book.seriesIndex = Double(value("series_index")) ?? 1
             book.rating = value("rating").isEmpty ? nil : Int((Double(value("rating")) ?? 0) * 2)
@@ -273,11 +312,34 @@ final class FakeEditingServer: EditingRemote, @unchecked Sendable {
     }
 
     func toggleRead(bookID: Int) async throws {
-        try write("toggleRead", bookID: bookID) { $0.isRead.toggle() }
+        guard hasToggleRoutes else { throw CWAError.server(status: 404, message: nil) }
+        try write("toggleRead", bookID: bookID) { book in
+            book.isRead.toggle()
+            book.hasReadRecord = true
+        }
     }
 
     func toggleArchived(bookID: Int) async throws {
+        guard hasToggleRoutes else { throw CWAError.server(status: 404, message: nil) }
         try write("toggleArchived", bookID: bookID) { $0.isArchived.toggle() }
+    }
+
+    func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws {
+        try write(field.rawValue, bookID: bookID) { book in
+            switch (field, quirks.stateValueRoutesToggle) {
+            case (.readStatus, true):
+                // 4.0.8: a book without a read record becomes read whatever was sent.
+                book.isRead = book.hasReadRecord ? value : true
+                book.hasReadRecord = true
+            case (.readStatus, false):
+                book.isRead = value
+                book.hasReadRecord = true
+            case (.isArchived, true):
+                book.isArchived = value ? true : !book.isArchived // 4.0.8: anything but "True" toggles
+            case (.isArchived, false):
+                book.isArchived = value
+            }
+        }
     }
 
     // MARK: - Shelves
