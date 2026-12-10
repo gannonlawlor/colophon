@@ -41,6 +41,11 @@ struct AppDependencies: Sendable {
     var offlineCoverRoot: URL = OfflineCoverStore.defaultRoot()
     /// Where downloaded books for the reader are kept.
     var bookFilesRoot: URL = BookFileStore.defaultRoot()
+    /// Where MetricKit crash and hang reports are kept (the app's own container).
+    var diagnosticReportsDirectory: URL = CrashReportStore.defaultDirectory()
+    /// Subscribe to MetricKit at launch. Only the real app does: not unit-test hosts, not the
+    /// synthetic library (like the Spotlight and widget writers).
+    var subscribesToMetricKit = false
 
     /// The browsing preferences' defaults.
     var preferences: UserDefaults {
@@ -68,6 +73,7 @@ struct AppDependencies: Sendable {
             coverPipeline: CoverLoader.makePipeline(diskCacheName: "com.jackabee.colophon.covers")
         )
         dependencies.trust = CertificatePins.shared
+        dependencies.subscribesToMetricKit = !AppConfiguration.isRunningUnitTests
         RetiredData.remove(defaults: dependencies.preferences)
         return dependencies
     }
@@ -100,6 +106,7 @@ struct AppDependencies: Sendable {
             preferencesSuite: suite
         )
         dependencies.bookFilesRoot = directory.appendingPathComponent("Books", isDirectory: true)
+        dependencies.diagnosticReportsDirectory = directory.appendingPathComponent("Diagnostics", isDirectory: true)
         return dependencies
     }
     #endif

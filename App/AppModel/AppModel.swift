@@ -74,6 +74,8 @@ final class AppModel {
     let connection: ConnectionCoordinator
     /// The in-app reader: downloaded books, positions, and position sync with the Kobo.
     let reading: ReadingCenter
+    /// Stored MetricKit crash and hang reports (Settings → Diagnostics).
+    let diagnosticReports: DiagnosticReports
 
     /// Why write controls are disabled right now (`nil` when they can be used): the server
     /// cannot be reached, or it runs a version Colophon has not been tested with and editing has
@@ -204,6 +206,8 @@ final class AppModel {
         )
         self.reading = ReadingCenter(store: dependencies.libraryStore, files: BookFileStore(root: dependencies.bookFilesRoot),
                                      defaults: dependencies.preferences)
+        self.diagnosticReports = DiagnosticReports(store: CrashReportStore(directory: dependencies.diagnosticReportsDirectory))
+        if dependencies.subscribesToMetricKit { diagnosticReports.subscribe() }
         self.bulk = BulkJobCenter(journal: BulkJobJournal(directory: dependencies.bulkJournalDirectory),
                                   makeOperation: BulkJobCenter.operations(app: self))
         let reachability = self.reachability

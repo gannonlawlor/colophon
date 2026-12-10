@@ -98,6 +98,7 @@ struct SettingsView: View {
                         .disabled(app.isSyncing)
                 }
                 SessionDiagnosticsSection()
+                DiagnosticsSettingsSection()
                 Section {
                     Button("Sign Out", role: .destructive) { confirmSignOut = true }
                         .accessibilityIdentifier("settings.signOut")
