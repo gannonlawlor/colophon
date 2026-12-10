@@ -13,6 +13,42 @@ final class NeedsAttentionTests: XCTestCase {
     }
 
     @MainActor
+    func testRecentlyAddedAttentionCardCollapses() {
+        app = XCUIApplication()
+        app.launchArguments += ["-ColophonSyntheticBooks", "30"]
+        app.launch()
+        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+
+        app.openRecentlyAdded()
+        let toggle = app.element("recent.attentionToggle")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Needs Attention card header")
+        waitUntil(toggle, "label CONTAINS %@", "Needs Attention")
+        XCTAssertEqual(toggle.value as? String, "Collapsed", "starts collapsed by default")
+        XCTAssertFalse(app.element("recent.needsAttention").exists, "queue link hidden while collapsed")
+        XCTAssertFalse(app.element("recent.gap.cover").exists, "gap legend hidden while collapsed")
+
+        // Expand reveals the queue link and missing-metadata chips.
+        toggle.tap()
+        waitUntil(toggle, "value == %@", "Expanded")
+        let queueLink = app.element("recent.needsAttention")
+        XCTAssertTrue(queueLink.waitForExistence(timeout: 5), "Open Needs Attention link")
+        XCTAssertTrue(app.element("recent.gap.cover").exists, "gap legend chips visible")
+
+        // Tapping Open Needs Attention navigates to the queue, and returning keeps it expanded.
+        queueLink.tap()
+        XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 10), "opened Needs Attention")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "Expanded", "stays expanded after returning")
+
+        // Collapse hides the expanded rows again.
+        toggle.tap()
+        waitUntil(toggle, "value == %@", "Collapsed")
+        waitUntil(app.element("recent.needsAttention"), "exists == false")
+        XCTAssertFalse(app.element("recent.gap.cover").exists)
+    }
+
+    @MainActor
     func testFixSkipDismiss() throws {
         guard let account = TestServerAccount.fromEnvironment else {
             throw XCTSkip("Run through scripts/test-ui.sh to provide the test server and account.")
@@ -21,12 +57,28 @@ final class NeedsAttentionTests: XCTestCase {
         app.launch()
         app.openLibraryList(account)
 
-        XCTContext.runActivity(named: "Recently Added leads to the queue") { _ in
+        XCTContext.runActivity(named: "Recently Added collapsible Needs Attention card") { _ in
             app.openRecentlyAdded()
-            let entry = app.element("recent.needsAttention")
-            XCTAssertTrue(entry.waitForExistence(timeout: 10), "Needs Attention entry")
-            waitUntil(app.element("recent.attentionCount"), "label CONTAINS %@", "to look at")
+            let toggle = app.element("recent.attentionToggle")
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Needs Attention card header")
+            waitUntil(toggle, "label CONTAINS %@", "book")
+            // Ensure we start collapsed, then verify expand and collapse.
+            if toggle.value as? String == "Expanded" {
+                toggle.tap()
+                waitUntil(toggle, "value == %@", "Collapsed")
+            }
+            XCTAssertEqual(toggle.value as? String, "Collapsed")
+            XCTAssertFalse(app.element("recent.needsAttention").exists, "queue link hidden while collapsed")
+            XCTAssertFalse(app.element("recent.gap.cover").exists, "gap legend hidden while collapsed")
+
+            toggle.tap()
+            waitUntil(toggle, "value == %@", "Expanded")
+            XCTAssertTrue(app.element("recent.needsAttention").waitForExistence(timeout: 5), "Needs Attention entry")
             XCTAssertTrue(app.element("recent.gap.cover").exists, "gap indicators link to their rules")
+
+            toggle.tap()
+            waitUntil(toggle, "value == %@", "Collapsed")
+            waitUntil(app.element("recent.needsAttention"), "exists == false")
         }
 
         XCTContext.runActivity(named: "Switch on No Publisher from Settings") { _ in

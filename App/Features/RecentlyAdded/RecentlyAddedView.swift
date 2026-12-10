@@ -37,10 +37,7 @@ private struct RecentlyAddedList: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             List {
-                Section {
-                    NeedsAttentionEntry()
-                    GapLegend()
-                }
+                NeedsAttentionSection(preferences: app.preferences)
                 ForEach(model.sections) { section in
                     Section {
                         ForEach(section.entries) { entry in
@@ -161,28 +158,85 @@ private struct GapIcons: View {
     }
 }
 
-/// The way into the needs-attention queue, with the number of books it holds.
-private struct NeedsAttentionEntry: View {
+/// Collapsible Needs Attention summary at the top of Recently Added. Collapsed by default
+/// to a single compact row; expands to open the queue and jump to individual missing-metadata rules.
+private struct NeedsAttentionSection: View {
+    let preferences: BrowsingPreferences
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var count = LiveQuery(-1)
+    @State private var isExpanded: Bool
+
+    init(preferences: BrowsingPreferences) {
+        self.preferences = preferences
+        _isExpanded = State(initialValue: preferences.isRecentlyAddedAttentionExpanded)
+    }
+
+    private var countSummary: String {
+        if count.value < 0 { return "" }
+        if count.value == 0 { return "Nothing to fix" }
+        return count.value == 1 ? "1 book" : "\(count.value.formatted()) books"
+    }
 
     var body: some View {
         let settings = app.attention
-        NavigationLink(value: BrowseRoute.attention) {
-            HStack(spacing: 12) {
-                Image(systemName: "wand.and.stars")
-                    .foregroundStyle(.orange)
-                    .font(.title3)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Needs Attention").font(.headline)
-                    Text(count.value < 0 ? " " : count.value == 0 ? "Nothing to fix" : count.value == 1 ? "1 book to look at" : "\(count.value.formatted()) books to look at")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("recent.attentionCount")
+        Section {
+            Button {
+                let next = !isExpanded
+                preferences.isRecentlyAddedAttentionExpanded = next
+                withAnimation(.snappy) { isExpanded = next }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "wand.and.stars")
+                        .foregroundStyle(.orange)
+                        .font(.body)
+                        .accessibilityHidden(true)
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Needs Attention")
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            if !countSummary.isEmpty {
+                                Text(countSummary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                        }
+                        Spacer(minLength: 8)
+                    } else {
+                        Text("Needs Attention")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        if !countSummary.isEmpty {
+                            Text(countSummary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .accessibilityHidden(true)
                 }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("recent.attentionToggle")
+            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+            .accessibilityHint(isExpanded ? "Collapses the Needs Attention card" : "Expands the Needs Attention card")
+
+            if isExpanded {
+                NavigationLink(value: BrowseRoute.attention) {
+                    Text("Open Needs Attention")
+                }
+                .accessibilityIdentifier("recent.needsAttention")
+                GapLegend()
             }
         }
-        .accessibilityIdentifier("recent.needsAttention")
         .task(id: EntryKey(rules: settings.enabledRules, archived: settings.archivedFilter)) {
             await count.follow(app.store.observeAttentionBookCount(settings.enabledRules, archived: settings.archivedFilter))
         }

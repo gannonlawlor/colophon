@@ -878,6 +878,18 @@ Asked for by the owner after TestFlight 0.1 (3): "I actually hate the shelfmark 
 - `make test-contract` was not run (nothing in `CWAClient` or `UploadKit` changed; the Shelfmark contract tests are gone).
 - **Not verified**: on a device (how the swipe feels with a finger: distance 70 pt or a quick flick); the Keychain cleanup on a phone that has a Shelfmark connection saved; the Recently Added tab badge with a nonzero count. **TestFlight**: 0.1 (4) archived from commit `bdbb0c2` and uploaded with `make testflight BUILD=4` on 2026-12-10; App Store Connect accepted the upload ("Upload succeeded"). The next build is 5. Commit `bdbb0c2` was not pushed by the agent.
 
+## Collapsible Needs Attention card in Recently Added (2026-12-10)
+
+Asked for by the owner so the top card does not take up so much vertical space.
+
+- **Card behaviour**: `NeedsAttentionSection` in `App/Features/RecentlyAdded/RecentlyAddedView.swift` collapses the top Needs Attention card to a single row (wand icon, "Needs Attention", live book count, disclosure chevron; `recent.attentionToggle`). Tapping expands it with a snappy animation to reveal the "Open Needs Attention" navigation row (`recent.needsAttention`) and the missing-metadata legend chips (`GapLegend`).
+- **Default and persistence**: starts **collapsed** by default; the choice persists per device in `BrowsingPreferences.isRecentlyAddedAttentionExpanded` (`browsing.recentlyAdded.attentionExpanded`) and survives sign-out (like layout and sort). Accessibility sizes stack the header title and count vertically.
+- **Tests** (iPhone 18 Pro, iOS 27.2):
+  - `make build` and `make test`: pass (app unit 188 tests in 42 suites, +1 for collapse preference persistence; CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5).
+  - `ColophonUITests/NeedsAttentionTests/testRecentlyAddedAttentionCardCollapses` (synthetic 30-book library, no server): passes (collapsed by default, expand reveals queue link and gap chips, opening Needs Attention and returning preserves expanded state, collapsing hides them again).
+  - `NeedsAttentionTests.testFixSkipDismiss` updated for the collapsible header; not re-run against `colophon-cwa-test` (Docker/colima was stopped).
+- **Not verified**: on a device, and `NeedsAttentionTests.testFixSkipDismiss` against the live local test server.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

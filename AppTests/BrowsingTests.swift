@@ -340,6 +340,16 @@ struct RecentlyAddedTests {
         model.didReachEnd()
         #expect(model.limit == RecentlyAddedViewModel.step * 2)
     }
+
+    @Test func attentionCardStartsCollapsedAndPersists() {
+        let defaults = freshDefaults()
+        let prefs = BrowsingPreferences(defaults: defaults)
+        #expect(!prefs.isRecentlyAddedAttentionExpanded)
+        prefs.isRecentlyAddedAttentionExpanded = true
+        #expect(BrowsingPreferences(defaults: defaults).isRecentlyAddedAttentionExpanded)
+        prefs.resetForSignOut()
+        #expect(prefs.isRecentlyAddedAttentionExpanded, "UI collapse state stays across sign-out")
+    }
 }
 
 @Suite("description rendering")

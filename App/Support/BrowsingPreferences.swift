@@ -16,6 +16,7 @@ struct BrowsingPreferences {
         static let sort = "browsing.sort"
         static let ascending = "browsing.ascending"
         static let recentVisit = "browsing.recentlyAdded.lastVisit"
+        static let recentAttentionExpanded = "browsing.recentlyAdded.attentionExpanded"
         static let recentlyAddedTab = "tabs.recentlyAdded"
         static let shelvesTab = "tabs.shelves"
     }
@@ -40,6 +41,12 @@ struct BrowsingPreferences {
     var recentlyAddedLastVisit: Date? {
         get { defaults.object(forKey: Key.recentVisit) as? Date }
         nonmutating set { defaults.set(newValue, forKey: Key.recentVisit) }
+    }
+
+    /// Whether the Needs Attention card at the top of Recently Added is expanded (collapsed by default).
+    var isRecentlyAddedAttentionExpanded: Bool {
+        get { defaults.bool(forKey: Key.recentAttentionExpanded) }
+        nonmutating set { defaults.set(newValue, forKey: Key.recentAttentionExpanded) }
     }
 
     /// Whether Recently Added and Shelves have a tab on iPhone (off: under the Library's Filters).
