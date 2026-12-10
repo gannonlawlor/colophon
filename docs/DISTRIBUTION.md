@@ -32,6 +32,28 @@ On top of ATS the app adds its own rules (Phase 7, B4):
 
 For review: none of this weakens TLS for servers with a valid certificate. A reviewer's demo server should use HTTPS with a public certificate.
 
+## Privacy manifests
+
+Each bundle has a `PrivacyInfo.xcprivacy` (`App/`, `ShareUpload/`, `Widgets/`; XcodeGen copies each into its target's resources because it sits in the target's source folder). Checked in the built products: `Colophon.app/PrivacyInfo.xcprivacy`, `Colophon.app/PlugIns/ShareUpload.appex/PrivacyInfo.xcprivacy`, `Colophon.app/PlugIns/Widgets.appex/PrivacyInfo.xcprivacy`.
+
+All three: `NSPrivacyTracking` false, no tracking domains, no collected data types. Colophon has no analytics, crash reporter, ads or server of its own; everything it sends goes to the user's own Calibre-Web server (and Kobo positions to that server's Kobo sync), which Apple's definition of collection ("transmitting data off the device" to the developer or third parties) does not cover. The App Store privacy label should then be "Data Not Collected"; that is the owner's call to confirm.
+
+Required-reason APIs, from a search of the app's code, the local packages and the linked third-party sources (reason codes from Apple's "NSPrivacyAccessedAPIType" page, read 2026-12-10):
+
+| Bundle | Category | Reason | Why |
+|---|---|---|---|
+| App | `UserDefaults` | `CA92.1` | The app's own preferences (browsing, reader, Kobo, providers). |
+| App | `UserDefaults` | `1C8F.1` | The App Group suite shared with the extensions: the active address, certificate pins, login attempts. |
+| App | `FileTimestamp` | `C617.1` | Linked code without a manifest of its own: `Zip` (marmelroy, pulled in by Readium) reads and sets `creationDate`/`modificationDate` on book files inside the app container. The app's own code only reads file sizes (`attributesOfItem`, `fileSizeKey`), which are not on Apple's list. |
+| ShareUpload | `UserDefaults` | `1C8F.1`, `CA92.1` | The App Group suite (address, pins, login attempts) and `AppConfiguration`'s own-defaults switches, compiled into the extension. |
+| Widgets | none | | Reads the App Group snapshot file; no listed API. |
+
+Not used anywhere: system boot time (`systemUptime`, `mach_absolute_time`), disk space, active keyboards.
+
+Third-party manifests (in `SourcePackages/checkouts`, as resolved): **GRDB** 7.12.1 ships one (empty: no APIs, no data) as `GRDB_GRDB.bundle`; **ZIPFoundation** 3.0.2 ships one (file timestamps, `3B52.1`) as `ReadiumZIPFoundation_ReadiumZIPFoundation.bundle`; **CryptoSwift** 1.10.0 ships one (empty). **Nuke** 13.2.3, **SwiftSoup** 2.14.8, **Readium** 3.11.1, **Zip** 2.1.2, **Fuzi** 4.0.1 and **DifferenceKit** 1.3.0 ship none; of these only Zip uses a listed API (covered in the app's manifest above) and Readium references `UserDefaults.standard` in a legacy-preferences helper Colophon does not call (covered by the app's `UserDefaults` entry anyway). Nuke's disk cache uses `contentAccessDateKey`, which is not on the list. GCDWebServer and SQLite.swift are resolved (Readium's package lists them) but not linked into the app.
+
+Re-check when a dependency is added or updated: search its sources for the APIs on Apple's list, and look for a `PrivacyInfo.xcprivacy` in its checkout.
+
 ## Local network permission
 
 `NSLocalNetworkUsageDescription` is in the app's `Info.plist` (`project.yml`): iOS shows it the first time Colophon connects to a server on the Wi-Fi or Ethernet network. Following Apple's TN3179 it is only in the app, not the share extension: extensions share the app's Local Network privilege, and Apple says to put the key in the app's `Info.plist`, "not to the app extension's". The widget makes no network requests.
@@ -43,6 +65,6 @@ The simulator does not implement local network privacy (TN3179), so the denied p
 ## Checklist before an App Store submission
 
 1. Screenshots and the App Store description show a library manager only.
-2. The privacy manifest and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
+2. The privacy manifests (three, see above; Xcode's Product → Archive → Generate Privacy Report summarises them) and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
 3. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
 4. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.

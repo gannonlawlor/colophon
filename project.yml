@@ -42,6 +42,7 @@ targets:
     type: application
     platform: iOS
     sources:
+      # Includes App/PrivacyInfo.xcprivacy (XcodeGen copies it as a resource; docs/DISTRIBUTION.md).
       - path: App
         excludes:
           - Info.plist
@@ -136,6 +137,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # Includes ShareUpload/PrivacyInfo.xcprivacy (copied as a resource).
       - path: ShareUpload
         excludes:
           - Info.plist
@@ -185,6 +187,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # Includes Widgets/PrivacyInfo.xcprivacy (copied as a resource).
       - path: Widgets
         excludes:
           - Info.plist
