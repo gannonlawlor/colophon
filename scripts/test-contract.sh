@@ -21,18 +21,28 @@ export CWA_CONTRACT_PROBE_PASSWORD="${CWA_PROBE_PASSWORD:-}"
 # The upload suite deletes what it uploads, which needs the admin (the editor has no delete role).
 export CWA_CONTRACT_ADMIN_USER="${CWA_ADMIN_USER:-}"
 export CWA_CONTRACT_ADMIN_PASSWORD="${CWA_ADMIN_PASSWORD:-}"
-cd "$ROOT/Packages/CWAClient"
-swift test --no-parallel --filter CWAClientContractTests "$@"
-# Header-only sign-in (Phase 7, B3): CWA's reverse-proxy header login is switched on only for this
-# step and restored afterwards, whatever the outcome (test-server/header_login.py).
+# Every switch a step makes on the server is undone on exit, whatever the outcome.
 restore_header_login() { (cd "$ROOT" && mise exec -- python test-server/header_login.py restore) || true; }
+restore_locale() { (cd "$ROOT" && mise exec -- python test-server/account_locale.py restore) || true; }
 TLS_PID=""
 cleanup() {
+  restore_locale
   restore_header_login
   [ -n "$TLS_PID" ] && kill "$TLS_PID" 2>/dev/null || true
   pkill -f "test-server/tls_fixture.py --port 18086" 2>/dev/null || true
 }
 trap cleanup EXIT
+cd "$ROOT/Packages/CWAClient"
+swift test --no-parallel --filter CWAClientContractTests "$@"
+# Non-English account (locale-independent parsing): the same suite again with the editor's
+# interface language switched (German by default; CONTRACT_LOCALE=fr etc.), restored afterwards
+# whatever the outcome (test-server/account_locale.py). CWALocaleContractTests runs only here.
+CONTRACT_LOCALE="${CONTRACT_LOCALE:-de}"
+(cd "$ROOT" && mise exec -- python test-server/account_locale.py set "$CONTRACT_LOCALE")
+CWA_CONTRACT_LOCALE="$CONTRACT_LOCALE" swift test --no-parallel --filter CWAClientContractTests "$@"
+restore_locale
+# Header-only sign-in (Phase 7, B3): CWA's reverse-proxy header login is switched on only for this
+# step and restored afterwards, whatever the outcome (test-server/header_login.py).
 (cd "$ROOT" && mise exec -- python test-server/header_login.py check >/dev/null) \
   && echo "Header login check passed" || { echo "Header login check FAILED" >&2; exit 1; }
 (cd "$ROOT" && mise exec -- python test-server/header_login.py enable)
