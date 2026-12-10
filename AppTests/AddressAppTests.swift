@@ -191,6 +191,26 @@ struct AddressDiagnosisTests {
         #expect(!AddressDiagnosis.looksLikeTailscale("192.168.1.2"))
     }
 
+    @Test func plainHTTPWordingMentionsTailscaleOnlyForTailscaleAddresses() {
+        let lan = AddressDiagnosis.report(address: "http://192.168.1.20:8083", probe: probe(nil, version: .tested), rootProbe: nil, signIn: nil)
+        let lanWarning = lan.lines.first { $0.title == "Plain HTTP" }
+        #expect(lanWarning?.detail?.contains("travel unencrypted") == true)
+        #expect(lanWarning?.detail?.contains("Tailscale") == false)
+        let tailnet = AddressDiagnosis.report(address: "http://books.tail1234.ts.net:8083", probe: probe(nil, version: .tested), rootProbe: nil, signIn: nil)
+        #expect(tailnet.lines.first { $0.title == "Plain HTTP" }?.detail?.contains("Tailscale encrypts") == true)
+        let refused = AddressDiagnosis.report(address: "http://books.example.com", probe: probe(.plainHTTPNotAllowed, answered: false), rootProbe: nil, signIn: nil)
+        #expect(refused.lines.first?.detail?.contains("Tailscale") == false)
+    }
+
+    @MainActor
+    @Test func addressExamplesAreNeutral() {
+        for text in [ConnectionViewModel.addressPlaceholder, ConnectionViewModel.addressExamples,
+                     ConnectionViewModel.invalidAddressMessage, PlainHTTPToggle.warning] {
+            #expect(!text.contains("ts.net") && !text.contains("Tailscale"), "\(text)")
+        }
+        #expect(ConnectionViewModel.invalidAddressMessage.contains("http://192.168.1.20:8083"))
+    }
+
     @Test func aDeniedLocalNetworkPrivilegeIsNamedWithWhereToTurnItOn() {
         // iOS reports it as no answer, as "offline" or (for .local names) as a failed lookup.
         for problem: AddressProbeResult.Problem in [.noAnswer("The request timed out."), .offline, .nameNotFound] {

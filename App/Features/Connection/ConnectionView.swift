@@ -32,7 +32,7 @@ struct ConnectionView: View {
                     Section { Label(message, systemImage: "exclamationmark.triangle") }
                 }
                 Section {
-                    TextField("https://books.example.ts.net", text: $model.serverURL)
+                    TextField(ConnectionViewModel.addressPlaceholder, text: $model.serverURL)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -78,7 +78,7 @@ struct ConnectionView: View {
                 } header: {
                     Text("Calibre-Web-Automated server")
                 } footer: {
-                    Text(methodFooter)
+                    Text(ConnectionViewModel.addressExamples + " " + methodFooter)
                 }
 
                 HeaderRowsSection(headers: $model.headers,
@@ -105,7 +105,7 @@ struct ConnectionView: View {
                 } header: {
                     Text("Other addresses")
                 } footer: {
-                    Text("Optional: other ways to reach the same server, such as a home network address next to a Tailscale one. Colophon uses the first address that answers, in this order, and checks a new address leads to the same library before using it.")
+                    Text("Optional: other ways to reach the same server, such as your home network address next to one that works away from home. Colophon uses the first address that answers, in this order, and checks a new address leads to the same library before using it.")
                 }
 
                 Section {

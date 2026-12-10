@@ -116,6 +116,14 @@ enum AddressDiagnosis {
         })
     }
 
+    /// What plain HTTP means for this address. Tailscale encrypts traffic between a tailnet's
+    /// devices (WireGuard), so only there is it said to be fine.
+    static func plainHTTPWarning(host: String) -> String {
+        looksLikeTailscale(host)
+            ? "The password and session are not encrypted by Colophon, but Tailscale encrypts traffic between your devices, so this is fine inside your tailnet."
+            : "The password and session travel unencrypted. Use it only on a network you trust, such as your home network."
+    }
+
     /// The failure line when iOS refuses Colophon's connections to the local network.
     static func localNetworkDenied(host: String) -> AddressTestReport.Line {
         .init(kind: .failure, title: "Local Network access is off",
@@ -179,13 +187,13 @@ enum AddressDiagnosis {
             return AddressTestReport(lines: lines)
         case .plainHTTPNotAllowed?:
             lines.append(.init(kind: .failure, title: "Plain HTTP not allowed",
-                               detail: "Either you have not accepted plain HTTP for this address, or iOS refuses plain HTTP to this name. Use https://, or a local address (an IP address, a .local name or a Tailscale .ts.net name) and accept plain HTTP."))
+                               detail: "Either you have not accepted plain HTTP for this address, or iOS refuses plain HTTP to this name. Use https://, or a local address (an IP address or a .local name) and accept plain HTTP."))
             return AddressTestReport(lines: lines)
         default:
             lines.append(.init(kind: .ok, title: "Reachable", detail: latency))
             lines.append(isHTTPS
                 ? .init(kind: .ok, title: "Secure connection (HTTPS)", detail: nil)
-                : .init(kind: .warning, title: "Plain HTTP", detail: "The password and session travel unencrypted. Fine inside Tailscale or at home; avoid it on other networks."))
+                : .init(kind: .warning, title: "Plain HTTP", detail: plainHTTPWarning(host: host)))
         }
 
         // 2. Is it CWA at this path?
@@ -264,7 +272,7 @@ enum AddressTester {
         let transport = app.dependencies.transport
         guard let configuration = try? address.configuration() else {
             return AddressTestReport(lines: [.init(kind: .failure, title: "Not a valid address",
-                                                   detail: "Enter an address such as https://books.example.ts.net.")])
+                                                   detail: ConnectionViewModel.invalidAddressMessage)])
         }
         let probe = await AddressProbe.run(configuration, transport: transport, timeout: 8)
         var localNetwork = LocalNetworkAccess.unknown
