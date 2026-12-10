@@ -1,0 +1,14 @@
+{
+  "RequestResult": "Success",
+  "UpdateResults": [
+    {
+      "CurrentBookmarkResult": {
+        "Result": "Success"
+      },
+      "EntitlementId": "b2f72b74-d029-4f30-b760-589cdab84ef1",
+      "StatusInfoResult": {
+        "Result": "Success"
+      }
+    }
+  ]
+}

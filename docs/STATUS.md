@@ -919,6 +919,18 @@ Asked for by the owner after TestFlight 0.1 (5): swiping between tabs felt stiff
   - `ColophonUITests/TabBarTests/testInteractiveTabSwipe` (synthetic 30-book library, no server): passes (edge rubber-band on Library & Settings, slow partial-drag cancel, interactive drag to Settings, enabling optional tabs after swipe, and consecutive swipes across all four tabs in both directions).
 - **Not verified**: on a physical device (120Hz ProMotion feel and gesture responsiveness with a real thumb), and `TabBarTests.testOptionalTabsAndSwipingBetweenTabs` against the live local Docker test server (`colophon-cwa-test` was stopped). **TestFlight**: 0.1 (6) archived from commit `f28065d` and uploaded with `make testflight BUILD=6` on 2026-12-10; App Store Connect accepted the upload ("Upload succeeded"). The next build is 7. Commit `f28065d` was not pushed by the agent.
 
+## Phase R0: Reader & Kobo position sync spike (2026-12-10)
+
+Owner approved adding an in-app EPUB/KEPUB/PDF reader using **Readium Swift Toolkit 3.11.1** (`ReadiumShared`, `ReadiumStreamer`, `ReadiumNavigator` — native `WKURLSchemeHandler`, no `GCDWebServer`) with two-way Kobo reading-position sync. Full design: `docs/READER_PLAN.md`.
+
+Verified live against `colophon-cwa-test` (CWA v4.0.8) and upstream source (`cps/kobo.py`, `cps/kobo_auth.py`, `cps/helper.py`):
+
+- `/me` exposes `/kobo_auth/generate_auth_token/<uid>`, which returns the existing 32-hex-char token without rotating it.
+- `/download/<id>/kepub` and `/kobo/<token>/download/<id>/kepub` convert EPUB → KEPUB on demand via `/usr/bin/kepubify`, store the `.kepub` in Calibre, and serve byte-identical KEPUB files containing `<span class="koboSpan" id="kobo.X.Y">` anchors (PDF-only books return `404`).
+- `GET`/`PUT /kobo/<token>/v1/library/<uuid>/state` (`@csrf.exempt`) works for every book in the library by UUID; `PUT` requires `CurrentBookmark` (`ProgressPercent`, `ContentSourceProgressPercent`, optional `Location`), `Statistics`, and `StatusInfo`, advances `LastModified` and `PriorityTimestamp` server-side so the Kobo's next sync receives `ChangedReadingState`, and `Status: "Finished"` flips CWA `read_status = True`.
+- Gotchas documented in `docs/API_NOTES.md` §8.3: never call `/v1/library/sync` from Colophon (advances the Kobo sync cursor); never bulk-call `GET /state` across the library (`get_or_create_reading_state` inserts empty rows); send `/kobo/` routes with `httpShouldHandleCookies = false` because `@requires_kobo_auth` calls `login_user`.
+- Redacted fixtures saved under `Fixtures/cwa-4.0.8/kobo/`; test server state cleaned up afterwards.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

@@ -1,0 +1,27 @@
+[
+  {
+    "Created": "2026-12-09T01:51:13Z",
+    "CurrentBookmark": {
+      "ContentSourceProgressPercent": 75.0,
+      "LastModified": "2026-12-10T21:00:04Z",
+      "Location": {
+        "Source": "OEBPS/801687786609727734_158-h-28.htm.xhtml",
+        "Type": "KoboSpan",
+        "Value": "kobo.3.1"
+      },
+      "ProgressPercent": 38.0
+    },
+    "EntitlementId": "b2f72b74-d029-4f30-b760-589cdab84ef1",
+    "LastModified": "2026-12-10T21:00:04Z",
+    "PriorityTimestamp": "2026-12-10T21:00:04Z",
+    "Statistics": {
+      "LastModified": "2026-12-10T21:00:02Z"
+    },
+    "StatusInfo": {
+      "LastModified": "2026-12-10T21:00:02Z",
+      "LastTimeStartedReading": "2026-12-10T21:00:02Z",
+      "Status": "Reading",
+      "TimesStartedReading": 1
+    }
+  }
+]
