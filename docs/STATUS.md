@@ -904,9 +904,9 @@ Asked for by the owner: an Auto-Tag button on Book Detail and a "Tag all untagge
   - `BatchAutoTagSheet` generates suggestions sequentially on device across all untagged books with live progress and a Stop button, unifies new-tag spellings across books in the batch so two books never clash on casing, lets the user toggle individual chips or whole books before saving, and applies sequentially via `BookEditor` with per-book status and **Retry Failed**.
 - **Debug/UI-test stub**: `COLOPHON_UITEST_AUTOTAGS=<comma-separated tags>` (Debug builds only, `AppConfiguration.stubbedAutoTags`) lets simulator UI tests exercise the full flow without Neural Engine hardware.
 - **Tests** (iPhone 18 Pro, iOS 27.2):
-  - `make build` and `make test`: pass (app unit 198 tests in 45 suites, +10 across `AutoTagNormalizerTests`, `AutoTagBookModelTests`, `BatchAutoTagModelTests`; CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5).
+  - `make build`, `make test`, and `make test-optimized`: pass (app unit 198 tests in 45 suites, +10 across `AutoTagNormalizerTests`, `AutoTagBookModelTests`, `BatchAutoTagModelTests`; CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5).
   - `ColophonUITests/NeedsAttentionTests`: both `testAutoTagBookDetailAndBatchNeedsAttention` and `testRecentlyAddedAttentionCardCollapses` pass on the simulator.
-- **Not verified**: real Apple Intelligence `SystemLanguageModel` inference on a physical Apple Intelligence-capable device (simulator has no Neural Engine model), and saving auto-tags end-to-end against a live CWA server (`colophon-cwa-test` was stopped).
+- **Not verified**: real Apple Intelligence `SystemLanguageModel` inference on a physical Apple Intelligence-capable device (simulator has no Neural Engine model), and saving auto-tags end-to-end against a live CWA server (`colophon-cwa-test` was stopped). **TestFlight**: 0.1 (5) archived from commit `201448a` and uploaded with `make testflight BUILD=5` on 2026-12-10; App Store Connect accepted the upload ("Upload succeeded"). The next build is 6. Commit `201448a` was not pushed by the agent.
 
 ## Unverified (all phases)
 
