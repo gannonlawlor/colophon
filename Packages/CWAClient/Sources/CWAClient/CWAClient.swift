@@ -149,6 +149,13 @@ public struct CWAClient: Sendable {
     // MARK: - Shelves
 
     /// Regular shelves (own and public) followed by magic shelves.
+    ///
+    /// The OPDS indexes give the shelves (ids and kinds); their titles carry the suffixes
+    /// "(Public)" and "(Magic)" translated into the account's language ("(Öffentlich)",
+    /// "(Magisch)"). The exact names and the public flag are therefore taken from the layout's
+    /// sidebar (`ShelfPageParser.sidebarShelves`, one light page). If the sidebar cannot be read,
+    /// the feed titles are used with the English suffixes stripped (correct for English accounts;
+    /// for others a public shelf then shows its suffix and reads as private).
     public func shelves() async throws -> [RemoteShelf] {
         // A server without Magic Shelves (`capabilities.magicShelves == false`) has no magic
         // index; asking would fail the whole shelf sync.
@@ -157,7 +164,21 @@ public struct CWAClient: Sendable {
         }
         async let regular = shelfIndex(path: "/opds/shelfindex", kind: .regular)
         async let magic = shelfIndex(path: "/opds/magicshelfindex", kind: .magic)
-        return try await regular + magic
+        let feeds = try await regular + magic
+        guard let sidebar = try? await htmlShelves() else { return feeds }
+        // No shelves in the feeds while the sidebar shows some: one of the answers is wrong, and
+        // the sync would delete every local shelf on the word of the empty one.
+        if feeds.isEmpty, !sidebar.isEmpty {
+            throw CWAError.unsupportedServer("the shelf feeds are empty but the sidebar lists \(sidebar.count) shelves")
+        }
+        return feeds.map { shelf in
+            guard let named = sidebar.first(where: { $0.kind == shelf.kind && $0.id == shelf.id }) else { return shelf }
+            var merged = shelf
+            merged.name = named.name
+            merged.isPublic = shelf.kind == .regular ? named.isPublic : shelf.isPublic
+            merged.icon = named.icon ?? shelf.icon
+            return merged
+        }
     }
 
     /// Every book on a shelf, following the feed's pages. Archived books are omitted by the server.
@@ -166,16 +187,23 @@ public struct CWAClient: Sendable {
         var books: [OPDSBookEntry] = []
         var seen = Set<String>()
         var offset = 0
+        var ended = false
         for _ in 0..<1_000 {
             let page = try await opdsBookPage(path: path, offset: offset)
+            // A shelf feed holds only books. An entry without a book id must not be dropped: the
+            // sync replaces the shelf's local membership with this list.
+            guard page.books.count == page.entryCount else {
+                throw CWAError.unsupportedServer("\(path) has \(page.entryCount - page.books.count) entries that are not books")
+            }
             let fresh = page.books.filter { seen.insert($0.uuid).inserted }
             books += fresh
             // CWA turns the offset into a fractional page number and back, so an offset that is
             // not a multiple of the page size can round down and repeat entries (API_NOTES §8.5).
             // Follow rel="next" (emitted for every full page) and stop when nothing new arrives.
-            guard page.hasNextLink, page.entryCount > 0, !fresh.isEmpty else { break }
+            guard page.hasNextLink, page.entryCount > 0, !fresh.isEmpty else { ended = true; break }
             offset += page.entryCount
         }
+        guard ended else { throw CWAError.unsupportedServer("\(path) did not end") } // never a cut-off list
         return books
     }
 
@@ -202,7 +230,13 @@ public struct CWAClient: Sendable {
     private func shelfIndex(path: String, kind: RemoteShelf.Kind) async throws -> [RemoteShelf] {
         let response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
         let feed = try OPDSParser().parse(response.body)
-        return feed.entries.compactMap { RemoteShelf(entry: $0, kind: kind) }
+        // Every entry of a shelf index is a shelf. One that cannot be read must not be dropped:
+        // the sync replaces the local shelves with this list.
+        let shelves = feed.entries.compactMap { RemoteShelf(entry: $0, kind: kind) }
+        guard shelves.count == feed.entries.count else {
+            throw CWAError.unsupportedServer("\(path) has \(feed.entries.count - shelves.count) entries that are not shelves")
+        }
+        return shelves
     }
 
     private func opdsBookPage(path: String, offset: Int) async throws -> OPDSBookPage {
@@ -240,9 +274,32 @@ extension CWAClient {
         return name
     }
 
-    /// Shelves from the layout's sidebar (session auth).
+    /// The signed-in account's locale (`<html lang>` on `/me`, e.g. "de", "pt_BR"): the language
+    /// CWA uses for language names in listings and expects in language writes.
+    public func accountLocale() async throws -> String {
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
+        let page = try HTMLPageParser().parse(response.bodyText)
+        guard page.layoutRoles.isLayoutPage, let locale = page.pageLanguage else {
+            throw CWAError.unsupportedServer("/me did not name the account's language")
+        }
+        return locale
+    }
+
+    /// Up to five language names in the account's locale that contain `query`
+    /// (`/get_languages_json?q=`, case-insensitive; names starting with it come first). These are
+    /// the only names a languages write accepts (API_NOTES §15).
+    public func languageNames(matching query: String) async throws -> [String] {
+        let response = try await session.send(HTTPRequest(
+            path: "/get_languages_json", query: [URLQueryItem(name: "q", value: query)], expects: .json))
+        guard let rows = try? JSONSerialization.jsonObject(with: response.body) as? [[String: Any]] else {
+            throw CWAError.unsupportedServer("/get_languages_json did not answer with a list")
+        }
+        return rows.compactMap { $0["name"] as? String }
+    }
+
+    /// Shelves from the layout's sidebar (session auth). `/me` is the lightest layout page.
     public func htmlShelves() async throws -> [RemoteShelf] {
-        let response = try await session.send(HTTPRequest(path: "/", expects: .html))
+        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
         return try ShelfPageParser.sidebarShelves(response.bodyText)
     }
 

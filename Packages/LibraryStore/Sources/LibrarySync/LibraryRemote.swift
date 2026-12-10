@@ -24,12 +24,16 @@ public protocol LibraryRemote: Sendable {
     /// A book's details from its HTML page, used instead of `fetchDetails` when
     /// `supportsDetailsRoute` is false.
     func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails?
+    /// The account's locale ("de", "pt_BR"), which decides the language names the server lists
+    /// and accepts; `nil` when it cannot be told.
+    func fetchAccountLocale() async throws -> String?
 }
 
 extension LibraryRemote {
     public var supportsFeeds: Bool { true }
     public var supportsDetailsRoute: Bool { supportsFeeds }
     public func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? { nil }
+    public func fetchAccountLocale() async throws -> String? { nil }
 }
 
 extension CWAClient: LibraryRemote {
@@ -47,6 +51,10 @@ extension CWAClient: LibraryRemote {
 
     public func fetchPageDetails(bookID: Int) async throws -> RemoteBookDetails? {
         try await pageDetails(bookID: bookID)
+    }
+
+    public func fetchAccountLocale() async throws -> String? {
+        try await accountLocale()
     }
 
     public func fetchShelves() async throws -> [RemoteShelf] {

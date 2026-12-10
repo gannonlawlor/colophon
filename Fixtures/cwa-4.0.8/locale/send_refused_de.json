@@ -1,0 +1,6 @@
+[
+ {
+  "type": "danger",
+  "message": "Bitte zunächst die SMTP-Einstellungen des E-Mail-Server konfigurieren..."
+ }
+]

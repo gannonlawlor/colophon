@@ -23,6 +23,16 @@ struct CWAWriteContractTests {
         await ContractContext.shared.saveCookies()
     }
 
+    /// The server's name for a language in the account's locale: the system's name for the code
+    /// in that locale, confirmed by `/get_languages_json` (the only names a write accepts).
+    static func serverLanguageName(code: String, client: CWAClient) async throws -> String {
+        let locale = try await client.accountLocale()
+        let candidate = try #require(Locale(identifier: locale).localizedString(forLanguageCode: code))
+        let names = try await client.languageNames(matching: candidate)
+        return try #require(names.first { $0.lowercased() == candidate.lowercased() },
+                            "“\(candidate)” is not a server language name in \(locale): \(names)")
+    }
+
     /// Finds a seeded book by exact title.
     func bookID(_ title: String, client: CWAClient) async throws -> Int {
         let page = try await client.listBooks(offset: 0, limit: 100, search: title)
@@ -104,8 +114,10 @@ struct CWAWriteContractTests {
             now = try await edit(.publishers, base.publisher ?? "")
             #expect(now.publisher == base.publisher)
 
-            now = try await edit(.languages, "French")
-            #expect(now.languages == ["French"])
+            // Language names are written in the account's locale ("Französisch" for German).
+            let french = try await Self.serverLanguageName(code: "fr", client: client)
+            now = try await edit(.languages, french)
+            #expect(now.languages.map { $0.lowercased() } == [french.lowercased()])
             let invalid = await #expect(throws: CWAError.self) {
                 _ = try await client.editField(.languages, bookID: id, value: "Klingonese")
             }

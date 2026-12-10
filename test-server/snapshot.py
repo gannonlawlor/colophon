@@ -7,7 +7,8 @@
 
 Records, per book: every listbooks field the app tracks (custom column values included), the exact tag list, rating, publication
 date and languages from /ajax/book, identifiers from the edit form, and a hash of the original
-cover; per user (editor and admin): read and archived state; and every shelf with its books.
+cover; per user (editor and admin): read and archived state; every shelf with its books; and each
+account's interface language.
 Volatile fields (file sizes, modification times, the file path) are left out: CWA rewrites the
 EPUB after every metadata edit (docs/API_NOTES.md §4.3).
 
@@ -86,6 +87,12 @@ def kobo(clients: dict) -> dict:
     return out
 
 
+def locales(admin: CWA) -> dict:
+    """Each account's interface language (test-server/account_locale.py switches the editor's)."""
+    users = admin.get("/ajax/listusers", params={"offset": 0, "limit": 1000}, csrf=None).json()
+    return {user["name"]: user.get("locale") for user in users.get("rows", []) if user.get("name") != "Guest"}
+
+
 def snapshot() -> dict:
     env = load_env()
     editor = CWA.from_env("editor")
@@ -113,7 +120,7 @@ def snapshot() -> dict:
             entry["cover_bytes"] = len(cover.body)
         books[f"{row['id']} {row['title']}"] = entry
     return {"book_count": len(rows), "books": books, "shelves": shelves(env),
-            "kobo": kobo({"editor": editor, "admin": admin})}
+            "kobo": kobo({"editor": editor, "admin": admin}), "locales": locales(admin)}
 
 
 def compare(before_path: str, after_path: str) -> int:

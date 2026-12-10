@@ -152,12 +152,81 @@ struct BookEditorTests {
     @Test func aRejectedFieldFailsAloneWithTheServerMessage() async throws {
         let base = try await base(25)
         var edited = base
-        edited.languages = ["Klingon"]
+        edited.languages = ["French"]
         edited.publisher = "Penguin"
+        server.failures["languages"] = .rejected("Invalid languages in request: french")
         let report = await editor.save(bookID: 25, base: base, edited: edited)
         #expect(report.fields[.publisher] == .saved)
-        #expect(report.fields[.languages] == .failed("Invalid languages in request: Klingon"))
+        #expect(report.fields[.languages] == .failed("Invalid languages in request: french"))
         #expect(report.failedFields == [.languages])
+    }
+
+    @Test func aLanguageTheServerDoesNotKnowIsNeverSent() async throws {
+        // CWA would keep "French", drop "Klingon" and report it: a half-saved field. With only
+        // unknown names it would clear the languages.
+        let base = try await base(25)
+        for languages in [["French", "Klingon"], ["Klingon"], ["Französisch"]] {
+            var edited = base
+            edited.languages = languages
+            let report = await editor.save(bookID: 25, base: base, edited: edited)
+            guard case .failed(let message) = report.fields[.languages] else {
+                Issue.record("\(languages) should be refused: \(String(describing: report.fields[.languages]))"); continue
+            }
+            #expect(message.contains("does not know"), "\(message)")
+            #expect(!server.writes.contains("languages"), "nothing is sent")
+            #expect(server.book(25).languages == ["English"])
+        }
+    }
+
+    @Test func aShortenedLanguageNameIsRefusedWithTheServersSpelling() async throws {
+        server.knownLanguages = ["Deutsch", "Englisch", "Spanisch; Kastilianisch", "Spanisch; Altkastilisch"]
+        server.update(25) { $0.languages = ["Englisch"] }
+        let base = try await base(25)
+        var edited = base
+        edited.languages = ["Spanisch"]
+        var report = await editor.save(bookID: 25, base: base, edited: edited)
+        // Two server names start with "Spanisch": no single suggestion.
+        guard case .failed(let first) = report.fields[.languages] else { Issue.record("refused"); return }
+        #expect(first.contains("does not know"))
+        server.knownLanguages = ["Deutsch", "Englisch", "Lateinisch", "Spanisch; Kastilianisch"]
+        report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields[.languages] == .failed("The server calls this language “Spanisch; Kastilianisch”. Choose that name instead of “Spanisch”."))
+        edited.languages = ["englisch", "Spanisch; Kastilianisch"]
+        report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields[.languages] == .saved, "names are matched without regard to case, like the server")
+        #expect(server.languageQueries.contains("englisch"))
+        #expect(server.writes == ["languages"])
+    }
+
+    @Test func aLanguageCheckThatCannotReachTheServerSendsNothing() async throws {
+        final class Offline: EditingRemote, @unchecked Sendable {
+            let inner: FakeEditingServer
+            init(_ inner: FakeEditingServer) { self.inner = inner }
+            func snapshot(bookID: Int, titleHints: [String], includeForm: Bool) async throws -> BookSnapshot { try await inner.snapshot(bookID: bookID, titleHints: titleHints, includeForm: includeForm) }
+            func book(id: Int, titleHints: [String]) async throws -> RemoteBook? { try await inner.book(id: id, titleHints: titleHints) }
+            func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool) async throws -> FieldEditResult { try await inner.editField(field, bookID: bookID, value: value, recomputeSort: recomputeSort) }
+            func editCustomColumn(key: String, bookID: Int, value: String) async throws -> FieldEditResult { try await inner.editCustomColumn(key: key, bookID: bookID, value: value) }
+            func submitEditForm(_ submission: EditFormSubmission) async throws -> EditFormResponse { try await inner.submitEditForm(submission) }
+            func toggleRead(bookID: Int) async throws { try await inner.toggleRead(bookID: bookID) }
+            func toggleArchived(bookID: Int) async throws { try await inner.toggleArchived(bookID: bookID) }
+            func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult { try await inner.addBook(bookID, toShelf: shelfID) }
+            func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult { try await inner.removeBook(bookID, fromShelf: shelfID) }
+            func shelfFormOptions() async throws -> ShelfFormOptions { try await inner.shelfFormOptions() }
+            func shelfSettings(shelfID: Int) async throws -> ShelfSettings { try await inner.shelfSettings(shelfID: shelfID) }
+            func createShelf(_ settings: ShelfSettings) async throws -> Int { try await inner.createShelf(settings) }
+            func updateShelf(_ shelfID: Int, settings: ShelfSettings) async throws { try await inner.updateShelf(shelfID, settings: settings) }
+            func deleteShelf(_ shelfID: Int) async throws { try await inner.deleteShelf(shelfID) }
+            func fetchShelves() async throws -> [RemoteShelf] { try await inner.fetchShelves() }
+            func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] { try await inner.fetchShelfBooks(shelf) }
+            func languageNames(matching query: String) async throws -> [String] { throw CWAError.unsupportedServer("no list") }
+        }
+        let editor = BookEditor(remote: Offline(server), store: store)
+        let base = try await editor.load(bookID: 25, titleHints: []).metadata
+        var edited = base
+        edited.languages = ["French"]
+        let report = await editor.save(bookID: 25, base: base, edited: edited)
+        #expect(report.fields[.languages]?.isFailure == true)
+        #expect(server.writes.isEmpty)
     }
 
     @Test func aConcurrentServerChangeIsNotOverwritten() async throws {

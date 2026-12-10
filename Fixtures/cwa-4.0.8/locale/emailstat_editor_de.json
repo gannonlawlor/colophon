@@ -1,0 +1,14 @@
+[
+ {
+  "error": null,
+  "is_cancellable": false,
+  "progress": "100 %",
+  "runtime": " 0s",
+  "starttime": "2026-12-10 22:06",
+  "stat": 3,
+  "status": "Fertiggestellt",
+  "taskMessage": "Upload: Hochladen beendet, verarbeite Daten, bitte warten...",
+  "task_id": "a0359c5a-bd8d-49ec-a923-241ea6806c4c",
+  "user": "editor"
+ }
+]

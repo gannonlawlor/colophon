@@ -46,6 +46,11 @@ extension CWAClient {
 
     static let xhrHeaders = ["X-Requested-With": "XMLHttpRequest"]
 
+    /// The XHR answer for a book already on the shelf. CWA returns this text untranslated
+    /// (`cps/shelf.py`: a plain `"Book is already part of the shelf: %s"`, not `_()`), so it is the
+    /// same for every account language; the other 400 answers (unknown shelf or book) differ.
+    static let alreadyOnShelfMarker = "Book is already part of the shelf"
+
     /// `POST /shelf/add/<shelf>/<book>` as XHR (204 instead of a redirect).
     public static func addToShelfRequest(shelfID: Int, bookID: Int) -> HTTPRequest {
         HTTPRequest(method: .post, path: "/shelf/add/\(shelfID)/\(bookID)", expects: .any, headers: xhrHeaders)
@@ -80,7 +85,7 @@ extension CWAClient {
         do {
             _ = try await session.send(Self.addToShelfRequest(shelfID: shelfID, bookID: bookID))
             return .changed
-        } catch CWAError.rejected(let message) where message.hasPrefix("Book is already part of the shelf") {
+        } catch CWAError.rejected(let message) where message.hasPrefix(Self.alreadyOnShelfMarker) {
             return .alreadyInState
         }
     }
@@ -126,16 +131,20 @@ extension CWAClient {
         _ = try await self.shelfID(afterSaving: response)
     }
 
-    /// Deletes a shelf. The server answers every delete with a redirect; its flash tells success
-    /// from refusal, and callers should still confirm by re-reading the shelf list.
+    /// Deletes a shelf. The server answers every delete with a redirect; a "danger" flash (by its
+    /// category, not its words) means refused, and callers should still confirm by re-reading the
+    /// shelf list.
     public func deleteShelf(_ shelfID: Int) async throws {
         let response = try await session.send(Self.deleteShelfRequest(shelfID: shelfID))
         guard response.isRedirect, let location = response.header("location") else {
             throw CWAError.unsupportedServer("shelf delete answered \(response.statusCode) without a redirect")
         }
+        // The flash is in the account's language. A "danger" flash on a delete comes from
+        // `delete_shelf_helper` returning false (no such shelf, or not allowed to edit it) or, rarely,
+        // a database error: all of them leave the shelf as it was. Callers re-read the shelf list.
         let flashes = try await flashes(atRedirect: location)
-        if let error = flashes.first(where: { $0.category == .danger }) {
-            throw error.text.contains("Error deleting") ? CWAError.forbidden : CWAError.rejected(error.text)
+        if flashes.contains(where: { $0.category == .danger }) {
+            throw CWAError.forbidden
         }
     }
 
@@ -145,10 +154,10 @@ extension CWAClient {
             let route = Self.routePath(ofLocation: location, configuration: configuration)
             let parts = route.split(separator: "/")
             if parts.count == 2, parts[0] == "shelf", let id = Int(parts[1]) { return id }
-            let flashes = try await flashes(atRedirect: location)
-            if let error = flashes.first(where: { $0.category == .danger }) {
-                throw error.text.localizedCaseInsensitiveContains("not allowed") ? CWAError.forbidden : CWAError.rejected(error.text)
-            }
+            // Every other redirect is a refusal for lack of rights ("not allowed to create a public
+            // shelf", "not allowed to edit this shelf"; `cps/shelf.py` sends both to the start
+            // page): told by the target, not the localized flash. Reading the flash consumes it.
+            _ = try? await flashes(atRedirect: location)
             throw CWAError.forbidden
         }
         let page = try HTMLPageParser().parse(response.bodyText)

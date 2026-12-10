@@ -1,0 +1,147 @@
+{
+  "locale": "de",
+  "language_list_en": 404,
+  "listbooks_languages": [
+    "Deutsch",
+    "Englisch",
+    "Englisch,Französisch",
+    "Spanisch; Kastilianisch"
+  ],
+  "languages_json_franz": [
+    {
+      "name": "Französisch"
+    },
+    {
+      "name": "Französisch; Alt (842 - ca. 1400)"
+    },
+    {
+      "name": "Französisch; Mittel (ca. 1400 - 1600)"
+    }
+  ],
+  "languages_json_englisch": [
+    {
+      "name": "Englisch"
+    },
+    {
+      "name": "Englisch; Alt (ca. 450-1100)"
+    },
+    {
+      "name": "Mittelenglisch"
+    }
+  ],
+  "languages_json_english": [],
+  "languages_json_deutsch": [
+    {
+      "name": "Althochdeutsch (ca. 750-1050)"
+    },
+    {
+      "name": "Mittelhochdeutsch (ca. 1050-1500)"
+    },
+    {
+      "name": "Deutsch"
+    },
+    {
+      "name": "Schweizerdeutsch"
+    }
+  ],
+  "send": {
+    "send": [
+      {
+        "type": "danger",
+        "message": "Bitte zunächst die SMTP-Einstellungen des E-Mail-Server konfigurieren..."
+      }
+    ],
+    "send_selected_empty": [
+      {
+        "type": "danger",
+        "message": "Bitte zunächst die SMTP-Einstellungen des E-Mail-Server konfigurieren..."
+      }
+    ],
+    "queued_nothing": true
+  },
+  "shelf_delete_missing": {
+    "status": 302,
+    "location": "/",
+    "flash": [
+      "danger: Fehler beim Löschen des Regals"
+    ]
+  },
+  "languages_partial_write": {
+    "before": [
+      "eng",
+      "fra"
+    ],
+    "sent": "Englisch, English",
+    "answer": {
+      "success": false,
+      "msg": "Invalid languages in request: english"
+    },
+    "after": [
+      "eng"
+    ],
+    "restore_answer": {
+      "success": true,
+      "newValue": "Englisch, Französisch"
+    },
+    "restored": [
+      "eng",
+      "fra"
+    ]
+  },
+  "login_rate_limit": [
+    {
+      "attempt": 1,
+      "status": 200,
+      "flash": [
+        "danger: Falscher Benutzername oder Passwort"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "2",
+        "x-ratelimit-reset": "1796943673",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 2,
+      "status": 200,
+      "flash": [
+        "danger: Falscher Benutzername oder Passwort"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "1",
+        "x-ratelimit-reset": "1796943673",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 3,
+      "status": 200,
+      "flash": [
+        "danger: Falscher Benutzername oder Passwort",
+        "danger: Authentifizierungsschleife erkannt. Wenn Sie Probleme beim Anmelden haben, kontaktieren Sie bitte Ihren Administrator."
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1796943673",
+        "retry-after": "60"
+      }
+    },
+    {
+      "attempt": 4,
+      "status": 200,
+      "flash": [
+        "danger: Bitte eine Minute vor dem nächsten Anmeldeversuch warten"
+      ],
+      "ratelimit_headers": {
+        "x-ratelimit-limit": "3",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1796943673",
+        "retry-after": "60"
+      }
+    }
+  ],
+  "language_list_de": 404
+}

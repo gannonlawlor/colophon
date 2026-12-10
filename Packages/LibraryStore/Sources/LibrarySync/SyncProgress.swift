@@ -87,6 +87,9 @@ public enum SyncStateKey {
     public static let lastShelvesSync = "sync.lastShelvesSync"
     /// Date the last enrichment run finished.
     public static let lastEnrichment = "sync.lastEnrichment"
+    /// The account's locale from the last full sync ("en", "de"): the language of the server's
+    /// language names (`LanguageNames`).
+    public static let accountLocale = "sync.accountLocale"
     /// Generation of an interrupted full listing pass (resume marker).
     static let resumeGeneration = "sync.resume.generation"
     /// Next listbooks offset of an interrupted full listing pass.

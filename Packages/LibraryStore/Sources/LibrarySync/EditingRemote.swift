@@ -28,6 +28,10 @@ public protocol EditingRemote: Sendable {
     func deleteShelf(_ shelfID: Int) async throws
     func fetchShelves() async throws -> [RemoteShelf]
     func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry]
+    /// Language names in the account's locale containing `query` (at most five). A languages
+    /// write accepts only such names: CWA commits the names it knows and drops the rest, and
+    /// clears the languages when it knows none (API_NOTES §15).
+    func languageNames(matching query: String) async throws -> [String]
 }
 
 extension CWAClient: EditingRemote {}

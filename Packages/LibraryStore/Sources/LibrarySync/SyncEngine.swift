@@ -73,8 +73,33 @@ public actor SyncEngine {
         try begin()
         defer { end() }
         var report = try await listingPass(progress: progress)
+        await recordAccountLocale()
         report.enrichment = try await enrichmentPasses(fullRefresh: true, progress: progress)
         return report
+    }
+
+    /// A second, independent answer that the library is empty: the OPDS "new" feed (a different
+    /// route and parser) has no entries. Without feeds there is no second answer, so no.
+    private func confirmEmptyLibrary() async -> Bool {
+        guard remote.supportsFeeds else { return false }
+        do {
+            let page = try await remote.fetchOPDSPage(offset: 0)
+            return page.entryCount == 0
+        } catch {
+            return false
+        }
+    }
+
+    /// Remembers the account's locale; the language names just listed are in it. A failure only
+    /// leaves the previous value (language writes are checked with the server either way).
+    private func recordAccountLocale() async {
+        do {
+            if let locale = try await remote.fetchAccountLocale() {
+                try store.setSyncValue(locale, for: SyncStateKey.accountLocale)
+            }
+        } catch {
+            logger.warning("Could not read the account's locale: \(error)")
+        }
     }
 
     /// Only the enrichment passes (e.g. to finish an interrupted enrichment on launch).
@@ -120,7 +145,13 @@ public actor SyncEngine {
 
         progress(SyncProgress(phase: .removingDeleted, completed: 0, total: nil))
         let seen = try store.seenBookCount(generation: generation)
-        if seen >= serverTotal {
+        let stored = try store.totalBookCount()
+        let emptyConfirmed = seen == 0 && stored > 0 ? await confirmEmptyLibrary() : true
+        if !emptyConfirmed {
+            // A listing that reads as empty while books are stored is more likely a broken answer
+            // than a library emptied on the server: never delete everything on its word alone.
+            logger.warning("Listing reported no books but \(stored) are stored; not deleting any")
+        } else if seen >= serverTotal {
             report.deleted = try store.deleteBooks(notSeenIn: generation)
             report.deletionApplied = true
         } else {

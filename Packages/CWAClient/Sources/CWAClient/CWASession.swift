@@ -347,8 +347,7 @@ public actor CWASession {
         case 200:
             let page = try HTMLPageParser().parse(response.bodyText)
             let messages = page.flashMessages
-            if messages.contains(where: { $0.text.localizedCaseInsensitiveContains("wait") })
-                || response.header("x-ratelimit-remaining") == "0" && !page.isLoginPage {
+            if Self.isRateLimitAnswer(response, flashes: messages) {
                 let until = ResponseClassifier.retryAfter(response) ?? Date().addingTimeInterval(60)
                 await rateLimiter.noteServerRateLimit(for: username, until: until)
                 throw CWAError.rateLimited(retryAfter: until)
@@ -364,6 +363,20 @@ public actor CWASession {
         default:
             throw CWAError.server(status: response.statusCode, message: ResponseClassifier.errorMessage(response))
         }
+    }
+
+    /// Whether a 200 answer to `POST /login` means "rate limited". CWA words the refusal in the
+    /// visitor's language (a logged-out page follows `Accept-Language`: "Please wait one minute…",
+    /// "Bitte eine Minute … warten"), so the client reads the limiter's headers instead, which
+    /// flask-limiter adds to every answer of the login route: `X-RateLimit-Remaining: 0` means the
+    /// server refuses the next attempt, whatever this one was. A wrong password on the last allowed
+    /// attempt therefore also reads as "rate limited": harmless, the user waits a minute and the
+    /// next answer tells. Only when a proxy stripped those headers does the English word still count.
+    static func isRateLimitAnswer(_ response: HTTPResponse, flashes: [FlashMessage]) -> Bool {
+        if let remaining = response.header("x-ratelimit-remaining") {
+            return Int(remaining.trimmingCharacters(in: .whitespaces)) == 0
+        }
+        return flashes.contains { $0.text.localizedCaseInsensitiveContains("wait") }
     }
 
     /// What is left of the login budget for the stored username, or nil without stored credentials.

@@ -62,6 +62,19 @@ struct AttentionTests {
         #expect(try ids(.fileNameTitle, archived: .include) == [2, 3], "archived books only when asked")
     }
 
+    @Test func unknownAuthorPlaceholderInOtherLanguages() throws {
+        // CWA writes `_('Unknown')` in the uploader's language.
+        _ = try store.upsertBooks([
+            BookInput(id: 5, uuid: "u5", title: "Faust", titleSort: "Faust", authors: ["Unbekannt"], authorSort: "Unbekannt", dateAdded: Self.date(2026)),
+            BookInput(id: 6, uuid: "u6", title: "Ilias", titleSort: "Ilias", authors: ["inconnu"], authorSort: "inconnu", dateAdded: Self.date(2026)),
+            BookInput(id: 7, uuid: "u7", title: "Genji", titleSort: "Genji", authors: ["不明"], authorSort: "不明", dateAdded: Self.date(2026)),
+            BookInput(id: 8, uuid: "u8", title: "Ulysses", titleSort: "Ulysses", authors: ["James Joyce"], authorSort: "Joyce, James", dateAdded: Self.date(2026)),
+        ])
+        #expect(try ids(.unknownAuthor) == [2, 5, 6, 7])
+        #expect(AuthorPlaceholders.isPlaceholder(" Unbekannt "))
+        #expect(!AuthorPlaceholders.isPlaceholder("Unbekannter Soldat"))
+    }
+
     @Test func unknownIsNotMissing() throws {
         // Identifiers: 1 has an ISBN from the listing, 2 is loaded and empty, 4 is not loaded.
         #expect(try ids(.noIdentifiers) == [2])

@@ -67,13 +67,14 @@ public enum SendUnavailableReason: Sendable, Equatable, Hashable {
 
 /// Recognises the server's answer that SMTP is not set up ("Please configure the SMTP mail
 /// settings first..."), which applies to every book until the admin fixes it.
+///
+/// Fallback only: the message is in the account's language ("Bitte zunächst die
+/// SMTP-Einstellungen … konfigurieren"), so the app asks `CWAClient.classifySendRefusal` first,
+/// which compares answers instead of reading words. This English match is used when that probe
+/// could not be made; a miss only means the app does not show its "mail is not set up" advice.
 public enum SendRefusal {
     public static func isSMTPNotConfigured(_ message: String) -> Bool {
         message.localizedCaseInsensitiveContains("SMTP") || message.localizedCaseInsensitiveContains("mail settings")
-    }
-
-    public static func isMissingAddress(_ message: String) -> Bool {
-        message.localizedCaseInsensitiveContains("eReader Email") || message.localizedCaseInsensitiveContains("e-reader email")
     }
 }
 

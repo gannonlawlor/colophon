@@ -74,10 +74,18 @@ public struct ListBooksParser: Sendable {
         guard let rows = object.objects("rows") else {
             throw CWAError.unsupportedServer("listbooks response has no rows array")
         }
+        // The total decides when the sync may delete local books (it must have seen them all),
+        // so a listing without one is not guessed from the rows.
+        guard let total = object.int("total"), total >= 0 else {
+            throw CWAError.unsupportedServer("listbooks response has no total")
+        }
         let books = try rows.map(parseRow)
+        guard books.count <= total else {
+            throw CWAError.unsupportedServer("listbooks listed \(books.count) rows of \(total)")
+        }
         return BookListPage(
-            total: object.int("total") ?? books.count,
-            totalNotFiltered: object.int("totalNotFiltered") ?? object.int("total") ?? books.count,
+            total: total,
+            totalNotFiltered: object.int("totalNotFiltered") ?? total,
             books: books
         )
     }

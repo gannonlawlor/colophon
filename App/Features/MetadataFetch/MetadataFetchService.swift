@@ -63,6 +63,7 @@ extension LibraryVocabulary {
     static func load(from store: LibraryStore) -> LibraryVocabulary {
         func names(_ kind: FacetKind) -> [String] { ((try? store.facetValues(kind)) ?? []).map(\.name) }
         return LibraryVocabulary(authors: names(.author), tags: names(.tag), series: names(.series),
-                                 publishers: names(.publisher), languages: names(.language))
+                                 publishers: names(.publisher), languages: names(.language),
+                                 accountLocale: try? store.syncValue(SyncStateKey.accountLocale))
     }
 }

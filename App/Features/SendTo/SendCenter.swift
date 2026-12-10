@@ -15,6 +15,9 @@ struct SendService: Sendable {
     var shelfSyncsToKobo: @Sendable (_ shelfServerID: Int) async throws -> Bool?
     /// What the login page says about the server's mail settings (no cookies; Phase 7).
     var mailServer: @Sendable () async throws -> LoginPageInfo.MailServer = { .unknown }
+    /// Why the server refused a send, told without reading its localized words; `nil` when the
+    /// probe failed (then the English wording is the only clue).
+    var classifyRefusal: @Sendable (_ bookID: Int, _ message: String) async -> EReaderRefusalReason? = { _, _ in nil }
 
     static func live(client: CWAClient) -> SendService {
         SendService(
@@ -23,7 +26,8 @@ struct SendService: Sendable {
             send: { try await client.sendToEReader(bookID: $0, format: $1.format, convert: $1.convert) },
             tasks: { try await client.serverTasks() },
             shelfSyncsToKobo: { try await client.shelfSettings(shelfID: $0).koboSync },
-            mailServer: { try await client.loginPageInfo()?.mailServer ?? .unknown }
+            mailServer: { try await client.loginPageInfo()?.mailServer ?? .unknown },
+            classifyRefusal: { await client.classifySendRefusal(bookID: $0, message: $1) }
         )
     }
 }
@@ -200,7 +204,11 @@ final class SendCenter {
                 record.state = .queued
             case .refused(let message):
                 record.state = .refused(message)
-                if SendRefusal.isSMTPNotConfigured(message) { smtpNotConfigured = true }
+                switch await service.classifyRefusal(bookID, message) {
+                case .mailNotConfigured: smtpNotConfigured = true
+                case .other: break
+                case nil: if SendRefusal.isSMTPNotConfigured(message) { smtpNotConfigured = true }
+                }
             }
         } catch {
             record.state = .failed(AppModel.message(for: error))
