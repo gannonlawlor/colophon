@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 import Testing
 @testable import Colophon
@@ -52,6 +54,57 @@ struct NavigatorTests {
         navigator.open(.wishlist)
         #expect(navigator.selectAdjacentTab(-1))
         #expect(navigator.tab == .shelves, "from a place under Settings: the tab before Settings")
+    }
+
+    @Test func interactiveTabSwipePhysics() {
+        let width: CGFloat = 400
+        // Dragging past 28% commits even with zero release velocity.
+        #expect(TabSwipePhysics.shouldCommit(translation: -120, velocity: 0, width: width, offset: 1))
+        #expect(TabSwipePhysics.shouldCommit(translation: 120, velocity: 0, width: width, offset: -1))
+        // Short slow drag cancels back to the current tab.
+        #expect(!TabSwipePhysics.shouldCommit(translation: -60, velocity: -50, width: width, offset: 1))
+        // Quick flick commits even over a short distance.
+        #expect(TabSwipePhysics.shouldCommit(translation: -24, velocity: -650, width: width, offset: 1))
+        #expect(TabSwipePhysics.shouldCommit(translation: 24, velocity: 650, width: width, offset: -1))
+        // Dragging far but flicking back cancels.
+        #expect(!TabSwipePhysics.shouldCommit(translation: -180, velocity: 350, width: width, offset: 1))
+        // Rubber-band resists monotonically and stays bounded under 20% of width.
+        let small = TabSwipePhysics.rubberBand(offset: 40, width: width)
+        let large = TabSwipePhysics.rubberBand(offset: 400, width: width)
+        #expect(small > 0 && small < large && large < width * 0.20)
+        #expect(TabSwipePhysics.rubberBand(offset: -40, width: width) == -small)
+        // Spring velocity stays clamped to a safe range.
+        #expect(TabSwipePhysics.initialSpringVelocity(gestureVelocity: 10_000, remainingDistance: 20) == 12)
+        #expect(TabSwipePhysics.initialSpringVelocity(gestureVelocity: 0, remainingDistance: 100) == 0)
+    }
+
+    @Test func swiftUITabViewExposesAdjacentTabControllerForInteractiveStaging() async throws {
+        let host = UIHostingController(rootView: TabView {
+            SwiftUI.Tab("First", systemImage: "1.circle") { Color.red }
+            SwiftUI.Tab("Second", systemImage: "2.circle") { Color.blue }
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+
+        func findTabBarController(in vc: UIViewController) -> UITabBarController? {
+            if let tabs = vc as? UITabBarController { return tabs }
+            for child in vc.children {
+                if let found = findTabBarController(in: child) { return found }
+            }
+            return nil
+        }
+
+        let tabs = try #require(findTabBarController(in: host), "SwiftUI TabView hosts a UITabBarController")
+        #expect(TabSwipePhysics.adjacentTabController(in: tabs, offset: -1) == nil, "no tab before first")
+        let next = try #require(TabSwipePhysics.adjacentTabController(in: tabs, offset: 1), "second tab is stageable")
+        next.loadViewIfNeeded()
+        #expect(next.view != nil)
+        let current = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
+        #expect(current !== next)
+        #expect(current.view.superview != nil, "current tab sits inside the tab bar controller container")
     }
 
 

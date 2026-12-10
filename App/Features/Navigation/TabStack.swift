@@ -67,15 +67,83 @@ struct TabStack<Root: View>: View {
 }
 
 extension View {
-    /// A sideways swipe on a tab's first screen moves to the next or previous tab.
+    /// A sideways swipe on a tab's first screen interactively slides in the next or previous tab.
     func tabSwipe(_ onSwipe: @escaping (Int) -> Void) -> some View {
         background { TabSwipeInstaller(onSwipe: onSwipe).frame(width: 0, height: 0).accessibilityHidden(true) }
     }
 }
 
-/// Installs one pan recogniser on the view of the controller hosting the tabs. UIKit, because
-/// the swipe has to give way to things SwiftUI gestures cannot see: a row's swipe actions,
-/// the back swipe of a pushed screen, sideways scrolling, switches and sliders.
+/// Pure gesture math for interactive tab swiping (commit/cancel decisions, edge rubber-banding,
+/// and velocity-matched spring completion).
+enum TabSwipePhysics {
+    /// Drag distance fraction of screen width needed to commit without a flick.
+    static let commitFraction: CGFloat = 0.28
+    /// Flick velocity (pt/s) toward the target tab that commits a short swipe.
+    static let flickVelocity: CGFloat = 450
+    /// Velocity (pt/s) back toward the original tab that cancels even a long drag.
+    static let reverseCancelVelocity: CGFloat = 250
+    /// Minimum horizontal travel (pt) before a fast flick commits.
+    static let minimumFlickDistance: CGFloat = 14
+
+    /// Whether lifting the finger at `translation` and `velocity` commits moving to `offset` (±1).
+    static func shouldCommit(translation: CGFloat, velocity: CGFloat, width: CGFloat, offset: Int) -> Bool {
+        guard offset != 0, width > 0 else { return false }
+        let directedDistance = offset > 0 ? -translation : translation
+        let directedVelocity = offset > 0 ? -velocity : velocity
+        guard directedDistance > 0 else { return false }
+        if directedVelocity < -reverseCancelVelocity { return false }
+        if directedDistance >= width * commitFraction { return true }
+        return directedVelocity >= flickVelocity && directedDistance >= minimumFlickDistance
+    }
+
+    /// Asymptotic rubber-band offset when dragging past the first or last tab.
+    static func rubberBand(offset: CGFloat, width: CGFloat) -> CGFloat {
+        guard width > 0, offset != 0 else { return 0 }
+        let distance = abs(offset)
+        let maxPull = width * 0.20
+        let damped = maxPull * (1 - 1 / (distance / (width * 0.55) + 1))
+        return offset < 0 ? -damped : damped
+    }
+
+    /// Normalised initial spring velocity for `UISpringTimingParameters`.
+    static func initialSpringVelocity(gestureVelocity: CGFloat, remainingDistance: CGFloat) -> CGFloat {
+        guard abs(remainingDistance) > 1 else { return 0 }
+        return min(max(abs(gestureVelocity) / abs(remainingDistance), 0), 12)
+    }
+
+    /// Lazily resolves only the adjacent tab's view controller (supporting both iOS 18+ `UITab`
+    /// and classic `viewControllers`).
+    @MainActor
+    static func adjacentTabController(in tabs: UITabBarController, offset: Int) -> UIViewController? {
+        let uiTabs = tabs.tabs.filter { !$0.isHidden }
+        if !uiTabs.isEmpty {
+            let currentIndex: Int?
+            if let selectedTab = tabs.selectedTab {
+                currentIndex = uiTabs.firstIndex { $0 === selectedTab }
+            } else if let selectedVC = tabs.selectedViewController {
+                currentIndex = uiTabs.firstIndex { $0.viewController === selectedVC }
+            } else {
+                currentIndex = nil
+            }
+            guard let currentIndex, uiTabs.indices.contains(currentIndex + offset) else { return nil }
+            return uiTabs[currentIndex + offset].viewController
+        }
+        guard let controllers = tabs.viewControllers, !controllers.isEmpty else { return nil }
+        let currentIndex: Int?
+        if let selectedVC = tabs.selectedViewController {
+            currentIndex = controllers.firstIndex { $0 === selectedVC }
+        } else {
+            currentIndex = controllers.indices.contains(tabs.selectedIndex) ? tabs.selectedIndex : nil
+        }
+        guard let currentIndex, controllers.indices.contains(currentIndex + offset) else { return nil }
+        return controllers[currentIndex + offset]
+    }
+}
+
+/// Installs one interactive pan recogniser on the controller hosting the tabs. UIKit, because
+/// the swipe has to give way to things SwiftUI gestures cannot see (list row swipe actions, the
+/// back swipe of a pushed screen, sideways scrolling, switches and sliders) and directly drives
+/// the adjacent tab's view 1:1 with the finger underneath the floating tab bar.
 private struct TabSwipeInstaller: UIViewRepresentable {
     let onSwipe: (Int) -> Void
 
@@ -115,6 +183,48 @@ private struct TabSwipeInstaller: UIViewRepresentable {
         private var recognizer: UIPanGestureRecognizer?
         /// SwiftUI's gesture recognisers under the touch (they carry button presses).
         private let pressRecognizers = NSHashTable<UIGestureRecognizer>.weakObjects()
+        /// Vertical scroll recognisers running under the finger, cancelled once a tab drag locks in.
+        private let scrollRecognizers = NSHashTable<UIGestureRecognizer>.weakObjects()
+        /// The active interactive drag, if any.
+        private var drag: ActiveDrag?
+        /// Blocks starting a new drag while the previous finish/cancel spring is settling.
+        private var isAnimating = false
+
+        private struct StagedTarget {
+            let offset: Int
+            let controller: UIViewController
+            let view: UIView
+            let wasInContainer: Bool
+            let wasHidden: Bool
+            let originalBackground: UIColor?
+            let adjustedBackground: Bool
+        }
+
+        private struct ActiveDrag {
+            weak var tabBarController: UITabBarController?
+            weak var currentController: UIViewController?
+            weak var currentView: UIView?
+            weak var container: UIView?
+            var target: StagedTarget?
+            var seamView: EdgeShadowView?
+        }
+
+        /// Soft directional shadow drawn at the seam between the outgoing and incoming tabs.
+        private final class EdgeShadowView: UIView {
+            override class var layerClass: AnyClass { CAGradientLayer.self }
+
+            private var gradient: CAGradientLayer { layer as! CAGradientLayer }
+
+            func configure(leadingEdge: Bool) {
+                isUserInteractionEnabled = false
+                let dark = UIColor.black.withAlphaComponent(0.12).cgColor
+                let clear = UIColor.clear.cgColor
+                // Shadow trails slightly off the incoming page onto the outgoing page.
+                gradient.colors = leadingEdge ? [clear, dark] : [dark, clear]
+                gradient.startPoint = CGPoint(x: 0, y: 0.5)
+                gradient.endPoint = CGPoint(x: 1, y: 0.5)
+            }
+        }
 
         func install(on view: UIView) {
             guard recognizer?.view !== view else { return }
@@ -127,69 +237,356 @@ private struct TabSwipeInstaller: UIViewRepresentable {
         }
 
         func uninstall() {
+            tearDownDrag(resetCurrentTransform: true)
             if let recognizer { recognizer.view?.removeGestureRecognizer(recognizer) }
             recognizer = nil
         }
 
         @objc private func panned(_ pan: UIPanGestureRecognizer) {
-            if pan.state == .began {
-                // The press on a button under the finger (a grid cell) ends here, so lifting
-                // the finger does not also open it.
-                for pressed in pressRecognizers.allObjects where pressed.isEnabled {
-                    pressed.isEnabled = false
-                    pressed.isEnabled = true
+            guard let hostView = pan.view else { return }
+            switch pan.state {
+            case .began:
+                cancelCompetingRecognizers()
+                beginDrag(pan, in: hostView)
+            case .changed:
+                updateDrag(pan, in: hostView)
+            case .ended:
+                finishDrag(pan, in: hostView, cancelled: false)
+            case .cancelled, .failed:
+                finishDrag(pan, in: hostView, cancelled: true)
+            default:
+                break
+            }
+        }
+
+        private func cancelCompetingRecognizers() {
+            // Cancel SwiftUI's button press (so lifting the finger does not open a grid cell)
+            // and vertical scrolling underneath (so the list stays still while sliding sideways).
+            for pressed in pressRecognizers.allObjects where pressed.isEnabled {
+                pressed.isEnabled = false
+                pressed.isEnabled = true
+            }
+            for scroll in scrollRecognizers.allObjects where scroll.isEnabled {
+                scroll.isEnabled = false
+                scroll.isEnabled = true
+            }
+            pressRecognizers.removeAllObjects()
+            scrollRecognizers.removeAllObjects()
+        }
+
+        private func beginDrag(_ pan: UIPanGestureRecognizer, in hostView: UIView) {
+            tearDownDrag(resetCurrentTransform: true)
+            let location = pan.location(in: hostView)
+            guard let touched = hostView.hitTest(location, with: nil),
+                  let tabs = Self.tabBarController(allowingSwipeFrom: touched),
+                  let currentVC = tabs.selectedTab?.viewController ?? tabs.selectedViewController,
+                  let currentView = currentVC.view,
+                  let container = currentView.superview
+            else {
+                return
+            }
+
+            drag = ActiveDrag(
+                tabBarController: tabs,
+                currentController: currentVC,
+                currentView: currentView,
+                container: container,
+                target: nil,
+                seamView: nil
+            )
+            updateDrag(pan, in: hostView)
+        }
+
+        private func updateDrag(_ pan: UIPanGestureRecognizer, in hostView: UIView) {
+            guard let container = drag?.container,
+                  let currentView = drag?.currentView,
+                  let tabs = drag?.tabBarController
+            else { return }
+
+            let width = container.bounds.width
+            guard width > 0 else { return }
+
+            let rawX = pan.translation(in: container).x
+            let velocityX = pan.velocity(in: container).x
+            let desiredOffset: Int
+            if rawX < 0 {
+                desiredOffset = 1
+            } else if rawX > 0 {
+                desiredOffset = -1
+            } else if velocityX != 0 {
+                desiredOffset = velocityX < 0 ? 1 : -1
+            } else {
+                desiredOffset = 0
+            }
+
+            if desiredOffset != 0 {
+                ensureTarget(offset: desiredOffset, in: tabs, container: container, currentView: currentView)
+            } else {
+                clearStagedTarget()
+            }
+
+            if let target = drag?.target {
+                // Clamp so the incoming view never overshoots past 0 or reverses past its edge.
+                let dx: CGFloat = target.offset > 0 ? min(0, max(-width, rawX)) : max(0, min(width, rawX))
+                currentView.transform = CGAffineTransform(translationX: dx, y: 0)
+                target.view.transform = CGAffineTransform(translationX: dx + CGFloat(target.offset) * width, y: 0)
+                positionSeam(dx: dx, width: width, offset: target.offset)
+            } else {
+                let resisted = TabSwipePhysics.rubberBand(offset: rawX, width: width)
+                currentView.transform = CGAffineTransform(translationX: resisted, y: 0)
+            }
+        }
+
+        private func ensureTarget(offset: Int, in tabs: UITabBarController, container: UIView, currentView: UIView) {
+            if drag?.target?.offset == offset { return }
+            clearStagedTarget()
+
+            guard let targetVC = TabSwipePhysics.adjacentTabController(in: tabs, offset: offset),
+                  targetVC !== drag?.currentController
+            else { return }
+
+            targetVC.loadViewIfNeeded()
+            guard let targetView = targetVC.view, targetView !== currentView else { return }
+
+            let wasInContainer = targetView.superview === container
+            let wasHidden = targetView.isHidden
+            let originalBackground = targetView.backgroundColor
+            let needsOpaqueBackground = originalBackground == nil || originalBackground == .clear
+
+            UIView.performWithoutAnimation {
+                targetView.transform = .identity
+                targetView.frame = container.bounds
+                targetView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                if needsOpaqueBackground {
+                    targetView.backgroundColor = .systemBackground
+                }
+                if wasInContainer {
+                    targetView.isHidden = false
+                    container.bringSubviewToFront(targetView)
+                } else {
+                    container.insertSubview(targetView, aboveSubview: currentView)
+                }
+                targetView.setNeedsLayout()
+                targetView.layoutIfNeeded()
+
+                let seamWidth: CGFloat = 14
+                let seam = EdgeShadowView(frame: CGRect(x: 0, y: 0, width: seamWidth, height: container.bounds.height))
+                seam.configure(leadingEdge: offset > 0)
+                seam.autoresizingMask = [.flexibleHeight]
+                container.insertSubview(seam, belowSubview: targetView)
+                drag?.seamView = seam
+            }
+
+            drag?.target = StagedTarget(
+                offset: offset,
+                controller: targetVC,
+                view: targetView,
+                wasInContainer: wasInContainer,
+                wasHidden: wasHidden,
+                originalBackground: originalBackground,
+                adjustedBackground: needsOpaqueBackground
+            )
+        }
+
+        private func positionSeam(dx: CGFloat, width: CGFloat, offset: Int) {
+            guard let seam = drag?.seamView else { return }
+            let seamWidth = seam.bounds.width
+            let progress = min(1, abs(dx) / max(width, 1))
+            // Fade the seam smoothly near both endpoints so it never pops at 0% or 100%.
+            seam.alpha = min(1, progress * 5) * min(1, (1 - progress) * 5)
+            let x = offset > 0 ? (width + dx - seamWidth) : (dx)
+            seam.frame = CGRect(x: x, y: 0, width: seamWidth, height: seam.superview?.bounds.height ?? seam.bounds.height)
+        }
+
+        private func clearStagedTarget() {
+            drag?.seamView?.removeFromSuperview()
+            drag?.seamView = nil
+            guard let target = drag?.target else { return }
+            drag?.target = nil
+            restoreTargetAfterCancel(target, tabs: drag?.tabBarController)
+        }
+
+        private func restoreTargetAfterCancel(_ target: StagedTarget, tabs: UITabBarController?) {
+            target.view.transform = .identity
+            if target.adjustedBackground {
+                target.view.backgroundColor = target.originalBackground
+            }
+            let isSelected = tabs?.selectedViewController === target.controller
+                || tabs?.selectedTab?.viewController === target.controller
+            guard !isSelected else { return }
+            if target.wasInContainer {
+                target.view.isHidden = target.wasHidden
+            } else {
+                target.view.removeFromSuperview()
+            }
+        }
+
+        private func finishDrag(_ pan: UIPanGestureRecognizer, in hostView: UIView, cancelled: Bool) {
+            guard let active = drag,
+                  let container = active.container,
+                  let currentView = active.currentView
+            else {
+                // Fallback if UIKit hierarchy prevented interactive staging.
+                if !cancelled {
+                    let moved = pan.translation(in: hostView)
+                    let speed = pan.velocity(in: hostView)
+                    if abs(moved.x) > abs(moved.y) * 1.4,
+                       TabSwipePhysics.shouldCommit(translation: moved.x, velocity: speed.x,
+                                                    width: hostView.bounds.width, offset: moved.x < 0 ? 1 : -1) {
+                        onSwipe?(moved.x < 0 ? 1 : -1)
+                    }
+                }
+                tearDownDrag(resetCurrentTransform: true)
+                return
+            }
+
+            let width = container.bounds.width
+            let rawX = pan.translation(in: container).x
+            let velocityX = pan.velocity(in: container).x
+            let target = active.target
+            let seam = active.seamView
+            let tabs = active.tabBarController
+
+            let commit = !cancelled && target.map {
+                TabSwipePhysics.shouldCommit(translation: rawX, velocity: velocityX, width: width, offset: $0.offset)
+            } ?? false
+
+            isAnimating = true
+            drag = nil
+
+            if commit, let target {
+                let offset = target.offset
+                let clampedX: CGFloat = offset > 0 ? min(0, max(-width, rawX)) : max(0, min(width, rawX))
+                let remaining = width - abs(clampedX)
+                let initialVelocity = TabSwipePhysics.initialSpringVelocity(gestureVelocity: velocityX, remainingDistance: remaining)
+                let timing = UISpringTimingParameters(dampingRatio: 0.94, initialVelocity: CGVector(dx: initialVelocity, dy: 0))
+                let animator = UIViewPropertyAnimator(duration: 0.28, timingParameters: timing)
+                animator.addAnimations {
+                    currentView.transform = CGAffineTransform(translationX: -CGFloat(offset) * width, y: 0)
+                    target.view.transform = .identity
+                    seam?.alpha = 0
+                    if let seam {
+                        let finalX = offset > 0 ? -seam.bounds.width : width
+                        seam.frame = CGRect(x: finalX, y: 0, width: seam.bounds.width, height: seam.bounds.height)
+                    }
+                }
+                animator.addCompletion { [weak self] _ in
+                    guard let self else { return }
+                    seam?.removeFromSuperview()
+                    // Hold the finished frame for one tick with a snapshot while we restore our
+                    // temporary staging so UITabBarController performs a completely clean native
+                    // tab switch underneath with zero flash.
+                    let cover = target.view.snapshotView(afterScreenUpdates: false)
+                    UIView.performWithoutAnimation {
+                        if let cover {
+                            cover.frame = container.bounds
+                            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                            container.addSubview(cover)
+                        }
+                        self.restoreTargetAfterCancel(target, tabs: tabs)
+                        currentView.transform = .identity
+                        self.onSwipe?(offset)
+                    }
+                    self.removeCoverAfterTabSwitch(cover, target: target.controller, in: tabs, remainingFrames: 6)
+                }
+                animator.startAnimation()
+            } else {
+                let remaining = abs(currentView.transform.tx)
+                let initialVelocity = TabSwipePhysics.initialSpringVelocity(gestureVelocity: velocityX, remainingDistance: max(remaining, 20))
+                let timing = UISpringTimingParameters(dampingRatio: 0.90, initialVelocity: CGVector(dx: initialVelocity, dy: 0))
+                let animator = UIViewPropertyAnimator(duration: 0.26, timingParameters: timing)
+                animator.addAnimations {
+                    currentView.transform = .identity
+                    if let target {
+                        target.view.transform = CGAffineTransform(translationX: CGFloat(target.offset) * width, y: 0)
+                    }
+                    seam?.alpha = 0
+                }
+                animator.addCompletion { [weak self] _ in
+                    seam?.removeFromSuperview()
+                    currentView.transform = .identity
+                    if let target {
+                        self?.restoreTargetAfterCancel(target, tabs: tabs)
+                    }
+                    self?.isAnimating = false
+                }
+                animator.startAnimation()
+            }
+        }
+
+        private func removeCoverAfterTabSwitch(_ cover: UIView?, target: UIViewController,
+                                               in tabs: UITabBarController?, remainingFrames: Int) {
+            DispatchQueue.main.async { [weak self] in
+                let switched = tabs?.selectedViewController === target
+                    || tabs?.selectedTab?.viewController === target
+                if switched || remainingFrames <= 0 {
+                    cover?.removeFromSuperview()
+                    self?.isAnimating = false
+                } else {
+                    self?.removeCoverAfterTabSwitch(cover, target: target, in: tabs, remainingFrames: remainingFrames - 1)
                 }
             }
-            guard pan.state == .ended, let view = pan.view else { return }
-            let moved = pan.translation(in: view)
-            let speed = pan.velocity(in: view)
-            guard abs(moved.x) > abs(moved.y) * 1.5 else { return }
-            // Far enough, or a short quick flick; and not one that turned back before lifting.
-            guard abs(moved.x) > 70 || abs(speed.x) > 600, moved.x * speed.x >= 0 else { return }
-            // Swiping left brings in the tab to the right.
-            onSwipe?(moved.x < 0 ? 1 : -1)
+        }
+
+        private func tearDownDrag(resetCurrentTransform: Bool) {
+            clearStagedTarget()
+            if resetCurrentTransform {
+                drag?.currentView?.transform = .identity
+            }
+            drag = nil
         }
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard !isAnimating else { return false }
             guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
             let speed = pan.velocity(in: view)
-            guard abs(speed.x) > abs(speed.y) * 1.5 else { return false }
+            guard abs(speed.x) > abs(speed.y) * 1.4 else { return false }
             guard let touched = view.hitTest(pan.location(in: view), with: nil) else { return false }
-            return Self.allowsTabSwipe(from: touched)
+            return Self.tabBarController(allowingSwipeFrom: touched) != nil
         }
 
         /// Whether a swipe starting on `touched` may change the tab: inside the tab bar
         /// controller, on the first screen of the tab's stack, with the tab bar showing, and not
         /// on something that uses sideways movement itself.
         static func allowsTabSwipe(from touched: UIView) -> Bool {
-            var insideTabs = false
+            tabBarController(allowingSwipeFrom: touched) != nil
+        }
+
+        static func tabBarController(allowingSwipeFrom touched: UIView) -> UITabBarController? {
+            var foundTabs: UITabBarController?
             var responder: UIResponder? = touched
             while let current = responder {
                 switch current {
                 case is UIControl, is UINavigationBar, is UITabBar, is UIToolbar, is UISearchBar:
-                    return false
+                    return nil
                 case let scroll as UIScrollView where scroll.contentSize.width > scroll.bounds.width + 1:
-                    return false
+                    return nil
                 case let navigation as UINavigationController:
-                    if navigation.viewControllers.count > 1 { return false }
-                    if navigation.topViewController?.navigationItem.searchController?.isActive == true { return false }
+                    if navigation.viewControllers.count > 1 { return nil }
+                    if navigation.topViewController?.navigationItem.searchController?.isActive == true { return nil }
                 case let tabs as UITabBarController:
                     // Hidden while selecting books: the bulk action bar is there instead.
-                    if tabs.isTabBarHidden { return false }
-                    insideTabs = true
+                    if tabs.isTabBarHidden { return nil }
+                    foundTabs = tabs
                 default:
                     break
                 }
                 responder = current.next
             }
-            return insideTabs
+            return foundTabs
         }
 
         /// The swipe runs beside everything else: SwiftUI's own recogniser has already begun
         /// (for the button under the finger) by the time the finger moves, and would otherwise
-        /// keep this one from starting; vertical scrolling goes on underneath.
+        /// keep this one from starting; vertical scrolling is cancelled once the drag begins.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            if String(describing: type(of: other)).hasSuffix("ResponderGestureRecognizer") { pressRecognizers.add(other) }
+            if String(describing: type(of: other)).hasSuffix("ResponderGestureRecognizer") {
+                pressRecognizers.add(other)
+            } else if let scroll = other.view as? UIScrollView,
+                      other === scroll.panGestureRecognizer,
+                      scroll.contentSize.width <= scroll.bounds.width + 1 {
+                scrollRecognizers.add(other)
+            }
             return true
         }
 

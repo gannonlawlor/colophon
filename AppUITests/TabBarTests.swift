@@ -11,6 +11,80 @@ final class TabBarTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Offline interactive swipe tour on a synthetic library (no server, no login): checks
+    /// partial-drag cancel, edge rubber-band, slow finger drag, and rapid swipes across all tabs.
+    @MainActor
+    func testInteractiveTabSwipe() {
+        app = XCUIApplication()
+        app.launchArguments += ["-ColophonSyntheticBooks", "30"]
+        app.launch()
+        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        let tabs = app.tabBars.buttons
+        let window = app.windows.firstMatch
+
+        func drag(from startX: CGFloat, to endX: CGFloat, y: CGFloat = 0.5) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: startX, dy: y))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: endX, dy: y)))
+        }
+
+        // Default: Library and Settings.
+        XCTAssertTrue(tabs["Library"].isSelected)
+
+        // Edge rubber-band at the first tab stays on Library.
+        drag(from: 0.25, to: 0.80)
+        XCTAssertTrue(tabs["Library"].isSelected, "dragging right on Library bounces back")
+
+        // Partial slow drag (~12% width) held briefly before release cancels and stays on Library.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.5))
+            .press(forDuration: 0.05,
+                   thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.48, dy: 0.5)),
+                   withVelocity: .slow,
+                   thenHoldForDuration: 0.25)
+        XCTAssertTrue(tabs["Library"].isSelected, "short drag cancels back to Library")
+
+        // Slow interactive drag left slides Settings in and commits.
+        drag(from: 0.85, to: 0.20)
+        XCTAssertTrue(app.switches["settings.tabs.recentlyAdded"].waitForExistence(timeout: 10)
+                      || app.navigationBars["Settings"].waitForExistence(timeout: 10), "slid to Settings")
+        XCTAssertTrue(tabs["Settings"].isSelected)
+
+        // Edge rubber-band at the last tab stays on Settings.
+        drag(from: 0.80, to: 0.25)
+        XCTAssertTrue(tabs["Settings"].isSelected, "dragging left on Settings bounces back")
+
+        // Enable both optional tabs and interactively swipe across all four tabs and back.
+        setTab("recentlyAdded", on: true)
+        setTab("shelves", on: true)
+        XCTAssertTrue(tabs["Recently Added"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs["Shelves"].waitForExistence(timeout: 5))
+
+        // Settings -> Shelves -> Recently Added -> Library
+        drag(from: 0.15, to: 0.85)
+        XCTAssertTrue(app.element("shelves.new").waitForExistence(timeout: 10), "slid to Shelves")
+        XCTAssertTrue(tabs["Shelves"].isSelected)
+
+        drag(from: 0.15, to: 0.85)
+        XCTAssertTrue(app.element("recent.list").waitForExistence(timeout: 10), "slid to Recently Added")
+        XCTAssertTrue(tabs["Recently Added"].isSelected)
+
+        drag(from: 0.15, to: 0.85)
+        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 10), "slid back to Library")
+        XCTAssertTrue(tabs["Library"].isSelected)
+
+        // Library -> Recently Added -> Shelves -> Settings
+        drag(from: 0.85, to: 0.15)
+        XCTAssertTrue(app.element("recent.list").waitForExistence(timeout: 10), "slid forward to Recently Added")
+        XCTAssertTrue(tabs["Recently Added"].isSelected)
+
+        drag(from: 0.85, to: 0.15)
+        XCTAssertTrue(app.element("shelves.new").waitForExistence(timeout: 10), "slid forward to Shelves")
+        XCTAssertTrue(tabs["Shelves"].isSelected)
+
+        drag(from: 0.85, to: 0.15)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "slid forward to Settings")
+        XCTAssertTrue(tabs["Settings"].isSelected)
+    }
+
     @MainActor
     func testOptionalTabsAndSwipingBetweenTabs() throws {
         guard let account = TestServerAccount.fromEnvironment else {
@@ -120,7 +194,10 @@ final class TabBarTests: XCTestCase {
     @MainActor
     private func setTab(_ name: String, on: Bool) {
         let toggle = app.switches["settings.tabs.\(name)"]
-        for _ in 0..<8 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        let tabBarTop = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.windows.firstMatch.frame.maxY
+        for _ in 0..<8 where !(toggle.exists && toggle.isHittable && toggle.frame.maxY < tabBarTop - 8) {
+            app.swipeUp()
+        }
         XCTAssertTrue(toggle.exists, "\(name) tab switch")
         let wanted = on ? "1" : "0"
         // A tap that lands while the list is still scrolling only stops the scroll: try again.

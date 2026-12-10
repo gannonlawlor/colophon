@@ -908,6 +908,17 @@ Asked for by the owner: an Auto-Tag button on Book Detail and a "Tag all untagge
   - `ColophonUITests/NeedsAttentionTests`: both `testAutoTagBookDetailAndBatchNeedsAttention` and `testRecentlyAddedAttentionCardCollapses` pass on the simulator.
 - **Not verified**: real Apple Intelligence `SystemLanguageModel` inference on a physical Apple Intelligence-capable device (simulator has no Neural Engine model), and saving auto-tags end-to-end against a live CWA server (`colophon-cwa-test` was stopped). **TestFlight**: 0.1 (5) archived from commit `201448a` and uploaded with `make testflight BUILD=5` on 2026-12-10; App Store Connect accepted the upload ("Upload succeeded"). The next build is 6. Commit `201448a` was not pushed by the agent.
 
+## Interactive finger-tracked tab swiping (2026-12-10)
+
+Asked for by the owner after TestFlight 0.1 (5): swiping between tabs felt stiff because nothing moved until the finger lifted.
+
+- **Interactive drag** (`TabSwipeInstaller` and `TabSwipePhysics` in `App/Features/Navigation/TabStack.swift`): lazily stages the adjacent tab's live `UIViewController` view inside `UITabBarController`'s content container beneath the floating tab bar and translates both the outgoing and incoming tabs 1:1 with the finger, with a soft directional seam shadow between pages.
+- **Physics & feel**: supports mid-drag direction reversal across center, asymptotic rubber-band resistance at the first/last tab, vertical scroll freeze once a horizontal swipe locks in, commit past 28% width or on a quick flick (450 pt/s, cancel if flicked back), and velocity-matched spring completion (`UIViewPropertyAnimator` + `UISpringTimingParameters`). On commit, a 1-frame snapshot cover holds the finished frame while temporary staging is restored so `UITabBarController` performs a clean native tab switch with zero flash.
+- **Tests** (iPhone 18 Pro, iOS 27.2):
+  - `make build` and `make test`: pass (app unit 200 tests in 45 suites, +2 for `TabSwipePhysics` and live `UIHostingController(rootView: TabView)` adjacent-tab staging; CWAClient 190, LibraryStore 69, LibrarySync 92, UploadKit 5).
+  - `ColophonUITests/TabBarTests/testInteractiveTabSwipe` (synthetic 30-book library, no server): passes (edge rubber-band on Library & Settings, slow partial-drag cancel, interactive drag to Settings, enabling optional tabs after swipe, and consecutive swipes across all four tabs in both directions).
+- **Not verified**: on a physical device (120Hz ProMotion feel and gesture responsiveness with a real thumb), and `TabBarTests.testOptionalTabsAndSwipingBetweenTabs` against the live local Docker test server (`colophon-cwa-test` was stopped).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
