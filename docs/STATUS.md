@@ -992,6 +992,18 @@ The list and the decisions are in `docs/RELEASE_PLAN.md`. The first batch runs i
 - **Unverified live**: the probes (405 for a GET to a POST-only route), the value-route fallback, the self-check on real CWA, the Settings screens (no UI test exists), the share-extension refusal on a device.
 - **Open questions**: enabling editing needs the edit role, so an account with only read state and shelves cannot enable writes on an untested version; a profile whose server moves to another major is read-only; Kobo position sync is behind the same gate (positions are kept on the device and sent later).
 
+### Diagnostics export and MetricKit reports (items 1.18–1.19, merged 2026-12-10)
+
+Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the whole JSON file, then the share sheet; **Crash and hang reports** shows how many MetricKit reports are stored, with Delete Reports. Nothing is sent automatically. Map: ARCHITECTURE.md "Diagnostics".
+
+- Contents: app version/build/configuration, iOS version, hardware model id; server version and tested/untested, roles, sign-in method; per address a placeholder host (host-1 = first address), scheme, port, path prefix yes/no, plain HTTP, pinned certificate, active/verified, last probe; book/shelf/magic-shelf/custom-column/downloaded counts; sync state, last error, last syncs; login budget and automatic renewals; Kobo sync, Kobo link, token stored yes/no, KEPUB, offline covers, optional tabs; uploads and bulk jobs as counts with redacted error texts; MetricKit reports; this launch's log of the last hour (newest 400 lines / 96 KB).
+- Redaction is structural: runtime text exists in the report only as `Scrubbed`, made by `DiagnosticsRedactor` (secrets, library titles/authors/series, e-mails, URLs, paths, queries, credentials, UUIDs, tokens, quoted text, IPs, host names → placeholders). Log lines are rebuilt from the format string with each argument redacted; content categories (MetadataFetch, Upload, Reader, …) drop public strings. `exportContainsNoSecretsOrNames` seeds a model with recognisable values and checks none appears.
+- MetricKit: subscribed at launch in the real app only (not unit-test hosts, not synthetic mode). Diagnostic payloads are stored in the app's own Application Support (not the App Group), newest 10 within 2 MB, without an exception's composedMessage/arguments.
+- Tests (in the worktree, iPhone 17e): `make build`, `make test` (app 234) and `make test-optimized` pass; one `make test-optimized` run failed in `ReadingTests.downloadFallsBackFromKEPUBAndOpens` (a 5-second wait, on a simulator host shared by four agents) and passed on the rerun. `DiagnosticsExportTests` (UI, synthetic library) passed twice.
+- Unverified: MetricKit delivery and real payload content (nothing arrives in the simulator); OSLogStore on a device; the share sheet itself.
+- Not yet in the export: the server capabilities and the write-access grant from the section above (built in parallel).
+- Open: whether to keep the port; whether the over-redaction (common-word titles, provider names in MetadataFetch lines) is acceptable; whether daily MetricKit metrics should also be collected.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
