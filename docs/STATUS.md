@@ -1027,6 +1027,14 @@ Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the wh
 - Unverified: locales other than German; the standard-login-disabled page on a real non-English server; a server with SMTP configured (the send probe is unit-tested only).
 - Open: a library emptied on a server without OPDS access (browser sign-in) is never emptied locally (the safe side); whether the editor should fetch language suggestions from the server.
 
+### First batch merged: results on `main` (2026-12-10)
+
+- All four branches are merged. Conflicts: `SettingsView.swift` (Diagnostics and About sections added at the same place; both kept) and `API_NOTES.md` (two new §14; the locale section is now §15 and the four code comments that cite it were updated). One semantic break: a test fake in `BookEditorTests` lacked the `EditingRemote` requirements the other branch added; fixed.
+- `make test` and `make test-optimized` pass on `main`: app 254, CWAClient 228 (+36 contract, skipped there), LibrarySync 120, LibraryStore 77, UploadKit 5.
+- `make test-contract` passes on `main`: 36 in English, 36 with the editor in German, UploadKit/admin 3; the library snapshot shows 0 differences across the run.
+- The first contract run after the merge failed three write tests (title sort recomputed, form changes to identifiers and the date not kept). The server log had `This session is in 'prepared' state` during the run, the known CWA state from the Phase 4 risks; after `devctl restart colophon-cwa-test` the same code passed. The error appeared again during the passing run (after the upload test's admin delete, as before) and the server was restarted once more afterwards.
+- Not run on `main` yet: `make test-ui`. Not verified live: the capability probes and the write self-check (they are not in the contract suite yet).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
