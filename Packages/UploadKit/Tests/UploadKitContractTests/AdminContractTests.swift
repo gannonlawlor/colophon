@@ -18,8 +18,20 @@ struct AdminContractTests {
         let admin = try await UploadContractEnvironment.client(.admin)
         let editor = try await UploadContractEnvironment.client(.editor)
         _ = try await admin.libraryRefreshMessages()
-        let convert = try await admin.convertLibraryStatus()
-        #expect(!convert.isRunning)
+        // Up to 4.0.6 the route reads /config/convert-library.log without checking it exists, so it
+        // answers 500 until a library conversion has run once (cps/cwa_functions.py `get_status`;
+        // fixed in 4.0.7). The admin panel shows "Not Reported" for it (AdminModel).
+        let version = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"].flatMap { ServerVersion($0) } ?? .tested
+        if version < ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7) {
+            do {
+                #expect(!(try await admin.convertLibraryStatus()).isRunning)
+            } catch CWAError.server(status: 500, message: _) {
+                // the known missing-log answer
+            }
+        } else {
+            let convert = try await admin.convertLibraryStatus()
+            #expect(!convert.isRunning)
+        }
         let fixer = try await admin.epubFixerStatus()
         #expect(!fixer.isRunning)
         let status = try await admin.duplicateStatus()

@@ -61,8 +61,22 @@ struct CWAKoboContractTests {
         let client = try await ContractContext.shared.client()
         let books = try await client.listBooks(offset: 0, limit: 1).books
         let book = try #require(books.first)
-        await #expect(throws: KoboSyncError.invalidToken) {
-            _ = try await client.koboReadingState(token: String(repeating: "0", count: 32), bookUUID: book.uuid)
+        let unknown = String(repeating: "0", count: 32)
+        // CWA allows 3 failed Kobo token checks a minute per address and resets the count only on
+        // a successful one. Below 4.0.7 the suite has no token (the page is not opened), so the
+        // English and the German run's refusals can meet in one minute and the server answers 429.
+        // That is the server refusing too: wait out its window once and ask again.
+        do {
+            _ = try await client.koboReadingState(token: unknown, bookUUID: book.uuid)
+            Issue.record("an unknown token was accepted")
+        } catch CWAError.rateLimited(let retryAfter) {
+            let wait = min(70, max(1, (retryAfter ?? Date().addingTimeInterval(61)).timeIntervalSinceNow))
+            try await Task.sleep(for: .seconds(wait))
+            await #expect(throws: KoboSyncError.invalidToken) {
+                _ = try await client.koboReadingState(token: unknown, bookUUID: book.uuid)
+            }
+        } catch {
+            #expect(error as? KoboSyncError == .invalidToken)
         }
         await ContractContext.shared.saveCookies()
     }
