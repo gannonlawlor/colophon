@@ -729,6 +729,7 @@ final class AppModel {
         offlineCovers.store.removeAll()
         offlineCovers.turnOff()
         reading.files.removeAll()
+        bulk.eraseJournal()
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
         dependencies.preferences.removeObject(forKey: DismissedDuplicates.key)
         await clearSystemIntegration()

@@ -87,6 +87,25 @@ final class BulkJobCenter {
         start(record.action, bookIDs: ids, titles: record.titles.filter { ids.contains($0.key) })
     }
 
+    /// Sign-out: cancels a running job and forgets every journaled one (they name books and the
+    /// tags, series or shelves chosen, and belong to the account that is going). A job still
+    /// finishing writes its record once more, so the journal is cleared again when it has.
+    func eraseJournal() {
+        cancel()
+        let running = task
+        presented = nil
+        unseen = []
+        journal.deleteAll()
+        guard let running else { return }
+        Task { [weak self] in
+            await running.value
+            guard let self else { return }
+            self.journal.deleteAll()
+            self.presented = nil
+            self.unseen = []
+        }
+    }
+
     func cancel() {
         guard let active else { return }
         cancelRequested = true

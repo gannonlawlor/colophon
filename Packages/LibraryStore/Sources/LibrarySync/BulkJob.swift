@@ -222,6 +222,12 @@ public struct BulkJobJournal: Sendable {
         try? FileManager.default.removeItem(at: url(id))
     }
 
+    /// Forgets every job (sign-out): records name the books and the tags, series or shelves chosen.
+    public func deleteAll() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "json" { try? FileManager.default.removeItem(at: file) }
+    }
+
     /// Keeps the newest `count` acknowledged jobs.
     public func prune(keeping count: Int = 20) {
         let acknowledged = loadAll(markingRunningAsInterrupted: false).filter { $0.acknowledged && $0.state != .running }

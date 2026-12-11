@@ -99,6 +99,24 @@ struct BulkJobCenterTests {
         #expect(center.unseen.first?.state == .interrupted)
         #expect(center.unseen.first?.notAttempted == [2, 3])
     }
+
+    /// Sign-out forgets the journal: its records name books and the tags or shelves chosen.
+    @Test func signOutErasesTheJournalEvenWhileAJobFinishes() async throws {
+        let journal = journal()
+        try journal.save(BulkJobRecord(action: .addTags(["Gothic"]), bookIDs: [7], titles: [7: "Dracula"]))
+        let center = BulkJobCenter(journal: journal) { _ in
+            { _, _ in try? await Task.sleep(for: .milliseconds(50)); return .succeeded }
+        }
+        center.loadJournal()
+        center.start(.addToShelf(serverID: 1, name: "Favourites"), bookIDs: [1, 2], titles: [1: "Emma", 2: "Persuasion"])
+        center.eraseJournal()
+        #expect(center.unseen.isEmpty)
+        await waitUntil { !center.isRunning }
+        await waitUntil { journal.loadAll(markingRunningAsInterrupted: false).isEmpty && center.unseen.isEmpty && center.presented == nil }
+        #expect(journal.loadAll(markingRunningAsInterrupted: false).isEmpty)
+        #expect(center.unseen.isEmpty)
+        #expect(center.presented == nil)
+    }
 }
 
 private actor Attempts {
