@@ -244,9 +244,7 @@ struct AttentionFixView: View {
                 }
                 .buttonStyle(.bordered)
             } else {
-                Text("Editing needs the edit permission on the server.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                FeatureUnavailableNote(features: [.edit], identifier: "fix.editUnavailable")
             }
             HStack(spacing: 10) {
                 Button {

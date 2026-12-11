@@ -93,6 +93,8 @@ private struct CollectionContent: View {
     @Environment(AppModel.self) private var app
     @State private var showsFilters = false
     @State private var showsAddBooks = false
+    /// Why Add Books cannot upload for this account (shown instead of the sheet).
+    @State private var uploadUnavailable: String?
     @State private var searchPresented = false
     @State private var totalBooks = LiveQuery(-1)
 
@@ -119,6 +121,11 @@ private struct CollectionContent: View {
         .sheet(isPresented: $showsAddBooks) {
             AddBooksSheet()
                 .presentationSizing(.form)
+        }
+        .alert("Uploading Isn’t Available", isPresented: Binding(get: { uploadUnavailable != nil }, set: { if !$0 { uploadUnavailable = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(uploadUnavailable ?? "")
         }
         .sheet(isPresented: $showsFilters) {
             FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary,
@@ -209,13 +216,16 @@ private struct CollectionContent: View {
             }
         }
         ToolbarItem(placement: .topBarLeading) {
-            if app.serverInfo?.permissions.canUpload != false, !model.selection.isActive {
+            if !model.selection.isActive {
+                // Kept without the upload permission, so the reason can be found: it says why.
+                let unavailable = app.unavailableReason(.upload)
                 Button {
-                    showsAddBooks = true
+                    if let unavailable { uploadUnavailable = unavailable } else { showsAddBooks = true }
                 } label: {
                     Label("Add Books", systemImage: "plus")
                 }
-                .disabled(app.writeBlockReason != nil)
+                .disabled(unavailable == nil && app.writeBlockReason != nil)
+                .accessibilityHint(unavailable == nil ? "" : "Uploading isn’t available to this account. Double-tap to hear why.")
                 .accessibilityIdentifier("library.addBooks")
                 .keyboardShortcut("o")
             }

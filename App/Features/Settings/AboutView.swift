@@ -54,10 +54,21 @@ enum AppVersion {
 
 /// Settings → About: version and build, and the acknowledgements.
 struct AboutSettingsSection: View {
+    @State private var showsIntroduction = false
+
     var body: some View {
         Section("About") {
             LabeledContent("Version", value: AppVersion.current)
                 .accessibilityIdentifier("settings.about.version")
+            Button {
+                showsIntroduction = true
+            } label: {
+                Label("Introduction", systemImage: "hand.wave")
+            }
+            .accessibilityIdentifier("settings.about.introduction")
+            .sheet(isPresented: $showsIntroduction) {
+                IntroductionView(mode: .revisit) { showsIntroduction = false }
+            }
             NavigationLink {
                 AcknowledgementsView()
             } label: {

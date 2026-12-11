@@ -70,6 +70,7 @@ final class SignInMethodTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
         app.launch()
+        app.passIntroductionIfShown()
 
         // 1. Detection: the address test sees the SSO redirect and suggests the web page.
         type(gateway, into: app.textFields["connection.serverURL"], "server address")
@@ -139,6 +140,7 @@ final class SignInMethodTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
         app.launch()
+        app.passIntroductionIfShown()
 
         type(account.url, into: app.textFields["connection.serverURL"], "server address")
         app.segmentedControls["connection.method"].buttons["Headers Only"].tap()

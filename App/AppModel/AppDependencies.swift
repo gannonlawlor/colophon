@@ -60,6 +60,9 @@ struct AppDependencies: Sendable {
         if AppConfiguration.syntheticBookCount > 0 {
             return try synthetic(count: AppConfiguration.syntheticBookCount)
         }
+        if AppConfiguration.signedOutPreview {
+            return try signedOutPreview()
+        }
         #endif
         let group = AppConfiguration.appGroup
         let databaseURL = try LibraryStore.defaultDatabaseURL(appGroupIdentifier: group)
@@ -107,6 +110,34 @@ struct AppDependencies: Sendable {
         )
         dependencies.bookFilesRoot = directory.appendingPathComponent("Books", isDirectory: true)
         dependencies.diagnosticReportsDirectory = directory.appendingPathComponent("Diagnostics", isDirectory: true)
+        return dependencies
+    }
+    #endif
+
+    #if DEBUG
+    /// Debug first-run mode (`COLOPHON_UITEST_SIGNED_OUT=1`): signed out, on an empty temporary
+    /// database, an in-memory account store and fresh preferences (so the introduction shows).
+    /// Nothing of the real app's state is touched, and nothing is sent anywhere until the user
+    /// tests or connects an address.
+    static func signedOutPreview() throws -> AppDependencies {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SignedOutPreview", isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let suite = "com.jackabee.colophon.signedOutPreview"
+        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        var dependencies = AppDependencies(
+            accountStore: InMemoryAccountStore(),
+            libraryStore: try LibraryStore(url: directory.appendingPathComponent("library.sqlite")),
+            rateLimiter: LoginRateLimiter(),
+            transport: URLSessionTransport(),
+            coverPipeline: CoverLoader.makePipeline(diskCacheName: nil),
+            preferencesSuite: suite
+        )
+        dependencies.bookFilesRoot = directory.appendingPathComponent("Books", isDirectory: true)
+        dependencies.diagnosticReportsDirectory = directory.appendingPathComponent("Diagnostics", isDirectory: true)
+        dependencies.bulkJournalDirectory = directory.appendingPathComponent("Bulk", isDirectory: true)
+        dependencies.sendHistoryURL = directory.appendingPathComponent("sends.json")
+        dependencies.offlineCoverRoot = directory.appendingPathComponent("Covers", isDirectory: true)
         return dependencies
     }
     #endif

@@ -32,7 +32,12 @@ struct SettingsView: View {
                     }
                     if let info = app.serverInfo {
                         LabeledContent("Version", value: "CWA \(info.version.description)")
-                        LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
+                        NavigationLink {
+                            AccountFeaturesView()
+                        } label: {
+                            LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
+                        }
+                        .accessibilityIdentifier("settings.features")
                     }
                 }
                 EditingAccessSection()

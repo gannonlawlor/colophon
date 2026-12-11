@@ -51,6 +51,11 @@ struct ShelfFormSheet: View {
                             Text("Books on this shelf go to your Kobo at its next sync, and Send To offers it.")
                         }
                     }
+                    if app.unavailableReason(.publicShelves) != nil || app.unavailableReason(.koboShelves) != nil {
+                        Section {
+                            FeatureUnavailableNote(features: [.publicShelves, .koboShelves], identifier: "shelfForm.unavailable")
+                        }
+                    }
                 }
                 if let error {
                     Section {

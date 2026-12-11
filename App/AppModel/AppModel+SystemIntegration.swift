@@ -7,7 +7,8 @@ extension AppModel {
     /// Rebuilds the widget snapshot and the Spotlight index from the store (both skip work when
     /// nothing changed). Synthetic stress libraries and unit-test hosts are never exported.
     func updateSystemIntegration() {
-        guard !AppConfiguration.isRunningUnitTests, AppConfiguration.syntheticBookCount == 0 else { return }
+        guard !AppConfiguration.isRunningUnitTests, AppConfiguration.syntheticBookCount == 0,
+              !AppConfiguration.signedOutPreview else { return }
         let store = self.store
         let defaults = dependencies.preferences
         let writer = widgetWriter
@@ -18,6 +19,7 @@ extension AppModel {
     }
 
     func clearSystemIntegration() async {
+        guard !AppConfiguration.signedOutPreview else { return }
         widgetWriter?.clear()
         await SpotlightIndexer.live.removeAll(defaults: dependencies.preferences)
     }

@@ -7,6 +7,7 @@ struct ConnectionView: View {
     @State private var model = ConnectionViewModel()
     @State private var editingAlternate: AlternateTarget?
     @State private var browserConfiguration: BrowserTarget?
+    @State private var showsAddressHelp = false
 
     private struct BrowserTarget: Identifiable {
         let configuration: ServerConfiguration
@@ -32,11 +33,29 @@ struct ConnectionView: View {
                     Section { Label(message, systemImage: "exclamationmark.triangle") }
                 }
                 Section {
-                    TextField(ConnectionViewModel.addressPlaceholder, text: $model.serverURL)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("connection.serverURL")
+                    HStack {
+                        TextField(ConnectionViewModel.addressPlaceholder, text: $model.serverURL)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("connection.serverURL")
+                        Button {
+                            showsAddressHelp = true
+                        } label: {
+                            Image(systemName: "questionmark.circle")
+                                .imageScale(.large)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Which address?")
+                        .accessibilityHint("Shows examples for a server at home, with a domain name, or through a VPN")
+                        .accessibilityIdentifier("connection.addressHelp")
+                    }
+                    if let hint = AddressHint.hint(for: model.serverURL) {
+                        Label(hint, systemImage: "lightbulb")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("connection.addressHint")
+                    }
                     if ServerAddress.isPlainHTTPToAnotherMachine(model.serverURL) {
                         PlainHTTPToggle(accepted: $model.plainHTTPAccepted, url: model.serverURL)
                     }
@@ -78,7 +97,7 @@ struct ConnectionView: View {
                 } header: {
                     Text("Calibre-Web-Automated server")
                 } footer: {
-                    Text(ConnectionViewModel.addressExamples + " " + methodFooter)
+                    Text(methodFooter)
                 }
 
                 HeaderRowsSection(headers: $model.headers,
@@ -123,6 +142,9 @@ struct ConnectionView: View {
             .onChange(of: model.plainHTTPAccepted) { model.didEdit() }
             .onChange(of: model.headers) { model.didEdit() }
             .onChange(of: model.alternates) { model.didEdit() }
+            .sheet(isPresented: $showsAddressHelp) {
+                AddressHelpSheet()
+            }
             .sheet(item: $browserConfiguration) { target in
                 BrowserSignInSheet(model: BrowserSignInModel(configuration: target.configuration, app: app)) { result in
                     Task { await model.validate(using: app, browser: result) }

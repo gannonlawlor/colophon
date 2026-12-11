@@ -141,7 +141,6 @@ final class ConnectionViewModel {
 
     /// Example addresses: one with a public name, one on a home network.
     static let addressPlaceholder = "https://books.example.com"
-    static let addressExamples = "Your server’s address with its port and any path, for example https://books.example.com or http://192.168.1.20:8083."
     static let plainHTTPNotAcceptedMessage = "This address uses plain HTTP. Turn on Use Plain HTTP to connect over it, or use https://."
     static let invalidAddressMessage = "Enter a server address such as https://books.example.com or http://192.168.1.20:8083."
 

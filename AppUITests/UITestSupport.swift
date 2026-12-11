@@ -27,9 +27,27 @@ extension XCUIApplication {
         descendants(matching: .any).matching(identifier: identifier)
     }
 
+    /// The signed-out screen is showing: the first-run introduction or the connection form.
+    @MainActor
+    var showsSignedOutScreen: Bool {
+        textFields["connection.serverURL"].exists || buttons["intro.skip"].exists
+    }
+
+    /// Skips the first-run introduction (shown once per install, before the connection form).
+    @MainActor
+    func passIntroductionIfShown() {
+        let skip = buttons["intro.skip"]
+        let server = textFields["connection.serverURL"]
+        let shown = XCTWaiter().wait(for: [
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: skip),
+        ], timeout: server.exists ? 0.5 : 5)
+        if shown == .completed { skip.tap() }
+    }
+
     /// Fills the connection form and continues to the library. Costs one login on the server.
     @MainActor
     func signIn(_ account: TestServerAccount, file: StaticString = #filePath, line: UInt = #line) {
+        passIntroductionIfShown()
         let server = textFields["connection.serverURL"]
         XCTAssertTrue(server.waitForExistence(timeout: 20), "connection screen", file: file, line: line)
         server.tap()
@@ -80,7 +98,7 @@ extension XCUIApplication {
         let first = XCTWaiter().wait(for: [
             XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
         ], timeout: 15)
-        if first != .completed, textFields["connection.serverURL"].exists {
+        if first != .completed, showsSignedOutScreen {
             signIn(account, file: file, line: line)
         }
         XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync", file: file, line: line)

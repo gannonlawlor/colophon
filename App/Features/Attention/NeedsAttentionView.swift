@@ -28,6 +28,14 @@ struct NeedsAttentionView: View {
                 Text(settings.includesArchived ? "Archived books are included." : "Archived books are not included.")
             }
 
+            if app.unavailableReason(.edit) != nil {
+                Section {
+                    FeatureUnavailableNote(features: [.edit], identifier: "attention.editUnavailable")
+                } footer: {
+                    Text("You can still see which books need attention; fixing them needs editing.")
+                }
+            }
+
             if app.mayEditBooks, let autoTag = app.autoTag, untaggedCount > 0 {
                 Section {
                     Button {

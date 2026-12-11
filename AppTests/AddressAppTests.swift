@@ -204,7 +204,7 @@ struct AddressDiagnosisTests {
 
     @MainActor
     @Test func addressExamplesAreNeutral() {
-        for text in [ConnectionViewModel.addressPlaceholder, ConnectionViewModel.addressExamples,
+        for text in [ConnectionViewModel.addressPlaceholder,
                      ConnectionViewModel.invalidAddressMessage, PlainHTTPExposure.privateNetwork.acceptanceText,
                      PlainHTTPExposure.internet.acceptanceText] {
             #expect(!text.contains("ts.net") && !text.contains("Tailscale"), "\(text)")

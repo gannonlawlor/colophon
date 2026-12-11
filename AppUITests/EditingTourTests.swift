@@ -33,7 +33,7 @@ final class EditingTourTests: XCTestCase {
             let first = XCTWaiter().wait(for: [
                 XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
             ], timeout: 15)
-            if first != .completed, app.textFields["connection.serverURL"].exists {
+            if first != .completed, app.showsSignedOutScreen {
                 app.signIn(account)
             }
             XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")
