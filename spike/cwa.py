@@ -22,7 +22,11 @@ import uuid
 from dataclasses import dataclass, field
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE = os.path.join(REPO, ".cache")
+# A version-matrix run (test-server/matrix.sh) points every helper at its own server, container and
+# cache directory (sessions, login attempts, saved state) through these variables. Unset, they mean
+# the everyday test server.
+CACHE = os.environ.get("COLOPHON_CACHE_DIR") or os.path.join(REPO, ".cache")
+CONTAINER = os.environ.get("COLOPHON_CWA_CONTAINER") or "colophon-cwa-test"
 FIXTURES = os.path.join(REPO, "Fixtures", "cwa-4.0.8")
 USER_AGENT = "colophon-spike/0.1 (+local test server)"
 
@@ -39,6 +43,8 @@ def load_env(path: str | None = None) -> dict[str, str]:
                 continue
             k, v = line.split("=", 1)
             env[k.strip()] = v.strip().strip('"').strip("'")
+    if os.environ.get("COLOPHON_CWA_URL"):
+        env["CWA_URL"] = os.environ["COLOPHON_CWA_URL"]
     return env
 
 

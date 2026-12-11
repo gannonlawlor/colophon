@@ -1,0 +1,11 @@
+# CWA image tags in the version test matrix (docs/COMPATIBILITY.md), with each one's loopback port.
+# `make test-matrix` checks every tag listed here, one at a time; test-server/matrix.sh reads the ports.
+# 4.0.8 is not listed: it is the everyday server (colophon-cwa-test, port 18083), checked by `make test-contract`.
+# A tag not listed here gets port 18099.
+# tag    port
+v4.0.7   18091
+v4.0.6   18092
+v4.0.3   18093
+v4.0.0   18094
+V3.1.4   18095
+V3.0.4   18096

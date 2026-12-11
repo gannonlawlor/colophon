@@ -25,9 +25,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
-from cwa import CWA, load_env  # noqa: E402
+from cwa import CONTAINER, CWA, load_env  # noqa: E402
 
-CONTAINER = "colophon-cwa-test"
 SHELF = "Kobo Reading"
 BOOK = "Metamorphosis"
 KOBO_UA = "Mozilla/5.0 (Linux; U; Android 2.0; en-us;) AppleWebKit/538.1 (KHTML, like Gecko) Version/4.0 Mobile Safari/538.1 (Kobo Touch 0373/4.38.21908)"

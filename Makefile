@@ -1,5 +1,5 @@
 # Thin wrappers around scripts/. See README.md.
-.PHONY: generate build test test-optimized test-contract test-ui test-all
+.PHONY: generate build test test-optimized test-contract test-matrix test-ui test-all
 
 generate:
 	scripts/generate.sh
@@ -14,8 +14,14 @@ test:
 test-optimized:
 	scripts/test-optimized.sh
 
+# CWA_VERSION=<image tag> runs it against that version's matrix server (test-server/matrix.sh).
 test-contract:
-	scripts/test-contract.sh
+	CWA_VERSION="$(CWA_VERSION)" scripts/test-contract.sh
+
+# The contract suite on every version in test-server/matrix-versions.txt, then on 4.0.8.
+# VERSIONS="v4.0.9" checks only the tags given (a new CWA release: one command). docs/COMPATIBILITY.md.
+test-matrix:
+	scripts/test-matrix.sh $(VERSIONS)
 
 test-ui:
 	scripts/test-ui.sh

@@ -21,7 +21,7 @@ struct CWAContractTests {
 
     @Test func healthReportsTheTestedVersion() async throws {
         let version = try await client().serverVersion()
-        #expect(version == .tested)
+        #expect(version == ContractEnvironment.expectedVersion)
     }
 
     @Test func listBooksPagesConsistently() async throws {
@@ -48,7 +48,7 @@ struct CWAContractTests {
         let client = try await client()
         let first = try #require(try await client.listBooks(offset: 0, limit: 1).books.first)
         let info = try await client.serverInfo(sampleBookID: first.id)
-        #expect(info.version == .tested)
+        #expect(info.version == ContractEnvironment.expectedVersion)
         #expect(info.permissions.canEdit)
         #expect(info.permissions.canUpload)
         #expect(!info.permissions.isAdmin)

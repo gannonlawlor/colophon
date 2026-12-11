@@ -60,7 +60,9 @@ enum UploadContractEnvironment {
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    static let cacheDirectory = repoRoot.appendingPathComponent(".cache")
+    /// `CWA_CONTRACT_CACHE_DIR` gives a version-matrix run its own sessions (test-server/matrix.sh).
+    static let cacheDirectory = ProcessInfo.processInfo.environment["CWA_CONTRACT_CACHE_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        ?? repoRoot.appendingPathComponent(".cache")
 
     static var url: String? {
         let env = ProcessInfo.processInfo.environment

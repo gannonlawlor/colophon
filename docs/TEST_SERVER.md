@@ -86,6 +86,25 @@ mise exec -- python spike/run_spike.py auth shelves    # selected sections
 
 Sections: auth, csrf, listbooks, bookdata, editbooks, editform, toggles, bulk, shelves, metadata, upload, covers, send, autocomplete, identity, customcols, admin, kobo, perf. Each writes redacted, pretty-printed responses and a `summary.json` to `Fixtures/cwa-4.0.8/<section>/`. Scratch output goes to `spike/out/` (gitignored). The `metadata` section calls the real metadata providers through the test server (outbound internet); the others stay local. The `auth` section deliberately trips the login rate limit for the `probe` user only.
 
+## Other CWA versions: the version matrix (release plan 1.1)
+
+The results and the support policy they decided are in `docs/COMPATIBILITY.md`. The tooling:
+
+```sh
+make test-matrix                         # every tag in test-server/matrix-versions.txt, then 4.0.8 (about 15 minutes a version)
+make test-matrix VERSIONS=v4.0.9         # one new CWA release: up, seed, the whole contract suite, remove
+make test-contract CWA_VERSION=v4.0.7    # the contract suite against a matrix server that is already up and seeded
+test-server/matrix.sh up v4.0.7          # create/start one (pulls the image), then: seed, env, down, remove, list
+```
+
+**Checking a new CWA release** is one command: `make test-matrix VERSIONS=<tag>` (the Docker Hub tag, for example `v4.0.9`). It pulls `crocodilestick/calibre-web-automated:<tag>`, starts a fresh server on its own port, seeds the test library, runs every step of `make test-contract` against it without stopping at the first failure, prints the failed steps and removes the server again. The log is `.cache/matrix/<tag>-check.log`. `KEEP=1` keeps the server for a closer look (`test-server/matrix.sh remove <tag>` afterwards). If it passes, add the tag to `matrix-versions.txt` and to `ServerVersion.testedVersions`, and a row to `docs/COMPATIBILITY.md`.
+
+- **Isolation.** Each version gets the container `colophon-cwa-matrix-<tag>` (label `com.jackabee.colophon=cwa-matrix`), the volumes `colophon-cwa-matrix-<tag>-config|library|ingest` (same label), its own port on 127.0.0.1 (from `matrix-versions.txt`; 18099 for an unlisted tag) and its own cache directory `.cache/matrix/<tag>/` for sessions, login attempts and saved state. The everyday server, its volumes and its sessions are never touched: `matrix.sh` refuses `colophon-cwa-test` and its port, and stops or deletes only containers and volumes with the matrix label. No `--rm`, no restart policy, not a devctl service: a matrix server lives for one run.
+- **How the scripts find it.** `matrix.sh env <tag>` prints the variables the tooling reads: `COLOPHON_CWA_URL` (overrides `CWA_URL` from `.env.test` in `spike/cwa.py`), `COLOPHON_CWA_CONTAINER` (the container `docker exec` targets), `COLOPHON_CACHE_DIR` (the Python helpers' cache) and `CWA_CONTRACT_CACHE_DIR` (the Swift contract suites' cache). `scripts/test-contract.sh` sets them itself for `CWA_VERSION=<tag>`, and passes the tag to the Swift suites as `CWA_CONTRACT_VERSION` (the version `/health` must report).
+- **Seeding a fresh server.** `seed.py` creates the `editor` and `probe` accounts (the Phase 0 spike made `probe` on the everyday server). `matrix.sh up` gives the ingest folder to CWA's `abc` user (CWA 3.x leaves a fresh volume root-owned; a real deployment bind-mounts a folder owned by `PUID`), and `matrix.sh seed` restarts the server after seeding: the seed's direct `metadata.db` writes leave stale custom-column values in a running CWA (a `TypeError` on Dracula's edit page), as the everyday server needed once too.
+- **Login budget.** Each fresh server has its own (3 a minute, 40 a day per account); a check signs each account in about once per suite step.
+- **Disk.** Each image is 2.3–2.8 GB inside colima. `matrix.sh remove` keeps the image; remove an image you no longer need with `docker image rm crocodilestick/calibre-web-automated:<tag>` (never the everyday server's).
+
 ## Settings switched on only during a test run (Phase 7, B3)
 
 - **Reverse-proxy header login** stays **off** on the test server (as on the owner's). `test-server/header_login.py enable|restore|check` switches it on with the header `X-Colophon-User` and back; the previous values wait in `.cache/header-login-previous.json` until restored. `make test-contract` (check and the Swift header test) and `make test-ui` (the header-only UI test) switch it on and restore it on exit, also after a failure. If a run was killed, run `mise exec -- python test-server/header_login.py restore`.

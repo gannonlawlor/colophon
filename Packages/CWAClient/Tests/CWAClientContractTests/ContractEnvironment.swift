@@ -24,7 +24,9 @@ enum ContractEnvironment {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    static let cacheDirectory = repoRoot.appendingPathComponent(".cache")
+    /// `CWA_CONTRACT_CACHE_DIR` gives a version-matrix run its own sessions (test-server/matrix.sh).
+    static let cacheDirectory = ProcessInfo.processInfo.environment["CWA_CONTRACT_CACHE_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        ?? repoRoot.appendingPathComponent(".cache")
     static let cookieFile = cacheDirectory.appendingPathComponent("contract-cookies.plist")
     static let attemptsFile = cacheDirectory.appendingPathComponent("contract-login-attempts.json")
     static let probeCookieFile = cacheDirectory.appendingPathComponent("contract-probe-cookies.plist")
@@ -32,6 +34,11 @@ enum ContractEnvironment {
     /// Shared with UploadKit's contract suite (same files, same User-Agent), so one admin session serves both.
     static let adminCookieFile = cacheDirectory.appendingPathComponent("contract-admin-cookies.plist")
     static let adminAttemptsFile = cacheDirectory.appendingPathComponent("contract-admin-login-attempts.json")
+
+    /// The CWA version the server under test runs: `CWA_CONTRACT_VERSION` (an image tag, set by
+    /// scripts/test-contract.sh for a version-matrix run), otherwise the tested version.
+    static let expectedVersion: ServerVersion = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"]
+        .flatMap { ServerVersion($0) } ?? .tested
 
     /// True when the probe account is configured too.
     static var hasProbe: Bool { isAvailable && settings?.probe != nil }
