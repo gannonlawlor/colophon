@@ -26,10 +26,39 @@ If your server is on your home network, iOS asks whether Colophon may find devic
 ### How can I sign in?
 
 - **Password**: CWA's user name and password. Colophon keeps them in the iOS Keychain so it can sign in again when the session ends.
-- **Web Page**: for servers behind a sign-in page such as a single sign-on gateway (Authelia, Authentik and similar) or CWA's own OAuth. You sign in in a web view; Colophon keeps the resulting session cookies, not a password, and asks you again when the session ends.
-- **Headers Only**: for gateways that sign in requests with a header (for example a service token) and CWA's reverse-proxy header login. Add the headers to the address; no password is used.
+- **Web Page**: for servers behind a sign-in page such as a single sign-on gateway (Authelia, authentik and similar) or CWA's own OAuth. You sign in in a web view; Colophon keeps the resulting session cookies, not a password, and asks you again when the session ends.
+- **Headers Only**: for gateways that sign in requests with a header (for example Authelia with its user name and password as a header, or a service token) together with CWA's reverse-proxy header login. Add the headers to the address; no password is used.
+
+Which one fits which gateway: see *Sign-in gateways* below.
 
 CWA limits sign-in attempts (by default 3 a minute and 40 a day per user), so Colophon reuses its session and spaces out attempts.
+
+### Sign-in gateways (Authelia, authentik, oauth2-proxy, Cloudflare Access, a proxy password)
+
+Many servers put a sign-in gateway or a password-protected reverse proxy in front of CWA. **Test Address** recognises the common ones and suggests a method; tap **Use …** to take it. The table says what to choose. "Gateway + CWA login" means the gateway checks you first and CWA's own sign-in page still follows; "single sign-on" means the gateway tells CWA who you are with a header (CWA: Admin → Configuration → **Allow Reverse Proxy Authentication**, with the header the gateway sends).
+
+| Your setup | Choose | Notes |
+|---|---|---|
+| Authelia, gateway + CWA login | **Web Page** | Sign in at Authelia, then on CWA's page. Verified (Authelia 4.39 behind Caddy). |
+| Authelia, single sign-on (Remote-User) | **Web Page**, or **Headers Only** with **Add Proxy Password** (your Authelia user name and password) | Authelia accepts its own user name and password as an `Authorization` header, so Headers Only works without a web page and without the session ending. Checked against Authelia; the app run was cut short (see COMPATIBILITY). |
+| authentik proxy provider (forward auth) | **Web Page** | Not yet verified. |
+| oauth2-proxy (with any OpenID Connect provider) | **Web Page** | Not yet verified. |
+| CWA's own OAuth/OpenID Connect button | **Web Page** | GitHub and generic OIDC work in the page; Google refuses sign-in inside apps. Not yet verified against a real provider. |
+| A proxy that asks for a user name and password (HTTP Basic: nginx `auth_basic`, Caddy `basic_auth`, Traefik `basicAuth`) | **Password** (CWA's account) + **Add Proxy Password** under Custom Headers (the proxy's account) | The proxy's password goes on every request to that address only. Colophon then reads book details from CWA's pages instead of its OPDS feeds, because those use the same header for CWA's own password. |
+| Cloudflare Access, people sign in | **Web Page** | Not verified (cannot be run locally). Sign-in goes to `<team>.cloudflareaccess.com`; Colophon keeps the `CF_Authorization` cookie. |
+| Cloudflare Access with a service token | **Password** (or Headers Only if the gateway also signs you in to CWA) + two custom headers `CF-Access-Client-Id` and `CF-Access-Client-Secret` | Not verified. The token never expires the way a web session does. |
+| Tailscale Serve | **Password** (or **Headers Only** with CWA's header login set to `Tailscale-User-Login`) | Not verified. Serve adds the signed-in tailnet user's login as a header and removes any copy a client sends. Funnel (public) traffic carries no identity: use Password there. |
+
+**What to let through the gateway.** Colophon sends these requests to the same address; a gateway must pass them with the session or headers above:
+
+- everything under the address (pages, `/ajax/…`, covers, `/download/…`, `/upload`, `/opds/…`), including `OPTIONS` requests (Colophon uses them to learn which features the server has) and uploads in the background;
+- **`/kobo/…` without the gateway's sign-in.** Reading positions and a Kobo e-reader both use these routes, and neither can sign in at a web page; the token in the path still protects them. In Authelia add a rule `resources: ['^/kobo/']` with `policy: bypass`; in authentik add `^/kobo/` to the provider's *Unauthenticated Paths*; in Cloudflare Access add a bypass or "public path" for `/kobo/*`; for oauth2-proxy use `--skip-auth-route=^/kobo/`. If a gateway stops them, Settings → Reading says "A sign-in gateway in front of the server … stops Kobo requests" and positions stay on the device.
+
+**Single sign-on safety.** With Allow Reverse Proxy Authentication on, anyone who can reach CWA without the gateway can claim to be any user by sending that header. Make CWA reachable only through the gateway, and make the gateway remove the header from incoming requests (Caddy: `request_header -Remote-User` inside the same `route` as `forward_auth`; nginx: `proxy_set_header Remote-User $user;` from the auth answer). A second address in Colophon that skips the gateway (for example `http://192.168.1.20:8083` at home) then needs its own sign-in, and with single sign-on it should not exist at all.
+
+**Its own certificate.** If the gateway uses a private certificate authority or a self-signed certificate (Caddy's `tls internal`, a home CA), Colophon asks you to trust the server's certificate in Test Address, and the gateway's sign-in page's certificate in the sign-in sheet. Compare each fingerprint with the server's. Installing your CA on the device (Settings → General → VPN & Device Management, then General → About → Certificate Trust Settings) avoids both questions.
+
+**When the session ends.** With Web Page, Colophon asks you to **Sign In Again** when the gateway's session or CWA's ends, and the page then needs only the part that ended. A change you were making when it ended is not sent twice; repeat it after signing in.
 
 ### Why can't I edit books?
 

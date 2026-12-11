@@ -144,3 +144,49 @@ and the `probe` account, which the seed now creates.
 
 The wording comes from one place, `ServerSupport` ("tested with 4.0.7 and 4.0.8"), and is used
 by the connection screen, Settings → Editing and the plain-HTTP summary.
+
+## Gateways (1.9)
+
+Sign-in gateways and reverse proxies tested in front of a local CWA v4.0.8 (fixtures under
+`test-server/gateways/`, all on 127.0.0.1, names under `*.gw.localhost`). Run on 2026-12-11.
+The run stopped part way: the Mac's disk filled and the Docker VM's disk went read-only, so
+only the Authelia fixture was exercised. Rows marked "not run" are still open.
+
+| Setup | Method | Detected by Test Address | Sign-in | Sync | Covers / download | Edit | Upload | Expiry → Sign In Again | Kobo | Second address |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Authelia 4.39 + Caddy, mode A (gateway, then CWA login) | Web Page | yes, "Authelia", suggests Web Page (app) | passed (app, incl. private-CA trust in the sheet) | first listing passed (35 books); the next sync hit a 500 as the Docker disk failed | not run | not run | not run | not run | 401 + Location → "stops Kobo requests" (unit tests on recorded answers) | failover rule unit-tested only |
+| Authelia 4.39 + Caddy, mode B (Remote-User → CWA header login) | Web Page, or Headers Only + proxy password | yes (curl; same answers as mode A) | `/me` 200 with the gateway's cookie and with `Authorization: Basic` (curl) | not run in the app | not run | `OPTIONS` 200 (curl) | not run | not run | `/kobo/` bypass passes through (curl) | not run |
+| Authelia, path prefix `/books/` | Web Page | yes (curl: `rd` keeps `/books/health`) | `/books/me` reaches CWA's login (curl) | not run | not run | not run | not run | not run | not run | not run |
+| authentik (proxy provider), both modes | Web Page | outpost redirect recognised (unit tests on recorded answers) | not run | not run | not run | not run | not run | not run | not run | not run |
+| oauth2-proxy + Dex | Web Page | 403 sign-in page recognised (unit tests) | not run | not run | not run | not run | not run | not run | not run | not run |
+| CWA's own generic OIDC login | Web Page | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| HTTP Basic at a proxy | Password + Add Proxy Password | `WWW-Authenticate: Basic` → "The proxy asks for a password" (unit tests) | not run | not run | not run | not run | not run | not run | not run | not run |
+| TLS with a private CA (Caddy `tls internal`) | any | certificate trust offered in Test Address and in the sign-in sheet (app) | passed (app) | — | — | — | — | — | — | — |
+| Cloudflare Access | Web Page, or service-token headers | `*.cloudflareaccess.com` / `/cdn-cgi/access/` recognised (unit tests) | not verified: needs Cloudflare's service | | | | | | | |
+| Tailscale Serve / Funnel | Password, or Headers Only with `Tailscale-User-Login` header login | nothing to detect (no gateway answer) | not verified: needs a tailnet | | | | | | | |
+
+What the run established, and what the app now does about it:
+
+- **Authelia answers the app's own requests with 401, not a redirect.** Only requests that
+  accept `text/html` get a 302; `/health`, JSON and XHR get 401 with the same `Location`. The
+  probe used to read that as a gateway refusing a service token and suggested Headers Only. It
+  now recognises the sign-in (another host, or a known gateway path on the same host, in a
+  3xx/401/403 `Location`) and suggests Web Page, naming the product.
+- **Same-host gateway sign-ins** (authentik's `/outpost.goauthentik.io/`, oauth2-proxy's
+  `/oauth2/`, Cloudflare's `/cdn-cgi/access/`, Pomerium's `/.pomerium/`) were read as "not a
+  CWA server". They are now gateway sign-ins everywhere (probe, response classifier).
+- **Kobo requests behind a gateway** were reported as a refused token (GET) or silently dropped
+  as an unknown book (PUT → 303). They now fail with a message that names the gateway and
+  says to let `/kobo/` through.
+- **Failover skipped a gateway-fronted address** because the anonymous probe always meets the
+  sign-in. An address the account has already been verified on now counts as reachable when
+  its gateway answers.
+- **HTTP Basic at a proxy collided with CWA's Basic routes** (OPDS, `/ajax/book`): CWA's
+  credentials replaced the proxy's `Authorization` header. When an address carries its own
+  `Authorization` header, those routes are skipped and the HTML fallbacks used. The connection
+  screen offers **Add Proxy Password…**, and Test Address diagnoses `WWW-Authenticate: Basic`.
+- **A private-CA sign-in host** stopped the web sign-in with a dead end. The sheet now offers
+  the same trust-on-first-use question as Test Address, for that host only.
+- With CWA's header login on, a header sent by a client is only safe if the proxy removes it:
+  with Caddy, `request_header -Remote-User` must sit in the same `route` as `forward_auth`,
+  otherwise Caddy's directive order runs it after the copy and deletes the real header.
