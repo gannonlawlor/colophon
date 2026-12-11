@@ -14,8 +14,10 @@ import Testing
 @Suite("Sync benchmark (live disposable server)", .serialized,
        .enabled(if: Bench.settings != nil, "set CWA_BENCH_URL, CWA_BENCH_USER and CWA_BENCH_PASSWORD (make bench-sync)"))
 struct SyncBenchmarkTests {
-    /// The first sync of an empty store, as after sign-in: listing, OPDS and details passes,
-    /// then a quick sync, then store queries on the result.
+    /// The first sync of an empty store in the app's order (AppModel.runFullSync): listing and
+    /// OPDS, shelves, then the details pass; then a quick sync, a second full sync and store
+    /// queries on the result. `CWA_BENCH_KEEP_DB` keeps a copy of the synced database for
+    /// `quickSyncAfterChanges`.
     @Test func firstFullSync() async throws {
         let bench = try Bench()
         let store = try LibraryStore(url: bench.databaseURL)
@@ -27,55 +29,127 @@ struct SyncBenchmarkTests {
         memory.start()
         probe.start()
         let start = Date()
-        let report = try await engine.fullSync(progress: { timeline.note($0) })
+        let report = try await engine.fullSync(includeDetails: false, progress: { timeline.note($0) })
+        let cheap = Date().timeIntervalSince(start)
+        try await engine.syncShelves(progress: { timeline.note($0) })
+        let shelvesReady = Date().timeIntervalSince(start)
+        let beforeDetails = remote.snapshot()
+        let estimates = EstimateLog()
+        let details = try await engine.refreshDetails(progress: { progress in
+            timeline.note(progress)
+            estimates.note(progress, at: Date().timeIntervalSince(start))
+        })
         let total = Date().timeIntervalSince(start)
+        let detailsRequests = remote.snapshot().since(beforeDetails)
         probe.stop()
         memory.stop()
-        // Shelves, as the app runs them right after.
-        let shelvesStart = Date()
-        try await engine.syncShelves()
-        let shelves = Date().timeIntervalSince(shelvesStart)
 
-        // Quick sync on the synced store (nothing new on the server).
+        // Quick sync on the synced store (nothing new on the server), as on the next foreground.
         let before = remote.snapshot()
         let quickStart = Date()
         let quick = try await engine.quickSync()
+        let quickEnrich = try await engine.enrich()
         let quickTime = Date().timeIntervalSince(quickStart)
         let quickRequests = remote.snapshot().since(before)
 
-        // An immediate second full sync: what a daily full sync costs on an unchanged library.
+        // An immediate second full sync: what the daily full sync costs on an unchanged library.
         let secondBefore = remote.snapshot()
         let secondStart = Date()
-        _ = try await engine.fullSync()
+        _ = try await engine.fullSync(includeDetails: false)
+        try await engine.syncShelves()
+        let secondDetails = try await engine.refreshDetails()
         let second = Date().timeIntervalSince(secondStart)
         let secondRequests = remote.snapshot().since(secondBefore)
+
+        // The periodic refresh 31 days later: due books without and with the per-sync budget.
+        let later = Date().addingTimeInterval(31 * 86_400)
+        let interval = SyncEngine.Configuration().detailsRefreshInterval
+        let dueUnbounded = try store.booksNeedingDetails(refreshBefore: later.addingTimeInterval(-interval)).count
+        let laterEngine = SyncEngine(remote: remote, store: store, configuration: Bench.engineConfiguration(), now: { later })
+        let dueBudgeted = try await laterEngine.detailsCandidateCount()
 
         let queries = try Bench.queryTimings(store)
         var result: [String: Any] = [
             "test": "firstFullSync",
+            "order": "listing+opds, shelves, details",
             "books": try store.totalBookCount(),
             "listed": report.listed,
             "opdsBooks": report.enrichment.opdsBooks,
-            "detailsFetched": report.enrichment.detailsFetched,
-            "detailsMissing": report.enrichment.detailsMissing,
+            "detailsFetched": details.detailsFetched,
+            "detailsMissing": details.detailsMissing,
+            "browsableSeconds": (timeline.end(of: "listing") ?? 0).rounded(2),
+            "cheapPassesSeconds": cheap.rounded(2),
+            "shelvesReadySeconds": shelvesReady.rounded(2),
             "totalSeconds": total.rounded(2),
+            "detailsRequests": detailsRequests.dictionary,
+            "detailsEstimates": estimates.summary(),
             "startEpoch": start.timeIntervalSince1970,
             "phases": timeline.summary(since: start),
             "requests": remote.snapshot().dictionary,
             "memoryPeakMB": memory.peakMB.rounded(1),
             "memoryStartMB": memory.startMB.rounded(1),
             "probe": probe.summary(),
-            "shelvesSeconds": shelves.rounded(2),
             "quickSyncSeconds": quickTime.rounded(3),
             "quickSyncRequests": quickRequests.dictionary,
             "quickSyncReachedKnownBook": quick.reachedKnownBook,
+            "quickSyncDetailsFetched": quickEnrich.detailsFetched,
             "secondFullSyncSeconds": second.rounded(2),
             "secondFullSyncRequests": secondRequests.dictionary,
+            "secondFullSyncDetailsFetched": secondDetails.detailsFetched,
+            "refreshDueAfter31DaysUnbounded": dueUnbounded,
+            "refreshDueAfter31DaysBudgeted": dueBudgeted,
             "queriesMs": queries,
         ]
         result["databaseMB"] = (Bench.fileSizeMB(bench.databaseURL)).rounded(1)
         bench.record(result)
+        if let keep = ProcessInfo.processInfo.environment["CWA_BENCH_KEEP_DB"] {
+            try? FileManager.default.removeItem(atPath: keep)
+            try store.copyDatabase(to: URL(fileURLWithPath: keep))
+        }
         #expect(report.listed == (try store.totalBookCount()))
+    }
+
+    /// After `biglib.py change` (a few uploads and title edits on the server): what the next
+    /// foreground sync (quick) sees, and what the next full listing sees. Needs `CWA_BENCH_DB`,
+    /// a database kept by `firstFullSync`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CWA_BENCH_DB"] != nil, "set CWA_BENCH_DB"))
+    func quickSyncAfterChanges() async throws {
+        let bench = try Bench()
+        let kept = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["CWA_BENCH_DB"]))
+        try LibraryStore(url: kept).copyDatabase(to: bench.databaseURL)
+        let store = try LibraryStore(url: bench.databaseURL)
+        let remote = CountingRemote(bench.client)
+        let engine = SyncEngine(remote: remote, store: store, configuration: Bench.engineConfiguration())
+        let booksBefore = try store.totalBookCount()
+
+        let quickStart = Date()
+        let quick = try await engine.quickSync()
+        let quickEnrich = try await engine.enrich()
+        try await engine.syncShelves()
+        let quickTime = Date().timeIntervalSince(quickStart)
+        let quickRequests = remote.snapshot()
+        let editedAfterQuick = try store.bookIDs(matching: BookQuery(searchText: "edited")).count
+
+        let fullStart = Date()
+        let full = try await engine.fullSync(includeDetails: false)
+        let fullDetails = try await engine.refreshDetails()
+        let fullTime = Date().timeIntervalSince(fullStart)
+        let editedAfterFull = try store.bookIDs(matching: BookQuery(searchText: "edited")).count
+        bench.record([
+            "test": "quickSyncAfterChanges",
+            "booksBefore": booksBefore,
+            "quickSeconds": quickTime.rounded(3),
+            "quickNewBooks": quick.newBookIDs.count,
+            "quickDetailsFetched": quickEnrich.detailsFetched,
+            "quickRequests": quickRequests.dictionary,
+            "editedTitlesSeenAfterQuick": editedAfterQuick,
+            "fullSeconds": fullTime.rounded(2),
+            "fullUpdated": full.updated,
+            "fullInserted": full.inserted,
+            "fullDetailsFetched": fullDetails.detailsFetched,
+            "editedTitlesSeenAfterFull": editedAfterFull,
+            "books": try store.totalBookCount(),
+        ])
     }
 
     /// Interrupting a first sync during the listing pass and during the details pass, then
@@ -314,6 +388,14 @@ final class Timeline: @unchecked Sendable {
         }
     }
 
+    /// Seconds from the first progress report of any phase to the last of `phase`.
+    func end(of phase: String) -> Double? {
+        lock.withLock {
+            guard let begin = first.values.min(), let end = last[phase] else { return nil }
+            return end.timeIntervalSince(begin)
+        }
+    }
+
     func summary(since start: Date) -> [String: Any] {
         lock.withLock {
             var result: [String: Any] = [:]
@@ -397,6 +479,36 @@ final class ResponsivenessProbe: @unchecked Sendable {
             func pct(_ p: Double) -> Double { sorted.isEmpty ? 0 : (sorted[min(sorted.count - 1, Int(Double(sorted.count) * p))] * 1000).rounded() }
             return ["samples": sorted.count, "failures": failures, "p50ms": pct(0.5), "p90ms": pct(0.9),
                     "p99ms": pct(0.99), "maxMs": ((sorted.last ?? 0) * 1000).rounded()]
+        }
+    }
+}
+
+/// How the details pass's time estimate compared with what happened: the estimate at about
+/// 10 %, 25 % and 50 %, against the pass's real end.
+final class EstimateLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var samples: [(fraction: Double, at: Double, remaining: Double)] = []
+    private var end: Double = 0
+
+    func note(_ progress: SyncProgress, at seconds: Double) {
+        guard progress.phase == .details, let total = progress.total, total > 0 else { return }
+        lock.withLock {
+            end = seconds
+            if let remaining = progress.estimatedSecondsRemaining {
+                samples.append((Double(progress.completed) / Double(total), seconds, remaining))
+            }
+        }
+    }
+
+    func summary() -> [String: Any] {
+        lock.withLock {
+            var result: [String: Any] = [:]
+            for mark in [0.1, 0.25, 0.5] {
+                guard let sample = samples.first(where: { $0.fraction >= mark }) else { continue }
+                result["at\(Int(mark * 100))pct"] = ["estimatedEnd": (sample.at + sample.remaining).rounded(1),
+                                                    "actualEnd": end.rounded(1)]
+            }
+            return result
         }
     }
 }

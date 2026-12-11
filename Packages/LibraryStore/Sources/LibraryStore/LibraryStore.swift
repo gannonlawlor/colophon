@@ -53,6 +53,13 @@ public final class LibraryStore: Sendable {
     /// Deletes every row (sign-out) and leaves an empty, migrated database. The wishlist is the
     /// user's own data, not a copy of the server's, so it is kept unless `keepingWishlist` is
     /// false; its links to library books are dropped (acquired items stay acquired).
+    /// Writes a consistent copy of the whole database to a new file at `url` (benchmarks keep a
+    /// synced library to start later runs from).
+    public func copyDatabase(to url: URL) throws {
+        let copy = try DatabaseQueue(path: url.path)
+        try writer.backup(to: copy)
+    }
+
     public func eraseAll(keepingWishlist: Bool = true) throws {
         let wishlist = keepingWishlist ? try wishlistItems() : []
         try writer.erase()

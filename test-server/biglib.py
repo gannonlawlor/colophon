@@ -284,6 +284,30 @@ def users() -> None:
     ensure_probe(admin, env)
 
 
+def change(add: int, edit_count: int) -> None:
+    """A handful of server-side changes between two syncs, made the way a user would (through
+    CWA, no restart): `add` new books uploaded, and the titles of `edit_count` old books edited."""
+    require_matrix_container()
+    from cwa import CWA
+    from seed import all_rows, edit, upload_new, wait_for_titles
+    admin = CWA.from_env("admin")
+    admin.ensure_login()
+    stamp = time.strftime("%H%M%S")
+    titles = []
+    for k in range(add):
+        title = f"Bench Change {stamp} {k}"
+        upload_new(admin, "", f"bench-change-{stamp}-{k}.epub",
+                   gen.make_epub(title, "Bench Changer", ident=f"urn:uuid:colophon-bench-{stamp}-{k}"))
+        titles.append(title)
+    if titles:
+        wait_for_titles(admin, titles, timeout=600)
+    rows = all_rows(admin)
+    old = sorted((r for r in rows if not r["title"].startswith("Bench Change")), key=lambda r: r["id"])[:edit_count]
+    for r in old:
+        edit(admin, "title", r["id"], r["title"] + " (edited)")
+    print(f"[biglib] added {len(titles)} books, edited the titles of books {[r['id'] for r in old]}", flush=True)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -295,6 +319,9 @@ def main() -> None:
     lp.add_argument("--method", choices=["api", "calibredb"], default="api",
                     help="api: calibre's library API in batches (fast); calibredb: `calibredb add -r` (reads each file)")
     sub.add_parser("users")
+    cp = sub.add_parser("change", help="upload a few books and edit a few titles (between two syncs)")
+    cp.add_argument("--add", type=int, default=5)
+    cp.add_argument("--edit", type=int, default=3)
     sp = sub.add_parser("sample")
     sp.add_argument("n", type=int)
     a = p.parse_args()
@@ -302,6 +329,8 @@ def main() -> None:
         load(a.start, a.count, a.total_hint, a.chunk, a.method)
     elif a.cmd == "users":
         users()
+    elif a.cmd == "change":
+        change(a.add, a.edit)
     elif a.cmd == "sample":
         print(book_metadata(a.n, 50000))
 

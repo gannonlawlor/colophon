@@ -27,8 +27,11 @@ public actor SyncEngine {
     public struct Configuration: Sendable {
         /// listbooks page size (API_NOTES §4.1 recommends 500).
         public var pageSize = 500
-        /// Parallel `/ajax/book` requests (each costs the server one password hash, ~50 ms).
-        public var detailConcurrency = 4
+        /// Parallel `/ajax/book` requests (each costs the server one password hash, ~50 ms). CWA
+        /// answers them one at a time: on a 20,000-book server 1, 2 and 4 in flight all gave about
+        /// 20 a second, while another user's page took 34, 71 and 168 ms (docs/PERFORMANCE.md).
+        /// Two hide some network latency on a remote server without crowding out other users.
+        public var detailConcurrency = 2
         /// Details older than this are refetched during a full sync.
         public var detailsRefreshInterval: TimeInterval = 30 * 86_400
         /// The share of the library whose due details one full sync refreshes (at least
@@ -101,6 +104,11 @@ public actor SyncEngine {
         var report = EnrichmentReport()
         try await runDetails(refs: try refreshCandidates(), into: &report, shouldContinue: shouldContinue, progress: progress)
         return report
+    }
+
+    /// How many books `refreshDetails` would fetch now (missing, stale and this sync's share of due ones).
+    public func detailsCandidateCount() throws -> Int {
+        try refreshCandidates().count
     }
 
     /// Missing and stale details, then the oldest due ones within this sync's refresh budget.
