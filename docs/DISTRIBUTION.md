@@ -16,21 +16,31 @@ On a device or for TestFlight: `make testflight BUILD=<n>` archives Release and 
 
 ## Network security (App Transport Security)
 
-Colophon talks to servers the user runs, often at home. The exceptions are as narrow as that allows; both the app and the share extension carry the same ones (`App/Info.plist`, `ShareUpload/Info.plist`):
+Colophon talks to a server the user runs, at an address the user types. Many such servers have no certificate and a name nobody can list in advance: `http://192.168.1.20:8083`, `http://nas.local`, `http://books.lan`, `http://books.home.arpa`, a Tailscale or other mesh-VPN name, or a public name that resolves to a home address on the home network (split DNS). Plain HTTP to named hosts is allowed (release plan item 1.6, decided 2026-12-10).
 
-| Key | Why |
+**ATS configuration** (`project.yml` → `App/Info.plist` and `ShareUpload/Info.plist`, identical; the widget makes no network requests):
+
+| Key | Value |
 |---|---|
-| `NSAllowsLocalNetworking` | Plain `http://` to IP addresses, unqualified names and `.local` names: a CWA server on the home network (for example `http://192.168.1.20:8083`), which rarely has a certificate. |
-| `NSExceptionDomains` → `ts.net` (`NSIncludesSubdomains`, `NSExceptionAllowsInsecureHTTPLoads`) | Plain `http://` to Tailscale MagicDNS names (`*.ts.net`). Tailscale already encrypts the traffic end to end (WireGuard), so HTTP inside it is not exposed; servers there often skip HTTPS. |
+| `NSAllowsArbitraryLoads` | `true`, and nothing else in `NSAppTransportSecurity` |
 
-There is **no** `NSAllowsArbitraryLoads`: plain HTTP to any other domain name is refused by iOS, and Test Address says so ("Plain HTTP not allowed") with what to use instead.
+Why nothing narrower works (Apple's `NSAppTransportSecurity`, `NSAllowsArbitraryLoads`, `NSAllowsLocalNetworking` and `NSExceptionDomains` pages, read 2026-12-10):
 
-On top of ATS the app adds its own rules (Phase 7, B4):
+- `NSAllowsLocalNetworking` covers only IP addresses, unqualified names and `.local` names. `books.lan`, `books.home.arpa` and VPN names are none of these.
+- `NSExceptionDomains` names domains (or, since iOS 17, IP addresses and CIDR ranges) in the `Info.plist`; it cannot be extended at run time, so it cannot cover a name the user types. Listing private-use suffixes (`lan`, `home.arpa`, `internal`) would still miss VPN domains and split-DNS names.
+- On iOS 10 and later, `NSAllowsArbitraryLoads` is **ignored** when `NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent` or `NSAllowsArbitraryLoadsForMedia` is present. So the earlier `NSAllowsLocalNetworking` key (and the `ts.net` exception, which arbitrary loads make redundant) had to go, and none of the three may be added back. `PlainHTTPGateTests.atsAllowsArbitraryLoadsAndNothingThatWouldCancelIt` checks the built app's `Info.plist`.
+- `NSAllowsArbitraryLoadsInWebContent` is not needed for the web sign-in sheet: with arbitrary loads and none of the keys above, ATS does not restrict `WKWebView` either, and adding it would switch arbitrary loads off for everything else.
 
-- **Plain HTTP needs an explicit acceptance** per address ("Use Plain HTTP", with what travels unencrypted), except to this device itself (`127.0.0.1`, `localhost`). An address without it is never used; addresses stored by earlier builds count as accepted.
-- **Self-signed certificates: trust on first use.** A certificate the system trusts is used as usual (it is not pinned, so normal renewals keep working). One it does not trust is refused until the user trusts it for that address after seeing its SHA-256 fingerprint (Test Address). A later, different certificate at that address is refused with a warning until the user explicitly trusts the new one. The pins live in the App Group's defaults, shared by the app, its background uploads, the share extension and the web sign-in sheet. They are not secret, only fingerprints.
+What ATS no longer does, and what the app does instead:
 
-For review: none of this weakens TLS for servers with a valid certificate. A reviewer's demo server should use HTTPS with a public certificate.
+- **Plain HTTP needs an explicit acceptance per address** ("Use Plain HTTP", with what travels unencrypted), except to this device itself (`127.0.0.1`, `localhost`). Until it is given, nothing is sent to that address: not Test Address's probe, not Connect, not the failover probes, not the share extension (`ServerAddress.isAllowed`; `PlainHTTPGateTests`, `ConnectionSecurityTests`). Addresses stored by earlier builds count as accepted. This acceptance is now the only gate, so its wording follows the address (`PlainHTTPExposure`): Tailscale (encrypted by WireGuard), a private address (private and link-local IPs, single-label names, `.local`, `.lan`, `.home.arpa`, `.internal` and similar: "only on a network you trust"), or anything else, which reads as an address on the internet and gets the strongest text ("Use Plain HTTP over the Internet", in red: the password, session and library cross the internet unencrypted; use https://). Every variant recommends https.
+- **The web sign-in sheet** follows plain-HTTP pages only on the accepted server's own host (and this device); a gateway's redirect to an `http://` sign-in page elsewhere is refused with an explanation (`BrowserSignInModel.allowsPage`).
+- **HTTPS is unchanged** for trust: the system's evaluation still applies, and self-signed certificates are **trusted on first use**. A certificate the system trusts is used as usual (not pinned, so renewals keep working). One it does not trust is refused until the user trusts it for that address after seeing its SHA-256 fingerprint (Test Address). A later, different certificate at that address is refused with a warning until the user explicitly trusts the new one. The pins live in the App Group's defaults, shared by the app, its background uploads, the share extension and the web sign-in sheet; they are fingerprints, not secrets. What arbitrary loads do relax for HTTPS is ATS's *extended* checks (minimum TLS 1.2, forward secrecy); URLSession's own defaults still negotiate TLS 1.2 or later.
+- Requests that carry no credentials and were blocked before when plain: a cover preview from a metadata provider's result and a cover URL the user types (`URLSession.shared`) may now load over `http://`.
+
+**Review notes justification** (paste into App Review notes; Apple asks for one when `NSAllowsArbitraryLoads` is set):
+
+> Colophon is a client for Calibre-Web-Automated, a server people host themselves, usually at home. Users type their own server's address, and such servers are often reachable only over plain HTTP at a name we cannot know in advance (for example http://books.lan, http://books.home.arpa or a private VPN name). App Transport Security exceptions must name domains in the Info.plist, and NSAllowsLocalNetworking does not cover these names, so NSAllowsArbitraryLoads is the only setting that lets these users connect. The app does not use plain HTTP silently: for every address other than the device itself, the user must turn on "Use Plain HTTP" after a warning that the password and library travel unencrypted (a stronger warning for addresses that look like they are on the internet), and the app recommends HTTPS. Nothing is sent to a plain-HTTP address before that. HTTPS servers are verified as usual. The app contacts no server of ours; it only connects to the address the user enters. The review demo server uses HTTPS with a public certificate.
 
 ## Privacy manifests
 
@@ -64,9 +74,16 @@ The simulator does not implement local network privacy (TN3179), so the denied p
 
 ## Acknowledgements
 
-Settings → About shows the version and build and an Acknowledgements screen with every third-party package linked into the app and its licence text, plus the parts inside them with their own licences (the OpenDyslexic, AccessibleDfA and iA Writer Duospace fonts in Readium, MiniZip in Zip). The data is `App/Support/Acknowledgements.json`, generated from the resolved package checkouts by `mise exec -- python3 scripts/update-acknowledgements.py` (after `make build`); never edit it by hand. `AcknowledgementsTests` fails when `Package.resolved` lists a package without an entry or at another version, so rerun the script after any dependency change. GCDWebServer and SQLite.swift are resolved (Readium's package lists them) but not linked; they are in the file with `shipped: false` and not shown.
+Settings → About shows the version and build, the introduction again, and an Acknowledgements screen with every third-party package linked into the app and its licence text, plus the parts inside them with their own licences (the OpenDyslexic, AccessibleDfA and iA Writer Duospace fonts and the Hypothesis anchoring code and npm packages in Readium's navigator scripts; MiniZip in Zip). The data is `App/Support/Acknowledgements.json`, generated by `mise exec -- python3 scripts/update-acknowledgements.py` (after `make build`); never edit it by hand. `AcknowledgementsTests` fails when `Package.resolved` lists a package without an entry or at another version, when a part has no licence text, or when Readium's script dependencies no longer match its lockfile, so rerun the scripts after any dependency change. GCDWebServer and SQLite.swift are resolved (Readium's package lists them) but not linked; they are in the file with `shipped: false` and not shown.
 
-Known gaps (owner to decide): the OpenDyslexic licence is the text embedded in the font (CC BY 3.0 for the changes, a Bitstream licence by URL); the full texts are not in the checkout. The npm packages Readium builds its navigator scripts with (`@juggle/resize-observer`, `approx-string-match`, `css-selector-generator`, `string.prototype.matchall` and their dependencies) are named but their licence texts are not in the checkout either. MiniZip's notice says "same license as zlib" without the text.
+Texts the package checkouts lack come from `scripts/third-party-licenses/`, fetched from upstream by `mise exec -- python3 -I scripts/fetch-third-party-licenses.py` (rerun when Readium or Zip changes; `sources.json` records each URL and SHA-256):
+
+- **Readium's navigator scripts**: the 95 npm packages in the runtime closure of Readium's `Scripts/pnpm-lock.yaml` (`@juggle/resize-observer` 3.4.0, Apache-2.0; `approx-string-match` 1.1.0, `css-selector-generator` 3.9.2, `string.prototype.matchall` 4.0.12 and its dependencies, MIT), each from the published npm tarball after checking it against the lockfile's integrity hash (`npm.json`). `approx-string-match` 1.1.0 declares MIT but ships no licence file; its author's MIT `LICENSE`, added to the repository in December 2020 (after that release), is used and says so.
+- **Hypothesis** (Readium vendors its anchoring code from client v1.1763.0): BSD 2-Clause `LICENSE` at that tag.
+- **OpenDyslexic 2.001**: the Creative Commons Attribution 3.0 Unported legal code, from creativecommons.org, after the notice embedded in the font.
+- **MiniZip**: the zlib licence (zlib 1.3.1's `LICENSE`), after MiniZip's own notice.
+
+Still missing (owner to decide): the **Bitstream licence** OpenDyslexic 2.001 refers to ("Bitstream license available here: http://opendyslexic.org/legal/"). That page is offline, the font names no specific licence, and OpenDyslexic's repository (which moved to the SIL OFL in 2019 because "the Bitstream license was too restrictive") keeps no copy. It is most likely the Bitstream Vera licence, but nothing upstream confirms it, so it is not included. Options: ask the font's author, use an archived copy of the old page, or have Readium ship a later OFL OpenDyslexic.
 
 ## Checklist before an App Store submission
 
@@ -74,4 +91,4 @@ Known gaps (owner to decide): the OpenDyslexic licence is the text embedded in t
 2. The privacy manifests (three, see above; Xcode's Product → Archive → Generate Privacy Report summarises them) and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
 3. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
 4. Settings → About → Acknowledgements is current (`scripts/update-acknowledgements.py`; `AcknowledgementsTests` passes).
-5. The ATS exceptions are only the two above (`plutil -p App/Info.plist`), and no `NSAllowsArbitraryLoads` crept in.
+5. ATS is `NSAllowsArbitraryLoads` alone in both `Info.plist`s (`plutil -p App/Info.plist`), with no `NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent` or `NSAllowsArbitraryLoadsForMedia` (any of them switches it off), and the review notes carry the justification above.

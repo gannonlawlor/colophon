@@ -20,12 +20,11 @@ final class BrowsingTourTests: XCTestCase {
         app.launch()
 
         XCTContext.runActivity(named: "Sign in and sync") { _ in
-            let connection = app.textFields["connection.serverURL"]
             let count = app.element("library.resultCount")
             let first = XCTWaiter().wait(for: [
                 XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
             ], timeout: 15)
-            if first != .completed, connection.exists {
+            if first != .completed, app.showsSignedOutScreen {
                 app.signIn(account)
             }
             XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")

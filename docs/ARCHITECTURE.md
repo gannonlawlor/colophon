@@ -16,6 +16,7 @@ App/                        SwiftUI app target "Colophon" (com.jackabee.colophon
                             Connectivity, Offline, CustomColumns, Admin, Wishlist, Navigation,
                             SystemIntegration (Phase 5)
   Features/Diagnostics      redacted diagnostics export, MetricKit crash/hang report store
+  Features/Onboarding       first-run introduction, why a feature is unavailable (FeatureAvailability)
   Support/                  AppConfiguration (Info.plist ids, launch flags), AccountStore (Keychain),
                             LiveQuery (observation → @Observable), BrowsingPreferences, Debouncer
 AppTests/                   Swift Testing, hosted in the app; FakeServerTransport imitates CWA;
@@ -261,6 +262,14 @@ Design and protocol facts: `docs/READER_PLAN.md`; routes: `API_NOTES.md` §8.3.
   - `ReaderModel` (per open book): opens with Readium (`AssetRetriever` + `PublicationOpener`), builds `EPUBNavigatorViewController` / `PDFNavigatorViewController`, decides the start position with `KoboPosition.decide` (stay / jump with "Go Back" / offer with "Go There"), and records positions: for KEPUB, `KoboSpanBridge` JavaScript picks the Kobo span at the top of the page (keeping the span received from the Kobo while it is still visible, so positions do not drift between devices).
   - `ReaderScreen` (chrome, contents, appearance sheet, banner), `ReaderPreferences` (per device), `ReadingSettingsSection`, `ReadingProgressBar` and `ContinueReadingShelf`; Book Detail's `ReadControl`.
 - Readium's types are not `Sendable`: the reader files use `@preconcurrency import` for the three Readium modules (only there).
+
+## Onboarding and unavailable features
+
+Signed out, `SignedOutView` shows `IntroductionView` once (flag `onboarding.introductionSeen` in the app's preferences), then `ConnectionView`; Settings → About → Introduction shows it again. The connection form adds `AddressHint` (a hint only when the typed address suggests a mistake) and the "Which Address?" sheet; `ServerSupport` holds the support-range wording.
+
+A feature hidden because of the account's permissions, the server's capabilities or a server setting gets its reason from `FeatureAvailability.of` (pure, unit-tested against the gates `mayEditBooks` and `showsAdmin`). Views show it with `FeatureUnavailableNote` (one footnote with a "Why?" that opens `AccountFeaturesView`), and Settings → Account → Permissions lists every feature. Temporary blocks (offline, an untested version) stay with `writeBlockReason`. When adding a permission- or capability-gated control, add its case to `AccountFeature` and show the note where it would have been.
+
+Debug launch switches for UI tests without a server: `COLOPHON_UITEST_SIGNED_OUT=1` (signed out on throwaway in-memory state, introduction unseen), `-ColophonColorScheme dark`, `-ColophonAccessibilityText YES`.
 
 ## Diagnostics
 

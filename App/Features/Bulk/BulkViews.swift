@@ -100,6 +100,11 @@ struct BulkActionBar: View {
                 Button { input = .publisher } label: { Label("Set Publisher…", systemImage: "building.2") }
                 Button { input = .language } label: { Label("Set Language…", systemImage: "globe") }
             }
+        } else if let reason = app.unavailableReason(.edit) {
+            Section("Metadata") {
+                Text(reason)
+                    .accessibilityIdentifier("bulk.editUnavailable")
+            }
         }
         Section("Organise") {
             Button { input = .addToShelf } label: { Label("Add to Shelf…", systemImage: "square.stack") }

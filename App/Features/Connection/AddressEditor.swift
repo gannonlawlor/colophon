@@ -58,7 +58,7 @@ struct AddressEditorSheet: View {
                     TextField("Label (optional), e.g. Home", text: $label)
                         .accessibilityIdentifier("address.label")
                     if ServerAddress.isPlainHTTPToAnotherMachine(url) {
-                        PlainHTTPToggle(accepted: $plainHTTPAccepted)
+                        PlainHTTPToggle(accepted: $plainHTTPAccepted, url: url)
                     }
                 } footer: {
                     Text("Include the port and any path CWA runs below, for example http://192.168.1.20:8083 or https://host/calibre.")
@@ -249,7 +249,7 @@ struct AddressRow: View {
             case .tls?: "Certificate not accepted"
             case .untrustedCertificate?: "Certificate not trusted yet: test this address"
             case .certificateChanged?: "Certificate changed: not used until you decide"
-            case .plainHTTPNotAllowed?: "Plain HTTP not allowed for this name"
+            case .plainHTTPNotAllowed?: "Plain HTTP not accepted for this address"
             case .redirectedElsewhere(let host)?: "Sent to sign in at \(host)"
             case .gatewayRefused(let status)?: "Gateway refused (HTTP \(status))"
             case .notCWA?: "Not CWA at this address"
@@ -262,22 +262,31 @@ struct AddressRow: View {
     }
 }
 
-/// The explicit acceptance plain HTTP to another machine needs (B4).
+/// The explicit acceptance plain HTTP to another machine needs (B4). Its wording follows where
+/// the traffic would go (`PlainHTTPExposure`): an address on the internet gets the strongest one.
 struct PlainHTTPToggle: View {
     @Binding var accepted: Bool
+    /// The address as typed.
+    let url: String
 
-    static let warning = "Your password, session and books travel unencrypted. Use it only on a network you trust, such as your home network."
+    private var exposure: PlainHTTPExposure { PlainHTTPExposure(url: url) ?? .privateNetwork }
 
     var body: some View {
         Toggle(isOn: $accepted) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Use Plain HTTP")
-                Text(Self.warning)
+                if exposure == .internet {
+                    Label("Use Plain HTTP over the Internet", systemImage: "exclamationmark.triangle.fill")
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.red)
+                } else {
+                    Text("Use Plain HTTP")
+                }
+                Text(exposure.acceptanceText)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
-        .tint(.orange)
+        .tint(exposure == .internet ? .red : .orange)
         .accessibilityIdentifier("address.plainHTTP")
     }
 }

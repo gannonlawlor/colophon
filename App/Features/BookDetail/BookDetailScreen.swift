@@ -455,12 +455,7 @@ private struct BookActionBar: View {
                         }
                     }
             }
-            if !app.mayEditBooks {
-                Text("Editing needs the edit permission on the server.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("detail.editUnavailable")
-            }
+            FeatureUnavailableNote(features: [.download, .edit, .fetchMetadata, .upload], identifier: "detail.editUnavailable")
             switch model.download {
             case .downloading(let format, let fraction):
                 HStack {
@@ -604,6 +599,9 @@ private struct ReadControl: View {
                         }
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("detail.downloaded")
+                    } else if app.serverInfo?.permissions.canDownload == false {
+                        // Explained by the note under the actions (Download permission).
+                        EmptyView()
                     } else if !canDownload {
                         Text("Connect to the server to download this book for reading.")
                             .font(.footnote)

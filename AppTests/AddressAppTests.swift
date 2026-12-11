@@ -204,8 +204,9 @@ struct AddressDiagnosisTests {
 
     @MainActor
     @Test func addressExamplesAreNeutral() {
-        for text in [ConnectionViewModel.addressPlaceholder, ConnectionViewModel.addressExamples,
-                     ConnectionViewModel.invalidAddressMessage, PlainHTTPToggle.warning] {
+        for text in [ConnectionViewModel.addressPlaceholder,
+                     ConnectionViewModel.invalidAddressMessage, PlainHTTPExposure.privateNetwork.acceptanceText,
+                     PlainHTTPExposure.internet.acceptanceText] {
             #expect(!text.contains("ts.net") && !text.contains("Tailscale"), "\(text)")
         }
         #expect(ConnectionViewModel.invalidAddressMessage.contains("http://192.168.1.20:8083"))

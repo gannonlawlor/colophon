@@ -29,6 +29,39 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Debug launch environment `COLOPHON_UITEST_SIGNED_OUT=1`: start signed out on throwaway
+    /// in-memory dependencies (no Keychain item, database or preferences of the real app are
+    /// read or changed), with the introduction not yet seen. For UI tests of the first run that
+    /// need no server. Ignored in release builds.
+    static var signedOutPreview: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_SIGNED_OUT"] == "1"
+        #else
+        false
+        #endif
+    }
+
+    /// Debug launch argument `-ColophonColorScheme dark|light`: forces the appearance (UI test
+    /// screenshots in both). Ignored in release builds.
+    static var forcedColorScheme: String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "ColophonColorScheme")
+        #else
+        nil
+        #endif
+    }
+
+    /// Debug launch argument `-ColophonAccessibilityText YES`: the largest accessibility text size
+    /// (UI test screenshots; the simulator's own setting is shared with other runs). Ignored in
+    /// release builds.
+    static var forcesLargestText: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "ColophonAccessibilityText")
+        #else
+        false
+        #endif
+    }
+
     /// Launch environment `COLOPHON_UITEST_COVER=1`: the cover editor offers a generated test
     /// image as a source (UI tests cannot drive the photo picker or camera).
     static var offersTestCoverImage: Bool {

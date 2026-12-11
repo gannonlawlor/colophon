@@ -54,10 +54,21 @@ enum AppVersion {
 
 /// Settings → About: version and build, and the acknowledgements.
 struct AboutSettingsSection: View {
+    @State private var showsIntroduction = false
+
     var body: some View {
         Section("About") {
             LabeledContent("Version", value: AppVersion.current)
                 .accessibilityIdentifier("settings.about.version")
+            Button {
+                showsIntroduction = true
+            } label: {
+                Label("Introduction", systemImage: "hand.wave")
+            }
+            .accessibilityIdentifier("settings.about.introduction")
+            .sheet(isPresented: $showsIntroduction) {
+                IntroductionView(mode: .revisit) { showsIntroduction = false }
+            }
             NavigationLink {
                 AcknowledgementsView()
             } label: {
@@ -98,13 +109,14 @@ struct AcknowledgementsView: View {
     }
 }
 
-private struct LicenseView: View {
+struct LicenseView: View {
     let package: Acknowledgements.Package
     let parts: [Acknowledgements.Component]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            // Lazy, with long texts in paragraphs: Readium's script licences alone are ~120 KB.
+            LazyVStack(alignment: .leading, spacing: 16) {
                 Text(package.note)
                 if let url = URL(string: package.url) {
                     Link(package.url, destination: url).font(.footnote)
@@ -124,9 +136,27 @@ private struct LicenseView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    @ViewBuilder
     private func licenseText(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.monospaced())
-            .textSelection(.enabled)
+        ForEach(Array(Self.paragraphs(text).enumerated()), id: \.offset) { _, paragraph in
+            Text(paragraph)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+        }
+    }
+
+    /// Blocks of about 2,000 characters, split at blank lines.
+    static func paragraphs(_ text: String, size: Int = 2_000) -> [String] {
+        var blocks: [String] = []
+        var current = ""
+        for paragraph in text.components(separatedBy: "\n\n") {
+            if !current.isEmpty, current.count + paragraph.count > size {
+                blocks.append(current)
+                current = ""
+            }
+            current += current.isEmpty ? paragraph : "\n\n" + paragraph
+        }
+        if !current.isEmpty { blocks.append(current) }
+        return blocks
     }
 }
