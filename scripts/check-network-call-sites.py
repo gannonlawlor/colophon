@@ -53,6 +53,7 @@ REVIEWED = {
     "App/Features/Diagnostics/CrashReportStore.swift": {"Data(contentsOf:)": "stored crash report file"},
     "App/Features/Offline/OfflineCoverStore.swift": {"Data(contentsOf:)": "offline cover file"},
     "Shared/RecentlyAddedSnapshot.swift": {"Data(contentsOf:)": "widget snapshot file"},
+    "App/Features/SystemIntegration/SpotlightIndexer.swift": {"Data(contentsOf:)": "stored Spotlight digests file"},
 }
 
 
