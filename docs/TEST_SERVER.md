@@ -103,6 +103,19 @@ test-server/matrix.sh up v4.0.7          # create/start one (pulls the image), t
 - **How the scripts find it.** `matrix.sh env <tag>` prints the variables the tooling reads: `COLOPHON_CWA_URL` (overrides `CWA_URL` from `.env.test` in `spike/cwa.py`), `COLOPHON_CWA_CONTAINER` (the container `docker exec` targets), `COLOPHON_CACHE_DIR` (the Python helpers' cache) and `CWA_CONTRACT_CACHE_DIR` (the Swift contract suites' cache). `scripts/test-contract.sh` sets them itself for `CWA_VERSION=<tag>`, and passes the tag to the Swift suites as `CWA_CONTRACT_VERSION` (the version `/health` must report).
 - **Seeding a fresh server.** `seed.py` creates the `editor` and `probe` accounts (the Phase 0 spike made `probe` on the everyday server). `matrix.sh up` gives the ingest folder to CWA's `abc` user (CWA 3.x leaves a fresh volume root-owned; a real deployment bind-mounts a folder owned by `PUID`), and `matrix.sh seed` restarts the server after seeding: the seed's direct `metadata.db` writes leave stale custom-column values in a running CWA (a `TypeError` on Dracula's edit page), as the everyday server needed once too.
 - **Login budget.** Each fresh server has its own (3 a minute, 40 a day per account); a check signs each account in about once per suite step.
+- **Reading a failure.** Before blaming a version, check the server for these two CWA states.
+  - *The "prepared" state* (API_NOTES §7): `checkT=false` recomputes the title sort, and an
+    identifier left out of the form is not removed. It follows an admin delete of a
+    just-uploaded book, which the upload suite does, so a repeat run on the same server can hit
+    it. Restart the server (`docker restart colophon-cwa-matrix-<tag>`, or
+    `devctl restart colophon-cwa-test`) and run again.
+  - *A stale ingest marker.* A restart during an ingest leaves
+    `/tmp/cwa_ingest_processing/<hash>.processing` in the container. CWA 4.0.8 then blocks every
+    duplicate scan ("Manual full scan blocked while ingest is active"), and the upload suite's
+    duplicates flow fails. Seen on the everyday server on 2026-12-10, from a restart at
+    01:39:45 UTC six seconds after an upload began. When no ingest process runs and the ingest
+    folder holds only `*.failed.json`, remove the marker:
+    `docker exec -u abc <container> rm /tmp/cwa_ingest_processing/<hash>.processing`.
 - **Disk.** Each image is 2.3–2.8 GB inside colima (40 GB disk, shared with other projects). `matrix.sh remove` keeps the image; `MATRIX_REMOVE_IMAGES=1 make test-matrix` deletes each image after its check (never the everyday server's).
 
 ## Settings switched on only during a test run (Phase 7, B3)

@@ -32,7 +32,7 @@ wrong. "—" means not run.
 | v4.0.8 | ✅ | 200 ok | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | tested |
 | v4.0.7 | ✅ | 200 ok | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | tested |
 | v4.0.6 | ✅ | 200 ok | ✅ | ✅ | ✅ | ⚠️ n | ✅ | ✅ | ✅ | ✅ | ❌ e | ✅ | read-only until opted in |
-| v4.0.0 | ⚠️ ¹ | 200 ok | ⚠️ a | ✅ | ⚠️ b | ❌ c | ⚠️ b | ❌ d | ✅ | ✅ | ❌ e | ❌ f | read-only until opted in |
+| v4.0.0 | ⚠️ ¹ | 200 ok | ⚠️ a | ✅ | ⚠️ b | ⚠️ c | ⚠️ b | ❌ d | ✅ | ✅ | ❌ e | ⚠️ f | read-only until opted in |
 | V3.1.4 | ⚠️ ² | **503 degraded** g | ❌ h | ✅ | ⚠️ a | ❌ c | ❌ i | ❌ j | ⚠️ k | — l | ❌ m | ❌ f | refused |
 | v4.0.1–4.0.5, V3.0.4 | — | — | — | — | — | — | — | — | — | — | — | — | (as their series) |
 
@@ -54,14 +54,22 @@ library snapshot unchanged afterwards. It passed on every version that was run.
   Server difference.
 - **c. Single-field edit routes.** 4.0.0 and 3.1.4 have no `/ajax/editbooks/rating` (4.0.6 has
   it); the server answers "Parameter not found", translated in German. Colophon reports it as a rejected
-  change, so nothing is written wrongly. Further problems on 4.0.0:
-  - Custom-column edits answer 500.
-  - A full-form edit can fail with `UNIQUE constraint failed: books_authors_link`.
-  - Removing an identifier does not stick.
+  change, so nothing is written wrongly. A server difference: supporting it would need rating
+  through the full edit form.
 
-  All of these surface as rejected or unverified changes, because the pipeline reads every
-  change back. Server bugs; supporting them would need a rating-through-the-full-form path, and
-  identifier and custom-column workarounds.
+  The 4.0.0 run had more edit failures, which this run cannot pin on 4.0.0:
+  - custom-column edits answered 500;
+  - one full-form edit failed with `UNIQUE constraint failed: books_authors_link`;
+  - `checkT=false` recomputed the title sort;
+  - an identifier left out of the form was not removed.
+
+  The last two are exactly the CWA state that API_NOTES §7 records (the "prepared" state). The
+  final 4.0.8 verification of this branch hit it too: the German step failed the same way, right
+  after the upload suite's admin delete. After `devctl restart colophon-cwa-test`, the full
+  4.0.8 run passed. The 4.0.0 server had been through such a delete before its rerun and was not
+  restarted. Every one of these failures surfaced as a rejected or unverified change, because the
+  pipeline reads each change back. A 4.0.0 run on a freshly restarted server would show which,
+  if any, belong to 4.0.0.
 - **d. Upload.** On 4.0.0, adding a format to an existing book creates a stray new book
   (`format_<id>_…`). Duplicate auto-resolution also deleted the contract's own throwaway
   duplicate. Server bugs. On 3.1.4, uploads are off server-wide by default
