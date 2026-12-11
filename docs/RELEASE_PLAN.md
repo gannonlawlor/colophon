@@ -11,7 +11,7 @@ The owner delegated these on 2026-12-10 ("do whatever you think is best"). Each 
 | Decision | Choice | Why |
 |---|---|---|
 | Untested CWA versions | Read-only until the user enables editing, after a reversible write self-check | The write pipeline relies on 4.0.8 bugs; a stranger's library must not be the test. |
-| Oldest supported CWA version | Decided by the version test matrix (1.1): the oldest version whose contract suite passes | A number picked without running it would be a guess. Other majors stay refused until then. |
+| Supported CWA versions | Tested (writes on): 4.0.7 and 4.0.8. Other 4.x: read-only until editing is turned on. 3.x: refused. Set by the version matrix of 2026-12-10 (`docs/COMPATIBILITY.md`) | 4.0.6 needs a second clean run to join the tested set; 4.0.0 lacks routes the edit pipeline uses; 3.1.4 differs in `/health`, sessions, shelves and upload. |
 | Plain Calibre-Web | Follow-up release, not the first public one | It adds a large item to the launch path. The capability model (0.2) is built so it can be added. |
 | Plain HTTP to named hosts | Allow, keeping the per-address "Use Plain HTTP" acceptance | Self-hosted users have names like `books.lan`; iOS blocks them today. Needs a review justification. |
 | Source | Closed for now: no LICENSE file | Adding a licence later is easy; withdrawing one is not. |

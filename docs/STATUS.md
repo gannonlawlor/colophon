@@ -1085,6 +1085,17 @@ Run from the main checkout with nothing else using the simulator or the test ser
 - **Open**: provider cover images load directly from the provider's host whenever results or wishlist items are shown (disclosed; an off switch or loading through the server is a product decision); certificate pins (host, fingerprint) survive sign-out; whether an EPUB's external references load in the reader is untested; confirm `ITSAppUsesNonExemptEncryption = false` given CryptoSwift (used only for SHA-1 font de-obfuscation); confirm "No" for Unrestricted Web Access (Yes means 16+).
 - **Tests** (worktree, iPhone Air): `make build`, `make test` (app 292, CWAClient 234, LibrarySync 121, LibraryStore 77, UploadKit 5) and `make test-optimized` pass. Not run: contract and UI suites.
 
+### CWA version matrix (items 1.1 and 1.2, merged 2026-12-10)
+
+- `make test-matrix VERSIONS=<tag>` checks a CWA release with one command: a fresh labelled container on its own loopback port and volumes (`test-server/matrix.sh`, ports in `matrix-versions.txt`), seed, the full contract run, cleanup. `make test-contract CWA_VERSION=<tag>` runs against a matrix server. A contract step now fails when its suites are skipped for lack of a server.
+- Results (each version on a fresh server; table in `docs/COMPATIBILITY.md`): 4.0.7 and 4.0.8 pass everything; 4.0.6 passes all but one admin status route (500 on `/convert-library-status`) and one unexplained file-count change in one run; 4.0.0 lacks the single-field rating route and the OPDS magic shelves, re-encodes covers and creates a stray book on add-format; 3.1.4 differs in `/health` (always 503), sessions, shelves, upload and admin. There is no 4.x release after 4.0.8. Not run: 4.0.1 to 4.0.5, V3.0.4.
+- **Policy**: tested = {4.0.7, 4.0.8} (`ServerVersion.testedVersions`); other 4.x versions are read-only until editing is turned on; 3.x is refused. `ServerSupport`, Settings → Editing and the store drafts say the same.
+- Client fixes: a degraded (503) `/health` that names the version is still read, so the refusal can say why; on 3.x the edit role comes from the book page; a missing magic-shelf list is treated as none.
+- Test fixes: `shelfLifecycle` matched a shelf by id alone (a magic shelf and a new regular shelf can share one on a fresh server). `SignInMethodTests` (the SSO test that failed once in the full run): a tap on Login could land on the keyboard, and the username was typed while the gateway's page was still showing (CWA logged `Login failed for user ""`); it now closes the keyboard and waits for CWA's own form.
+- Known server states (docs/TEST_SERVER.md): a restart during an upload's processing leaves `/tmp/cwa_ingest_processing/*.processing`, which blocks duplicate scans until the file is removed; the "prepared" state also appears without its log line and is cleared by a restart.
+- Tests (worktree): `make build`, `make test`, `make test-optimized`, `make test-contract` on 4.0.8 pass. Matrix containers, volumes and pulled images removed; `colophon-cwa-test` snapshot 0 differences.
+- Open: a second run to admit 4.0.6 (`make test-matrix VERSIONS=v4.0.6`); a rating fallback through the full form for 4.0.0–4.0.x without the route; whether 3.x should connect read-only; the 4.0.0 edit failures need a rerun on a freshly restarted server before they are blamed on 4.0.0.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
