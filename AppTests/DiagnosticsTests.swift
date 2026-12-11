@@ -345,4 +345,39 @@ struct DiagnosticsExportTests {
         #expect(report.log.lines.contains { $0.text.contains("[MetadataFetch] Book 1: searching for") })
         #expect(text.contains(DiagnosticsReport.format))
     }
+
+    @Test func exportStatesCapabilitiesAndWriteAccessWithoutUserData() throws {
+        var account = StoredAccount(addresses: [ServerAddress(url: "http://\(Self.primaryHost)")],
+                                    username: Self.username, password: Self.password)
+        account.capabilities = ServerCapabilities(serverVersion: "CWA/v4.1.2", probedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                                                  isComplete: false, singleFieldEdits: true, toggleRoutes: false,
+                                                  bookDetailsRoute: nil, opdsFeeds: true, cwaAdminRoutes: nil, uploads: true)
+        account.writeAccess = WriteAccessGrant(version: "4.1.2", grantedAt: Date(timeIntervalSince1970: 1_800_000_100),
+                                               checkedBookID: 31337)
+        var snapshot = DiagnosticsSnapshot()
+        snapshot.account = account
+        snapshot.serverVersion = ServerVersion("CWA/v4.1.2")
+
+        let report = DiagnosticsReportBuilder.build(snapshot)
+        let capabilities = try #require(report.capabilities)
+        #expect(capabilities.probedVersion == "4.1.2" && !capabilities.complete)
+        #expect(capabilities.singleFieldEdits == true && capabilities.toggleRoutes == false && capabilities.bookDetailsRoute == nil)
+        #expect(capabilities.opdsFeeds == true && capabilities.uploads == true)
+        #expect(report.writeAccess.decision == "allowed" && report.writeAccess.granted)
+        #expect(report.writeAccess.grantedForVersion == "4.1.2")
+        #expect(report.server.compatibility == "untested")
+
+        let text = String(decoding: try report.encoded(), as: UTF8.self)
+        #expect(text.contains("\"writeAccess\"") && text.contains("\"toggleRoutes\" : false"))
+        #expect(!text.contains("31337") && !text.contains("checkedBook"), "the book the check used is left out")
+        #expect(!text.contains(Self.username) && !text.contains(Self.primaryHost))
+
+        // A server update since the grant: asks again, and says for which version editing was on.
+        snapshot.serverVersion = ServerVersion("CWA/v4.2.0")
+        let updated = DiagnosticsReportBuilder.build(snapshot)
+        #expect(updated.writeAccess.decision == "needsGrant" && updated.writeAccess.grantedForVersion == "4.1.2")
+        // Nothing probed, no grant, version not read.
+        let empty = DiagnosticsReportBuilder.build(DiagnosticsSnapshot())
+        #expect(empty.capabilities == nil && empty.writeAccess.decision == "versionUnknown" && !empty.writeAccess.granted)
+    }
 }
