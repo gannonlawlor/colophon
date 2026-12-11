@@ -7,6 +7,8 @@ public struct HTTPRequest: Sendable, Equatable {
         case get = "GET"
         case post = "POST"
         case put = "PUT"
+        /// Capability probes only: Flask answers it itself (no view, no login check, no CSRF).
+        case options = "OPTIONS"
     }
 
     /// How the request authenticates.

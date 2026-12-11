@@ -70,8 +70,9 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
             case (_, "/logout"):
                 loggedIn = false
                 return HTTPResponse(statusCode: 302, headers: ["Location": "/login"], url: url)
-            case ("GET", let route) where route.hasPrefix("/ajax/editbooks/") || route.hasPrefix("/ajax/toggle"):
-                return html("<title>405 Method Not Allowed</title>", status: 405) // POST-only routes exist
+            case ("OPTIONS", let route) where route.hasPrefix("/ajax/editbooks/") || route.hasPrefix("/ajax/toggle"):
+                // As CWA 4.0.8: Flask lists the methods of every matching rule (POST-only routes exist).
+                return HTTPResponse(statusCode: 200, headers: ["Allow": "POST, HEAD, GET, OPTIONS"], url: url)
             default:
                 break
             }

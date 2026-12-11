@@ -14,14 +14,21 @@ struct EditingAccessSection: View {
             Section {
                 if let info = app.serverInfo {
                     let grant = app.session?.account.writeAccess
-                    switch WriteAccessPolicy.decide(version: info.version, grant: grant) {
-                    case .allowed where info.version.compatibility == .tested:
+                    switch WriteAccessPolicy.decide(version: info.version, grant: grant, compatibility: info.version.appCompatibility) {
+                    case .allowed where info.version.appCompatibility == .tested:
                         Label("Tested with Colophon", systemImage: "checkmark.seal")
                     case .allowed:
                         Label("Editing is on for CWA \(info.version.description)", systemImage: "pencil.circle")
                             .accessibilityIdentifier("settings.editingOn")
+                        // Presentations hang on the buttons: attached to the Section inside the
+                        // Settings list, SwiftUI never presented them.
                         Button("Turn Off Editing", role: .destructive) { confirmOff = true }
                             .accessibilityIdentifier("settings.turnOffEditing")
+                            .confirmationDialog("Turn off editing for this server?", isPresented: $confirmOff, titleVisibility: .visible) {
+                                Button("Turn Off Editing", role: .destructive) { app.turnOffEditing() }
+                            } message: {
+                                Text("You can turn it on again later; Colophon will run the check again first.")
+                            }
                     case let decision:
                         Label(WriteAccessPolicy.reason(for: decision) ?? "", systemImage: "lock")
                             .accessibilityIdentifier("settings.editingOff")
@@ -29,6 +36,9 @@ struct EditingAccessSection: View {
                             Button("Turn On Editing…") { checking = true }
                                 .disabled(app.reachability.writeBlockReason != nil)
                                 .accessibilityIdentifier("settings.turnOnEditing")
+                                .sheet(isPresented: $checking) {
+                                    WriteSelfCheckSheet()
+                                }
                         }
                     }
                 }
@@ -43,15 +53,8 @@ struct EditingAccessSection: View {
             } footer: {
                 if app.isUntestedServer {
                     Text("Colophon was tested with CWA \(ServerVersion.tested.description). On another version, changes stay off until you turn editing on. Colophon first makes one small change to a book and undoes it, to check that changes arrive and can be verified. Editing is turned on for this version only: after a server update, Colophon asks again.")
+                        .accessibilityIdentifier("settings.editingExplanation")
                 }
-            }
-            .sheet(isPresented: $checking) {
-                WriteSelfCheckSheet()
-            }
-            .confirmationDialog("Turn off editing for this server?", isPresented: $confirmOff, titleVisibility: .visible) {
-                Button("Turn Off Editing", role: .destructive) { app.turnOffEditing() }
-            } message: {
-                Text("You can turn it on again later; Colophon will run the check again first.")
             }
         }
     }

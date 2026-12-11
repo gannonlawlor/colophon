@@ -34,6 +34,16 @@ cleanup() {
 trap cleanup EXIT
 cd "$ROOT/Packages/CWAClient"
 swift test --no-parallel --filter CWAClientContractTests "$@"
+# The write self-check (LibrarySync) on the book the app would choose, with the library snapshot
+# compared before and after: the check must leave nothing behind (0 differences).
+SNAP_BEFORE="$ROOT/.cache/selfcheck-before.json"
+SNAP_AFTER="$ROOT/.cache/selfcheck-after.json"
+(cd "$ROOT" && mise exec -- python test-server/snapshot.py >"$SNAP_BEFORE")
+(cd "$ROOT/Packages/LibraryStore" && swift test --no-parallel --filter LibrarySyncContractTests "$@")
+(cd "$ROOT" && mise exec -- python test-server/snapshot.py >"$SNAP_AFTER")
+(cd "$ROOT" && mise exec -- python test-server/snapshot.py --compare "$SNAP_BEFORE" "$SNAP_AFTER" | tail -1 | grep -qx "0 difference(s)") \
+  && echo "Write self-check left the library unchanged" \
+  || { echo "Write self-check changed the library:" >&2; (cd "$ROOT" && mise exec -- python test-server/snapshot.py --compare "$SNAP_BEFORE" "$SNAP_AFTER") >&2; exit 1; }
 # Non-English account (locale-independent parsing): the same suite again with the editor's
 # interface language switched (German by default; CONTRACT_LOCALE=fr etc.), restored afterwards
 # whatever the outcome (test-server/account_locale.py). CWALocaleContractTests runs only here.

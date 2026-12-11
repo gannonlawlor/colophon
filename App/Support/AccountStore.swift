@@ -94,7 +94,8 @@ struct StoredAccount: Codable, Sendable, Equatable {
     /// - Parameter version: the version just read from the server; the version the capabilities
     ///   were probed for is used when nothing has been read yet (the share extension, a launch).
     func versionWriteBlockReason(current version: ServerVersion?) -> String? {
-        WriteAccessPolicy.blockReason(version: version ?? capabilities?.version, grant: writeAccess)
+        let version = version ?? capabilities?.version
+        return WriteAccessPolicy.blockReason(version: version, grant: writeAccess, compatibility: version?.appCompatibility)
     }
 
     var credentials: Credentials {

@@ -16,6 +16,8 @@ enum ContractEnvironment {
         let credentials: Credentials
         /// The `probe` account (no edit, delete or shelf-editing roles), for refusal tests.
         let probe: Credentials?
+        /// The `admin` account (read-only uses here: the capability probes).
+        let admin: Credentials?
     }
 
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
@@ -27,9 +29,15 @@ enum ContractEnvironment {
     static let attemptsFile = cacheDirectory.appendingPathComponent("contract-login-attempts.json")
     static let probeCookieFile = cacheDirectory.appendingPathComponent("contract-probe-cookies.plist")
     static let probeAttemptsFile = cacheDirectory.appendingPathComponent("contract-probe-login-attempts.json")
+    /// Shared with UploadKit's contract suite (same files, same User-Agent), so one admin session serves both.
+    static let adminCookieFile = cacheDirectory.appendingPathComponent("contract-admin-cookies.plist")
+    static let adminAttemptsFile = cacheDirectory.appendingPathComponent("contract-admin-login-attempts.json")
 
     /// True when the probe account is configured too.
     static var hasProbe: Bool { isAvailable && settings?.probe != nil }
+
+    /// True when the admin account is configured too.
+    static var hasAdmin: Bool { isAvailable && settings?.admin != nil }
 
     static let settings: Settings? = {
         let env = ProcessInfo.processInfo.environment
@@ -41,7 +49,11 @@ enum ContractEnvironment {
         if let probeUser = env["CWA_CONTRACT_PROBE_USER"], let probePassword = env["CWA_CONTRACT_PROBE_PASSWORD"], !probeUser.isEmpty {
             probe = Credentials(username: probeUser, password: probePassword)
         }
-        return Settings(url: url, credentials: Credentials(username: user, password: password), probe: probe)
+        var admin: Credentials?
+        if let adminUser = env["CWA_CONTRACT_ADMIN_USER"], let adminPassword = env["CWA_CONTRACT_ADMIN_PASSWORD"], !adminUser.isEmpty {
+            admin = Credentials(username: adminUser, password: adminPassword)
+        }
+        return Settings(url: url, credentials: Credentials(username: user, password: password), probe: probe, admin: admin)
     }()
 
     /// True when the suite is configured and the server answers `/health` within 3 seconds.
@@ -66,39 +78,64 @@ enum ContractEnvironment {
 
 /// One client for the whole suite, with cookies restored from and saved to disk.
 actor ContractContext {
-    static let shared = ContractContext(probe: false)
-    /// The `probe` account, with its own cookies and login budget.
-    static let probe = ContractContext(probe: true)
+    enum Account {
+        case editor, probe, admin
+    }
 
-    private let isProbe: Bool
+    static let shared = ContractContext(.editor)
+    /// The `probe` account, with its own cookies and login budget.
+    static let probe = ContractContext(.probe)
+    /// The `admin` account, sharing UploadKit's contract session.
+    static let admin = ContractContext(.admin)
+
+    private let account: Account
+    /// Every request this account's client sent in this process, as "METHOD /path".
+    nonisolated let log = RequestLog()
     private var cached: CWAClient?
     private var storage: HTTPCookieStorage?
 
-    init(probe: Bool) {
-        isProbe = probe
+    init(_ account: Account) {
+        self.account = account
     }
 
-    private var cookieFile: URL { isProbe ? ContractEnvironment.probeCookieFile : ContractEnvironment.cookieFile }
+    private var cookieFile: URL {
+        switch account {
+        case .editor: ContractEnvironment.cookieFile
+        case .probe: ContractEnvironment.probeCookieFile
+        case .admin: ContractEnvironment.adminCookieFile
+        }
+    }
+
+    private var attemptsFile: URL {
+        switch account {
+        case .editor: ContractEnvironment.attemptsFile
+        case .probe: ContractEnvironment.probeAttemptsFile
+        case .admin: ContractEnvironment.adminAttemptsFile
+        }
+    }
 
     func client() throws -> CWAClient {
         if let cached { return cached }
         guard let settings = ContractEnvironment.settings else { throw ContractError.notConfigured }
         let credentials: Credentials
-        if isProbe {
+        switch account {
+        case .editor:
+            credentials = settings.credentials
+        case .probe:
             guard let probe = settings.probe else { throw ContractError.notConfigured }
             credentials = probe
-        } else {
-            credentials = settings.credentials
+        case .admin:
+            guard let admin = settings.admin else { throw ContractError.notConfigured }
+            credentials = admin
         }
         let storage = URLSessionConfiguration.ephemeral.httpCookieStorage ?? HTTPCookieStorage.shared
         restoreCookies(into: storage)
-        let client = CWAClient(
+        let client = CWAClient(session: CWASession(
             configuration: try ServerConfiguration(serverURL: settings.url, userAgent: "Colophon-ContractTests/1"),
+            transport: RecordingTransport(URLSessionTransport(cookieStorage: storage), log: log),
             credentialProvider: StaticCredentialProvider(credentials),
-            rateLimiter: LoginRateLimiter(store: FileLoginAttemptStore(
-                url: isProbe ? ContractEnvironment.probeAttemptsFile : ContractEnvironment.attemptsFile)),
-            cookieStorage: storage
-        )
+            rateLimiter: LoginRateLimiter(store: FileLoginAttemptStore(url: attemptsFile))
+        ))
         self.cached = client
         self.storage = storage
         return client
@@ -127,5 +164,43 @@ actor ContractContext {
 
     enum ContractError: Error {
         case notConfigured
+    }
+}
+
+/// The requests a contract client sent, so a test can prove what it did not send (a POST, a login).
+final class RequestLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String] = []
+
+    func append(_ entry: String) { lock.withLock { entries.append(entry) } }
+    var all: [String] { lock.withLock { entries } }
+}
+
+/// The real transport, recording each request's method and path.
+struct RecordingTransport: HTTPTransport {
+    let inner: any HTTPTransport
+    let log: RequestLog
+
+    init(_ inner: any HTTPTransport, log: RequestLog) {
+        self.inner = inner
+        self.log = log
+    }
+
+    private func record(_ request: URLRequest) {
+        log.append("\(request.httpMethod ?? "GET") \(request.url?.path(percentEncoded: true) ?? "?")")
+    }
+
+    func send(_ request: URLRequest) async throws -> HTTPResponse {
+        record(request)
+        return try await inner.send(request)
+    }
+
+    func clearCookies() async { await inner.clearCookies() }
+    func clearCookies(forHost host: String) async { await inner.clearCookies(forHost: host) }
+    func addCookies(_ cookies: [HTTPCookie]) async { await inner.addCookies(cookies) }
+    func cookies(forHost host: String) async -> [HTTPCookie] { await inner.cookies(forHost: host) }
+    func download(_ request: URLRequest, progress: @escaping DownloadProgressHandler) async throws -> (HTTPResponse, URL) {
+        record(request)
+        return try await inner.download(request, progress: progress)
     }
 }

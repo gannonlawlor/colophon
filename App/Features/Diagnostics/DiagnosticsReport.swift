@@ -84,6 +84,33 @@ struct DiagnosticsReport: Encodable, Sendable {
         var availability: Scrubbed
     }
 
+    /// What the capability probe found (API_NOTES §14): per feature true (offered), false (not
+    /// offered) or absent (not known). Versions are re-formatted from parsed numbers.
+    struct Capabilities: Encodable, Sendable {
+        var probedVersion: String?
+        var probedAt: Date
+        var complete: Bool
+        var singleFieldEdits: Bool?
+        var toggleRoutes: Bool?
+        var bookDetailsRoute: Bool?
+        var opdsFeeds: Bool?
+        var magicShelves: Bool?
+        var koboSync: Bool?
+        var cwaAdminRoutes: Bool?
+        var metadataProviders: Bool?
+        var uploads: Bool?
+    }
+
+    /// Whether this profile may write to the server, by version (`WriteAccessPolicy`), and the
+    /// grant given after a write self-check. The book the check used is left out.
+    struct WriteAccess: Encodable, Sendable {
+        /// allowed / versionUnknown / needsGrant / unsupported.
+        var decision: String
+        var granted: Bool
+        var grantedForVersion: String?
+        var grantedAt: Date?
+    }
+
     struct Address: Encodable, Sendable {
         var host: Scrubbed
         var scheme: String
@@ -174,6 +201,8 @@ struct DiagnosticsReport: Encodable, Sendable {
     var app: AppInfo
     var device: DeviceInfo
     var server: ServerSummary
+    var capabilities: Capabilities?
+    var writeAccess: WriteAccess
     var addresses: [Address]
     var library: Library
     var sync: Sync
@@ -325,6 +354,8 @@ enum DiagnosticsReportBuilder {
             app: .init(version: snapshot.appVersion, build: snapshot.appBuild, configuration: snapshot.buildConfiguration),
             device: .init(system: snapshot.systemName, systemVersion: snapshot.systemVersion, model: snapshot.deviceModel),
             server: server,
+            capabilities: capabilities(account?.capabilities),
+            writeAccess: writeAccess(version: snapshot.serverVersion ?? account?.capabilities?.version, grant: account?.writeAccess),
             addresses: addresses,
             library: .init(books: snapshot.bookCount, shelves: snapshot.shelfCount, magicShelves: snapshot.magicShelfCount,
                            customColumns: snapshot.customColumnCount, downloadedBooks: snapshot.downloadedBookCount),
@@ -371,6 +402,28 @@ enum DiagnosticsReportBuilder {
     }
 
     // MARK: - Parts
+
+    static func capabilities(_ found: ServerCapabilities?) -> DiagnosticsReport.Capabilities? {
+        guard let found else { return nil }
+        return .init(probedVersion: found.version?.description, probedAt: found.probedAt, complete: found.isComplete,
+                     singleFieldEdits: found.singleFieldEdits, toggleRoutes: found.toggleRoutes,
+                     bookDetailsRoute: found.bookDetailsRoute, opdsFeeds: found.opdsFeeds, magicShelves: found.magicShelves,
+                     koboSync: found.koboSync, cwaAdminRoutes: found.cwaAdminRoutes,
+                     metadataProviders: found.metadataProviders, uploads: found.uploads)
+    }
+
+    static func writeAccess(version: ServerVersion?, grant: WriteAccessGrant?) -> DiagnosticsReport.WriteAccess {
+        let decision = switch WriteAccessPolicy.decide(version: version, grant: grant) {
+        case .allowed: "allowed"
+        case .versionUnknown: "versionUnknown"
+        case .needsGrant: "needsGrant"
+        case .unsupported: "unsupported"
+        }
+        // The grant stores `ServerVersion.description`; only a value that parses back is written.
+        return .init(decision: decision, granted: grant != nil,
+                     grantedForVersion: grant.flatMap { ServerVersion($0.version)?.description },
+                     grantedAt: grant?.grantedAt)
+    }
 
     private static func describe(_ address: ServerAddress, snapshot: DiagnosticsSnapshot, verified: Bool,
                                  redactor: inout DiagnosticsRedactor) -> DiagnosticsReport.Address {

@@ -1,3 +1,4 @@
+import CWAClient
 import Foundation
 
 /// Build-time identifiers and launch switches.
@@ -150,9 +151,32 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_UNTESTED_VERSION=1` (or the launch argument
+    /// `-ColophonUntestedVersion YES`): the app treats the server's version as untested even when
+    /// it is the tested one, so the read-only state, Settings → Editing and the write self-check
+    /// can be exercised against the test server (which runs the tested version). Every write-gate
+    /// decision reads `ServerVersion.appCompatibility`. Debug builds only.
+    static var treatsServerVersionAsUntested: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["COLOPHON_UITEST_UNTESTED_VERSION"] == "1"
+            || UserDefaults.standard.bool(forKey: "ColophonUntestedVersion")
+        #else
+        false
+        #endif
+    }
+
     /// True inside unit-test runs (the app is the test host and must not start syncing).
     static var isRunningUnitTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             && ProcessInfo.processInfo.environment["COLOPHON_UITEST_RESET"] == nil
+    }
+}
+
+extension ServerVersion {
+    /// The compatibility the app's write gate goes by: the version's own, except that the debug
+    /// switch `AppConfiguration.treatsServerVersionAsUntested` makes the tested version untested.
+    var appCompatibility: Compatibility {
+        if compatibility == .tested, AppConfiguration.treatsServerVersionAsUntested { return .untested }
+        return compatibility
     }
 }

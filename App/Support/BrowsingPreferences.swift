@@ -33,7 +33,7 @@ struct BrowsingPreferences {
 
     /// Defaults to the natural direction of the stored sort (newest first, A to Z).
     var ascending: Bool {
-        get { defaults.object(forKey: Key.ascending) as? Bool ?? sort.defaultAscending }
+        get { defaults.storedBool(forKey: Key.ascending) ?? sort.defaultAscending }
         nonmutating set { defaults.set(newValue, forKey: Key.ascending) }
     }
 

@@ -33,8 +33,43 @@ struct CapabilityTests {
         #expect(found.koboSync == true && found.cwaAdminRoutes == true && found.metadataProviders == true)
         #expect(found.uploads == true)
         #expect(server.loginPostCount == logins, "probes reuse the session and never log in")
-        let methods = Set(server.requestLog.dropFirst(before).map { $0.split(separator: " ")[0] })
-        #expect(methods == ["GET"], "probes only read: \(server.requestLog)")
+        let probes = server.requestLog.dropFirst(before)
+        let methods = Set(probes.map { $0.split(separator: " ")[0] })
+        #expect(methods == ["GET", "OPTIONS"], "probes only read: \(server.requestLog)")
+        #expect(probes.filter { $0.hasPrefix("OPTIONS") } == ["OPTIONS /ajax/editbooks/title", "OPTIONS /ajax/toggleread/0"],
+                "a GET cannot tell a POST-only route from a missing one on CWA (the catch-all route answers both)")
+    }
+
+    @Test func aGetOfAPostOnlyRouteAnswersTheLibraryPage() async throws {
+        // Why the write routes are probed with OPTIONS: on CWA 4.0.8 a GET of a POST-only route
+        // and a GET of a route that does not exist both answer 200 with the library page.
+        let client = try makeClient()
+        try await client.login(Credentials(username: "editor", password: "secret"))
+        let page = try await client.session.send(HTTPRequest(path: "/ajax/editbooks/title", expects: .html))
+        #expect(page.statusCode == 200 && page.bodyText.contains("Books (2)"))
+    }
+
+    @Test func optionsAndReadAnswersAreReadAsCWASendsThem() throws {
+        let url = URL(string: "http://cwa.test/x")!
+        func options(_ allow: String?, status: Int = 200) -> CWAClient.ProbeOutcome {
+            CWAClient.outcome(ofOptions: HTTPResponse(statusCode: status, headers: allow.map { ["Allow": $0] } ?? [:], body: Data(), url: url))
+        }
+        #expect(options("POST, HEAD, GET, OPTIONS") == .present)
+        #expect(options("HEAD, GET, OPTIONS") == .absent)
+        #expect(options("OPTIONS, post") == .present)
+        #expect(options(nil) == .unknown)
+
+        func read(_ status: Int, location: String? = nil, body: String = "", expecting: HTTPRequest.Expectation, path: String = "/opds/magicshelfindex") -> CWAClient.ProbeOutcome {
+            CWAClient.outcome(ofRead: HTTPResponse(statusCode: status, headers: location.map { ["Location": $0] } ?? [:],
+                                                   body: Data(body.utf8), url: url), path: path, expecting: expecting)
+        }
+        #expect(read(308, location: "http://cwa.test/opds/magicshelfindex/", expecting: .xml) == .absent)
+        #expect(read(308, location: "/prefix/opds/magicshelfindex/", expecting: .xml) == .absent)
+        #expect(read(302, location: "/elsewhere", expecting: .xml) == .unknown)
+        #expect(read(200, body: "<?xml version=\"1.0\"?><feed/>", expecting: .xml) == .present)
+        #expect(read(200, body: "<html><title>Books</title></html>", expecting: .xml) == .unknown, "the library page is not the feed")
+        #expect(read(200, body: "<html></html>", expecting: .json, path: "/duplicates/status") == .unknown)
+        #expect(read(200, body: "{\"count\": 0}", expecting: .json, path: "/duplicates/status") == .present)
     }
 
     @Test func absencesAreObserved() async throws {
@@ -62,7 +97,6 @@ struct CapabilityTests {
 
     @Test func aNetworkFailureLeavesItUnknownAndIncomplete() {
         #expect(CWAClient.outcome(of: .network(.init(code: -1001, description: "timed out"))) == .unknown)
-        #expect(CWAClient.outcome(of: .server(status: 405, message: nil)) == .present)
         #expect(CWAClient.outcome(of: .server(status: 404, message: nil)) == .absent)
         #expect(CWAClient.outcome(of: .server(status: 500, message: nil)) == .unknown)
     }

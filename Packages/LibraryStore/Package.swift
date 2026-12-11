@@ -35,5 +35,12 @@ let package = Package(
             dependencies: ["LibrarySync", "LibraryStore", .product(name: "CWAClient", package: "CWAClient")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Opt-in: runs against the live local test server (the write self-check). Every test is
+        // skipped unless CWA_CONTRACT_URL is set and the server answers. See scripts/test-contract.sh.
+        .testTarget(
+            name: "LibrarySyncContractTests",
+            dependencies: ["LibrarySync", "LibraryStore", .product(name: "CWAClient", package: "CWAClient")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )

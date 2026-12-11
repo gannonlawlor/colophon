@@ -1,0 +1,84 @@
+import Foundation
+import Testing
+@testable import CWAClient
+
+/// The capability probes (`probeCapabilities`, API_NOTES §14) against the live local test server
+/// (CWA 4.0.8), as the editor and the admin: what 4.0.8 offers, and that the probes only read,
+/// on the cached sessions, without signing in.
+@Suite(
+    "CWA capability probes (live local test server)",
+    .serialized,
+    .enabled(if: ContractEnvironment.isAvailable, "set CWA_CONTRACT_* (scripts/test-contract.sh) and start colophon-cwa-test")
+)
+struct CWACapabilityContractTests {
+    /// Signs in only when the cached session is gone (the usual contract-suite rule), then probes
+    /// and returns what was found and the requests the probes sent.
+    func probe(_ context: ContractContext) async throws -> (ServerCapabilities, [String]) {
+        let client = try await context.client()
+        let info = try await client.serverInfo()
+        let sample = try await client.listBooks(offset: 0, limit: 1).books.first?.uuid
+        let before = context.log.all.count
+        let found = try await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: sample)
+        let sent = Array(context.log.all.dropFirst(before))
+        await context.saveCookies()
+        #expect(found.serverVersion == "CWA/v4.0.8")
+        #expect(found.isComplete, "every probe got a definite answer: \(found)")
+        #expect(!sent.contains { $0.hasPrefix("POST") }, "the probes send no POST: \(sent)")
+        #expect(!sent.contains { $0.hasSuffix("/login") }, "the probes do not sign in: \(sent)")
+        #expect(Set(sent.map { String($0.split(separator: " ")[0]) }).isSubset(of: ["GET", "OPTIONS"]), "\(sent)")
+        return (found, sent)
+    }
+
+    @Test func editorSeesWhatCWA408Offers() async throws {
+        let (found, sent) = try await probe(ContractContext.shared)
+        #expect(found.singleFieldEdits == true)
+        #expect(found.toggleRoutes == true)
+        #expect(found.opdsFeeds == true)
+        #expect(found.magicShelves == true)
+        #expect(found.bookDetailsRoute == true)
+        #expect(found.koboSync == true, "Kobo sync is on server-wide on the test server")
+        #expect(found.metadataProviders == true, "IBDb and Kobo are searchable on the test server")
+        #expect(found.uploads == true, "the editor has the upload role")
+        #expect(found.cwaAdminRoutes == nil, "admin routes are probed for admins only")
+        #expect(!sent.contains { $0.contains("/duplicates/") }, "\(sent)")
+        #expect(sent.contains("OPTIONS /ajax/editbooks/title") && sent.contains("OPTIONS /ajax/toggleread/0"), "\(sent)")
+    }
+
+    @Test(.enabled(if: ContractEnvironment.hasAdmin, "set CWA_CONTRACT_ADMIN_* (scripts/test-contract.sh)"))
+    func adminSeesWhatCWA408Offers() async throws {
+        let (found, _) = try await probe(ContractContext.admin)
+        #expect(found.singleFieldEdits == true && found.toggleRoutes == true)
+        #expect(found.opdsFeeds == true && found.magicShelves == true && found.bookDetailsRoute == true)
+        #expect(found.koboSync == true && found.metadataProviders == true && found.uploads == true)
+        #expect(found.cwaAdminRoutes == true)
+    }
+
+    /// The facts the probes rest on, observed directly: a GET cannot tell a POST-only route from
+    /// a missing one (the catch-all route answers both with the library page); OPTIONS can, and
+    /// a missing two-segment read route redirects to the same path with a trailing slash.
+    @Test func theServerAnswersAsTheProbesAssume() async throws {
+        let context = ContractContext.shared
+        let client = try await context.client()
+        let session = client.session
+
+        let getPostOnly = try await session.send(HTTPRequest(path: "/ajax/editbooks/title", expects: .html))
+        let getMissing = try await session.send(HTTPRequest(path: "/ajax/colophonmissing/0", expects: .html))
+        #expect(getPostOnly.statusCode == 200 && getMissing.statusCode == 200, "a GET is answered by the catch-all route")
+
+        for path in ["/ajax/editbooks/title", "/ajax/editbooks/series_index", "/ajax/toggleread/0", "/ajax/togglearchived/0"] {
+            let answer = try await session.send(HTTPRequest(method: .options, path: path, expects: .any, replaysAfterRelogin: true))
+            #expect(CWAClient.outcome(ofOptions: answer) == .present, "\(path): Allow \(answer.header("allow") ?? "none")")
+        }
+        let missing = try await session.send(HTTPRequest(method: .options, path: "/ajax/colophonmissing/0", expects: .any, replaysAfterRelogin: true))
+        #expect(CWAClient.outcome(ofOptions: missing) == .absent, "Allow \(missing.header("allow") ?? "none")")
+
+        for path in ["/opds/colophonmissing", "/duplicates/colophonmissing", "/metadata/colophonmissing"] {
+            let raw = try await session.send(HTTPRequest(path: path, expects: .any))
+            let expecting: HTTPRequest.Expectation = path.hasPrefix("/opds") ? .xml : .json
+            #expect(CWAClient.outcome(ofRead: raw, path: path, expecting: expecting) == .absent,
+                    "\(path): \(raw.statusCode) \(raw.header("location") ?? "")")
+        }
+        #expect(!context.log.all.contains { $0.hasPrefix("POST") })
+        await context.saveCookies()
+    }
+}
