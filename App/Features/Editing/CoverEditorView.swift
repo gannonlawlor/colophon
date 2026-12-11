@@ -37,10 +37,15 @@ final class CoverEditorModel {
     private(set) var error: String?
 
     private let replace: @Sendable (BookEditor.CoverSource) async throws -> BookEditor.CoverReplacement
+    /// Typed or pasted addresses load through the provider-image gate (a deliberate request for
+    /// that one address); without it nothing is loaded.
+    private let images: ProviderImageGate?
 
-    init(bookID: Int, title: String, replace: @escaping @Sendable (BookEditor.CoverSource) async throws -> BookEditor.CoverReplacement) {
+    init(bookID: Int, title: String, images: ProviderImageGate?,
+         replace: @escaping @Sendable (BookEditor.CoverSource) async throws -> BookEditor.CoverReplacement) {
         self.bookID = bookID
         self.title = title
+        self.images = images
         self.replace = replace
     }
 
@@ -100,20 +105,24 @@ final class CoverEditorModel {
     /// Downloads an image from a typed or pasted `http(s)` URL to preview it.
     func loadURL() async {
         let text = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme), url.host() != nil else {
+        guard let url = ProviderImageFetcher.address(text) else {
             error = "Enter a web address starting with https://."
+            return
+        }
+        guard let images else {
+            error = "The image could not be downloaded."
             return
         }
         phase = .loading
         error = nil
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                error = "The address answered with status \(http.statusCode)."
-                phase = .choosing
-                return
-            }
+            // The user typed (or pasted) this address and asked for it: allowed even with
+            // provider previews off.
+            let data = try await images.loadRequested(url)
             use(data: data, sourceURL: url)
+        } catch ProviderImageFetcher.Refusal.status(let status) {
+            error = "The address answered with status \(status)."
+            phase = .choosing
         } catch {
             self.error = "The image could not be downloaded. \(error.localizedDescription)"
             phase = .choosing

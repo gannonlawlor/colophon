@@ -23,6 +23,9 @@ struct AppDependencies: Sendable {
     var trust: CertificateTrustStore?
     /// Cover images: memory cache plus a disk cache (live) or memory only (tests).
     var coverPipeline: ImagePipeline = CoverLoader.makePipeline(diskCacheName: nil)
+    /// Cover images from metadata providers' own hosts (never the user's server), behind the
+    /// "Load Cover Previews from Providers" switch: memory cache (tests) or a disk cache (live).
+    var providerImages = ProviderImageFetcher(diskCacheName: nil)
     /// `UserDefaults` suite for per-device browsing preferences (layout, sort, Recently Added
     /// visits); `nil` for the standard defaults.
     var preferencesSuite: String?
@@ -77,6 +80,7 @@ struct AppDependencies: Sendable {
             transport: URLSessionTransport(cookieStorage: cookies, trust: CertificatePins.shared),
             coverPipeline: CoverLoader.makePipeline(diskCacheName: "com.jackabee.colophon.covers")
         )
+        dependencies.providerImages = ProviderImageFetcher(diskCacheName: "com.jackabee.colophon.providerCovers")
         dependencies.trust = CertificatePins.shared
         dependencies.subscribesToMetricKit = !AppConfiguration.isRunningUnitTests
         RetiredData.remove(defaults: dependencies.preferences)

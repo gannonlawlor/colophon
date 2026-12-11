@@ -337,35 +337,25 @@ struct ProviderRecordCard: View {
                 }
                 Text(record.providerName).font(.caption2).foregroundStyle(.tertiary)
             }
+            // The cover stays separate: its Load Preview button must remain reachable.
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
-/// A cover from a provider's public URL, or the generated placeholder.
+/// A provider's cover (through `ProviderImageGate`), or the generated placeholder.
 struct RemoteCover: View {
     let url: String?
     let title: String
     let authors: String
     let width: CGFloat
+    /// A "Load Preview" button while previews are off (not in list rows that open a detail).
+    var offersPreview = true
 
     var body: some View {
-        Group {
-            if let url, let link = URL(string: url), link.scheme == "https" {
-                AsyncImage(url: link) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        CoverPlaceholder(title: title, authors: authors)
-                    }
-                }
-            } else {
-                CoverPlaceholder(title: title, authors: authors)
-            }
+        ProviderCoverImage(address: url, width: width, offersPreview: offersPreview) {
+            CoverPlaceholder(title: title, authors: authors)
         }
-        .frame(width: width, height: width * 1.5)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .accessibilityHidden(true)
     }
 }

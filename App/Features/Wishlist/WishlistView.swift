@@ -117,7 +117,7 @@ struct WishlistRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RemoteCover(url: item.coverURL, title: item.title, authors: item.authors, width: 40)
+            RemoteCover(url: item.coverURL, title: item.title, authors: item.authors, width: 40, offersPreview: false)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.headline)
                 if !item.authors.isEmpty {
@@ -173,8 +173,9 @@ struct WishlistItemDetail: View {
                                 Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
+                        // The cover stays separate: its Load Preview button must remain reachable.
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                     if let isbn = item.isbn {
                         LabeledContent("ISBN-13", value: isbn.isbn13)
                             .textSelection(.enabled)

@@ -392,12 +392,29 @@ private struct CoverComparison: View {
     let model: ProposalComparisonModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            cover("Now", model.currentCover)
-            Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 60)
-            cover("New", model.proposedCover)
+        VStack(spacing: 10) {
+            HStack(alignment: .top, spacing: 16) {
+                cover("Now", model.currentCover)
+                Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 60)
+                cover("New", model.proposedCover)
+            }
+            .frame(maxWidth: .infinity)
+            if model.proposedCover.awaitsPermission {
+                Button {
+                    Task { await model.loadProposedPreview() }
+                } label: {
+                    Label("Load Preview", systemImage: "arrow.down.circle")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityHint("Loads this cover from the provider’s website")
+                .accessibilityIdentifier("compare.loadPreview")
+                Text("Cover previews from providers are off (Settings → Privacy). You can still apply this cover: your server downloads it, not this device.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("compare.previewOffNote")
+            }
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func cover(_ label: String, _ preview: ProposalComparisonModel.CoverPreview) -> some View {

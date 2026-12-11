@@ -70,6 +70,8 @@ final class AppModel {
     let reachability: ServerReachability
     /// "Keep Covers Offline".
     let offlineCovers: OfflineCovers
+    /// The only way images from metadata providers' hosts are loaded (Settings → Privacy).
+    let providerImages: ProviderImageGate
     /// Which of the profile's addresses is used (failover between them).
     let connection: ConnectionCoordinator
     /// The in-app reader: downloaded books, positions, and position sync with the Kobo.
@@ -197,6 +199,7 @@ final class AppModel {
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
         self.reachability = ServerReachability(reporter: dependencies.reachabilityReporter)
+        self.providerImages = ProviderImageGate(fetcher: dependencies.providerImages, defaults: dependencies.preferences)
         self.offlineCovers = OfflineCovers(store: OfflineCoverStore(root: dependencies.offlineCoverRoot),
                                            defaults: dependencies.preferences, pipeline: dependencies.coverPipeline)
         self.connection = ConnectionCoordinator(
@@ -726,6 +729,7 @@ final class AppModel {
         }
         await dependencies.transport.clearCookies()
         dependencies.coverPipeline.cache.removeAll()
+        providerImages.removeAll()
         offlineCovers.store.removeAll()
         offlineCovers.turnOff()
         reading.files.removeAll()
