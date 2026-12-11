@@ -24,7 +24,7 @@ struct AdminModelTests {
         var all: [String] { lock.withLock { log } }
     }
 
-    func model(_ calls: Calls, scan: DuplicateScanResult = .queued(taskID: "t")) throws -> (AdminModel, UserDefaults) {
+    func model(_ calls: Calls, scan: DuplicateScanResult = .queued(taskID: "t"), convertFails: Bool = false) throws -> (AdminModel, UserDefaults) {
         let defaults = try #require(UserDefaults(suiteName: "admin-tests-\(UUID().uuidString)"))
         let service = AdminService(
             serverBookCount: { 34 },
@@ -32,7 +32,10 @@ struct AdminModelTests {
             refreshMessages: { ["Imported 0 books"] },
             tasks: { [ServerTask(id: "1", user: "admin", message: "Duplicate scan", bookID: nil, state: .finished, error: nil,
                                  startTime: "2026-12-09 08:00", progress: 1, runtime: "0s")] },
-            convertStatus: { BackgroundJobStatus(status: "", current: 0, total: 0) },
+            convertStatus: {
+                if convertFails { throw CWAError.server(status: 500, message: nil) }
+                return BackgroundJobStatus(status: "", current: 0, total: 0)
+            },
             fixerStatus: { BackgroundJobStatus(status: "Fixing", current: 2, total: 5) },
             duplicateStatus: { DuplicateStatus(enabled: true, count: 1, needsFullScan: false, isStale: false, samples: []) },
             duplicateGroups: { [Self.group] },
@@ -58,6 +61,18 @@ struct AdminModelTests {
         #expect(model.duplicateStatus?.count == 1)
         #expect(model.tasks.count == 1)
         #expect(model.hasActiveWork, "the EPUB fixer is running")
+    }
+
+    /// CWA 4.0.6 answers 500 on `/convert-library-status` (docs/COMPATIBILITY.md): that row says
+    /// so, and every other part of the overview still loads.
+    @Test func aFailingJobStatusIsReportedAndTheRestLoads() async throws {
+        let (model, _) = try model(Calls(), convertFails: true)
+        await model.load()
+        #expect(model.convertStatus == nil)
+        #expect(model.convertStatusFailed)
+        #expect(!model.fixerStatusFailed && model.fixerStatus != nil)
+        #expect(model.counts.serverBooks == 34 && model.tasks.count == 1 && model.duplicateStatus?.count == 1)
+        #expect(model.error == nil, "one job's status is not a screen error")
     }
 
     @Test func libraryRefreshReportsTheServerMessage() async throws {

@@ -144,6 +144,11 @@ final class AdminModel {
     private(set) var tasks: [ServerTask] = []
     private(set) var convertStatus: BackgroundJobStatus?
     private(set) var fixerStatus: BackgroundJobStatus?
+    /// The job status routes that failed on the last load. CWA 4.0.6 answers 500 on
+    /// `/convert-library-status` on a freshly set-up server (docs/COMPATIBILITY.md); the row then
+    /// says the status was not reported instead of the screen failing.
+    private(set) var convertStatusFailed = false
+    private(set) var fixerStatusFailed = false
     private(set) var duplicateStatus: DuplicateStatus?
     private(set) var duplicateGroups: [DuplicateGroup] = []
     private(set) var hasLoadedGroups = false
@@ -173,7 +178,9 @@ final class AdminModel {
         counts.serverBooks = try? await service.serverBookCount()
         refreshMessages = (try? await service.refreshMessages()) ?? []
         convertStatus = try? await service.convertStatus()
+        convertStatusFailed = convertStatus == nil
         fixerStatus = try? await service.fixerStatus()
+        fixerStatusFailed = fixerStatus == nil
         await loadDuplicateStatus()
         await loadTasks()
     }
