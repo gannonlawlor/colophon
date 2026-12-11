@@ -33,6 +33,14 @@ if [ -n "$CWA_VERSION" ] && { [ "$CWA_VERSION" != "${CWA_IMAGE##*:}" ] || [ -n "
 else
   CWA_VERSION="${CWA_IMAGE##*:}"
 fi
+# A CWA container restarted while an upload was being imported keeps that import's marker
+# (/tmp/cwa_ingest_processing/*.processing, in the container's own layer, so a restart does not
+# clear it). With one present CWA never finishes its post-import follow-up and answers every
+# duplicate scan with 409 "ingest in progress". Markers older than two minutes belong to no
+# running import on a test server: remove them. (Test servers only; never a real one.)
+CONTRACT_CONTAINER="${COLOPHON_CWA_CONTAINER:-colophon-cwa-test}"
+STALE_MARKERS="$(docker exec "$CONTRACT_CONTAINER" find /tmp/cwa_ingest_processing -name '*.processing' -mmin +2 -print -delete 2>/dev/null || true)"
+[ -z "$STALE_MARKERS" ] || echo "Removed stale import markers from $CONTRACT_CONTAINER: $(echo "$STALE_MARKERS" | wc -l | tr -d ' ')"
 CACHE_DIR="${COLOPHON_CACHE_DIR:-$ROOT/.cache}"
 mkdir -p "$CACHE_DIR"
 export CWA_CONTRACT_URL="${CWA_URL}"
