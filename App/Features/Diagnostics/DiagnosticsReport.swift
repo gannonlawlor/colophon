@@ -422,7 +422,7 @@ enum DiagnosticsReportBuilder {
         case .tls(let detail): "TLS failed (\(detail))"
         case .untrustedCertificate: "untrusted certificate"
         case .certificateChanged: "certificate changed since it was trusted"
-        case .plainHTTPNotAllowed: "plain HTTP refused by iOS"
+        case .plainHTTPNotAllowed: "plain HTTP not accepted for this address"
         case .redirectedElsewhere(let host): "redirected to another host (\(redactor.placeholder(forHost: host).text))"
         case .gatewayRefused(let status): "gateway refused (HTTP \(status))"
         case .notCWA(let detail): "not CWA (\(detail))"
