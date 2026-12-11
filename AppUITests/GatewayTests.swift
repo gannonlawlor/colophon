@@ -429,9 +429,17 @@ final class GatewayTests: XCTestCase {
         // Wait for the gateway's page to go (back on the server's host, or the sheet closed)
         // before anything else is typed.
         let status = app.element("browser.status")
-        let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false OR NOT (label CONTAINS %@)", "first (a gateway"),
-                                             object: status)
-        XCTAssertEqual(XCTWaiter().wait(for: [left], timeout: 45), .completed, "the gateway's page goes away: \(status.exists ? status.label : "")")
+        // An identity provider may ask for consent after the password (Dex with oauth2-proxy's
+        // default approval_prompt=force shows "Grant Access"): a user taps it, so does the test.
+        let consent = web.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(grant access|allow|accept|approve)")).firstMatch
+        let deadline2 = Date().addingTimeInterval(45)
+        var left2 = false
+        while Date() < deadline2 {
+            if !status.exists || !status.label.contains("first (a gateway") { left2 = true; break }
+            if consent.exists, consent.isHittable { consent.tap() }
+            usleep(500_000)
+        }
+        XCTAssertTrue(left2, "the gateway's page goes away: \(status.exists ? status.label : "")")
     }
 
     @MainActor
