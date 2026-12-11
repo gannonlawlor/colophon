@@ -382,10 +382,11 @@ final class AppModel {
         }
     }
 
-    /// Pins are kept only for the stored profile's addresses: one removed in Settings, or one
-    /// tried and given up during sign-in, loses its pin (connecting to it again asks again).
+    /// Pins are kept only for the stored profile's addresses (with their gateways' sign-in hosts):
+    /// one removed in Settings, or one tried and given up during sign-in, loses its pin
+    /// (connecting to it again asks again).
     private func forgetCertificatePins(except account: StoredAccount) {
-        dependencies.trust?.forgetAll(except: account.addresses.compactMap { URL(string: $0.url) })
+        dependencies.trust?.forgetAll(except: account.addresses.flatMap(\.certificateURLs))
     }
 
     /// Settings → Offline → Clear Caches: the server's cover caches and the provider cover previews.
@@ -622,6 +623,11 @@ final class AppModel {
         }
         await session.client.session.adoptCookies(result.cookies)
         account.browserCookies = result.cookies.map(StoredCookie.init)
+        if !result.trustedSignInHosts.isEmpty,
+           let id = session.client.session.endpoint.activeAddressID ?? account.addresses.first?.id,
+           let index = account.addresses.firstIndex(where: { $0.id == id }) {
+            account.addresses[index].rememberSignInHosts(result.trustedSignInHosts)
+        }
         keepAccount(account)
         webSignInMessage = nil
         needsWebSignIn = false

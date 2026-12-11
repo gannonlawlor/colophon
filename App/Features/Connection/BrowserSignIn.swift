@@ -8,6 +8,9 @@ import WebKit
 struct BrowserSignInResult: Sendable {
     let username: String
     let cookies: [HTTPCookie]
+    /// Sign-in hosts other than the server's whose certificate was trusted in the sheet: they
+    /// become part of the address (`ServerAddress.signInHosts`) so their pins are kept.
+    var trustedSignInHosts: [URL] = []
 }
 
 /// Signs in with a web page (Phase 7, B3): CWA's own form, its OAuth/OIDC buttons, or an SSO
@@ -40,6 +43,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
     private(set) var state: State = .loading
     private(set) var pageHost: String?
     private(set) var result: BrowserSignInResult?
+    private var trustedSignInHosts: [URL] = []
     @ObservationIgnored private(set) lazy var webView: WKWebView = makeWebView()
     @ObservationIgnored private let verify: @MainActor (ServerConfiguration, [HTTPCookie]) async throws -> String
     @ObservationIgnored private var checkTask: Task<Void, Never>?
@@ -190,6 +194,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
     /// Trusts the certificate the sign-in stopped at (its fingerprint was shown) and loads again.
     func trustCertificateAndContinue(_ info: CertificateInfo) {
         trust?.trust(info)
+        if let url = URL(string: "https://\(info.host):\(info.port)") { trustedSignInHosts.append(url) }
         start()
     }
 
@@ -218,7 +223,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
             .filter { URLSessionTransport.cookie($0, appliesTo: host) }
         do {
             let name = try await verify(configuration, cookies)
-            result = BrowserSignInResult(username: name, cookies: cookies)
+            result = BrowserSignInResult(username: name, cookies: cookies, trustedSignInHosts: trustedSignInHosts)
             state = .signedIn(name)
         } catch {
             logger.error("Browser session not accepted for the app's requests: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")

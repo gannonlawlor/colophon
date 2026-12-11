@@ -148,6 +148,39 @@ struct AppModelTests {
         #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["cwa.test:80"])
     }
 
+    /// A gateway's sign-in page on another host with a private certificate (Authelia's portal
+    /// behind Caddy's internal CA): the certificate trusted in the sign-in sheet becomes part of
+    /// the address, so the cleanup after sign-in and after editing addresses keeps its pin, and it
+    /// goes when the address goes.
+    @Test func aGatewaySignInHostTrustedInTheSheetStaysWithItsAddress() async throws {
+        let defaults = freshDefaults()
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        let app = try await signedIn(trust: trust)
+        trust.trust(CertificateInfo(host: "cwa.test", port: 80, sha256: "AA", subject: "cwa"))
+        trust.trust(CertificateInfo(host: "auth.gw.test", port: 8443, sha256: "FF", subject: "auth"))
+        await app.renewWebSession(BrowserSignInResult(username: "editor", cookies: [],
+                                                      trustedSignInHosts: [URL(string: "https://auth.gw.test:8443")!]))
+        let primary = try #require(app.session?.account.primary)
+        #expect(primary.signInHosts == ["https://auth.gw.test:8443"])
+        #expect(try accounts.load()?.primary.signInHosts == ["https://auth.gw.test:8443"], "stored with the profile")
+
+        await app.updateAddresses([primary])
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key).sorted()
+                == ["auth.gw.test:8443", "cwa.test:80"], "the cleanup keeps the gateway's pin")
+
+        await app.updateAddresses([ServerAddress(url: "https://lan.test:8443")])
+        #expect(!CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key).contains("auth.gw.test:8443"),
+                "removing the address removes its gateway's pin")
+    }
+
+    /// Editing an address keeps its sign-in hosts while it still points at the same server.
+    @Test func editingAnAddressKeepsItsSignInHostsOnlyForTheSameServer() {
+        let address = ServerAddress(url: "https://books.gw.test:8443", signInHosts: ["https://auth.gw.test:8443"])
+        #expect(AddressEditorSheet.keptSignInHosts(of: address, newURL: "https://books.gw.test:8443/") == ["https://auth.gw.test:8443"])
+        #expect(AddressEditorSheet.keptSignInHosts(of: address, newURL: "https://other.test").isEmpty)
+        #expect(AddressEditorSheet.keptSignInHosts(of: nil, newURL: "https://books.gw.test:8443").isEmpty)
+    }
+
     /// Settings → Offline → Clear Caches also forgets the provider cover previews.
     @Test func clearCachesForgetsProviderPreviews() async {
         let app = AppModel(dependencies: dependencies)

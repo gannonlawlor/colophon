@@ -160,10 +160,34 @@ struct GatewayTests {
         let plain = CWASession(configuration: try configuration(), transport: transport, credentialProvider: nil)
         #expect(plain.basicRoutesUsable)
     }
+
+    /// A gateway's sign-in host belongs to the address: remembered once, as an origin, never the
+    /// address's own host; kept by the pin cleanup; and read from profiles stored before it existed.
+    @Test func signInHostsBelongToTheirAddress() throws {
+        var address = ServerAddress(url: "https://books.gw.test:8443")
+        address.rememberSignInHosts([URL(string: "https://auth.gw.test:8443/?rd=x")!,
+                                     URL(string: "https://books.gw.test:8443")!,
+                                     URL(string: "https://AUTH.gw.test:8443")!])
+        #expect(address.signInHosts == ["https://auth.gw.test:8443"])
+        #expect(address.certificateURLs.compactMap(CertificateTrustStore.key(for:)) == ["books.gw.test:8443", "auth.gw.test:8443"])
+
+        let store = CertificateTrustStore()
+        for host in ["books.gw.test", "auth.gw.test", "gone.test"] {
+            store.trust(CertificateInfo(host: host, port: 8443, sha256: "AA", subject: host))
+        }
+        store.forgetAll(except: address.certificateURLs)
+        #expect(store.allPins.map(\.certificate.key).sorted() == ["auth.gw.test:8443", "books.gw.test:8443"])
+
+        let old = #"{"id":"\#(UUID().uuidString)","url":"https://books.gw.test"}"#
+        #expect(try JSONDecoder().decode(ServerAddress.self, from: Data(old.utf8)).signInHosts.isEmpty)
+        let round = try JSONDecoder().decode(ServerAddress.self, from: JSONEncoder().encode(address))
+        #expect(round.signInHosts == address.signInHosts)
+    }
 }
 
 private struct StaticCredentials: CredentialProvider {
     let value: Credentials
     init(_ value: Credentials) { self.value = value }
     func credentials() async -> Credentials? { value }
+
 }

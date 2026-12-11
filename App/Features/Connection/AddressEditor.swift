@@ -20,6 +20,8 @@ struct AddressEditorSheet: View {
     @State private var report: AddressTestReport?
     @State private var isTesting = false
     private let id: UUID
+    /// The address as it was: its gateway's sign-in hosts stay with it while it points at the same server.
+    private let original: ServerAddress?
 
     init(address: ServerAddress?, title: String, credentials: Credentials?, method: SignInMethod = .password,
          onSave: @escaping (ServerAddress) -> Void) {
@@ -28,6 +30,7 @@ struct AddressEditorSheet: View {
         self.method = method
         self.onSave = onSave
         id = address?.id ?? UUID()
+        original = address
         _url = State(initialValue: address?.url ?? "")
         _label = State(initialValue: address?.label ?? "")
         _headers = State(initialValue: (address?.headers ?? []).map { HeaderRow(name: $0.name, value: $0.value) })
@@ -41,7 +44,18 @@ struct AddressEditorSheet: View {
                           let name = row.name.trimmingCharacters(in: .whitespaces)
                           return name.isEmpty ? nil : CustomHeader(name: name, value: row.value)
                       },
-                      plainHTTPAcknowledged: plainHTTPAccepted)
+                      plainHTTPAcknowledged: plainHTTPAccepted,
+                      signInHosts: Self.keptSignInHosts(of: original, newURL: url))
+    }
+
+    /// The sign-in hosts trusted for the address stay while it still points at the same host and
+    /// port; a changed address asks again (and their pins go at the next cleanup).
+    static func keptSignInHosts(of original: ServerAddress?, newURL: String) -> [String] {
+        guard let original,
+              let before = (try? ServerConfiguration.normalise(original.url)).flatMap(CertificateTrustStore.key(for:)),
+              let after = (try? ServerConfiguration.normalise(newURL)).flatMap(CertificateTrustStore.key(for:)),
+              before == after else { return [] }
+        return original.signInHosts
     }
 
     private var isValid: Bool { (try? ServerConfiguration.normalise(url)) != nil && address.isAllowed }
