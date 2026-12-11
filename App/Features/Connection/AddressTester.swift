@@ -117,11 +117,17 @@ enum AddressDiagnosis {
     }
 
     /// What plain HTTP means for this address. Tailscale encrypts traffic between a tailnet's
-    /// devices (WireGuard), so only there is it said to be fine.
+    /// devices (WireGuard), so only there is it said to be fine; a name on the internet gets the
+    /// strongest warning.
     static func plainHTTPWarning(host: String) -> String {
-        looksLikeTailscale(host)
-            ? "The password and session are not encrypted by Colophon, but Tailscale encrypts traffic between your devices, so this is fine inside your tailnet."
-            : "The password and session travel unencrypted. Use it only on a network you trust, such as your home network."
+        PlainHTTPExposure(host: host).reportWarning
+    }
+
+    /// The only line of a test of a plain-HTTP address the user has not accepted: nothing was
+    /// sent to it (the acceptance is the gate; iOS does not stop plain HTTP to named hosts).
+    static func plainHTTPNotAccepted(host: String) -> AddressTestReport.Line {
+        .init(kind: .failure, title: "Plain HTTP not accepted yet",
+              detail: "Colophon contacts \(host) over plain HTTP only after you turn on Use Plain HTTP for it, so nothing was sent. Use https:// if the server has it.")
     }
 
     /// The failure line when iOS refuses Colophon's connections to the local network.
@@ -186,8 +192,7 @@ enum AddressDiagnosis {
                                detail: "\(host) now presents a different certificate from the one you trusted. Colophon does not connect until you decide: if the server’s certificate was not renewed on purpose, someone may be intercepting the connection.\nTrusted: \(pinned.sha256)\nNow: \(presented.sha256)"))
             return AddressTestReport(lines: lines)
         case .plainHTTPNotAllowed?:
-            lines.append(.init(kind: .failure, title: "Plain HTTP not allowed",
-                               detail: "Either you have not accepted plain HTTP for this address, or iOS refuses plain HTTP to this name. Use https://, or a local address (an IP address or a .local name) and accept plain HTTP."))
+            lines.append(plainHTTPNotAccepted(host: host))
             return AddressTestReport(lines: lines)
         default:
             lines.append(.init(kind: .ok, title: "Reachable", detail: latency))
@@ -274,6 +279,11 @@ enum AddressTester {
             return AddressTestReport(lines: [.init(kind: .failure, title: "Not a valid address",
                                                    detail: ConnectionViewModel.invalidAddressMessage)])
         }
+        // Plain HTTP to another machine is never sent before the user accepts it for this address,
+        // not even the probe (iOS allows it to any host, so this is the gate).
+        guard address.isAllowed else {
+            return AddressTestReport(lines: [AddressDiagnosis.plainHTTPNotAccepted(host: configuration.baseURL.host() ?? address.url)])
+        }
         let probe = await AddressProbe.run(configuration, transport: transport, timeout: 8)
         var localNetwork = LocalNetworkAccess.unknown
         switch probe.problem {
@@ -292,9 +302,7 @@ enum AddressTester {
         }
         var signIn: SignInOutcome?
         var loginPage: LoginPageInfo?
-        if probe.isUsable, !address.isAllowed {
-            signIn = .skipped("Accept plain HTTP for this address to sign in over it.")
-        } else if probe.isUsable {
+        if probe.isUsable {
             (signIn, loginPage) = await signInOutcome(configuration: configuration, credentials: credentials, method: method, app: app)
         }
         return AddressDiagnosis.report(address: address.url, probe: probe, rootProbe: rootProbe, signIn: signIn, loginPage: loginPage,

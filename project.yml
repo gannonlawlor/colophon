@@ -103,13 +103,11 @@ targets:
         # Apple puts this key in the app's Info.plist, not the extension's (TN3179).
         NSLocalNetworkUsageDescription: Colophon connects to your Calibre-Web server when it is on your local network, for example at home. It does not look for or contact other devices.
         NSAppTransportSecurity:
-          # Plain http is allowed only for local addresses (LAN servers, the local test server)
-          # and Tailscale names (WireGuard already encrypts them). See docs/DISTRIBUTION.md.
-          NSAllowsLocalNetworking: true
-          NSExceptionDomains:
-            ts.net:
-              NSIncludesSubdomains: true
-              NSExceptionAllowsInsecureHTTPLoads: true
+          # Self-hosted servers have user-chosen names (books.lan, books.home.arpa, a VPN domain),
+          # which no exception list can name in advance, so ATS is off. The app's own per-address
+          # "Use Plain HTTP" acceptance is the gate. Do not add NSAllowsLocalNetworking or
+          # NSAllowsArbitraryLoadsInWebContent: either makes iOS ignore this key. See docs/DISTRIBUTION.md.
+          NSAllowsArbitraryLoads: true
         CFBundleURLTypes:
           - CFBundleURLName: com.jackabee.colophon
             CFBundleURLSchemes:
@@ -166,11 +164,8 @@ targets:
         ColophonAppGroup: group.com.jackabee.colophon
         ColophonKeychainAccessGroup: $(AppIdentifierPrefix)com.jackabee.colophon.shared
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
-          NSExceptionDomains:
-            ts.net:
-              NSIncludesSubdomains: true
-              NSExceptionAllowsInsecureHTTPLoads: true
+          # The same as the app (see there and docs/DISTRIBUTION.md).
+          NSAllowsArbitraryLoads: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController

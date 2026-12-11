@@ -114,8 +114,10 @@ final class ShareUploadModel {
         // The address the app used last (it chose between the profile's addresses; the
         // extension has no time to probe them all).
         let active = account?.address(ActiveAddressRecord.load(defaults: group.flatMap(UserDefaults.init(suiteName:))))
+        // Never plain HTTP the user has not accepted for that address (the app's gate; iOS allows it).
         guard let account, phase == .ready,
-              let configuration = try? (active ?? account.primary).configuration()
+              let address = [active, account.primary].compactMap({ $0 }).first(where: \.isAllowed),
+              let configuration = try? address.configuration()
         else { return }
         phase = .uploading
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))

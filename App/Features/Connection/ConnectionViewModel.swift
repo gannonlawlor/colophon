@@ -142,6 +142,7 @@ final class ConnectionViewModel {
     /// Example addresses: one with a public name, one on a home network.
     static let addressPlaceholder = "https://books.example.com"
     static let addressExamples = "Your server’s address with its port and any path, for example https://books.example.com or http://192.168.1.20:8083."
+    static let plainHTTPNotAcceptedMessage = "This address uses plain HTTP. Turn on Use Plain HTTP to connect over it, or use https://."
     static let invalidAddressMessage = "Enter a server address such as https://books.example.com or http://192.168.1.20:8083."
 
     /// Runs the validation against the server. For a web-page sign-in, `browser` is what the
@@ -152,6 +153,11 @@ final class ConnectionViewModel {
             configuration = try ServerConfiguration(serverURL: serverURL, customHeaders: customHeaders)
         } catch {
             state = .failed(Self.invalidAddressMessage)
+            return
+        }
+        // The app's own gate for plain HTTP (iOS allows it to any host): nothing is sent first.
+        guard primaryAddress.isAllowed else {
+            state = .failed(Self.plainHTTPNotAcceptedMessage)
             return
         }
         let addresses = [ServerAddress(id: primaryID, url: configuration.baseURL.absoluteString, headers: customHeaders,

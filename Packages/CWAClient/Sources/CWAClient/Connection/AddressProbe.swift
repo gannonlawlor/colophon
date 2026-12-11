@@ -17,7 +17,8 @@ public struct AddressProbeResult: Sendable, Equatable {
         case untrustedCertificate(CertificateInfo)
         /// The certificate differs from the one trusted for this address.
         case certificateChanged(pinned: CertificateInfo, presented: CertificateInfo)
-        /// iOS refused plain HTTP to this name (App Transport Security).
+        /// Plain HTTP the user has not accepted for this address (the app refuses it before sending
+        /// anything), or, should the system ever refuse it, App Transport Security.
         case plainHTTPNotAllowed
         /// Something in front of the server redirected to another host (a sign-in gateway).
         case redirectedElsewhere(host: String)

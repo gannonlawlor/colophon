@@ -110,7 +110,36 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
         pageHost?.lowercased() == configuration.baseURL.host()?.lowercased()
     }
 
+    /// Whether the web view may load `url` as a page. Plain HTTP goes only to the server's own
+    /// address (which the user accepted before the sheet could open) and to this device: iOS no
+    /// longer refuses plain HTTP to other names, so a gateway's redirect to an unencrypted sign-in
+    /// page elsewhere is refused here instead.
+    nonisolated static func allowsPage(_ url: URL, serverHost: String?) -> Bool {
+        guard url.scheme?.lowercased() == "http" else { return true }
+        let host = (url.host() ?? "").lowercased()
+        if let serverHost, host == serverHost.lowercased() { return true }
+        return !ServerAddress.isPlainHTTPToAnotherMachine(url.absoluteString)
+    }
+
+    static func refusedPlainHTTPMessage(host: String) -> String {
+        "The sign-in continued to \(host) over plain HTTP, without encryption. Colophon uses plain HTTP only for the server address you accepted it for. Ask the server’s administrator for an https:// sign-in page."
+    }
+
     // MARK: WKNavigationDelegate
+
+    nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                             decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        MainActor.assumeIsolated {
+            decisionHandler(decidePolicy(for: navigationAction.request.url))
+        }
+    }
+
+    private func decidePolicy(for url: URL?) -> WKNavigationActionPolicy {
+        guard let url, !Self.allowsPage(url, serverHost: configuration.baseURL.host()) else { return .allow }
+        logger.notice("Refused a plain-HTTP page on another host during web sign-in")
+        state = .failed(Self.refusedPlainHTTPMessage(host: url.host() ?? url.absoluteString))
+        return .cancel
+    }
 
     nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated { pageFinished() }

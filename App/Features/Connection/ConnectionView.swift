@@ -38,7 +38,7 @@ struct ConnectionView: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("connection.serverURL")
                     if ServerAddress.isPlainHTTPToAnotherMachine(model.serverURL) {
-                        PlainHTTPToggle(accepted: $model.plainHTTPAccepted)
+                        PlainHTTPToggle(accepted: $model.plainHTTPAccepted, url: model.serverURL)
                     }
                     Picker("Sign in with", selection: $model.method) {
                         ForEach(SignInMethod.allCases) { Text($0.title).tag($0) }

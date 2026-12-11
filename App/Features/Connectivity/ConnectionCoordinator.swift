@@ -58,7 +58,7 @@ final class ConnectionCoordinator {
     /// relaunch on the same network does not start with a failing request), else the first.
     func makeEndpoint(for account: StoredAccount) throws -> ServerEndpoint {
         let remembered = account.address(ActiveAddressRecord.load(defaults: sharedDefaults))
-        let start = remembered.flatMap { account.verifiedAddressIDs.contains($0.id) ? $0 : nil } ?? account.primary
+        let start = remembered.flatMap { account.verifiedAddressIDs.contains($0.id) && $0.isAllowed ? $0 : nil } ?? account.primary
         let endpoint = ServerEndpoint(try start.configuration(), addressID: start.id)
         adopt(account, endpoint: endpoint)
         return endpoint
