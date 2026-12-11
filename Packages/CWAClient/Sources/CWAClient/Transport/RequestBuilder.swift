@@ -21,11 +21,8 @@ public struct RequestBuilder: Sendable {
         urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
         applyCommonHeaders(to: &urlRequest)
 
-        switch request.expects {
-        case .json: urlRequest.setValue("application/json, text/javascript, */*; q=0.01", forHTTPHeaderField: "Accept")
-        case .html: urlRequest.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
-        case .xml: urlRequest.setValue("application/atom+xml,application/xml", forHTTPHeaderField: "Accept")
-        case .any: break
+        if let accept = Self.accept(for: request.expects) {
+            urlRequest.setValue(accept, forHTTPHeaderField: "Accept")
         }
 
         switch request.body {
@@ -65,6 +62,16 @@ public struct RequestBuilder: Sendable {
             urlRequest.setValue(value, forHTTPHeaderField: name)
         }
         return urlRequest
+    }
+
+    /// The `Accept` header for an expectation (`nil` for any body).
+    static func accept(for expectation: HTTPRequest.Expectation) -> String? {
+        switch expectation {
+        case .json: "application/json, text/javascript, */*; q=0.01"
+        case .html: "text/html,application/xhtml+xml"
+        case .xml: "application/atom+xml,application/xml"
+        case .any: nil
+        }
     }
 
     /// Adds the fixed User-Agent and the custom headers. Use this for any request the app makes

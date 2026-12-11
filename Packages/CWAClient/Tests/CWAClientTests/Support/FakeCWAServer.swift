@@ -48,6 +48,17 @@ final class FakeCWAServer: @unchecked Sendable {
     var bookHasReadRecord = false
     var bookIsArchived = false
 
+    /// CWA's answer to a missing two-segment path: a permanent redirect to the same path with a
+    /// trailing slash (the catch-all route's `/<data>/<sort_param>/` variant).
+    static func slashRedirect(_ path: String, url: URL) -> HTTPResponse {
+        HTTPResponse(statusCode: 308, headers: ["Location": "http://cwa.test\(path)/", "Content-Type": "text/html"],
+                     body: Data("<p>Redirecting</p>".utf8), url: url)
+    }
+
+    /// CWA's answer to a GET of a POST-only route (or any unknown path of two to four segments)
+    /// for a signed-in user: the catch-all route's library page.
+    static let catchAllPage = "<html><head><title>Calibre-Web Automated | Books (2)</title></head><body><h2>Books (2)</h2></body></html>"
+
     func mutate(_ body: (FakeCWAServer) -> Void) {
         lock.withLock { body(self) }
     }
@@ -109,22 +120,29 @@ final class FakeCWAServer: @unchecked Sendable {
             }.joined()
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
                                 body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:feed</id>\(next)\(entries)</feed>".utf8), url: url)
-        case ("GET", let route) where route.hasPrefix("/ajax/editbooks/"):
-            return .html("<title>405 Method Not Allowed</title>", status: features.singleFieldEdits ? 405 : 404, url: url)
-        case ("GET", let route) where route.hasPrefix("/ajax/toggleread/") || route.hasPrefix("/ajax/togglearchived/"):
-            return .html("<title>405 Method Not Allowed</title>", status: features.toggleRoutes ? 405 : 404, url: url)
+        // As CWA 4.0.8 (checked live): Flask answers OPTIONS itself, before any login check, with
+        // the methods of every matching rule; the catch-all `/<data>/<sort_param>/<book_id>` GET
+        // route matches too, so a POST-only route lists POST and a missing one does not.
+        case ("OPTIONS", let route) where route.hasPrefix("/ajax/editbooks/"):
+            return .html("", url: url, headers: ["Allow": features.singleFieldEdits ? "POST, HEAD, GET, OPTIONS" : "HEAD, GET, OPTIONS"])
+        case ("OPTIONS", let route) where route.hasPrefix("/ajax/toggleread/") || route.hasPrefix("/ajax/togglearchived/"):
+            return .html("", url: url, headers: ["Allow": features.toggleRoutes ? "POST, HEAD, GET, OPTIONS" : "HEAD, GET, OPTIONS"])
+        case ("OPTIONS", _):
+            return .html("", url: url, headers: ["Allow": "HEAD, GET, OPTIONS"])
         case ("GET", "/opds"):
             guard features.opds else { return .html("<title>404</title>", status: 404, url: url) }
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
                                 body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:root</id></feed>".utf8), url: url)
         case ("GET", "/opds/magicshelfindex"):
-            guard features.magicShelves else { return .html("<title>404</title>", status: 404, url: url) }
+            guard features.magicShelves else { return Self.slashRedirect(path, url: url) }
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
                                 body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:magic</id></feed>".utf8), url: url)
         case ("GET", "/opds/shelfindex"):
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"],
                                 body: Data("<feed xmlns=\"http://www.w3.org/2005/Atom\"><id>urn:uuid:shelves</id></feed>".utf8), url: url)
         case ("GET", let route) where route.hasPrefix("/ajax/book/"):
+            // Missing: a plain 404 here. On a CWA-shaped server the catch-all route would send a
+            // Basic-only request to the login page instead, which leaves the capability unknown.
             guard features.bookDetailsRoute else { return .html("<title>404</title>", status: 404, url: url) }
             return .json(Data(#"{"id": 2, "uuid": "uuid-2", "formats": [], "rating": 0}"#.utf8), url: url)
         case (_, "/logout"):
@@ -148,10 +166,10 @@ final class FakeCWAServer: @unchecked Sendable {
             <script>window.cwaUserData = {}; window.cwaUserData.canEditBooks = true;</script></body></html>
             """, url: url)
         case ("GET", "/duplicates/status"):
-            guard features.cwaAdminRoutes else { return .html("<title>404</title>", status: 404, url: url) }
+            guard features.cwaAdminRoutes else { return Self.slashRedirect(path, url: url) }
             return .json(Data(#"{"count": 0}"#.utf8), url: url)
         case ("GET", "/metadata/provider"):
-            guard features.metadataProviders else { return .html("<title>404</title>", status: 404, url: url) }
+            guard features.metadataProviders else { return Self.slashRedirect(path, url: url) }
             return .json(Data(#"[{"name": "Kobo", "active": true, "initial": true, "id": "kobo", "globally_enabled": true}]"#.utf8), url: url)
         case ("GET", "/ajax/listbooks"):
             return .json(listbooksBody, url: url)
@@ -168,6 +186,8 @@ final class FakeCWAServer: @unchecked Sendable {
             return HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/epub+zip"], body: Data("emma".utf8), url: url)
         case ("GET", "/download/4/epub"):
             return .html("<title>403 Forbidden</title>", status: 403, url: url)
+        case ("GET", let route) where route.hasPrefix("/ajax/editbooks/") || route.hasPrefix("/ajax/toggle"):
+            return .html(Self.catchAllPage, url: url)
         case ("POST", _):
             guard request.value(forHTTPHeaderField: "X-CSRFToken") == csrf else {
                 return .html("<title>Calibre-Web Automated | HTTP Error (Error 400)</title>", status: 400, url: url)

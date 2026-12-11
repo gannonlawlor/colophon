@@ -413,7 +413,8 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 
 ## 13. Not verified
 
-- The capability probes (§14) against a live server: written from Flask's routing rules (405 for a POST-only route asked with GET, before the login check) and checked against the fakes only. Run the read-only contract suite with a probe check before relying on an absence observed on a new server version.
+- The capability probes (§14) find every capability present on live 4.0.8, and the answers they read as an absence (an `Allow` without POST, a trailing-slash 308) were seen live for invented paths only. No server without one of these routes has been probed, so an absence has never been observed on a real server version.
+- The read/archive value-route fallback (`/ajax/editbooks/read_status` and `is_archived` with a value, used only when the toggle routes are absent) is verified against fakes only (`ServerQuirkTests`, `FakeEditingServer.Quirks`). 4.0.8 has the toggle routes, and the only way to exercise the fallback live would be to pretend they are missing; then the value routes run with 4.0.8's own toggle bug (`stateValueRoutesToggle` in the fakes), which is exactly the behaviour the fallback's read-back check is there to catch, not the fixed behaviour it was written for. Not faked live.
 
 - CSRF token expiry (3600 s from source).
 - The 40-per-day login limit.
@@ -425,25 +426,32 @@ Server settings: `POST /admin/ajaxconfig` changes trigger an in-process web serv
 - The CWA HTML pages the admin panel links to (`/cwa-stats-show`, `/tasks`, `/duplicates`, `/cwa-settings`, `/cwa-check-monitoring`) opened in a Safari view: they need their own sign-in there (no shared cookies), which was not exercised.
 - Which metadata providers answer an ISBN-only query (§6).
 
-## 14. Capability probes (2026-12-10; not verified live)
+## 14. Capability probes (2026-12-10; verified live on 4.0.8 the same day)
 
-After the first sync, and whenever `/health` reports a version other than the one probed (or an earlier probe could not tell), the app probes once with `GET` requests on the existing session and stores the result with the profile (`ServerCapabilities`). No login, no write.
+After the first sync, and whenever `/health` reports a version other than the one probed (or an earlier probe could not tell), the app probes once on the existing session and stores the result with the profile (`ServerCapabilities`). No login, no POST: `GET` for read routes, `OPTIONS` for write routes.
 
 | Capability | Probe | Present / absent |
 |---|---|---|
-| Single-field edit routes | `GET /ajax/editbooks/title` | 405 / 404 |
-| Toggle routes | `GET /ajax/toggleread/0` | 405 / 404 |
-| OPDS (Basic) | `GET /opds` | 200 / 404 |
-| Magic shelves (Basic) | `GET /opds/magicshelfindex` | 200 / 404 |
-| `/ajax/book` (Basic) | `GET /ajax/book/<uuid of a library book>` | 200 / 404 |
+| Single-field edit routes | `OPTIONS /ajax/editbooks/title` | `Allow` lists POST / `Allow` without POST, or 404 |
+| Toggle routes | `OPTIONS /ajax/toggleread/0` | as above |
+| OPDS (Basic) | `GET /opds` | a feed / 404 |
+| Magic shelves (Basic) | `GET /opds/magicshelfindex` | a feed / 404 or 308 to `…/magicshelfindex/` |
+| `/ajax/book` (Basic) | `GET /ajax/book/<uuid of a library book>` | JSON / 404 |
 | Kobo sync | the Kobo "Create/View" link on `/me` | link / none |
-| CWA admin routes (admin accounts only) | `GET /duplicates/status` | 200 / 404 |
-| Metadata providers | `GET /metadata/provider` | a searchable provider / 404 or none |
+| CWA admin routes (admin accounts only) | `GET /duplicates/status` | JSON / 404 or 308 to `…/status/` |
+| Metadata providers | `GET /metadata/provider` | a searchable provider / 404, 308 to `…/provider/`, or none |
 | Upload | the account's upload role from `/me` | |
 
-403 counts as present (the route exists). Anything else (network error, 500, 401) leaves the capability unknown; unknown keeps the 4.0.8 behaviour. Without HTTP Basic (web-page sign-in) the Basic probes are skipped.
+403 counts as present (the route exists). Anything else (network error, 500, 401, a login redirect, a body of the wrong kind) leaves the capability unknown; unknown keeps the 4.0.8 behaviour. Without HTTP Basic (web-page sign-in) the Basic probes are skipped.
 
 What an observed absence changes: no editor (single-field routes), value routes for read/archive (toggle routes), no formats pass and HTML shelves (OPDS), no magic-shelf index request (magic shelves), book-page details in the sync and the editor's snapshot (`/ajax/book`), no Fetch Metadata (providers), no admin screens (admin routes). Kobo and upload are recorded for display only: the reader already learns from Kobo's answers, and uploads follow the role.
+
+### 14.1 What the server does with probe requests (live, CWA 4.0.8, 2026-12-10)
+
+- **A GET cannot find a POST-only route.** The first design asked `GET /ajax/editbooks/title` and expected 405 before the login check. CWA never answers 405 there: Calibre-Web's catch-all route `/<data>/<sort_param>/<book_id>` (and `/<data>/<sort_param>`, `/<data>/<sort_param>/<book_id>/<int:page>`, web.py) takes GET for any path of two to four segments, so Werkzeug finds a GET rule and never raises 405. Signed in, `GET /ajax/editbooks/title`, `/ajax/toggleread/0`, `/ajax/editbooks/nonexistent_field` and `/ajax/colophonmissing/0` all answer **200 with the library page** ("Books (36)"); signed out, all answer 302 to `/login?next=…`. A route that exists and one that does not look the same. (Plain Calibre-Web has the same catch-all route.)
+- **OPTIONS can.** Flask answers `OPTIONS` itself for every rule, before the view runs (no login check, no CSRF, nothing written), with `Allow` listing the methods of every rule that matches the path. `/ajax/editbooks/title`, `/ajax/editbooks/series_index`, `/ajax/editbooks/read_status`, `/ajax/toggleread/0`, `/ajax/togglearchived/0` answer `200, Allow: POST, HEAD, GET, OPTIONS`; `/ajax/colophonmissing/0` and `/ajax/togglefoo/0` answer `Allow: HEAD, GET, OPTIONS` (only the catch-all matches); `/opds`, `/duplicates/status` answer `Allow: HEAD, GET, OPTIONS`. Signed in and signed out alike. A path no rule matches (`OPTIONS /ajax/editbooks/nonexistent_field/x`: the catch-all wants an integer page there) answers 404. A server or proxy that refuses OPTIONS (405) or sends no `Allow` leaves the capability unknown.
+- **Missing read routes.** A missing two-segment path (`/opds/colophonmissing`, `/duplicates/statusx`, `/metadata/providerx`) answers **308 to the same path with a trailing slash** (the catch-all's `/<data>/<sort_param>/` variant): an observed absence. A missing three-segment path asked with Basic only (`/ajax/bookx/abc`) answers 302 to `/login` (the catch-all wants a session): unknown, not absent. `GET /ajax/book/<a uuid that does not exist>` answers 200 with an empty `text/html` body, so the probe uses a real book's uuid.
+- **On 4.0.8 every probe answers present** for the editor and the admin, with no sign-in and no POST (`CWACapabilityContractTests`, which records every request the probes send). The editor's `GET /duplicates/status` also answers JSON (the route does not check the admin role), so the admin probe is gated on the account's role, not on the answer.
 
 ## 15. Interface language (locale)
 
