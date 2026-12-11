@@ -95,7 +95,7 @@ final class AppModel {
     }
 
     /// Whether the server runs a version Colophon has not been tested with (same major).
-    var isUntestedServer: Bool { serverInfo?.version.compatibility == .untested }
+    var isUntestedServer: Bool { serverInfo?.version.appCompatibility == .untested }
 
     /// What the server offers, as probed for this profile (`.unknown` until probed).
     var capabilities: ServerCapabilities { session?.account.capabilities ?? .unknown }
@@ -655,7 +655,7 @@ final class AppModel {
             return .failed("Colophon hasn’t read the server’s version yet. Try again in a moment.")
         }
         if let reason = reachability.writeBlockReason { return .failed(reason) }
-        guard info.version.compatibility == .untested else {
+        guard info.version.appCompatibility == .untested else {
             return .failed("Editing can only be turned on for a CWA \(ServerVersion.tested.major).x server.")
         }
         guard info.permissions.canEdit, capabilities.singleFieldEdits != false else {

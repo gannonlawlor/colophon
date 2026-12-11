@@ -12,7 +12,12 @@ with "Colophon UI Test" so nothing real can match:
 - books the Send To test added to the editor's "Kobo Reading" shelf (the seed puts only Emma
   there; Phase 7);
 - the KEPUB format CWA stores when the reader test downloads Emma's Kobo edition (the seed has
-  none; removed as admin). The reader test puts Emma's Kobo reading position back itself.
+  none; removed as admin). The reader test puts Emma's Kobo reading position back itself;
+- the write self-check's series number (`EditingAccessTests` turns editing on, which runs the
+  check): every seeded book without a series has series number 1, so any other number on such a
+  book is put back to 1;
+- "The war of the worlds" left read for the editor (`EditingAccessTests` and `EditingTourTests`
+  mark it read and unread again; the seed has it unread).
 
 Uses the stored sessions (.cache/cookies-<user>.txt); talks only to the local test server.
 """
@@ -33,6 +38,9 @@ MARKER = "Colophon UI Test"
 STUB_PUBLISHER = "Colophon UI Test Press"
 BULK_TAG = "Colophon UI Test Tag"
 UPLOAD_TITLE = "Colophon UI Test Upload"
+# Seeded books without a series all have series number 1 (the write self-check raises it by one).
+SEED_SERIES_INDEX = 1.0
+UNREAD_BOOK = "The war of the worlds"
 
 
 def edit(c: CWA, field: str, book_id: int, value: str) -> None:
@@ -67,6 +75,17 @@ def main() -> None:
                 continue
             edit(editor, "tags", row["id"], ",".join(t for t in tags if t != BULK_TAG))
             print(f"removed the bulk test tag from book {row['id']}")
+            fixed += 1
+    for row in rows:
+        if not (row.get("series") or "").strip() and row.get("series_index") not in (None, SEED_SERIES_INDEX):
+            edit(editor, "series_index", row["id"], "1")
+            print(f"put the series number of book {row['id']} back to 1 (was {row['series_index']})")
+            fixed += 1
+        if row.get("title") == UNREAD_BOOK and row.get("read_status"):
+            r = editor.post(f"/ajax/toggleread/{row['id']}", headers={"X-Requested-With": "XMLHttpRequest"})
+            if r.status != 200:
+                raise SystemExit(f"toggleread {row['id']}: HTTP {r.status}")
+            print(f"marked book {row['id']} unread again for the editor")
             fixed += 1
     # The Kobo shelf holds exactly the seeded book.
     html = editor.get("/", csrf=None).text

@@ -118,9 +118,12 @@ public enum WriteAccessPolicy {
         case unsupported(ServerVersion)
     }
 
-    public static func decide(version: ServerVersion?, grant: WriteAccessGrant?) -> Decision {
+    /// - Parameter compatibility: overrides the version's own compatibility (the app's debug
+    ///   switch that treats the tested version as untested, for UI tests); `nil` uses the version's.
+    public static func decide(version: ServerVersion?, grant: WriteAccessGrant?,
+                              compatibility: ServerVersion.Compatibility? = nil) -> Decision {
         guard let version else { return .versionUnknown }
-        switch version.compatibility {
+        switch compatibility ?? version.compatibility {
         case .tested:
             return .allowed
         case .untested:
@@ -132,8 +135,9 @@ public enum WriteAccessPolicy {
     }
 
     /// The plain-language reason write controls show, or `nil` when writes are allowed.
-    public static func blockReason(version: ServerVersion?, grant: WriteAccessGrant?) -> String? {
-        reason(for: decide(version: version, grant: grant))
+    public static func blockReason(version: ServerVersion?, grant: WriteAccessGrant?,
+                                   compatibility: ServerVersion.Compatibility? = nil) -> String? {
+        reason(for: decide(version: version, grant: grant, compatibility: compatibility))
     }
 
     public static func reason(for decision: Decision) -> String? {
