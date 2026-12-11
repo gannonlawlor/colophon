@@ -78,8 +78,16 @@ final class SignInMethodTests: XCTestCase {
         XCTAssertTrue(suggestion.waitForExistence(timeout: 30), "a sign-in method is suggested")
         XCTAssertTrue(suggestion.label.contains("Web Page"), suggestion.label)
         XCTAssertTrue(app.staticTexts["Sent to a sign-in page"].exists)
-        app.buttons["connection.useSuggestion"].tap()
-        XCTAssertFalse(app.secureTextFields["connection.password"].exists, "no password field for a web sign-in")
+        // The address report's longer explanations put the button below the fold, under the
+        // keyboard from the address field: close the keyboard (Return does nothing else in the
+        // address field) and scroll the button into view first.
+        let returnKey = app.keyboards.buttons["Return"]
+        if returnKey.exists { returnKey.tap() }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+        let use = app.buttons["connection.useSuggestion"]
+        for _ in 0..<4 where !use.isHittable { app.swipeUp() }
+        use.tap()
+        XCTAssertTrue(app.secureTextFields["connection.password"].waitForNonExistence(timeout: 5), "no password field for a web sign-in")
 
         // 2. The web page: the gateway, then CWA's own form (the app never sees either password).
         app.buttons["connection.connect"].tap()

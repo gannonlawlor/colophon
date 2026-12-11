@@ -275,3 +275,21 @@ struct ReadingCenterTests {
         #expect(center.koboToken == nil)
     }
 }
+
+@Suite("Stored switches")
+struct StoredBoolTests {
+    @Test @MainActor func readsBooleansAndLaunchArgumentStrings() throws {
+        let suite = "colophon-storedbool-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == nil, "nothing stored: the default applies")
+        defaults.set(false, forKey: ReadingCenter.preferKEPUBKey)
+        #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == false)
+        // `-reader.preferKEPUB YES` on the command line arrives as a string.
+        defaults.set("YES", forKey: ReadingCenter.preferKEPUBKey)
+        #expect(defaults.object(forKey: ReadingCenter.preferKEPUBKey) as? Bool == nil, "what the old read missed")
+        #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == true)
+        defaults.set("NO", forKey: ReadingCenter.preferKEPUBKey)
+        #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == false)
+    }
+}

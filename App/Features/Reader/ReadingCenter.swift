@@ -106,7 +106,7 @@ final class ReadingCenter {
 
     /// Settings → Reading: keep the reading position in step with the Kobo (default on).
     var syncsWithKobo: Bool {
-        get { access(keyPath: \.syncsWithKobo); return defaults.object(forKey: Self.syncKey) as? Bool ?? true }
+        get { access(keyPath: \.syncsWithKobo); return defaults.storedBool(forKey: Self.syncKey) ?? true }
         set {
             withMutation(keyPath: \.syncsWithKobo) { defaults.set(newValue, forKey: Self.syncKey) }
             koboLink = newValue ? (loadToken() == nil ? .unknown : .linked) : .off
@@ -122,7 +122,7 @@ final class ReadingCenter {
     var prefersKEPUB: Bool {
         get {
             access(keyPath: \.prefersKEPUB)
-            return defaults.object(forKey: Self.preferKEPUBKey) as? Bool ?? Self.prefersKEPUBByDefault
+            return defaults.storedBool(forKey: Self.preferKEPUBKey) ?? Self.prefersKEPUBByDefault
         }
         set { withMutation(keyPath: \.prefersKEPUB) { defaults.set(newValue, forKey: Self.preferKEPUBKey) } }
     }
@@ -434,5 +434,14 @@ final class ReadingCenter {
     /// Records that a pulled server position is now this device's position.
     func adoptServerPosition(_ record: ReadingProgressRecord) {
         try? store.saveReadingProgress(record)
+    }
+}
+
+extension UserDefaults {
+    /// A stored switch, or `nil` when none is stored. Unlike `object(forKey:) as? Bool`, this also
+    /// reads a value given as a launch argument (`-reader.preferKEPUB YES` arrives as the string
+    /// "YES"), as `bool(forKey:)` does.
+    func storedBool(forKey key: String) -> Bool? {
+        object(forKey: key) == nil ? nil : bool(forKey: key)
     }
 }
