@@ -52,9 +52,8 @@ fi
 if [ -f "$ROOT/.cache/gateways/basic-auth/secrets.env" ]; then
   eval "$("$GW/basic-auth/gateway.sh" env)"
   export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_URL="$GW_BASIC_URL"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_PREFIX_URL="$GW_BASIC_PREFIX_URL"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_USER="$GW_BASIC_USER"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_PASSWORD="$GW_BASIC_PASSWORD"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_AUTH_USER="$GW_BASIC_USER"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_BASIC_AUTH_PASSWORD="$GW_BASIC_PASSWORD"
   found="$found basic-auth"
 fi
 [ -n "$found" ] || { echo "No gateway fixture is up (test-server/gateways/*/gateway.sh up)." >&2; exit 1; }

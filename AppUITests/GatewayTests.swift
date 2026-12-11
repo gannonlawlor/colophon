@@ -33,9 +33,10 @@ final class GatewayTests: XCTestCase {
     }
 
     private func gateway(_ key: String, fixture: String, marker: String) -> Gateway? {
+        let name = fixture.uppercased().replacingOccurrences(of: "-", with: "_")
         guard let url = environment["COLOPHON_UITEST_GW_\(key)_URL"], !url.isEmpty,
-              let user = environment["COLOPHON_UITEST_GW_\(fixture.uppercased())_USER"],
-              let password = environment["COLOPHON_UITEST_GW_\(fixture.uppercased())_PASSWORD"]
+              let user = environment["COLOPHON_UITEST_GW_\(name)_USER"],
+              let password = environment["COLOPHON_UITEST_GW_\(name)_PASSWORD"]
         else { return nil }
         return Gateway(fixture: fixture, url: url, user: user, password: password, pageMarker: marker)
     }
@@ -73,6 +74,70 @@ final class GatewayTests: XCTestCase {
             throw XCTSkip("Run through scripts/test-gateways.sh with the Authelia fixture up.")
         }
         try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: false, product: "Authelia")
+    }
+
+    /// HTTP Basic auth at the reverse proxy (Caddy `basic_auth`, its own account) in front of CWA's
+    /// own sign-in: Test Address diagnoses the proxy's password; Password plus Add Proxy Password
+    /// signs in; the proxy's header reaches every request (covers, downloads, background upload)
+    /// while CWA's Basic routes stay unused. `/kobo/` is exempt at the proxy.
+    @MainActor
+    func testHTTPBasicAtTheProxy() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("BASIC", fixture: "basic-auth", marker: "") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the basic-auth fixture up.")
+        }
+        app = XCUIApplication()
+        app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
+        app.launchEnvironment["COLOPHON_UITEST_UPLOAD"] = "1"
+        app.launch()
+        let skip = app.buttons["intro.skip"]
+        if skip.waitForExistence(timeout: 20) { skip.tap() }
+
+        XCTContext.runActivity(named: "Test Address: certificate, then the proxy's password is diagnosed") { _ in
+            type(gateway.url, into: app.textFields["connection.serverURL"], "server address")
+            app.buttons["connection.test"].tap()
+            let trust = app.buttons["address.trustCertificate"]
+            if trust.waitForExistence(timeout: 30) {
+                closeKeyboard()
+                for _ in 0..<4 where !trust.isHittable { app.swipeUp() }
+                trust.tap()
+            }
+            let line = app.staticTexts["The proxy asks for a password"]
+            XCTAssertTrue(line.waitForExistence(timeout: 30), "the report line")
+            let suggestion = app.element("address.suggestion")
+            XCTAssertTrue(suggestion.exists && suggestion.label.contains("Add Proxy Password"), suggestion.label)
+        }
+
+        XCTContext.runActivity(named: "Add Proxy Password, then CWA's own password") { _ in
+            closeKeyboard()
+            let add = app.buttons["headers.proxyPassword"]
+            for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
+            add.tap()
+            let alert = app.alerts["Proxy Password"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 5))
+            alert.textFields.firstMatch.tap()
+            alert.textFields.firstMatch.typeText(gateway.user)
+            alert.secureTextFields.firstMatch.tap()
+            alert.secureTextFields.firstMatch.typeText(gateway.password)
+            alert.buttons["Add"].tap()
+            for _ in 0..<6 where !app.textFields["connection.username"].isHittable { app.swipeDown() }
+            type(account.username, into: app.textFields["connection.username"], "user name")
+            type(account.password, into: app.secureTextFields["connection.password"], "password")
+            closeKeyboard()
+            let connect = app.buttons["connection.connect"]
+            for _ in 0..<6 where !connect.isHittable { app.swipeUp() }
+            connect.tap()
+            let continueButton = app.buttons["connection.continue"]
+            XCTAssertTrue(continueButton.waitForExistence(timeout: 60),
+                          "signed in: \(app.staticTexts["connection.error"].exists ? app.staticTexts["connection.error"].label : "")")
+            for _ in 0..<6 where !continueButton.isHittable { app.swipeUp() }
+            continueButton.tap()
+            app.dismissSavePasswordPromptIfShown()
+        }
+
+        try await exerciseLibrary(koboPasses: true)
+        try await exerciseSessionsAddressesAndSignOut(gateway, account: account, cwaFormFollows: false,
+                                                       behindGateway: true, passwordProfile: true)
     }
 
     /// oauth2-proxy in front of CWA with Dex as its OpenID Connect provider (plain HTTP on the
@@ -165,6 +230,14 @@ final class GatewayTests: XCTestCase {
             app.dismissSavePasswordPromptIfShown()
         }
 
+        try await exerciseLibrary(koboPasses: koboPasses)
+        try await exerciseSessionsAddressesAndSignOut(gateway, account: account, cwaFormFollows: cwaFormFollows,
+                                                       behindGateway: behindGateway)
+    }
+
+    /// First sync, a download, an edit (CSRF), Kobo requests and an upload, through the address.
+    @MainActor
+    private func exerciseLibrary(koboPasses: Bool) async throws {
         XCTContext.runActivity(named: "The first sync through the gateway") { _ in
             XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library through the gateway")
             app.dismissEarlierJobReport()
@@ -233,8 +306,14 @@ final class GatewayTests: XCTestCase {
             let deleted = try await admin.deleteBooks(titled: uploaded)
             XCTAssertEqual(deleted, 1, "the uploaded book is removed again")
         }
+    }
 
-        if behindGateway { XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
+    /// The gateway's and CWA's sessions ending, a second address without the gateway, sign-out.
+    @MainActor
+    private func exerciseSessionsAddressesAndSignOut(_ gateway: Gateway, account: TestServerAccount,
+                                                     cwaFormFollows: Bool, behindGateway: Bool,
+                                                     passwordProfile: Bool = false) async throws {
+        if behindGateway && !passwordProfile { XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
             control("/expire/\(gateway.fixture)")
             syncNowFromSettings()
             XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
@@ -247,7 +326,10 @@ final class GatewayTests: XCTestCase {
         XCTContext.runActivity(named: "CWA's session ends while the gateway's lasts") { _ in
             control("/cwa/end-sessions/\(account.username)")
             syncNowFromSettings()
-            if !behindGateway {
+            if passwordProfile {
+                XCTAssertFalse(app.navigationBars["Sign In Again"].waitForExistence(timeout: 10),
+                               "a password profile signs in again by itself")
+            } else if !behindGateway {
                 XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
                 tapOpenIDConnectButton()
                 signInAtGateway(gateway)
