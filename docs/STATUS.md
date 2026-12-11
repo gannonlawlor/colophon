@@ -1053,6 +1053,19 @@ Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the wh
 - Tests on `main` (iPhone 18 Pro): `make test` and `make test-optimized` pass, with `aRemovedTypefaceFallsBackToTheBooksFontAndKeepsTheRest` and `theAppShipsNoOpenDyslexicFontFiles` (it ignores the unshipped test bundle embedded in the host app); `AboutTests` (UI, iPhone 17e) passes.
 - Unverified: the strip step in a Release archive (same phase, before signing; check the first TestFlight build with `find Colophon.app -iname '*dyslexic*'`).
 
+### Live verification of safe writes and the merged UI suite (merged 2026-12-10)
+
+- **Capability probes, live (fixed).** On CWA 4.0.8 a GET never finds a POST-only route: Calibre-Web's catch-all `/<data>/<sort_param>/…` GET route answers any 2–4-segment path with the library page (200; signed out, 302 to /login), so the 405 assumption never held. Write routes are now probed with `OPTIONS` (Flask answers it before the view, login check and CSRF; `Allow` lists POST only for routes that take it). A missing two-segment read route answers 308 to the trailing-slash path (absent); a wrong body kind is unknown. `CWACapabilityContractTests` (editor and admin): everything present on 4.0.8, no POST, no login. API_NOTES §14, §14.1.
+- **Write self-check, live.** New `LibrarySyncContractTests`: passes on Pride and Prejudice with exactly two `series_index` POSTs; snapshot before/after 0 differences (enforced in `test-contract.sh`). CWA keeps a series number on a book without a series and takes the form's text ("1") back as exactly 1.0. API_NOTES §14.2.
+- **Value-route fallback.** Exercised live by telling the client the toggle routes are absent (no server change): every read/archive transition lands through `read_status`/`is_archived` despite 4.0.8's toggle bug. A server whose value routes really set the value: fakes only.
+- **Settings → Editing UI test.** Debug switch `COLOPHON_UITEST_UNTESTED_VERSION=1` / `-ColophonUntestedVersion YES` (`ServerVersion.appCompatibility`). `EditingAccessTests`: blocked controls with the reason, the explanation, the real self-check, mark read/unread, editing off. App fix: the self-check sheet and the turn-off confirmation were attached to a `Section` in the Settings list and never appeared, so "Turn On Editing…" did nothing. `uitest_cleanup.py` restores a self-check series number and the test book's read state.
+- **Diagnostics:** `capabilities` and `writeAccess` blocks (no user data; the checked book id is left out).
+- **Merge breaks fixed:** app — launch-argument switches ("YES" strings) were ignored by `object(forKey:) as? Bool` (now `UserDefaults.storedBool`), so ReaderTests read EPUB; a capability probe could re-store the account during sign-out (flaky `connectSyncAndSignOut`). Tests — AdminPanelTests scrolls to the admin row; SignInMethodTests closes the keyboard before "Use Web Page".
+- **Tests (in the worktree):** `make build`, `make test`, `make test-optimized`, `make test-contract` (39 English, 39 German, the self-check suite) pass. Full UI suite: 18 of 27 passed on the first run; the 9 failures (AdminPanel and its knock-on failures in tests left signed in as admin, the Kobo reader, the SSO tap, and four caused by a build from the main checkout installed on the same simulator mid-run: the parent's `make test` after another merge) all pass after the fixes, re-run on a dedicated simulator. IPadTourTests passes on iPad Pro 13-inch (M5).
+- **Server:** one `devctl restart colophon-cwa-test` (CWA's "prepared" state after the UI runs); final snapshot 0 differences, all accounts `en`.
+- **Unverified:** an absence observed on a real server; the value routes on a server without toggle routes.
+- **Lesson:** runs from the main checkout must not use a simulator an agent's UI suite is using.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
