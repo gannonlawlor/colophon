@@ -49,7 +49,7 @@ Verified against `colophon-cwa-test` (CWA v4.0.8) and `cps/kobo.py` / `cps/kobo_
 - **`ReadiumBookSession` & `ReaderView`**:
   - Opens local file with `AssetRetriever` + `PublicationOpener` (`DefaultFileAsset`, `DefaultParser`).
   - Wraps `EPUBNavigatorViewController` (or `PDFNavigatorViewController` for PDFs) in a `UIViewControllerRepresentable` inside a full-screen reader cover (hides tab bar / status bar on tap).
-  - **Reader Preferences** (persisted per device in `UserDefaults`): theme (System / Light / Sepia / Dark), font family (Publisher / Serif / Sans / OpenDyslexic), font size, line height, margins, scroll vs paginated mode.
+  - **Reader Preferences** (persisted per device in `UserDefaults`): theme (System / Light / Sepia / Dark), font family (Publisher / Serif / Sans; OpenDyslexic was removed on 2026-12-10), font size, line height, margins, scroll vs paginated mode.
   - **Chrome (toggled by center tap):** top bar (Close, book title, Sync status indicator, TOC button, Appearance `Aa` popover); bottom bar (chapter title, progress percentage & scrubber, page-in-chapter).
 - **`KoboSpanBridge`** (the sync magic):
   - **Reading current position (Colophon → Kobo):** On `navigator(_:locationDidChange:)` (debounced ~1.5s + on close/background), run a tiny JS snippet via `epubNavigator.evaluateJavaScript(...)`:
