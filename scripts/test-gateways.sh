@@ -28,6 +28,7 @@ if [ -f "$ROOT/.cache/gateways/authelia/secrets.env" ]; then
   eval "$("$GW/authelia/gateway.sh" env)"
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_A_URL="$GW_AUTHELIA_MODE_A"
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_B_URL="$GW_AUTHELIA_MODE_B"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_PREFIX_URL="$GW_AUTHELIA_PREFIX"
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_USER="$GW_AUTHELIA_USER"
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_PASSWORD="$GW_AUTHELIA_PASSWORD"
   found="$found authelia"
@@ -40,13 +41,13 @@ if [ -f "$ROOT/.cache/gateways/authentik/secrets.env" ]; then
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHENTIK_PASSWORD="$GW_AUTHENTIK_PASSWORD"
   found="$found authentik"
 fi
-if [ -f "$ROOT/.cache/gateways/oauth2-proxy/secrets.env" ]; then
-  eval "$("$GW/oauth2-proxy/gateway.sh" env)"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_OAUTH2PROXY_A_URL="$GW_OAUTH2PROXY_URL"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_OAUTH2PROXY_USER="$GW_DEX_USER"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_OAUTH2PROXY_PASSWORD="$GW_DEX_PASSWORD"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_CWAOIDC_URL="$GW_CWA_OIDC_URL"
-  found="$found oauth2-proxy"
+if [ -f "$ROOT/.cache/gateways/oidc/secrets.env" ]; then
+  eval "$("$GW/oidc/gateway.sh" env)"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_OIDC_PROXY_URL="$GW_OIDC_PROXY"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_OIDC_CWA_URL="$GW_OIDC_CWA"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_OIDC_USER="$GW_OIDC_USER"
+  export TEST_RUNNER_COLOPHON_UITEST_GW_OIDC_PASSWORD="$GW_OIDC_PASSWORD"
+  found="$found oidc"
 fi
 if [ -f "$ROOT/.cache/gateways/basic-auth/secrets.env" ]; then
   eval "$("$GW/basic-auth/gateway.sh" env)"

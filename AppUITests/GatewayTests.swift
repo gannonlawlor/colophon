@@ -64,11 +64,48 @@ final class GatewayTests: XCTestCase {
         try await runLifeCycle(gateway, account: account, cwaFormFollows: false, koboPasses: true, product: "Authelia")
     }
 
+    /// Authelia in front of CWA served under a path prefix (`/books/`, `X-Script-Name`): every
+    /// route, the gateway's return address and CWA's own form keep the prefix.
+    @MainActor
+    func testAutheliaUnderAPathPrefix() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("AUTHELIA_PREFIX", fixture: "authelia", marker: "Sign in") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the Authelia fixture up.")
+        }
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: false, product: "Authelia")
+    }
+
+    /// oauth2-proxy in front of CWA with Dex as its OpenID Connect provider (plain HTTP on the
+    /// LAN, another host): Dex's page, then CWA's own form. `/kobo/` is let through
+    /// (`--skip-auth-route=^/kobo/`, the recipe in SUPPORT.md).
+    @MainActor
+    func testOAuth2ProxyWithDex() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("OIDC_PROXY", fixture: "oidc", marker: "Log in") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the oidc fixture up.")
+        }
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: true, product: nil)
+    }
+
+    /// CWA's own "OpenID Connect" login (generic OIDC, Dex): no gateway in front, so Test Address
+    /// sees CWA and Web Page is chosen by hand; the page's OpenID Connect button leads to Dex.
+    @MainActor
+    func testCWAOwnOpenIDConnectLogin() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("OIDC_CWA", fixture: "oidc", marker: "Log in") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the oidc fixture up.")
+        }
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: false, koboPasses: true, product: nil,
+                               behindGateway: false)
+    }
+
     // MARK: - The life cycle
 
+    /// - Parameter behindGateway: false for CWA's own OIDC login: Web Page is chosen by hand,
+    ///   each sign-in starts with CWA's "OpenID Connect" button, and there is no gateway session.
     @MainActor
     private func runLifeCycle(_ gateway: Gateway, account: TestServerAccount, cwaFormFollows: Bool,
-                              koboPasses: Bool, product: String?) async throws {
+                              koboPasses: Bool, product: String?, behindGateway: Bool = true) async throws {
         app = XCUIApplication()
         app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
         app.launchEnvironment["COLOPHON_UITEST_UPLOAD"] = "1"
@@ -89,14 +126,23 @@ final class GatewayTests: XCTestCase {
                 for _ in 0..<4 where !trust.isHittable { app.swipeUp() }
                 trust.tap()
             }
-            XCTAssertTrue(suggestion.waitForExistence(timeout: 30), "a sign-in method is suggested")
-            XCTAssertTrue(suggestion.label.contains("Web Page"), suggestion.label)
-            if let product { XCTAssertTrue(suggestion.label.contains(product), "names the gateway: \(suggestion.label)") }
-            XCTAssertTrue(app.staticTexts["Sent to a sign-in page"].exists, "the report line")
-            closeKeyboard()
-            let use = app.buttons["connection.useSuggestion"]
-            for _ in 0..<4 where !use.isHittable { app.swipeUp() }
-            use.tap()
+            if behindGateway {
+                XCTAssertTrue(suggestion.waitForExistence(timeout: 30), "a sign-in method is suggested")
+                XCTAssertTrue(suggestion.label.contains("Web Page"), suggestion.label)
+                if let product { XCTAssertTrue(suggestion.label.contains(product), "names the gateway: \(suggestion.label)") }
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Sent to a sign-in page")).firstMatch.exists,
+                              "the report line")
+                closeKeyboard()
+                let use = app.buttons["connection.useSuggestion"]
+                for _ in 0..<4 where !use.isHittable { app.swipeUp() }
+                use.tap()
+            } else {
+                // CWA answers: no gateway to detect. The OIDC button is on CWA's own page.
+                XCTAssertTrue(app.element("connection.version").waitForExistence(timeout: 30), "CWA answers")
+                closeKeyboard()
+                for _ in 0..<4 where !app.segmentedControls["connection.method"].isHittable { app.swipeDown() }
+                app.segmentedControls["connection.method"].buttons["Web Page"].tap()
+            }
             XCTAssertTrue(app.secureTextFields["connection.password"].waitForNonExistence(timeout: 5), "no password field")
         }
 
@@ -104,6 +150,7 @@ final class GatewayTests: XCTestCase {
             let connect = app.buttons["connection.connect"]
             for _ in 0..<4 where !connect.isHittable { app.swipeUp() }
             connect.tap()
+            if !behindGateway { tapOpenIDConnectButton() }
             signInAtGateway(gateway)
             if cwaFormFollows { signInOnCWAForm(account) }
             let continueButton = app.buttons["connection.continue"]
@@ -187,7 +234,7 @@ final class GatewayTests: XCTestCase {
             XCTAssertEqual(deleted, 1, "the uploaded book is removed again")
         }
 
-        XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
+        if behindGateway { XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
             control("/expire/\(gateway.fixture)")
             syncNowFromSettings()
             XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
@@ -195,12 +242,17 @@ final class GatewayTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
             app.openLibraryRoot()
             waitForSyncUpdated()
-        }
+        } }
 
         XCTContext.runActivity(named: "CWA's session ends while the gateway's lasts") { _ in
             control("/cwa/end-sessions/\(account.username)")
             syncNowFromSettings()
-            if cwaFormFollows {
+            if !behindGateway {
+                XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
+                tapOpenIDConnectButton()
+                signInAtGateway(gateway)
+                XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
+            } else if cwaFormFollows {
                 XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
                 signInOnCWAForm(account)
                 XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
@@ -257,6 +309,22 @@ final class GatewayTests: XCTestCase {
     }
 
     // MARK: - Steps
+
+    /// CWA's sign-in page with OAuth on: its "OpenID Connect" button leads to the provider.
+    @MainActor
+    private func tapOpenIDConnectButton() {
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 30), "sign-in page")
+        let trust = app.buttons["browser.trustCertificate"]
+        let button = web.links.matching(NSPredicate(format: "label CONTAINS[c] %@", "OpenID Connect")).firstMatch
+        let deadline = Date().addingTimeInterval(45)
+        while Date() < deadline, !button.exists {
+            if trust.exists, trust.isHittable { trust.tap() }
+            usleep(500_000)
+        }
+        XCTAssertTrue(button.exists, "CWA's OpenID Connect button")
+        button.tap()
+    }
 
     /// Signs in on a gateway's page in the sign-in sheet, trusting its sign-in host's certificate
     /// first when the sheet asks (a private CA).
