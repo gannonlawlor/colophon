@@ -72,6 +72,34 @@ struct AppModelTests {
         #expect(transport.cookieClears >= 2)
     }
 
+    /// Sign-out removes the certificates trusted for the profile's addresses (and only those),
+    /// from the App Group store the share extension and background uploads read.
+    @Test func signOutForgetsTheProfilesCertificatePins() async throws {
+        let defaults = freshDefaults()
+        var dependencies = self.dependencies
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        dependencies.trust = trust
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        let connection = ConnectionViewModel()
+        connection.serverURL = "http://cwa.test"
+        connection.username = "editor"
+        connection.password = "secret"
+        connection.plainHTTPAccepted = true
+        await connection.validate(using: app)
+        connection.continueToLibrary(using: app)
+        try await waitFor { app.route == .main && !app.isSyncing }
+        // As if the user had trusted a certificate for this address and for another server.
+        trust.trust(CertificateInfo(host: "cwa.test", port: 80, sha256: "AA", subject: "cwa"))
+        trust.trust(CertificateInfo(host: "elsewhere.test", port: 443, sha256: "BB", subject: "other"))
+
+        await app.signOut()
+        #expect(trust.pin(host: "cwa.test", port: 80) == nil)
+        #expect(trust.pin(host: "elsewhere.test", port: 443) != nil, "pins of other addresses are not the profile's")
+        let shared = CertificateTrustStore.persisted(in: defaults)
+        #expect(shared.allPins.map(\.certificate.key) == ["elsewhere.test:443"], "removed from the shared store too")
+    }
+
     @Test func relaunchWithSyncedLibraryOpensMain() async throws {
         try accounts.save(StoredAccount(serverURL: "http://cwa.test", username: "editor", password: "secret", customHeaders: []))
         try dependencies.libraryStore.setSyncDate(Date(), for: SyncStateKey.lastFullSync)

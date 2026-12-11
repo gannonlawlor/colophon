@@ -115,6 +115,31 @@ public final class CertificateTrustStore: @unchecked Sendable {
         persist(all)
     }
 
+    /// Forgets the pins (and remembered refusals) of these addresses, in one write. Ports
+    /// default to the scheme's (443 for https, 80 for http), as `error(for:)` does. Used at
+    /// sign-out for every address of the profile being signed out: the next connection to that
+    /// address then shows its certificate and asks again (trust on first use is kept), and no
+    /// host name stays on the device.
+    public func forget(addresses: [URL]) {
+        let keys = Set(addresses.compactMap(Self.key(for:)))
+        guard !keys.isEmpty else { return }
+        let all: [CertificatePin] = lock.withLock {
+            for key in keys {
+                pins[key] = nil
+                refusals[key] = nil
+            }
+            return Array(pins.values)
+        }
+        persist(all)
+    }
+
+    /// The `host:port` key for an address, `nil` without a host.
+    public static func key(for url: URL) -> String? {
+        guard let host = url.host(), !host.isEmpty else { return nil }
+        let port = url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
+        return key(host: host, port: port)
+    }
+
     /// Why the last connection to the address was refused, if it was refused for its certificate.
     public func lastRefusal(host: String, port: Int) -> Decision? {
         lock.withLock { refusals[Self.key(host: host, port: port)] }

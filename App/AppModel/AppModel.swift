@@ -721,6 +721,14 @@ final class AppModel {
     }
 
     private func eraseLocalState() async {
+        // The certificates trusted for this profile's addresses go with it (after the logout
+        // above, which may still need them): no host name stays behind, and signing in again
+        // shows the certificate and asks again. Shared through the App Group, so the share
+        // extension and background uploads stop trusting them too.
+        let account = session?.account ?? ((try? dependencies.accountStore.load()) ?? nil)
+        if let account {
+            dependencies.trust?.forget(addresses: account.addresses.compactMap { URL(string: $0.url) })
+        }
         do { try dependencies.accountStore.delete() } catch {
             logger.error("Could not delete the stored account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
