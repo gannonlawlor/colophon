@@ -276,13 +276,14 @@ public struct CWAClient: Sendable {
 
 extension CWAClient {
     /// Whether the OPDS feeds (HTTP Basic) can be used. A browser sign-in has no password for
-    /// them, and a server may not offer them (`capabilities.opdsFeeds`); the sync then skips the
+    /// them, an address with a proxy's own `Authorization` header cannot carry it, and a server
+    /// may not offer them (`capabilities.opdsFeeds`); the sync then skips the
     /// formats pass and reads shelves from the HTML pages.
-    public var supportsFeeds: Bool { session.basicPolicy != .unavailable && capabilities.opdsFeeds != false }
+    public var supportsFeeds: Bool { session.basicRoutesUsable && capabilities.opdsFeeds != false }
 
     /// Whether `/ajax/book/<uuid>` (HTTP Basic) can be used for book details; otherwise the
     /// details pass reads `/book/<id>` pages.
-    public var supportsDetailsRoute: Bool { session.basicPolicy != .unavailable && capabilities.bookDetailsRoute != false }
+    public var supportsDetailsRoute: Bool { session.basicRoutesUsable && capabilities.bookDetailsRoute != false }
 
     /// The account name on `/me` (session auth): the check for a header-only or browser sign-in.
     /// Throws `unauthorized` when the request is not signed in.

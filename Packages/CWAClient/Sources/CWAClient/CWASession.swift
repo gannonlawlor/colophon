@@ -24,6 +24,17 @@ public actor CWASession {
     /// What this server offers (`ServerCapabilities`), shared by every client of the session.
     public nonisolated let capabilityBox = ServerCapabilityBox()
 
+    /// Whether HTTP Basic routes can be used at the active address. Not with a web-page profile
+    /// (no password), and not at an address whose own headers carry an `Authorization` header:
+    /// that is a gateway's or proxy's password (HTTP Basic at a reverse proxy, or Authelia's
+    /// header sign-in). CWA's credentials in its place would be refused by the proxy, and CWA
+    /// checks the gateway's credentials against its own accounts on these routes, even when its
+    /// reverse-proxy header login has signed the request in (verified live against Caddy
+    /// `basic_auth` and Authelia in front of CWA 4.0.8). The sync then reads the HTML pages.
+    public nonisolated var basicRoutesUsable: Bool {
+        basicPolicy != .unavailable && !configuration.carriesOwnAuthorization
+    }
+
     /// How HTTP Basic routes authenticate. They do not accept the session cookie.
     public enum BasicAuthPolicy: Sendable, Equatable {
         /// With the stored username and password (password sign-in).
@@ -97,6 +108,9 @@ public actor CWASession {
         let configuration = self.configuration
         let builder = RequestBuilder(configuration: configuration)
         var basic: Credentials?
+        // A gateway's or proxy's own Authorization header cannot go to CWA's Basic routes, nor be
+        // replaced by CWA's credentials (see `basicRoutesUsable`).
+        if request.auth == .basic, configuration.carriesOwnAuthorization { throw CWAError.unauthorized(.noCredentials) }
         if request.auth == .basic {
             switch basicPolicy {
             case .credentials:
@@ -139,6 +153,15 @@ public actor CWASession {
             guard request.replaysAfterRelogin else { throw CWAError.sessionRenewed }
             return try await perform(request, mayRelogin: false, mayRefreshCSRF: mayRefreshCSRF)
         }
+    }
+
+    /// Sends a request that carries no session (`.anonymous`: no cookies, no CSRF, no Basic) and
+    /// returns the answer as it came, without the session's interpretation. For the Kobo routes,
+    /// whose gateway answers need their own reading (`CWAClient.sendKobo`).
+    public func sendWithoutSession(_ request: HTTPRequest) async throws -> HTTPResponse {
+        precondition(request.auth == .anonymous && !request.attachesCSRF, "only for requests without a session")
+        try Task.checkCancellation()
+        return try await transmit(builder.urlRequest(for: request))
     }
 
     // MARK: - Downloads

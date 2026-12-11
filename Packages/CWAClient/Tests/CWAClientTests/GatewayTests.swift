@@ -1,0 +1,169 @@
+import Foundation
+import Testing
+@testable import CWAClient
+
+/// Release plan 1.9: what real gateways answer (observed live against Authelia 4.39 behind Caddy,
+/// authentik, oauth2-proxy; docs/COMPATIBILITY.md "Gateways"), and what the client makes of it.
+@Suite("gateways in front of CWA")
+struct GatewayTests {
+    static let books = URL(string: "https://books.example.test/health")!
+
+    func configuration(_ url: String = "https://books.example.test", headers: [CustomHeader] = []) throws -> ServerConfiguration {
+        try ServerConfiguration(serverURL: url, customHeaders: headers)
+    }
+
+    /// Authelia answers a request whose `Accept` does not name HTML with 401 and its portal's address.
+    func autheliaUnauthorized(_ path: String = "/health") -> HTTPResponse {
+        HTTPResponse(statusCode: 401, headers: [
+            "Location": "https://auth.example.test/?rd=https%3A%2F%2Fbooks.example.test\(path)&rm=GET",
+            "Content-Type": "text/html; charset=utf-8",
+        ], body: Data("<a href=\"https://auth.example.test/\">401 Unauthorized</a>".utf8), url: Self.books)
+    }
+
+    // MARK: Detection
+
+    @Test func autheliasUnauthorizedWithALocationIsASignIn() throws {
+        let gateway = try #require(GatewayDetection.signIn(autheliaUnauthorized(), configuration: try configuration()))
+        #expect(gateway.host == "auth.example.test")
+        #expect(gateway.product == "Authelia")
+    }
+
+    @Test func authentiksSameHostOutpostRedirectIsASignIn() throws {
+        let response = HTTPResponse(statusCode: 302, headers: ["Location": "/outpost.goauthentik.io/start?rd=https%3A%2F%2Fbooks.example.test%2Fhealth"], url: Self.books)
+        let gateway = try #require(GatewayDetection.signIn(response, configuration: try configuration()))
+        #expect(gateway.host == "books.example.test")
+        #expect(gateway.product == "authentik")
+    }
+
+    @Test func oauth2ProxysSignInPageIsASignIn() throws {
+        let page = #"<html><body><form method="GET" action="/oauth2/start"><button type="submit">Sign in with OpenID Connect</button></form></body></html>"#
+        let response = HTTPResponse(statusCode: 403, headers: ["Content-Type": "text/html"], body: Data(page.utf8), url: Self.books)
+        #expect(GatewayDetection.signIn(response, configuration: try configuration())?.product == "oauth2-proxy")
+    }
+
+    @Test func cloudflareAccessIsNamed() throws {
+        let response = HTTPResponse(statusCode: 302, headers: ["Location": "https://team.cloudflareaccess.com/cdn-cgi/access/login/books.example.test?redirect_url=%2F"], url: Self.books)
+        #expect(GatewayDetection.signIn(response, configuration: try configuration())?.product == "Cloudflare Access")
+    }
+
+    @Test func cwasOwnAnswersAreNotGateways() throws {
+        let config = try configuration()
+        for response in [
+            HTTPResponse(statusCode: 302, headers: ["Location": "/login?next=%2Fme"], url: Self.books),
+            HTTPResponse(statusCode: 308, headers: ["Location": "https://books.example.test/opds/"], url: Self.books),
+            HTTPResponse(statusCode: 403, headers: ["Content-Type": "text/html"], body: Data("<title>403 Forbidden</title>".utf8), url: Self.books),
+            HTTPResponse(statusCode: 401, headers: ["WWW-Authenticate": "Basic realm=\"Authentication Required\""], url: Self.books),
+            HTTPResponse(statusCode: 200, url: Self.books),
+        ] {
+            #expect(GatewayDetection.signIn(response, configuration: config) == nil, "\(response.statusCode)")
+        }
+    }
+
+    // MARK: Address probe
+
+    @Test func theProbeReadsAutheliasUnauthorizedAsASignInRedirect() throws {
+        let result = AddressProbe.classify(autheliaUnauthorized(), configuration: try configuration(), latency: 0.1)
+        #expect(result.problem == .redirectedElsewhere(host: "auth.example.test", product: "Authelia"))
+        #expect(result.reachedGateway)
+        #expect(!result.isUsable)
+    }
+
+    @Test func theProbeReadsAProxysBasicChallenge() throws {
+        let response = HTTPResponse(statusCode: 401, headers: ["WWW-Authenticate": "Basic realm=\"Books\""], url: Self.books)
+        let result = AddressProbe.classify(response, configuration: try configuration(), latency: 0.1)
+        #expect(result.problem == .proxyPassword(realm: "Books"))
+    }
+
+    @Test func aSameHostRedirectThatIsNoGatewayIsStillNotCWA() throws {
+        let response = HTTPResponse(statusCode: 302, headers: ["Location": "/somewhere"], url: Self.books)
+        guard case .notCWA? = AddressProbe.classify(response, configuration: try configuration(), latency: 0).problem else {
+            Issue.record("expected notCWA")
+            return
+        }
+    }
+
+    // MARK: Session requests
+
+    @Test func aGatewaysUnauthorizedEndsTheSession() throws {
+        let config = try configuration()
+        let json = HTTPRequest(path: "/ajax/listbooks", expects: .json)
+        #expect(ResponseClassifier.classify(autheliaUnauthorized("/ajax/listbooks"), for: json, configuration: config) == .loggedOut)
+        let outpost = HTTPResponse(statusCode: 302, headers: ["Location": "/outpost.goauthentik.io/start?rd=x"], url: Self.books)
+        let html = HTTPRequest(path: "/me", expects: .html)
+        #expect(ResponseClassifier.classify(outpost, for: html, configuration: config) == .loggedOut,
+                "an HTML read sent to authentik's outpost is not a success")
+    }
+
+    // MARK: Kobo
+
+    func koboClient(_ handler: @escaping StubTransport.Handler) throws -> CWAClient {
+        CWAClient(session: CWASession(configuration: try configuration(), transport: StubTransport(handler), credentialProvider: nil))
+    }
+
+    @Test func koboRequestsStoppedByAGatewaySayWhy() async throws {
+        let client = try koboClient { request in
+            HTTPResponse(statusCode: 401, headers: ["Location": "https://auth.example.test/?rd=x&rm=GET"], url: request.url!)
+        }
+        await #expect(throws: KoboSyncError.blockedByGateway("Authelia (auth.example.test)")) {
+            _ = try await client.koboReadingState(token: KoboTests.token, bookUUID: KoboTests.uuid)
+        }
+        let put = try koboClient { request in
+            HTTPResponse(statusCode: 303, headers: ["Location": "https://auth.example.test/?rd=x&rm=PUT"], url: request.url!)
+        }
+        await #expect(throws: KoboSyncError.blockedByGateway("Authelia (auth.example.test)"),
+                      "before the fix a write was taken for an unknown book and silently dropped") {
+            try await put.updateKoboReadingState(token: KoboTests.token, update: KoboStateUpdate(
+                bookUUID: KoboTests.uuid, progressPercent: 1, contentSourceProgressPercent: 1, location: nil, status: .reading))
+        }
+    }
+
+    @Test func theKoboStoreHandOffIsStillAnUnknownBook() async throws {
+        let client = try koboClient { request in .redirect(to: "https://storeapi.kobo.com/v1/library/x/state", url: request.url!) }
+        #expect(try await client.koboReadingState(token: KoboTests.token, bookUUID: KoboTests.uuid) == nil)
+    }
+
+    // MARK: Failover
+
+    @Test func aCheckedAddressBehindAGatewayIsUsed() {
+        let outside = UUID(), home = UUID()
+        let gateway = AddressProbeResult(answered: true, version: nil, problem: .redirectedElsewhere(host: "auth.example.test"), latency: 0.2)
+        let down = AddressProbeResult(answered: false, version: nil, problem: .noAnswer("timed out"), latency: 4)
+        var machine = AddressFailover(order: [home, outside], active: home, verified: [home, outside])
+        _ = machine.handle(.evaluate)
+        #expect(machine.handle(.probed([home: down, outside: gateway])) == [.activate(outside)],
+                "away from home, the gateway address is the way in (before the fix: no address usable)")
+        #expect(machine.status(of: outside) == .usable(latency: 0.2))
+    }
+
+    @Test func anUncheckedAddressBehindAGatewayIsNotUsed() {
+        let first = UUID(), other = UUID()
+        let gateway = AddressProbeResult(answered: true, version: nil, problem: .redirectedElsewhere(host: "auth.example.test"), latency: 0.2)
+        let down = AddressProbeResult(answered: false, version: nil, problem: .noAnswer("timed out"), latency: 4)
+        var machine = AddressFailover(order: [first, other], active: first, verified: [first])
+        _ = machine.handle(.evaluate)
+        #expect(machine.handle(.probed([first: down, other: gateway])) == [.noneUsable])
+    }
+
+    // MARK: HTTP Basic at a proxy
+
+    @Test func anAddressWithItsOwnAuthorizationKeepsItOnEveryRoute() async throws {
+        let header = CustomHeader(name: "Authorization", value: "Basic cHJveHk6c2VjcmV0")
+        let transport = StubTransport { request in .html("<feed/>", url: request.url!) }
+        let session = CWASession(configuration: try configuration(headers: [header]), transport: transport,
+                                 credentialProvider: StaticCredentials(Credentials(username: "editor", password: "pw")))
+        #expect(!session.basicRoutesUsable)
+        #expect(!CWAClient(session: session).supportsFeeds)
+        await #expect(throws: CWAError.unauthorized(.noCredentials)) {
+            _ = try await session.send(HTTPRequest(path: "/opds", auth: .basic, expects: .xml))
+        }
+        #expect(transport.requests.isEmpty, "CWA's credentials never replace the proxy's")
+        let plain = CWASession(configuration: try configuration(), transport: transport, credentialProvider: nil)
+        #expect(plain.basicRoutesUsable)
+    }
+}
+
+private struct StaticCredentials: CredentialProvider {
+    let value: Credentials
+    init(_ value: Credentials) { self.value = value }
+    func credentials() async -> Credentials? { value }
+}

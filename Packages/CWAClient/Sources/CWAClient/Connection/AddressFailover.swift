@@ -4,7 +4,8 @@ import Foundation
 /// app's coordinator feeds it events and carries out the effects it returns.
 ///
 /// Rules:
-/// - The first address in the user's order whose quick probe answered as CWA is used.
+/// - The first address in the user's order whose quick probe answered as CWA is used. A checked
+///   address whose sign-in gateway answered the probe counts as answering (see `answers`).
 /// - An address is used only after it was verified to lead to the same library (once; the
 ///   verified set is persisted with the profile). One that leads to another library is never used.
 /// - Everything is re-evaluated when the network path changes, when a request to the active
@@ -79,7 +80,16 @@ public struct AddressFailover: Sendable, Equatable {
         if let reason = excluded[id] { return .differentLibrary(reason) }
         if let reason = failedChecks[id] { return .unchecked(reason) }
         guard let probe = probes[id] else { return .unknown }
-        return probe.isUsable ? .usable(latency: probe.latency) : .unusable(probe.problem)
+        return answers(id) ? .usable(latency: probe.latency) : .unusable(probe.problem)
+    }
+
+    /// The address can be used now: CWA answered its probe, or it is an address already checked
+    /// to lead to this library whose sign-in gateway answered (the probe carries no session, so
+    /// a gateway in front always answers it with its sign-in; the session's own requests pass,
+    /// and an ended gateway session is handled like any ended session).
+    private func answers(_ id: UUID) -> Bool {
+        guard let probe = probes[id] else { return false }
+        return probe.isUsable || (probe.reachedGateway && verified.contains(id))
     }
 
     public mutating func handle(_ event: Event) -> [Effect] {
@@ -128,7 +138,7 @@ public struct AddressFailover: Sendable, Equatable {
 
     private mutating func decide() -> [Effect] {
         let candidates = order.filter { id in
-            probes[id]?.isUsable == true && excluded[id] == nil && failedChecks[id] == nil
+            answers(id) && excluded[id] == nil && failedChecks[id] == nil
         }
         guard let choice = candidates.first else {
             return finish([.noneUsable])
