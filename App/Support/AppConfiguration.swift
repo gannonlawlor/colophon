@@ -30,6 +30,16 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Debug launch argument `-ColophonFrameGapMonitor YES`: show `FrameGapOverlay` (late frames
+    /// while scrolling, for the large-library UI test). Ignored in release builds.
+    static var showsFrameGapMonitor: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "ColophonFrameGapMonitor")
+        #else
+        false
+        #endif
+    }
+
     /// Debug launch environment `COLOPHON_UITEST_SIGNED_OUT=1`: start signed out on throwaway
     /// in-memory dependencies (no Keychain item, database or preferences of the real app are
     /// read or changed), with the introduction not yet seen. For UI tests of the first run that

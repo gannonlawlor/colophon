@@ -26,6 +26,13 @@ struct ColophonApp: App {
         WindowGroup {
             if let model {
                 RootView()
+                    #if DEBUG
+                    .overlay(alignment: .bottom) {
+                        if AppConfiguration.showsFrameGapMonitor {
+                            FrameGapOverlay().padding(.bottom, 110)
+                        }
+                    }
+                    #endif
                     .environment(model)
                     .environment(model.providerImages)
                     .preferredColorScheme(AppConfiguration.forcedColorScheme.flatMap { $0 == "dark" ? .dark : $0 == "light" ? .light : nil })

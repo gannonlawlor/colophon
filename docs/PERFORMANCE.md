@@ -186,3 +186,26 @@ Also changed:
   then returns wrong pages. A stored sort key (`CFStringTransform`/ICU collation key, rebuilt when
   the language changes) would bring it to the date-added cost (4–12 ms); left until someone with
   a library that size finds it slow, since it touches every write path.
+
+## Scrolling: frame gaps on the simulator (2026-12-11)
+
+Xcode's hitch metrics are not reported on the simulator, so `LargeLibraryScrollTests.testFrameGapsWhileFlinging` reads the app's own display link instead (`FrameGapMonitor`, debug only, `-ColophonFrameGapMonitor YES`): a callback more than half a frame late counts as a late frame. It sees a blocked main thread, not the render server's work, and the Mac is faster than a phone: a clean result here is a lower bound, a stall here is a stall everywhere. Run: `TEST_RUNNER_COLOPHON_PERF_BOOKS=20000 scripts/test-ui.sh -only-testing:ColophonUITests/LargeLibraryScrollTests/testFrameGapsWhileFlinging`.
+
+Debug build, iPhone 18 Pro simulator, synthetic library, 12 fast swipes up and 4 down per layout:
+
+| Books | Layout | Frames | Late | Worst gap | Late time |
+|---|---|---|---|---|---|
+| 5,000 | grid | 2,663 | 53 | 73 ms | 1.5 s |
+| 5,000 | list | 2,652 | 44 | 365 ms | 2.0 s |
+| 20,000 | grid | 2,664 | 56 | 73 ms | 1.7 s |
+| 20,000 | list | 2,661 | 78 | 1,941 ms | 5.9 s |
+
+The grid's late frames (about 2 %, 30 ms each, the same at both sizes) coincide with the test's own swipe events and accessibility snapshots.
+
+### List layout stalls (open)
+
+In the list layout the app freezes for a time proportional to the library's size, several times per fling. A `sample` of the app during the list phase puts the time in `UpdateCollectionViewListCoordinator.updateValue → SectionAccumulator.formResult → ForEachList.applyNodes → ForEachState.forEachItem`: SwiftUI's `List` walks every element of the `ForEach` again whenever the list is invalidated. Counters showed two triggers: `BookCollectionView.body` being evaluated again while scrolling (twice in 16 swipes; the cause in the parent is not yet found) and every page of rows that loads. The likely reason each walk is expensive: a row's root is conditional (the `if` in the `ForEach` closure and the three branches of `BookRowActionsModifier`), so the list cannot count rows without evaluating each one. Not the cause: row eviction (same stall with eviction off).
+
+Done so far: `BookCollectionModel.apply` no longer re-assigns an unchanged id list (every library write used to invalidate the list). Tried and reverted: a separate view per row (no measurable change). Mind the note in `BookRowActions.swift`: flattening the branches once made the collection view abort when a book was removed from a shelf by its swipe action.
+
+The test expects the list assertions to fail (`XCTExpectFailure`, not strict) until this is fixed; the grid must pass.

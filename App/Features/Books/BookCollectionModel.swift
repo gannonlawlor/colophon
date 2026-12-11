@@ -69,12 +69,14 @@ final class BookCollectionModel {
     /// Installs a new id list and reloads the resident pages (or the first page).
     func apply(_ newIDs: [Int]) {
         let changedOrder = newIDs != ids
-        ids = newIDs
+        // Assigning equal ids would still invalidate every view that reads them, and a `List`
+        // then walks all of them again (seconds at 20,000 books): only a real change is stored.
         if changedOrder {
+            ids = newIDs
             indexByID = Dictionary(newIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         }
-        hasLoaded = true
-        error = nil
+        if !hasLoaded { hasLoaded = true }
+        if error != nil { error = nil }
         let lastPage = max(0, (newIDs.count - 1) / Self.pageSize)
         var keep = pages.filter { $0 <= lastPage }
         if keep.isEmpty { keep = [0] }
