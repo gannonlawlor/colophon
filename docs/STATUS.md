@@ -1154,6 +1154,21 @@ Stopped by the disk incident below; what was coherent is merged.
 - Checked in the archive before upload: no OpenDyslexic font files (`find Colophon.app -iname '*dyslexic*'` prints nothing, so the strip step works in a Release archive); privacy manifests present for the app, ShareUpload and Widgets.
 - First build with the public-release work: read-only on untested CWA versions, diagnostics export, onboarding, plain-HTTP acceptance, provider cover previews off by default, reader kept off the network, gateway sign-in fixes. None of it has been tried on a device yet.
 
+### Release plan 1.1 (4.0.6), 1.4 and 1.5 (merged 2026-12-11, branch t3/large-library-release-readiness)
+
+- **4.0.6 admitted** (tested, writes on: 4.0.6, 4.0.7, 4.0.8) after a clean matrix run on a fresh server; its two differences are in COMPATIBILITY.md notes e, n, o (Kobo: 3 refused token checks per minute; the conversion status route answers 500, shown as "Not Reported").
+- **Large libraries** (docs/PERFORMANCE.md; Release builds, CWA 4.0.8): browsable at 15.5 s (20,000 books) / 48 s (50,000); shelves, Spotlight and the widget at 55 s / 191 s (they used to wait for the details pass, about 17 minutes at 20,000); details pass server-bound at about 20 books/s, concurrency 2, with a time estimate, paused in Low Power Mode and Low Data Mode, a failure part-way is a pause; the 30-day details refresh is spread at 1/30 of the library per sync; exact comma tags come from the OPDS pass. `make bench-sync` runs end to end. Ratings still come only from `/ajax/book` (nothing sorts or filters by rating).
+- **Library shapes** (COMPATIBILITY.md "Library shapes"; `test-server/shapes.py`, `LibraryShapesTests`, `CWAShapesContractTests`): fixed download-role detection (the sidebar's "Downloaded Books" link counted as a download link), Chinese and Japanese substring search, download file names over 255 bytes, a redirected shelf page read as an empty shelf. Known and documented: CWA hides series-type and composite custom columns; `/ajax/book` returns books a restricted user's denied tag hides (the app never asks for them); Greek search needs its accents; comics download and share but do not open in the reader; CBR tested only as a renamed ZIP.
+- **Verified on `main` after the merge:** `make test` and `make test-optimized` (app 328, CWAClient 277, LibrarySync 132, LibraryStore 84, UploadKit 5); `make test-contract` on 4.0.8 (44 English, 44 German, self-check, admin/upload 3); `make test-ui` on iPhone 18 Pro: 44 tests, 37 passed, 7 skipped (six `GatewayTests`, the iPad tour), 0 failed; `IPadTourTests` on iPad Pro 13-inch (M5); library snapshot 0 differences.
+- **Test-server finding, corrected:** the stale import marker comes from restarting the container within seconds of an upload (the parent's own restart after a contract run), not only from the disk incident. `scripts/test-contract.sh` now removes markers older than two minutes from the test container before it starts.
+- Open questions left as they are for a later release: comics in the reader, Greek accent folding, a stored sort key (title/author sort about 150 ms at 50,000), the cover-from-URL contract test reaching gutenberg.org, reporting the `/ajax/book` leak to CWA (the owner's call).
+
+### Scrolling measured on the simulator (2026-12-11)
+
+- `FrameGapMonitor` (debug only) and `LargeLibraryScrollTests.testFrameGapsWhileFlinging`: late display-link callbacks while the library is flung. Grid: worst gap 73 ms at 5,000 and at 20,000 books. **List layout: 365 ms at 5,000 and 1.9 s at 20,000**, several stalls per fling (debug build): SwiftUI's `List` walks every row again whenever it is invalidated (docs/PERFORMANCE.md "List layout stalls"). The test expects the list to fail until fixed.
+- `BookCollectionModel.apply` no longer re-assigns an unchanged id list.
+- In progress: an agent on the list fix (branch to come). Not in TestFlight 0.1 (7), which also predates the large-library merge.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
