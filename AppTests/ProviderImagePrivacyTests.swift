@@ -123,7 +123,14 @@ struct ProviderImagePrivacyTests {
 
     @MainActor
     final class Window {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        /// In the test host's window scene: a window without a scene is never drawn, so the views
+        /// in it would never start a load (and an empty record would prove nothing).
+        let window: UIWindow = {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            let window = if let scene { UIWindow(windowScene: scene) } else { UIWindow() }
+            window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+            return window
+        }()
         func close() {
             window.isHidden = true
             window.rootViewController = nil
