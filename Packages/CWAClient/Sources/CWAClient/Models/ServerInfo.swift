@@ -7,8 +7,25 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     public var minor: Int
     public var patch: Int
 
-    /// The version this client was verified against (Phase 0).
-    public static let tested = ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8)
+    /// The versions the whole contract suite passes on (the version matrix, docs/COMPATIBILITY.md):
+    /// writes are on by default. Add a version only after `make test-matrix VERSIONS=<tag>` passes.
+    public static let testedVersions: [ServerVersion] = [
+        ServerVersion(raw: "CWA/v4.0.7", major: 4, minor: 0, patch: 7),
+        ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8),
+    ]
+
+    /// The newest tested version, where one version is named (the test server runs it).
+    public static let tested = testedVersions.max()!
+
+    /// The tested versions in words: "4.0.7 and 4.0.8".
+    public static var testedVersionsText: String {
+        let names = testedVersions.sorted().map(\.description)
+        guard names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + names.last!
+    }
+
+    /// Exactly a version the contract suite passes on.
+    public var isTested: Bool { Self.testedVersions.contains(self) }
 
     public init(raw: String, major: Int, minor: Int, patch: Int) {
         self.raw = raw
@@ -45,12 +62,12 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
 
     /// How well this client is expected to work with the version.
     public var compatibility: Compatibility {
-        if self == .tested { return .tested }
+        if isTested { return .tested }
         return major == Self.tested.major ? .untested : .unsupported
     }
 
     public enum Compatibility: String, Sendable {
-        /// Exactly the version the client was verified against.
+        /// Exactly one of the versions the client was verified against (`testedVersions`).
         case tested
         /// Same major version; expected to work, warn the user.
         case untested

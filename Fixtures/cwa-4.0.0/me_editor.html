@@ -1,0 +1,1025 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Calibre-Web Automated | Editor's Profile</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Bootstrap -->
+    <link rel="apple-touch-icon" sizes="140x140" href="/static/favicon.ico">
+    <link rel="shortcut icon" href="/static/favicon.ico">
+    <link href="/static/css/libs/bootstrap.min.css" rel="stylesheet" media="screen">
+    
+<style>
+  /* Hide the original :before pseudo-elements for user_edit template */
+  body.me > div.container-fluid > div.row-fluid > div.col-sm-10:before {
+    display: none !important;
+  }
+  
+  body.me > div.container-fluid > div > div.col-sm-10 > div.discover[name="profile-page"]:before {
+    display: none !important;
+  }
+  
+  /* Main container positioning */
+  body.me > div.container-fluid > div > div.col-sm-10 > div.discover[name="profile-page"] {
+      margin: 4rem !important;
+      width: 80% !important;
+      padding: 0px !important;
+      border: none;
+      justify-self: center;
+  }
+  
+  /* Profile header flexbox container */
+  .profile-header-container {
+    display: flex;
+    align-items: center;
+    gap: 3rem;
+    margin-bottom: 30px;
+    padding: 20px;
+    background: #1f2c3554;
+    border-radius: 8px;
+  }
+  
+  .profile-picture {
+    width: 80px;
+    height: 80px;
+    flex-shrink: 0;
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYwIiBoZWlnaHQ9IjU2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxnIGZpbGw9IiNGRkYiIGZpbGwtcnVsZT0ibm9uemVybyI+CiAgICAgICAgPHBhdGggZD0iTTE0NC4yOTEgNDkyLjMyNUMxNjYuNjI0IDQ3Ni4yNjUgMTkzLjE5NCA0NjYuMTU2IDIyNCA0NjJjMTIuNDQ0IDkuMzMzIDMxLjExMSAxNCA1NiAxNHM0My41NTYtNC42NjcgNTYtMTRjMzAuODA2IDQuMTU2IDU3LjM3NiAxNC4yNjQgNzkuNzA5IDMwLjMyNUMzNzYuNTI3IDUxNy40MzUgMzI5Ljk1MSA1MzIgMjgwIDUzMmMtNDkuOTUxIDAtOTYuNTI3LTE0LjU2NS0xMzUuNzA5LTM5LjY3NXoiIGZpbGwtb3BhY2l0eT0iLjYiLz4KICAgICAgICA8cGF0aCBkPSJNMjI0IDQ2MmwxMi44OC00MC4yNTFDMTk2LjQyOSAzOTcuNDYyIDE2OCAzNDAuMDM1IDE2OCAyNzMuMDU5YzAtMzUuMTkzIDcuODQ5LTY3Ljc1IDIxLjE2OC05NC4yNDggMTYuMTczIDQuOTc3IDM1LjMxNSA3Ljg1NiA1NS44MzIgNy44NTYgNTEuMTA0IDAgOTMuNjgtMTcuODYgMTAzLjA3Mi00MS41MTZDMzc0Ljc3OSAxNzQuNTg4IDM5MiAyMjAuOTMxIDM5MiAyNzMuMDU5YzAgNjYuOTc2LTI4LjQyOSAxMjQuNDAzLTY4Ljg4IDE0OC42OUwzMzYgNDYyYy0xMi40NDQgOS4zMzMtMzEuMTExIDE0LTU2IDE0LTI0LjY5NCAwLTQzLjI2My00LjU5NC01NS43MDctMTMuNzgyTDIyNCA0NjJ6IiBmaWxsLW9wYWNpdHk9Ii43NSIvPgogICAgICAgIDxwYXRoIGQ9Ik0xODAuMDY0IDM0NS44NDlDMTU1LjI4MiAzMTguMDY3IDE0MCAyNzkuOTk3IDE0MCAyMzhjMC04NS4wNTIgNjIuNjgtMTU0IDE0MC0xNTRzMTQwIDY4Ljk0OCAxNDAgMTU0YzAgNDEuOTk3LTE1LjI4MiA4MC4wNjctNDAuMDY0IDEwNy44NDkgNy43MTYtMjEuODYyIDEyLjA2NC00Ni41OTYgMTIuMDY0LTcyLjc5IDAtNTIuMTI4LTE3LjIyMS05OC40NzEtNDMuOTI4LTEyNy45MDgtOS4zOTIgMjMuNjU2LTUxLjk2OCA0MS41MTYtMTAzLjA3MiA0MS41MTYtMjAuNTE3IDAtMzkuNjU5LTIuODc5LTU1LjgzMi03Ljg1NkMxNzUuODQ5IDIwNS4zMDkgMTY4IDIzNy44NjYgMTY4IDI3My4wNTljMCAyNi4xOTQgNC4zNDggNTAuOTI4IDEyLjA2NCA3Mi43OXoiIGZpbGwtb3BhY2l0eT0iLjQ1Ii8+CiAgICAgICAgPHBhdGggZD0iTTI4MCA1MzJjMTM5LjE3NiAwIDI1Mi0xMTIuODI0IDI1Mi0yNTJTNDE5LjE3NiAyOCAyODAgMjggMjggMTQwLjgyNCAyOCAyODBzMTEyLjgyNCAyNTIgMjUyIDI1MnptMCAyOEMxMjUuMzYgNTYwIDAgNDM0LjY0IDAgMjgwUzEyNS4zNiAwIDI4MCAwczI4MCAxMjUuMzYgMjgwIDI4MC0xMjUuMzYgMjgwLTI4MCAyODB6IiBmaWxsLW9wYWNpdHk9Ii43NSIvPgogICAgPC9nPgo8L3N2Zz4K);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .profile-picture .fallback-icon {
+    display: none;
+    font-size: 4rem;
+    line-height: 1;
+  }
+  
+  .profile-picture.no-custom-picture {
+    background-image: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYwIiBoZWlnaHQ9IjU2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICAgIDxnIGZpbGw9IiNGRkYiIGZpbGwtcnVsZT0ibm9uemVybyI+CiAgICAgICAgPHBhdGggZD0iTTE0NC4yOTEgNDkyLjMyNUMxNjYuNjI0IDQ3Ni4yNjUgMTkzLjE5NCA0NjYuMTU2IDIyNCA0NjJjMTIuNDQ0IDkuMzMzIDMxLjExMSAxNCA1NiAxNHM0My41NTYtNC42NjcgNTYtMTRjMzAuODA2IDQuMTU2IDU3LjM3NiAxNC4yNjQgNzkuNzA5IDMwLjMyNUMzNzYuNTI3IDUxNy40MzUgMzI5Ljk1MSA1MzIgMjgwIDUzMmMtNDkuOTUxIDAtOTYuNTI3LTE0LjU2NS0xMzUuNzA5LTM5LjY3NXoiIGZpbGwtb3BhY2l0eT0iLjYiLz4KICAgICAgICA8cGF0aCBkPSJNMjI0IDQ2MmwxMi44OC00MC4yNTFDMTk2LjQyOSAzOTcuNDYyIDE2OCAzNDAuMDM1IDE2OCAyNzMuMDU5YzAtMzUuMTkzIDcuODQ5LTY3Ljc1IDIxLjE2OC05NC4yNDggMTYuMTczIDQuOTc3IDM1LjMxNSA3Ljg1NiA1NS44MzIgNy44NTYgNTEuMTA0IDAgOTMuNjgtMTcuODYgMTAzLjA3Mi00MS41MTZDMzc0Ljc3OSAxNzQuNTg4IDM5MiAyMjAuOTMxIDM5MiAyNzMuMDU5YzAgNjYuOTc2LTI4LjQyOSAxMjQuNDAzLTY4Ljg4IDE0OC42OUwzMzYgNDYyYy0xMi40NDQgOS4zMzMtMzEuMTExIDE0LTU2IDE0LTI0LjY5NCAwLTQzLjI2My00LjU5NC01NS43MDctMTMuNzgyTDIyNCA0NjJ6IiBmaWxsLW9wYWNpdHk9Ii43NSIvPgogICAgICAgIDxwYXRoIGQ9Ik0xODAuMDY0IDM0NS44NDlDMTU1LjI4MiAzMTguMDY3IDE0MCAyNzkuOTk3IDE0MCAyMzhjMC04NS4wNTIgNjIuNjgtMTU0IDE0MC0xNTRzMTQwIDY4Ljk0OCAxNDAgMTU0YzAgNDEuOTk3LTE1LjI4MiA4MC4wNjctNDAuMDY0IDEwNy44NDkgNy43MTYtMjEuODYyIDEyLjA2NC00Ni41OTYgMTIuMDY0LTcyLjc5IDAtNTIuMTI4LTE3LjIyMS05OC40NzEtNDMuOTI4LTEyNy45MDgtOS4zOTIgMjMuNjU2LTUxLjk2OCA0MS41MTYtMTAzLjA3MiA0MS41MTYtMjAuNTE3IDAtMzkuNjU5LTIuODc5LTU1LjgzMi03Ljg1NkMxNzUuODQ5IDIwNS4zMDkgMTY4IDIzNy44NjYgMTY4IDI3My4wNTljMCAyNi4xOTQgNC4zNDggNTAuOTI4IDEyLjA2NCA3Mi43OXoiIGZpbGwtb3BhY2l0eT0iLjQ1Ii8+CiAgICAgICAgPHBhdGggZD0iTTI4MCA1MzJjMTM5LjE3NiAwIDI1Mi0xMTIuODI0IDI1Mi0yNTJTNDE5LjE3NiAyOCAyODAgMjggMjggMTQwLjgyNCAyOCAyODBzMTEyLjgyNCAyNTIgMjUyIDI1MnptMCAyOEMxMjUuMzYgNTYwIDAgNDM0LjY0IDAgMjgwUzEyNS4zNiAwIDI4MCAwczI4MCAxMjUuMzYgMjgwIDI4MC0xMjUuMzYgMjgwLTI4MCAyODB6IiBmaWxsLW9wYWNpdHk9Ii43NSIvPgogICAgPC9nPgo8L3N2Zz4K);
+  }
+  
+  .profile-title-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  
+  .profile-title-section h2 {
+    margin: 0;
+    color: #ffc200;
+  }
+  
+  .profile-subtitle {
+    font-size: 1.2rem;
+    color: #bbbbbb;
+    margin: 0;
+  }
+  
+  /* Mobile responsive styles for user_edit template - triggers below 768px */
+  @media (max-width: 768px) {
+    body.me > div.container-fluid > div > div.col-sm-10 > div.discover[name="profile-page"] {
+      margin-inline: 3rem !important;
+      width: 90% !important;
+      justify-self: center !important;
+      padding-top: 0px !important;
+    }
+    
+    .profile-header-container {
+      flex-direction: column;
+      text-align: center;
+      padding: 15px;
+      gap: 15px;
+    }
+    
+    .profile-picture {
+      width: 100px;
+      height: 100px;
+    }
+    
+    .profile-picture .fallback-icon {
+      font-size: 3rem;
+    }
+    
+    .profile-title-section {
+      align-items: center;
+    }
+    
+    .profile-title-section h2 {
+      font-size: 1.5rem;
+    }
+    
+    .profile-subtitle {
+      font-size: 1rem;
+    }
+  }
+</style>
+
+    <link href="/static/css/style.css" rel="stylesheet" media="screen">
+    <link href="/static/css/upload.css" rel="stylesheet" media="screen">
+    
+      <link href="/static/css/caliBlur.css" rel="stylesheet" media="screen">
+      <link href="/static/css/caliBlur_override.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/cwa.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/duplicates-notifications.css" rel="stylesheet" media="screen">
+    
+    <script>
+      let checkMessagesInterval = null; // Store interval ID
+
+      function refreshLibrary() {
+          fetch("/cwa-library-refresh", {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json"
+              }
+          })
+          .then(response => response.json())
+          .then(data => {
+            updateLibraryRefreshMessage(data.message);  // Show immediate confirmation
+            startCheckingMessages(); // Start checking for messages
+          })
+          .catch(error => console.error("Error:", error));
+      }
+
+      function checkLibraryMessages() {
+          fetch("/cwa-library-refresh/messages")
+              .then(response => response.json())
+              .then(data => {
+                  if (data.messages.length > 0) {
+                    updateLibraryRefreshMessage(data.messages.join("<br>")); // Show messages
+                      stopCheckingMessages(); // Stop checking once we get a message
+                  }
+              })
+              .catch(error => console.error("Error fetching messages:", error));
+      }
+
+      function startCheckingMessages() {
+          if (!checkMessagesInterval) { // Prevent multiple intervals
+              checkMessagesInterval = setInterval(checkLibraryMessages, 500);
+          }
+      }
+
+      function stopCheckingMessages() {
+          if (checkMessagesInterval) {
+              clearInterval(checkMessagesInterval);
+              checkMessagesInterval = null;
+          }
+      }
+
+      function updateLibraryRefreshMessage(message) {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = message; // Set the message inside the div
+            messageDiv.style.display = "inline-flex"; // Make sure it's visible
+        }
+      }
+
+    function dismissLibraryRefreshMessage() {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = ""; // Set the message inside the div
+            messageDiv.style.display = "none"; // Make sure it's visible
+        }
+      }
+
+    </script>
+  </head>
+  <body class="me  blur" data-text="Home" data-textback="Back">
+    <!-- Static navbar -->
+    <div class="navbar navbar-default navbar-static-top" role="navigation">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+            <span class="sr-only">Toggle Navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="/">Calibre-Web Automated</a>
+        </div>
+        
+            <div class="home-btn"><a class="home-btn-tooltip" href="/" data-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
+            <div class="plexBack"><a href="/"></a></div>
+        
+        
+          <form class="navbar-form navbar-left" role="search" action="/search" method="GET">
+            <div class="form-group input-group input-group-sm">
+              <label for="query" class="sr-only">Search</label>
+              <input type="text" class="form-control" id="query" name="query" placeholder="Search Library" value="">
+              <span class="input-group-btn">
+                <button type="submit" id="query_submit" class="btn btn-default">Search</button>
+              </span>
+            </div>
+          </form>
+        
+        <div class="navbar-collapse collapse">
+          
+          <ul class="nav navbar-nav ">
+            <li><a href="/advsearch" id="advanced_search"><span class="glyphicon glyphicon-search" style="padding-left: 10px; padding-right: 6px;"></span><span class="hidden-sm"> Advanced Search</span></a></li>
+          </ul>
+          
+          <ul class="nav navbar-nav navbar-right" id="main-nav">
+            
+              
+              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span class="glyphicon glyphicon-user"></span></a>
+                <ul class="dropdown-menu profileDropli">
+                    <li><a id="top_user" data-text="Account" href="/me"><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">editor</span></a></li>
+                    
+                    
+                    <li><a id="logout" href="/logout?next=/me"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">Logout</span></a></li>
+                    
+                </ul>
+              </li>
+              
+              <li class="cwa-switch-theme">
+                <a id="cwa-switch-theme" href="#" class="disabled" style="opacity: 0.5; cursor: not-allowed;" title="Temporarily disabled until v5.0.0" data-toggle="tooltip" data-placement="bottom" onclick="return false;">
+                  <span class="glyphicon glyphicon-sunglasses"></span>
+                  <span class="hidden-sm">Switch Theme</span>
+                </a>
+              </li>
+              
+                  <li>
+                    <form id="form-upload" class="navbar-form" action="/upload" data-title="Uploading..." data-footer="Close" data-failed="Error" data-message="Upload done, processing, please wait..." method="post" enctype="multipart/form-data">
+                      <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+                      <div class="form-group">
+                        <span class="btn btn-default btn-file">Upload<input id="btn-upload" name="btn-upload"
+                        type="file" accept=".pdf,.cb7,.flac,.azw,.kepub,.cbt,.prc,.wav,.djvu,.txt,.acsm,.djv,.html,.doc,.opus,.ogg,.kfx-zip,.mp4,.epub,.azw3,.mp3,.cbz,.kfx,.m4b,.mobi,.docx,.fb2,.cbr,.m4a,.lit,.odt,.rtf" multiple></span>
+                        <input class="hide" id="btn-upload2" name="btn-upload2" type="file" accept=".pdf,.cb7,.flac,.azw,.kepub,.cbt,.prc,.wav,.djvu,.txt,.acsm,.djv,.html,.doc,.opus,.ogg,.kfx-zip,.mp4,.epub,.azw3,.mp3,.cbz,.kfx,.m4b,.mobi,.docx,.fb2,.cbr,.m4a,.lit,.odt,.rtf">
+                      </div>
+                    </form>
+                  </li>
+              
+              
+                <li class="top_tasks"><a id="top_tasks" href="/tasks"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">Tasks</span></a></li>
+              
+              
+              <li><a id="refresh-library" style="cursor: pointer;" data-text="Refresh Library" onclick="refreshLibrary()"><span class="glyphicon glyphicon-refresh"></span> <span class="hidden-sm">Refresh Library</span></a></li>
+              
+            
+            
+          </ul>
+        </div><!--/.nav-collapse -->
+      </div>
+    </div>
+    
+    <div class="row-fluid text-center">
+      <div id="message_library_refresh" style="display: none;" class="alert alert-info refresh-cwa">
+        <p id="library_refresh_message"></p>
+        <button id="refresh_message_dismiss_btn" type="button" class="close" onclick="dismissLibraryRefreshMessage()" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+    </div>
+
+    
+    
+    
+      <div id="loader" hidden="true">
+        <center>
+          <h3>Uploading...</h3>
+          <span>Please do not refresh the page</span>.
+        </center>
+      </div>
+    
+    <div class="container-fluid">
+      <div class="row-fluid">
+        
+        <div class="col-sm-2">
+          <nav class="navigation">
+            <ul class="list-unstyled" id="scnd-nav" intent in-standard-append="nav.navigation" in-mobile-after="#main-nav" in-mobile-class="nav navbar-nav">
+              <li class="nav-head hidden-xs">Browse</li>
+              
+                
+                    <li id="nav_new"  style="">
+                      <a href="/?data=root&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-book"></span> Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+                
+              
+              
+                <li class="nav-head hidden-xs public-shelves">Shelves</li>
+                
+                  
+                  <li><a href="/shelf/7" title="Contract Shelf 8FB18F (0)"><span class="glyphicon glyphicon-list shelf"></span> Contract Shelf 8FB18F <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/6" title="Contract Shelf 9EC02F (0)"><span class="glyphicon glyphicon-list shelf"></span> Contract Shelf 9EC02F <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/1" title="Detective Fiction (6)"><span class="glyphicon glyphicon-list shelf"></span> Detective Fiction (Public) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/4" title="Editor Picks (3)"><span class="glyphicon glyphicon-list shelf"></span> Editor Picks <span style="font-size: 80%; color: #888;">(3)</span></a></li>
+                
+                  
+                  <li><a href="/shelf/5" title="Kobo Reading (1)"><span class="glyphicon glyphicon-list shelf"></span> Kobo Reading <span style="font-size: 80%; color: #888;">(1)</span></a></li>
+                
+              
+                <li id="nav_createshelf" class="create-shelf"><a href="/shelf/create">Create Shelf</a></li>
+              
+              
+              
+                <li class="nav-head hidden-xs" style="margin-top: 1rem;">Magic Shelves ✨</li>
+                  
+                    <li><a href="/magicshelf/5" title="Recently Added (36)"><span style="font-size: 14px;">⏰</span> Recently Added <span style="font-size: 80%; color: #888;">(36)</span></a></li>
+                  
+                    <li><a href="/magicshelf/6" title="Highly Rated (4)"><span style="font-size: 14px;">⭐</span> Highly Rated <span style="font-size: 80%; color: #888;">(4)</span></a></li>
+                  
+                    <li><a href="/magicshelf/7" title="Yet to Read (34)"><span style="font-size: 14px;">📖</span> Yet to Read <span style="font-size: 80%; color: #888;">(34)</span></a></li>
+                  
+                    <li><a href="/magicshelf/8" title="Recent Publications (0)"><span style="font-size: 14px;">🌱</span> Recent Publications <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                
+                  <li id="nav_createmagicshelf" class="create-shelf"><a href="/magicshelf" style="display: flex; align-items: center;">Create Magic Shelf</a></li>
+                
+              
+              
+                <li id="nav_about" ><a href="/stats"><span class="glyphicon glyphicon-info-sign"></span> About</a></li>
+              
+            </ul>
+          </nav>
+        </div>
+        
+        <div class="col-sm-10">
+          
+<div name="profile-page" class="discover" style="padding-top: 0px !important;">
+  <h2>Editor&#39;s Profile</h2>
+  <!-- Profile Header with Picture and Title -->
+  <div class="profile-header-container">
+    <div class="profile-picture" id="user-profile-picture">
+      <span class="fallback-icon">👤</span>
+    </div>
+    <div class="profile-title-section">
+      <h2>Editor&#39;s Profile</h2>
+      <p class="profile-subtitle">Your Profile</p>
+    </div>
+  </div>
+  <form role="form" method="POST" autocomplete="off" style="margin-top: 3rem;">
+    <input type="hidden" name="csrf_token" value="<REDACTED_CSRF>">
+    
+    <!-- User Account Information Card -->
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">Account Information</h4>
+      
+      
+
+      <p class="cwa-settings-tip">If you need to change your email address or password, you can do so here.</p>
+      
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" class="form-control" name="email" id="email" value="editor@example.invalid" autocomplete="off">
+      </div>
+      
+      
+        
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" class="form-control" name="password" id="password" data-lang="en" data-verify="True"  data-min=8 data-word=True data-special=True data-upper=True data-lower=True data-number=True value="" autocomplete="off">
+        </div>
+      
+    </div>
+    
+    <!-- eReader Configuration Card -->
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">eReader Configuration</h4>
+      
+      <div class="form-group">
+        <label for="kindle_mail">Send to eReader Email Address</label>
+        <input type="email" class="form-control" name="kindle_mail" id="kindle_mail" value="editor-reader@example.invalid" placeholder="Use comma to separate multiple addresses">
+        <p class="cwa-settings-tip">Email address(es) for your eReader devices. Separate multiple addresses with commas.</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="kindle_mail_subject">Send to eReader Subject</label>
+        <input type="text" class="form-control" name="kindle_mail_subject" id="kindle_mail_subject" value="">
+      </div>
+      
+      
+      <div style="margin-top: 20px;">
+        <input type="checkbox" id="auto_send_enabled" name="auto_send_enabled"  style="accent-color: var(--color-secondary);">
+        <label for="auto_send_enabled">Automatically send new books to my eReader(s)</label>
+        <p class="cwa-settings-tip">When enabled, newly ingested books will be automatically sent to all configured eReader email addresses above.</p>
+      </div>
+      
+    </div>
+    
+    <!-- Language & Theme Preferences Card -->
+    
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">Language & Theme Preferences</h4>
+      
+      <div class="form-group">
+        <label for="locale">Interface Language</label>
+        <select name="locale" id="locale" class="form-control">
+          
+            <option value="en" selected>English</option>
+          
+            <option value="sk" >Slovenčina</option>
+          
+            <option value="zh_Hans_CN" >中文 (简体, 中国)</option>
+          
+            <option value="vi" >Tiếng việt</option>
+          
+            <option value="id" >Indonesia</option>
+          
+            <option value="ar" >العربية</option>
+          
+            <option value="el" >Ελληνικά</option>
+          
+            <option value="nl" >Nederlands</option>
+          
+            <option value="es" >Español</option>
+          
+            <option value="uk" >Українська</option>
+          
+            <option value="km" >ខ្មែរ</option>
+          
+            <option value="sl" >Slovenščina</option>
+          
+            <option value="sv" >Svenska</option>
+          
+            <option value="ko" >한국어</option>
+          
+            <option value="ja" >日本語</option>
+          
+            <option value="pt_BR" >Português (brasil)</option>
+          
+            <option value="pl" >Polski</option>
+          
+            <option value="fr" >Français</option>
+          
+            <option value="gl" >Galego</option>
+          
+            <option value="no" >Norsk</option>
+          
+            <option value="fi" >Suomi</option>
+          
+            <option value="ru" >Русский</option>
+          
+            <option value="tr" >Türkçe</option>
+          
+            <option value="de" >Deutsch</option>
+          
+            <option value="it" >Italiano</option>
+          
+            <option value="zh_Hant_TW" >中文 (繁體, 台灣)</option>
+          
+            <option value="pt" >Português</option>
+          
+            <option value="cs" >Čeština</option>
+          
+            <option value="hu" >Magyar</option>
+          
+            <option value="en" selected>English</option>
+          
+        </select>
+      </div>
+      
+      <div class="form-group">
+        <label for="default_language">Language of Books</label>
+        <select name="default_language" id="default_language" class="form-control">
+          <option value="all" selected>Show All</option>
+          
+          <option value="eng" >English</option>
+          
+          <option value="fra" >French</option>
+          
+          <option value="deu" >German</option>
+          
+          <option value="spa" >Spanish</option>
+          
+        </select>
+        <p class="cwa-settings-tip">Filter the library to only show books in a specific language.</p>
+      </div>
+      
+      <div class="form-group">
+        <label for="theme">Theme</label>
+        <select name="theme" id="theme" class="form-control">
+          <option value="0" >Standard</option>
+          <option value="1" selected>caliBlur (Dark)</option>
+        </select>
+      </div>
+    </div>
+    
+    
+    <!-- OAuth & API Integrations Card -->
+    
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">OAuth & API Integrations</h4>
+      
+      
+      
+      
+      <div class="form-group">
+        <label for="hardcover_token">Hardcover API Token</label>
+        <input type="text" class="form-control" name="hardcover_token" id="hardcover_token" value="">
+        <p class="cwa-settings-tip">API token for Hardcover metadata provider integration.</p>
+      </div>
+      
+      
+      
+      <div style="margin-top: 25px;">
+        <label style="display: block; margin-bottom: 12px; font-weight: bold;">Kobo Sync Token</label>
+        <div style="margin-bottom: 10px;">
+          <a class="btn btn-default" id="config_create_kobo_token" data-toggle="modal" data-target="#modal_kobo_token" data-remote="false" href="/kobo_auth/generate_auth_token/3">Create/View</a>
+          <div class="btn btn-danger" id="config_delete_kobo_token" data-value="3" data-remote="false" >Delete</div>
+        </div>
+        <div>
+          <div class="btn btn-default" id="kobo_full_sync" data-value="0" >Force full kobo sync</div>
+        </div>
+        
+        <div style="margin-top: 20px;
+                    background: #202c34a3;
+                    padding: 2rem;">
+          <input type="checkbox" name="kobo_only_shelves_sync" id="kobo_only_shelves_sync" checked style="accent-color: var(--color-secondary);">
+          <label for="kobo_only_shelves_sync">Sync only books in selected shelves with Kobo</label>
+        </div>
+        
+      </div>
+      
+    </div>
+    
+    
+    <!-- Sidebar Display Settings Card -->
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">Sidebar Display Settings</h4>
+      <p class="settings-explanation">Choose which sections to display in your sidebar navigation.</p>
+      
+      <div style="display: grid;
+                  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                  gap: 12px;
+                  margin-top: 20px;
+                  background: #202c34a3;
+                  padding: 2rem;">
+        
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_16" id="show_16"  style="accent-color: var(--color-secondary);">
+            <label for="show_16">Show Hot Books</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_65536" id="show_65536"  style="accent-color: var(--color-secondary);">
+            <label for="show_65536">Show Downloaded Books</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_128" id="show_128"  style="accent-color: var(--color-secondary);">
+            <label for="show_128">Show Top Rated Books</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_256" id="show_256"  style="accent-color: var(--color-secondary);">
+            <label for="show_256">Show Read and Unread</label>
+          </div>
+          
+        
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_32" id="show_32"  style="accent-color: var(--color-secondary);">
+            <label for="show_32">Show Random Books</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_8" id="show_8"  style="accent-color: var(--color-secondary);">
+            <label for="show_8">Show Category Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_4" id="show_4"  style="accent-color: var(--color-secondary);">
+            <label for="show_4">Show Series Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_64" id="show_64"  style="accent-color: var(--color-secondary);">
+            <label for="show_64">Show Author Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_4096" id="show_4096"  style="accent-color: var(--color-secondary);">
+            <label for="show_4096">Show Publisher Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_2" id="show_2"  style="accent-color: var(--color-secondary);">
+            <label for="show_2">Show Language Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_8192" id="show_8192"  style="accent-color: var(--color-secondary);">
+            <label for="show_8192">Show Ratings Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_16384" id="show_16384"  style="accent-color: var(--color-secondary);">
+            <label for="show_16384">Show File Formats Section</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_32768" id="show_32768"  style="accent-color: var(--color-secondary);">
+            <label for="show_32768">Show Archived Books</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_131072" id="show_131072"  style="accent-color: var(--color-secondary);">
+            <label for="show_131072">Show Books List</label>
+          </div>
+          
+        
+          
+          <div>
+            <input type="checkbox" name="show_262144" id="show_262144"  style="accent-color: var(--color-secondary);">
+            <label for="show_262144">Show Duplicate Books</label>
+          </div>
+          
+        
+        <div>
+          <input type="checkbox" name="Show_detail_random" id="Show_detail_random"  style="accent-color: var(--color-secondary);">
+          <label for="Show_detail_random">Show Random Books in Detail View</label>
+        </div>
+      </div>
+      
+      
+    </div>
+    
+    <!-- User Permissions Card (Admin Only) -->
+    
+    
+    <!-- Magic Shelves Visibility Card -->
+    
+    <div class="settings-container" style="max-width: none; margin-inline: 0rem;">
+      <h4 class="settings-section-header">Magic Shelves Visibility</h4>
+      <p class="settings-explanation">Uncheck shelves you want to hide from your sidebar. System shelves cannot be deleted, only hidden. Public shelves from other users can also be hidden.</p>
+      
+      
+      <div style="margin-top: 20px; margin-bottom: 20px;">
+        <strong style="color: #ffc200;">Default System Shelves:</strong>
+      </div>
+      <div style="display: grid;
+                  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                  gap: 8px;
+                  margin-left: 10px;
+                  background: #202c34a3;
+                  padding: 2rem;">
+        
+        <div>
+          <input type="checkbox" 
+                name="show_magic_shelf_recently_added" 
+                id="show_magic_shelf_recently_added" 
+                checked
+                style="accent-color: var(--color-secondary);">
+          <label for="show_magic_shelf_recently_added">⏰ Recently Added</label>
+        </div>
+        
+        <div>
+          <input type="checkbox" 
+                name="show_magic_shelf_highly_rated" 
+                id="show_magic_shelf_highly_rated" 
+                checked
+                style="accent-color: var(--color-secondary);">
+          <label for="show_magic_shelf_highly_rated">⭐ Highly Rated</label>
+        </div>
+        
+        <div>
+          <input type="checkbox" 
+                name="show_magic_shelf_yet_to_read" 
+                id="show_magic_shelf_yet_to_read" 
+                checked
+                style="accent-color: var(--color-secondary);">
+          <label for="show_magic_shelf_yet_to_read">📖 Yet to Read</label>
+        </div>
+        
+        <div>
+          <input type="checkbox" 
+                name="show_magic_shelf_recent_publications" 
+                id="show_magic_shelf_recent_publications" 
+                checked
+                style="accent-color: var(--color-secondary);">
+          <label for="show_magic_shelf_recent_publications">🌱 Recent Publications</label>
+        </div>
+        
+      </div>
+      
+      
+      
+      
+      
+      
+      <div class="settings-disclaimer" style="margin-top: 25px !important; padding-top: 20px; border-top: 1px solid #5c6b74;">
+        
+        4 of 4 default shelves visible
+        
+        
+      </div>
+      
+    </div>
+    
+    
+    <!-- Action Buttons -->
+    <div style="margin-bottom: 4rem; display: flex; flex-direction: column; gap: 0.5rem;">
+      <div id="user_submit" class="btn btn-default" style="width: -webkit-fill-available;">Save</div>
+      
+      
+    </div>
+  </form>
+</div>
+
+<div class="modal fade" id="modal_kobo_token" tabindex="-1" role="dialog" aria-labelledby="kobo_tokenModalLabel">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title" id="kobo_tokenModalLabel">Generate Kobo Auth URL</h4>
+      </div>
+      <div class="modal-body">...</div>
+      <div class="modal-footer">
+        <button type="button" id="kobo_close" class="btn btn-default" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+          
+      </div>
+    </div>
+  </div>
+    <div class="modal fade" id="bookDetailsModal" tabindex="-1" role="dialog" aria-labelledby="bookDetailsModalLabel">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="bookDetailsModalLabel">Book Details</h4>
+          </div>
+          <div class="modal-body">...</div>
+          <div class="modal-footer">
+            <button type="button" id="details_close" class="btn btn-default" data-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+
+<div class="modal fade" id="restrictModal" tabindex="-1" role="dialog" aria-labelledby="restrictModalLabel">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title hidden" id="h1">Select Allowed/Denied Tags</h4>
+        <h4 class="modal-title hidden" id="h2">Select Allowed/Denied Custom Column Values</h4>
+        <h4 class="modal-title hidden" id="h3">Select Allowed/Denied Tags of User</h4>
+        <h4 class="modal-title hidden" id="h4">Select Allowed/Denied Custom Column Values of User</h4>
+      </div>
+      <div class="modal-body">
+          <table class="table table-no-bordered" id="restrict-elements-table" data-id-field="id" data-show-header="false" data-editable-mode="inline">
+            <thead>
+              <tr>
+                  <th data-field="Element" id="Element" data-escape="true" data-editable-type="text" data-editable="true" data-editable-title="Enter Tag"></th>
+                  <th data-field="type" id="type" data-visible="true"></th>
+                  <th data-field="id" id="id" data-visible="false"></th>
+                  <th data-align="right" data-formatter="RestrictionActions"></th>
+              </tr>
+            </thead>
+          </table>
+          <form id="add_restriction" action="" method="POST">
+          <div class="form-group required">
+            <label for="add_element">Add View Restriction</label>
+            <input type="text" class="form-control" name="add_element" id="add_element">
+          </div>
+          <div class="form-group required">
+            <input type="button" class="btn btn-default" value="Allow" name="submit_allow" id="submit_allow" data-dismiss="static">
+            <input type="button" class="btn btn-default" value="Deny" name="submit_deny" id="submit_restrict" data-dismiss="static">
+          </div>
+          </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="restrict_close" class="btn btn-default" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div id="GeneralDeleteModal" class="modal fade" role="Dialog">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-center">
+      <span id="header-GeneralDeleteModal"></span>
+      </div>
+      <div class="modal-body text-center">
+        <span id="text-GeneralDeleteModal"></span>
+          <p></p>
+        <button id="btnConfirmYes-GeneralDeleteModal" type="button" class="btn btn btn-danger">Delete</button>
+        <button id="btnConfirmNo-GeneralDeleteModal" type="button" class="btn btn-default">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <script src="/static/js/libs/jquery.min.js"></script>
+    <script src="/static/js/libs/bootstrap.min.js"></script>
+
+  <!-- Patch: Define global bootstrap object for plugins expecting Bootstrap 5+ -->
+  <script>window.bootstrap = window.bootstrap || {};</script>
+    <!-- Include all compiled plugins (below), or include individual files as needed -->
+    <script src="/static/js/libs/underscore-umd-min.js"></script>
+    <script src="/static/js/libs/intention.min.js"></script>
+    <script src="/static/js/libs/context.min.js"></script>
+    <script src="/static/js/libs/plugins.js"></script>
+    <script src="/static/js/libs/jquery.form.min.js"></script>
+    <script src="/static/js/uploadprogress.js"> </script>
+    <script src="/static/js/main.js"></script>
+    
+      <script src="/static/js/libs/jquery.visible.min.js"></script>
+      <script src="/static/js/libs/compromise.min.js"></script>
+      <script src="/static/js/libs/readmore.min.js"></script>
+      <script>
+        // Make script root available for JS
+        window.scriptRoot = "";
+        // Make user email data available for quick actions
+        window.cwaUserData = {};
+        
+        window.cwaUserData.primaryEmail = "editor-reader@example.invalid";
+        
+        // Add user permissions
+        window.cwaUserData.canEditBooks = true;
+      </script>
+      <script src="/static/js/caliBlur.js"></script>
+    
+    
+<script>
+  // Load custom profile picture if available
+  (function() {
+    const username = "editor";
+    const profilePictureElement = document.getElementById('user-profile-picture');
+    
+    if (username && profilePictureElement) {
+      // Fetch user profiles from the JSON endpoint
+      fetch('/user_profiles.json')
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Failed to load profile pictures');
+          }
+          return response.json();
+        })
+        .then(userProfiles => {
+          console.log('User profiles loaded:', userProfiles);
+          console.log('Looking for username:', username);
+          if (userProfiles[username]) {
+            // User has a custom profile picture
+            console.log('Setting custom profile picture:', userProfiles[username]);
+            profilePictureElement.style.backgroundImage = `url(${userProfiles[username]})`;
+          } else {
+            // No custom profile picture - keep default SVG
+            console.log('No custom profile picture found, using default');
+            profilePictureElement.classList.add('no-custom-picture');
+          }
+        })
+        .catch(error => {
+          console.error('Could not load user profile picture:', error);
+          profilePictureElement.classList.add('no-custom-picture');
+        });
+    }
+  })();
+</script>
+<script src="/static/js/libs/bootstrap-table/bootstrap-table.min.js"></script>
+<script src="/static/js/libs/bootstrap-table/bootstrap-table-editable.min.js"></script>
+<script src="/static/js/libs/bootstrap-table/bootstrap-editable.min.js"></script>
+<script src="/static/js/libs/pwstrength/i18next.min.js"></script>
+<script src="/static/js/libs/pwstrength/i18nextHttpBackend.min.js"></script>
+<script src="/static/js/libs/pwstrength/pwstrength-bootstrap.js"></script>
+<script src="/static/js/password.js"></script>
+<script src="/static/js/table.js"></script>
+
+    
+    <script src="/static/user-profile-data/CWA-profile-updater.js"></script>
+    
+    <!-- Makes sure filter buttons are only on the title bar of the page when there is no pagination -->
+    <script>
+      function updateFilterHeaderFixed() {
+        document.querySelectorAll('.row-fluid').forEach(function(row) {
+          var filterheader = row.querySelector('.filterheader');
+          if (!filterheader) return;
+          var hasPagination = !!row.querySelector('.pagination');
+          if (window.innerWidth >= 915 && !hasPagination) {
+            filterheader.classList.add('filterheader-fixed');
+          } else {
+            filterheader.classList.remove('filterheader-fixed');
+          }
+        });
+      }
+      window.addEventListener('DOMContentLoaded', updateFilterHeaderFixed);
+      window.addEventListener('resize', updateFilterHeaderFixed);
+      </script>
+    
+    <!-- Duplicate Notification Modal -->
+    <div id="duplicate-notification-backdrop" class="duplicate-notification-backdrop"></div>
+    <div id="duplicate-notification-modal" class="duplicate-notification-modal" tabindex="-1" role="dialog" aria-labelledby="duplicate-notification-title">
+      <div class="duplicate-notification-header">
+        <button id="duplicate-notification-close" class="duplicate-notification-close" aria-label="Close">&times;</button>
+        <h2 id="duplicate-notification-title">Duplicate Books Detected</h2>
+        <p>You have unresolved duplicate books in your library</p>
+      </div>
+      <div class="duplicate-notification-body">
+        <div class="duplicate-count-section">
+          <div class="duplicate-count-badge" id="duplicate-notification-count">0</div>
+          <h3>Duplicate Groups Found</h3>
+        </div>
+        <ul id="duplicate-notification-preview" class="duplicate-preview-list">
+          <!-- Preview items will be inserted here by JavaScript -->
+        </ul>
+      </div>
+      <div class="duplicate-notification-footer">
+        <button id="duplicate-notification-remind" class="duplicate-notification-btn duplicate-notification-btn-secondary">
+          Remind Me Later
+        </button>
+        <a href="/duplicates" class="duplicate-notification-btn duplicate-notification-btn-primary">
+          View & Resolve Duplicates
+        </a>
+      </div>
+    </div>
+    <script>
+      window.cwaDuplicateBootstrap = {"cached": true, "count": 0, "enabled": true, "preview": [], "stale": false};
+    </script>
+    <script src="/static/js/duplicate-notifier.js"></script>
+    
+  </body>
+</html>

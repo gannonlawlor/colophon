@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "body": {
+    "status": "ok",
+    "uptime": 558.6924743652344,
+    "version": "CWA/v4.0.0"
+  }
+}
