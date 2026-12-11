@@ -21,7 +21,7 @@ struct CWACapabilityContractTests {
         let found = try await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: sample)
         let sent = Array(context.log.all.dropFirst(before))
         await context.saveCookies()
-        #expect(found.serverVersion == "CWA/v4.0.8")
+        #expect(found.version == ContractEnvironment.expectedVersion)
         #expect(found.isComplete, "every probe got a definite answer: \(found)")
         #expect(!sent.contains { $0.hasPrefix("POST") }, "the probes send no POST: \(sent)")
         #expect(!sent.contains { $0.hasSuffix("/login") }, "the probes do not sign in: \(sent)")
@@ -78,7 +78,8 @@ struct CWACapabilityContractTests {
             #expect(CWAClient.outcome(ofRead: raw, path: path, expecting: expecting) == .absent,
                     "\(path): \(raw.statusCode) \(raw.header("location") ?? "")")
         }
-        #expect(!context.log.all.contains { $0.hasPrefix("POST") })
+        // The suite's own sign-in, when this test is the first to use a fresh server (a matrix run), is not a probe.
+        #expect(!context.log.all.contains { $0.hasPrefix("POST") && !$0.hasSuffix("/login") })
         await context.saveCookies()
     }
 }

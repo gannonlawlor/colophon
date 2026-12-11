@@ -60,7 +60,7 @@ struct CWASignInMethodContractTests {
         let feed = try await client.opdsBooks(offset: 0)
         #expect(feed.entryCount > 0, "the OPDS feed accepts the header without an Authorization header")
         let info = try await client.serverInfo(sampleBookID: page.books.first?.id)
-        #expect(info.version == .tested)
+        #expect(info.version == ContractEnvironment.expectedVersion)
 
         // Another value for the header is another account, or none.
         let stranger = try ServerConfiguration(serverURL: settings.url, customHeaders: [CustomHeader(name: name, value: "no-such-account")])

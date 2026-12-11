@@ -31,9 +31,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
-from cwa import CACHE, CWA, form_payload, load_env, parse_form  # noqa: E402
+from cwa import CACHE, CONTAINER, CWA, form_payload, load_env, parse_form  # noqa: E402
 
-CONTAINER = "colophon-cwa-test"
 HEADER = "X-Colophon-User"
 STATE = os.path.join(CACHE, "header-login-previous.json")
 

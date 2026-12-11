@@ -1,0 +1,8 @@
+{
+  "status": 503,
+  "body": {
+    "status": "degraded",
+    "uptime": 1311.9046120643616,
+    "version": "CWA/V3.1.4"
+  }
+}

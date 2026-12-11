@@ -189,6 +189,13 @@ struct HealthTests {
     }
 
     @Test func compatibility() throws {
+        // The version matrix (docs/COMPATIBILITY.md): the contract suite passes on 4.0.7 and 4.0.8.
+        #expect(ServerVersion.testedVersions.map(\.description) == ["4.0.7", "4.0.8"])
+        #expect(ServerVersion.tested.description == "4.0.8", "the newest tested version")
+        #expect(ServerVersion.testedVersionsText == "4.0.7 and 4.0.8")
+        #expect(try #require(ServerVersion("CWA/v4.0.7")).compatibility == .tested)
+        #expect(try #require(ServerVersion("CWA/v4.0.6")).compatibility == .untested)
+        #expect(try #require(ServerVersion("CWA/v4.0.0")).compatibility == .untested)
         #expect(try #require(ServerVersion("CWA/v4.1.0")).compatibility == .untested)
         #expect(try #require(ServerVersion("CWA/v3.1.4")).compatibility == .unsupported)
         #expect(try #require(ServerVersion("v5.0")).compatibility == .unsupported)

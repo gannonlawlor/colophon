@@ -20,6 +20,13 @@ enum Fixtures {
         String(decoding: try data(path), as: UTF8.self)
     }
 
+    /// A page recorded on another CWA version (`Fixtures/cwa-<version>/`, the version matrix:
+    /// docs/COMPATIBILITY.md). Only pages that differ from 4.0.8 are recorded.
+    static func text(_ path: String, version: String) throws -> String {
+        let url = root.deletingLastPathComponent().appendingPathComponent("cwa-\(version)/\(path)")
+        return String(decoding: try Data(contentsOf: url), as: UTF8.self)
+    }
+
     /// Fixtures written by the spike's `resp_summary` wrap the body as `{"status", …, "json": …}`.
     static func wrappedJSON(_ path: String) throws -> Data {
         let object = try JSONSerialization.jsonObject(with: try data(path)) as? [String: Any]

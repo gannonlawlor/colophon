@@ -27,9 +27,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
-from cwa import CACHE, CWA, load_env  # noqa: E402
+from cwa import CACHE, CONTAINER, CWA, load_env  # noqa: E402
 
-CONTAINER = "colophon-cwa-test"
 STATE = os.path.join(CACHE, "account-locale-previous.json")
 
 

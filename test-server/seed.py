@@ -23,11 +23,10 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(REPO, "spike"))
 sys.path.insert(0, HERE)
 
-from cwa import CWA, parse_form, form_payload, flash_messages  # noqa: E402
+from cwa import CACHE, CONTAINER, CWA, parse_form, form_payload, flash_messages  # noqa: E402
 import gen  # noqa: E402
 
 BOOKS_DIR = os.path.join(HERE, "books")
-CONTAINER = "colophon-cwa-test"
 UA = "colophon-test-seed/0.1"
 
 # key, gutenberg id, variant ("images" = with cover, "noimages" = no images), title prefix, route
@@ -266,7 +265,7 @@ def ensure_custom_columns(c: CWA) -> bool:
 def restart_server(c: CWA) -> None:
     devctl = os.path.expanduser("~/.local/bin/devctl")
     log("restart server so CWA maps the new custom columns")
-    if os.path.exists(devctl):
+    if CONTAINER == "colophon-cwa-test" and os.path.exists(devctl):
         subprocess.run([devctl, "restart", "colophon-cwa-test"], check=False)
     else:
         docker("restart", "-t", "45", CONTAINER)
@@ -274,23 +273,34 @@ def restart_server(c: CWA) -> None:
     wait_ready(c)
 
 
-def ensure_editor(admin: CWA, env: dict) -> None:
+def ensure_user(admin: CWA, name: str, email: str, password: str, roles: list[str], kindle_mail: str = "") -> None:
     users = admin.get("/ajax/listusers", params={"limit": 100}, csrf=None).json()
-    names = [u["name"] for u in users.get("rows", [])]
-    if env["CWA_EDITOR_USER"] in names:
+    if name in [u["name"] for u in users.get("rows", [])]:
         return
-    log("create non-admin user " + env["CWA_EDITOR_USER"])
+    log("create non-admin user " + name)
     form = {
-        "csrf_token": admin.csrf_token(), "name": env["CWA_EDITOR_USER"], "email": env["CWA_EDITOR_EMAIL"],
-        "password": env["CWA_EDITOR_PASSWORD"], "kindle_mail": "editor-reader@example.invalid",
-        "default_language": "all", "locale": "en",
-        "download_role": "on", "upload_role": "on", "edit_role": "on", "edit_shelf_role": "on",
-        "viewer_role": "on", "passwd_role": "on",
+        "csrf_token": admin.csrf_token(), "name": name, "email": email, "password": password,
+        "kindle_mail": kindle_mail, "default_language": "all", "locale": "en",
+        **{f"{role}_role": "on" for role in roles},
     }
     r = admin.post("/admin/user/new", data=form)
     users = admin.get("/ajax/listusers", params={"limit": 100}, csrf=None).json()
-    if env["CWA_EDITOR_USER"] not in [u["name"] for u in users.get("rows", [])]:
+    if name not in [u["name"] for u in users.get("rows", [])]:
         raise RuntimeError(f"user create failed: {r.status} {flash_messages(r.text)}")
+
+
+def ensure_editor(admin: CWA, env: dict) -> None:
+    ensure_user(admin, env["CWA_EDITOR_USER"], env["CWA_EDITOR_EMAIL"], env["CWA_EDITOR_PASSWORD"],
+                ["download", "upload", "edit", "edit_shelf", "viewer", "passwd"],
+                kindle_mail="editor-reader@example.invalid")
+
+
+def ensure_probe(admin: CWA, env: dict) -> None:
+    """The `probe` account (download and viewer roles only), for refusal tests. The Phase 0 spike
+    created it on the everyday server; a fresh server (a version-matrix run) gets it here."""
+    if env.get("CWA_PROBE_USER"):
+        ensure_user(admin, env["CWA_PROBE_USER"], "probe@example.invalid", env["CWA_PROBE_PASSWORD"],
+                    ["download", "viewer"])
 
 
 def upload_new(c: CWA, path: str, name: str | None = None, data: bytes | None = None) -> None:
@@ -307,6 +317,35 @@ def upload_format(c: CWA, book_id: int, name: str, content: bytes) -> None:
                headers={"X-Requested-With": "XMLHttpRequest"})
     if r.status != 200:
         raise RuntimeError(f"format upload {name} failed: {r.status} {r.text[:200]}")
+
+
+def add_format(c: CWA, book_id: int, name: str, content: bytes, fmt: str) -> None:
+    """Adds a format through the server's upload route. CWA 4.0.0 imports such an upload as a new
+    book (titled "format_<id>_…", or the PDF's own title) instead (docs/COMPATIBILITY.md): then that book is removed and the
+    format is added with calibredb, so the seed library is the same on every version."""
+    newest = library_sql("select coalesce(max(id), 0) from books")[0][0]
+    upload_format(c, book_id, name, content)
+    try:
+        wait_for_format(book_id, fmt, timeout=180)
+        return
+    except RuntimeError:
+        stray = [row[0] for row in library_sql(f"select id from books where id > {int(newest)}")]
+        if not stray:
+            raise
+    log(f"this CWA imported the {fmt} as new book(s) {stray}: removing them, adding the format with calibredb")
+    docker("exec", "-u", "abc", CONTAINER, "calibredb", "remove", "--permanent",
+           "--library-path", "/calibre-library", ",".join(map(str, stray)))
+    local = os.path.join(BOOKS_DIR, ".format-" + name)
+    with open(local, "wb") as fh:
+        fh.write(content)
+    try:
+        docker("cp", local, f"{CONTAINER}:/tmp/{name}")
+    finally:
+        os.remove(local)
+    docker("exec", CONTAINER, "chown", "abc:abc", f"/tmp/{name}")
+    docker("exec", "-u", "abc", CONTAINER, "calibredb", "add_format", "--library-path", "/calibre-library",
+           str(book_id), f"/tmp/{name}")
+    wait_for_format(book_id, fmt, timeout=60)
 
 
 def ingest_copy(path: str) -> None:
@@ -388,6 +427,13 @@ def shelf_ids(c: CWA) -> dict[str, int]:
     for sid, title in re.findall(r'<a href="/shelf/(\d+)" title="([^"]*)"', html):
         name = re.sub(r"\s*\(\d+\)$", "", title).replace("&#39;", "'").replace("&amp;", "&")
         out[name] = int(sid)
+    if not out:
+        # CWA 3.x: no title attribute; the link text is "<name>[ (Public)] (<count>)" (English UI).
+        for sid, inner in re.findall(r'<a href="/shelf/(\d+)">(.*?)</a>', html, re.S):
+            text = re.sub(r"<[^>]+>", "", inner).strip()
+            text = re.sub(r"\s*\(\d+\)$", "", text)
+            text = re.sub(r"\s*\(Public\)$", "", text).replace("&#39;", "'").replace("&amp;", "&")
+            out[text] = int(sid)
     return out
 
 
@@ -476,6 +522,9 @@ def ensure_magic_shelf(c: CWA) -> None:
         return
     log("create magic shelf")
     r = c.post("/magicshelf", json_body=MAGIC_SHELF)
+    if r.status == 404:
+        log("no magic shelves on this server (CWA before 4.0): skipped")
+        return
     if r.status != 200 or not r.json().get("success"):
         raise RuntimeError(f"magic shelf create failed: {r.status} {r.text[:200]}")
 
@@ -494,6 +543,7 @@ def main() -> None:
         admin.ensure_login()
 
     ensure_editor(admin, env)
+    ensure_probe(admin, env)
     ensure_kobo(admin)
 
     # 1. books
@@ -532,24 +582,21 @@ def main() -> None:
     pid = key_to_id["pride"]
     if "TXT" not in formats_of(pid):
         log("add TXT format to Pride and Prejudice")
-        upload_format(admin, pid, "pg1342.txt", open(os.path.join(BOOKS_DIR, "pg1342.txt"), "rb").read())
-        wait_for_format(pid, "TXT")
+        add_format(admin, pid, "pg1342.txt", open(os.path.join(BOOKS_DIR, "pg1342.txt"), "rb").read(), "TXT")
     fid = key_to_id["frankenstein"]
     if "PDF" not in formats_of(fid):
         log("add PDF format to Frankenstein")
-        upload_format(admin, fid, "frankenstein.pdf", gen.make_pdf(
+        add_format(admin, fid, "frankenstein.pdf", gen.make_pdf(
             "Frankenstein; or, The Modern Prometheus", "Mary Wollstonecraft Shelley",
             ["Letter 1", "To Mrs. Saville, England.",
              "You will rejoice to hear that no disaster has accompanied the commencement",
-             "of an enterprise which you have regarded with such evil forebodings."]))
-        wait_for_format(fid, "PDF")
+             "of an enterprise which you have regarded with such evil forebodings."]), "PDF")
     gid = key_to_id["gettysburg"]
     gfmts = formats_of(gid)
     if "PDF" not in gfmts:
         log("add PDF format to Gettysburg Address")
-        upload_format(admin, gid, "gettysburg-address.pdf",
-                      gen.make_pdf(GETTYSBURG_TITLE, "Abraham Lincoln", gen.GETTYSBURG))
-        wait_for_format(gid, "PDF")
+        add_format(admin, gid, "gettysburg-address.pdf",
+                   gen.make_pdf(GETTYSBURG_TITLE, "Abraham Lincoln", gen.GETTYSBURG), "PDF")
         gfmts = formats_of(gid)
     for fmt in sorted(gfmts - {"PDF"}):
         log(f"delete {fmt} from Gettysburg Address (PDF-only book)")
@@ -579,13 +626,33 @@ def main() -> None:
     # Ratings after the full form: the form renders whole stars only, so a form round trip
     # truncates 3.5 to 3.
     for k, v in RATINGS.items():
-        edit(admin, "rating", key_to_id[k], v)
+        try:
+            edit(admin, "rating", key_to_id[k], v)
+        except RuntimeError as error:
+            # CWA 3.x has no single-field rating route ("400 Parameter not found"): use the edit form
+            # (which may store a half star as a whole one: docs/COMPATIBILITY.md).
+            if "Parameter not found" not in str(error):
+                raise
+            full_form_edit(admin, key_to_id[k], {"rating": v})
 
     # Books without covers. Gutenberg "noimages" EPUBs still carry a generated cover, so clear
     # has_cover the way the web UI does: cover_url ending in /static/generic_cover.svg.
     for k in NO_COVER:
         if row_of(admin, key_to_id[k])["has_cover"]:
-            full_form_edit(admin, key_to_id[k], {"cover_url": admin.base + "/static/generic_cover.svg"})
+            try:
+                full_form_edit(admin, key_to_id[k], {"cover_url": admin.base + "/static/generic_cover.svg"})
+            except RuntimeError as error:
+                # CWA 3.x refuses cover URLs on localhost: clear the flag in metadata.db instead
+                # (the matrix seed restarts the server afterwards, so CWA reads it again).
+                if "local network" not in str(error):
+                    raise
+                log(f"clear has_cover on {k} in metadata.db (this CWA refuses a local cover URL)")
+                docker("exec", "-u", "abc", CONTAINER, "python3", "-c",
+                       "import sqlite3,sys;c=sqlite3.connect('/calibre-library/metadata.db');"
+                       # calibre's update trigger names title_sort(); it only runs on a title change.
+                       "c.create_function('title_sort',1,lambda t:t);"
+                       "c.execute('update books set has_cover=0 where id=?',(int(sys.argv[1]),));c.commit()",
+                       str(key_to_id[k]))
 
     # 5. custom column values
     cc = {label: cid for cid, label in library_sql("select id, label from custom_columns")}
@@ -646,7 +713,7 @@ def main() -> None:
         edit(editor, "read_status", key_to_id[k], "True")
     ensure_shelves(editor, "editor", rows, key_to_id)
 
-    with open(os.path.join(REPO, ".cache", "seed-book-ids.json"), "w") as fh:
+    with open(os.path.join(CACHE, "seed-book-ids.json"), "w") as fh:
         json.dump(key_to_id, fh, indent=2)
     log(f"done: {len(all_rows(admin))} books; ids in .cache/seed-book-ids.json")
 

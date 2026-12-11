@@ -52,7 +52,7 @@ struct EditingAccessSection: View {
                 Text("Editing")
             } footer: {
                 if app.isUntestedServer {
-                    Text("Colophon was tested with CWA \(ServerVersion.tested.description). On another version, changes stay off until you turn editing on. Colophon first makes one small change to a book and undoes it, to check that changes arrive and can be verified. Editing is turned on for this version only: after a server update, Colophon asks again.")
+                    Text("Colophon was tested with CWA \(ServerSupport.testedVersion). On another version, changes stay off until you turn editing on. Colophon first makes one small change to a book and undoes it, to check that changes arrive and can be verified. Editing is turned on for this version only: after a server update, Colophon asks again.")
                         .accessibilityIdentifier("settings.editingExplanation")
                 }
             }

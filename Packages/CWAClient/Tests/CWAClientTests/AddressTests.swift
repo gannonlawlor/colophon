@@ -156,6 +156,16 @@ struct AddressProbeTests {
         #expect(result.version == .tested)
     }
 
+    /// CWA 3.1.4 answers every /health with 503 "degraded" (a path bug); the version is still there.
+    @Test func aDegradedHealthAnswerStillNamesTheVersion() throws {
+        let degraded = HTTPResponse.json(Data(#"{"status":"degraded","uptime":2.3,"version":"CWA/V3.1.4"}"#.utf8), status: 503)
+        let result = AddressProbe.classify(degraded, configuration: config, latency: 0.1)
+        #expect(result.answered && result.problem == nil)
+        #expect(result.version == ServerVersion("CWA/v3.1.4"))
+        let proxyError = AddressProbe.classify(.html("<title>503 Service Unavailable</title>", status: 503), configuration: config, latency: 0)
+        guard case .notCWA = proxyError.problem else { Issue.record("\(proxyError)"); return }
+    }
+
     @Test func gatewaysAndWrongPathsAreNamed() {
         let sso = AddressProbe.classify(.redirect(to: "https://sso.example.test/authorize?x=1"), configuration: config, latency: 0)
         #expect(sso.problem == .redirectedElsewhere(host: "sso.example.test"))

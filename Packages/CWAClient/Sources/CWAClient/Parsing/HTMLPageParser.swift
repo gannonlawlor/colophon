@@ -104,7 +104,8 @@ public struct ParsedPage: @unchecked Sendable {
     public var bookPageRoles: BookPageRoles {
         let canDelete = (try? document.getElementById("delete_confirm")) != nil
         let downloadLinks = (try? document.select("a[href*=/download/]").count) ?? 0
-        return BookPageRoles(canDelete: canDelete, canDownload: downloadLinks > 0)
+        let hasEditButton = (try? document.getElementById("edit_book")) != nil
+        return BookPageRoles(canDelete: canDelete, canDownload: downloadLinks > 0, hasEditButton: hasEditButton)
     }
 
     /// The account's e-reader addresses from `/me` (`input[name=kindle_mail]`), comma-separated on the server.
@@ -141,4 +142,7 @@ public struct LayoutRoles: Sendable, Equatable {
 public struct BookPageRoles: Sendable, Equatable {
     public var canDelete: Bool
     public var canDownload: Bool
+    /// The "Edit" button (`id="edit_book"`), rendered for the edit role. Only CWA 3.x book pages
+    /// have it; 4.x pages do not (their layout carries `canEditBooks` instead).
+    public var hasEditButton: Bool = false
 }

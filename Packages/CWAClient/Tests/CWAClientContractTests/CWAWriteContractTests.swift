@@ -420,9 +420,10 @@ struct CWAWriteContractTests {
 
         let name = "Contract Shelf \(UUID().uuidString.prefix(6))"
         let shelfID = try await client.createShelf(ShelfSettings(name: name, isPublic: false, koboSync: nil))
+        // Regular and magic shelves number separately: on a fresh server a magic shelf can have the same id.
         try await restoring {
             var shelves = try await client.shelves()
-            let created = try #require(shelves.first { $0.id == shelfID })
+            let created = try #require(shelves.first { $0.kind == .regular && $0.id == shelfID })
             #expect(created.name == name && !created.isPublic)
             #expect(try await client.shelfSettings(shelfID: shelfID).koboSync == false, "created without the Kobo flag")
 
@@ -440,18 +441,18 @@ struct CWAWriteContractTests {
             settings.name = name + " Renamed"
             try await client.updateShelf(shelfID, settings: settings)
             shelves = try await client.shelves()
-            #expect(shelves.first { $0.id == shelfID }?.name == name + " Renamed")
-            #expect(shelves.first { $0.id == shelfID }?.isPublic == false, "settings kept")
+            #expect(shelves.first { $0.kind == .regular && $0.id == shelfID }?.name == name + " Renamed")
+            #expect(shelves.first { $0.kind == .regular && $0.id == shelfID }?.isPublic == false, "settings kept")
 
             await #expect(throws: CWAError.self, "a duplicate name is refused") {
                 _ = try await client.createShelf(ShelfSettings(name: name + " Renamed", isPublic: false, koboSync: nil))
             }
         } restore: {
-            if try await client.shelves().contains(where: { $0.id == shelfID }) {
+            if try await client.shelves().contains(where: { $0.kind == .regular && $0.id == shelfID }) {
                 try await client.deleteShelf(shelfID)
             }
         }
-        #expect(try await !client.shelves().contains { $0.id == shelfID })
+        #expect(try await !client.shelves().contains { $0.kind == .regular && $0.id == shelfID })
         await #expect(throws: CWAError.self, "deleting a missing shelf is reported") {
             try await client.deleteShelf(shelfID)
         }

@@ -47,11 +47,11 @@ struct CWACertificateTrustContractTests {
 
         // 2. Trusted: requests and downloads go through.
         store.trust(first)
-        #expect(try await client(store).serverVersion() == .tested)
+        #expect(try await client(store).serverVersion() == ContractEnvironment.expectedVersion)
         let (response, file) = try await URLSessionTransport(trust: store)
             .download(URLRequest(url: URL(string: url + "/health")!), progress: { _, _ in })
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(response.statusCode == 200)
+        #expect([200, 503].contains(response.statusCode), "503: CWA 3.1.4's /health always reports degraded")
 
         // 3. The server presents another certificate: blocked, both fingerprints reported.
         try await rotate(store)
@@ -64,7 +64,7 @@ struct CWACertificateTrustContractTests {
             #expect(now.host == first.host && now.port == first.port)
             // 4. Only an explicit decision replaces the pin.
             store.trust(now)
-            #expect(try await client(store).serverVersion() == .tested)
+            #expect(try await client(store).serverVersion() == ContractEnvironment.expectedVersion)
         }
         try await rotate(store) // back to the first certificate for the next run
     }

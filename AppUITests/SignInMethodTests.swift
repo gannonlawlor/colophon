@@ -48,6 +48,27 @@ final class SignInMethodTests: XCTestCase {
         }
     }
 
+    /// Taps a web form's submit button with the keyboard closed first. With the keyboard up, the
+    /// button can lie under it while XCUITest still reports it hittable: the tap then types a letter
+    /// into the focused password field instead of submitting (seen in the full UI run of
+    /// 2026-12-10: CWA's Login button at y 574–622, the keyboard from y 590, 18 characters in the
+    /// 17-character password field, and no login attempt in the server log).
+    @MainActor
+    private func submitWebForm(_ button: XCUIElement, app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            let done = app.buttons["Done"].firstMatch
+            if done.exists, done.isHittable { done.tap() }
+            if !keyboard.waitForNonExistence(timeout: 5) {
+                // The keyboard stayed: submit with Return in the focused field, which is what the button does.
+                app.typeText("\n")
+                return
+            }
+        }
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "submit button")
+        button.tap()
+    }
+
     /// Signs in on the gateway's own page in the sign-in sheet.
     @MainActor
     private func signInAtGateway(_ app: XCUIApplication, password: String) {
@@ -56,7 +77,7 @@ final class SignInMethodTests: XCTestCase {
         XCTAssertTrue(web.staticTexts["Test Gateway"].waitForExistence(timeout: 30), "the gateway's page first")
         type("reader", into: web.textFields.firstMatch, "gateway account field")
         typeInNextField(password, fallback: web.secureTextFields.firstMatch, "gateway password field", app: app)
-        web.buttons["Continue"].tap()
+        submitWebForm(web.buttons["Continue"], app: app)
     }
 
     @MainActor
@@ -94,9 +115,16 @@ final class SignInMethodTests: XCTestCase {
         app.buttons["connection.connect"].tap()
         signInAtGateway(app, password: gatewayPassword)
         let web = app.webViews.firstMatch
+        // Wait for CWA's own form before typing. Right after Continue the gateway's page is still
+        // on screen: typing then lands in its "Account" field, which goes away with the page, and
+        // CWA receives an empty username (seen on 2026-12-10: `Login failed for user ""` in the
+        // server log, after the test had tapped the gateway's field and typed "editor").
+        XCTAssertTrue(web.staticTexts["Test Gateway"].waitForNonExistence(timeout: 30), "the gateway's page goes away")
+        XCTAssertTrue(web.buttons["Login"].waitForExistence(timeout: 30), "CWA's sign-in form")
         type(account.username, into: web.textFields.firstMatch, "CWA username field")
+        XCTAssertEqual(web.textFields.firstMatch.value as? String, account.username, "the username is in CWA's field")
         typeInNextField(account.password, fallback: web.secureTextFields.firstMatch, "CWA password field", app: app)
-        web.buttons["Login"].tap()
+        submitWebForm(web.buttons["Login"], app: app)
 
         let continueButton = app.buttons["connection.continue"]
         // The result rows are at the end of a long form: scroll to them once they appear.

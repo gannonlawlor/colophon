@@ -195,4 +195,16 @@ struct CapabilityTests {
         #expect(WriteAccessPolicy.blockReason(version: newer, grant: nil)?.contains("4.1.0") == true)
         #expect(WriteAccessPolicy.blockReason(version: tested, grant: nil) == nil)
     }
+
+    /// Every version in `ServerVersion.testedVersions` is writable without a grant; versions the
+    /// matrix found differences on (4.0.0) are not.
+    @Test func everyTestedVersionIsWritableAndTheOthersAskFirst() {
+        for version in ServerVersion.testedVersions {
+            #expect(WriteAccessPolicy.decide(version: version, grant: nil) == .allowed, "\(version)")
+        }
+        let older = ServerVersion("CWA/v4.0.0")!
+        #expect(WriteAccessPolicy.decide(version: older, grant: nil) == .needsGrant(version: older, previousGrant: nil))
+        // A grant for an untested version is not needed after the server moves to a tested one.
+        #expect(WriteAccessPolicy.decide(version: ServerVersion("CWA/v4.0.7")!, grant: WriteAccessGrant(version: "4.0.0")) == .allowed)
+    }
 }

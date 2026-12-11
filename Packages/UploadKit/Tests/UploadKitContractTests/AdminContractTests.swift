@@ -27,7 +27,7 @@ struct AdminContractTests {
         _ = try await admin.serverTasks()
         let info = try await admin.serverInfo()
         #expect(info.permissions.isAdmin)
-        #expect(info.version.compatibility == .tested)
+        #expect(info.version == (ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"].flatMap { ServerVersion($0) } ?? .tested))
 
         // The editor may read the duplicate status but not preview a resolution or read job status.
         _ = try await editor.duplicateStatus()
