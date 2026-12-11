@@ -19,7 +19,7 @@ for tag in "${tags[@]}"; do
   echo "=== CWA $tag"
   if test-server/matrix.sh check "$tag"; then summary+=("$tag: all steps passed"); else
     failed=1
-    steps="$(grep '^== step FAILED' ".cache/matrix/$(echo "$tag" | tr '[:upper:]' '[:lower:]')-check.log" 2>/dev/null | sed 's/^== step FAILED: //' | paste -sd ';' -)"
+    steps="$(grep '^== step FAILED' ".cache/matrix/$(echo "$tag" | tr '[:upper:]' '[:lower:]')${MATRIX_INSTANCE:+-$MATRIX_INSTANCE}-check.log" 2>/dev/null | sed 's/^== step FAILED: //' | paste -sd ';' -)"
     summary+=("$tag: FAILED ${steps:-before the suite (start or seed; see the log)}")
   fi
 done

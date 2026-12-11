@@ -48,11 +48,13 @@ restore_header_login() { (cd "$ROOT" && mise exec -- python test-server/header_l
 restore_locale() { (cd "$ROOT" && mise exec -- python test-server/account_locale.py restore) || true; }
 TLS_PID=""
 FAILED=""
+# The TLS stand-in's port; another run on this machine can use a different one (CONTRACT_TLS_PORT).
+TLS_PORT="${CONTRACT_TLS_PORT:-18086}"
 cleanup() {
   restore_locale
   restore_header_login
   [ -n "$TLS_PID" ] && kill "$TLS_PID" 2>/dev/null || true
-  pkill -f "test-server/tls_fixture.py --port 18086" 2>/dev/null || true
+  pkill -f "test-server/tls_fixture.py --port $TLS_PORT " 2>/dev/null || true
 }
 trap cleanup EXIT
 # step <name> <command…>: runs one step; stops the run on failure unless CONTRACT_KEEP_GOING=1.
@@ -127,15 +129,15 @@ header_suite() {
 }
 step "Header-only sign-in" header_suite "$@"
 # Trust on first use (Phase 7, B4): a self-signed HTTPS stand-in in front of the test server.
-(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port 18086 --upstream "$CWA_URL" \
+(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port "$TLS_PORT" --upstream "$CWA_URL" \
   >"$CACHE_DIR/tls-fixture.log" 2>&1) &
 TLS_PID=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  curl -fsSk -m 2 "https://127.0.0.1:18086/_tls/fingerprint" >/dev/null 2>&1 && break
+  curl -fsSk -m 2 "https://127.0.0.1:$TLS_PORT/_tls/fingerprint" >/dev/null 2>&1 && break
   sleep 1
 done
 SKIP_ALSO="scripts/test-contract.sh starts"
-step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
+step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:$TLS_PORT" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
 SKIP_ALSO=""
 kill "$TLS_PID" 2>/dev/null || true
 TLS_PID=""

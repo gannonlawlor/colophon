@@ -17,6 +17,11 @@
 # never touched: every command refuses that container and acts only on containers labelled
 # com.jackabee.colophon=cwa-matrix. Containers are created without --rm and without a restart policy,
 # bound to 127.0.0.1 only, and are not devctl services: they live for one run.
+#
+# Several agents or worktrees can run matrix servers at the same time without meeting:
+#   MATRIX_INSTANCE=<name>   appends -<name> to the container, volume and cache names and adds the label
+#                            com.jackabee.colophon.instance=<name>; commands act only on that instance
+#   MATRIX_PORT=<port>       the loopback port instead of the one in matrix-versions.txt
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
@@ -42,9 +47,13 @@ names() {
   local tag="$1" s
   [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Not an image tag: $tag" >&2; exit 2; }
   s="$(slug "$tag")"
+  if [[ -n "${MATRIX_INSTANCE:-}" ]]; then
+    [[ "$MATRIX_INSTANCE" =~ ^[a-z0-9-]+$ ]] || { echo "MATRIX_INSTANCE must be lower-case letters, digits and -" >&2; exit 2; }
+    s="$s-$MATRIX_INSTANCE"
+  fi
   CONTAINER="colophon-cwa-matrix-$s"
   VOLUMES=("$CONTAINER-config" "$CONTAINER-library" "$CONTAINER-ingest")
-  PORT="$(port_for "$tag")"
+  PORT="${MATRIX_PORT:-$(port_for "$tag")}"
   URL="http://127.0.0.1:$PORT"
   CACHE_DIR="$root/.cache/matrix/$s"
   if [[ "$CONTAINER" == "$CWA_CONTAINER" || "$PORT" == "$CWA_HOST_PORT" ]]; then
@@ -58,6 +67,13 @@ require_ours() {
   label="$(docker inspect --format "{{index .Config.Labels \"$LABEL\"}}" "$CONTAINER" 2>/dev/null || true)"
   if [[ -n "$(docker ps -aq -f "name=^${CONTAINER}$")" && "$label" != cwa-matrix ]]; then
     echo "Refusing: $CONTAINER exists but is not labelled $LABEL=cwa-matrix." >&2; exit 1
+  fi
+  if [[ -n "$(docker ps -aq -f "name=^${CONTAINER}$")" ]]; then
+    local instance
+    instance="$(docker inspect --format "{{index .Config.Labels \"$LABEL.instance\"}}" "$CONTAINER" 2>/dev/null || true)"
+    if [[ "$instance" != "${MATRIX_INSTANCE:-}" ]]; then
+      echo "Refusing: $CONTAINER belongs to instance '${instance}', not '${MATRIX_INSTANCE:-}'." >&2; exit 1
+    fi
   fi
   if [[ "$(docker inspect --format '{{.HostConfig.AutoRemove}}' "$CONTAINER" 2>/dev/null || echo false)" == true ]]; then
     echo "Refusing: $CONTAINER is auto-removing." >&2; exit 1
@@ -79,10 +95,12 @@ up() {
   names "$1"; require_ours
   if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
     docker image inspect "$IMAGE_REPO:$1" >/dev/null 2>&1 || docker pull -q "$IMAGE_REPO:$1" >/dev/null
-    for v in "${VOLUMES[@]}"; do docker volume create --label "$LABEL=cwa-matrix" "$v" >/dev/null; done
+    local instance_label=()
+    [[ -n "${MATRIX_INSTANCE:-}" ]] && instance_label=(--label "$LABEL.instance=$MATRIX_INSTANCE")
+    for v in "${VOLUMES[@]}"; do docker volume create --label "$LABEL=cwa-matrix" ${instance_label[@]+"${instance_label[@]}"} "$v" >/dev/null; done
     docker create \
       --name "$CONTAINER" \
-      --label "$LABEL=cwa-matrix" --label "$LABEL.version=$1" \
+      --label "$LABEL=cwa-matrix" --label "$LABEL.version=$1" ${instance_label[@]+"${instance_label[@]}"} \
       -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC -e NETWORK_SHARE_MODE=false \
       -p "127.0.0.1:${PORT}:8083" \
       -v "${VOLUMES[0]}:/config" -v "${VOLUMES[1]}:/calibre-library" -v "${VOLUMES[2]}:/cwa-book-ingest" \
@@ -150,7 +168,7 @@ remove() {
 check() {
   local tag="$1" status log
   names "$tag"
-  log="$root/.cache/matrix/$(slug "$tag")-check.log"
+  log="$root/.cache/matrix/${CONTAINER#colophon-cwa-matrix-}-check.log"
   mkdir -p "$root/.cache/matrix"
   set +e
   (
