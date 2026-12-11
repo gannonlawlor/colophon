@@ -1,0 +1,9 @@
+{
+ "listbooksTotal": 358,
+ "editorTotal": 360,
+ "hiddenBooksListed": [],
+ "downloadStatus": 403,
+ "downloadLocation": null,
+ "hiddenBookDetailsStatus": 200,
+ "hiddenBookDetailsBody": "{\n  \"pubdate\": \"0101-01-01 00:00:00+00:00\",\n  \"title\": \"Shape Hidden From Restricted 1\",\n  \"format_metadata\": {\n  \n    \"EPUB\": {\n      \"mtime\": \"2026-12-11 18:05:38.411069+00:00\",\n      \"size\": 1472,\n"
+}

@@ -1,0 +1,32 @@
+{
+ "/ajax/listbooks?limit=1": {
+  "none": 302,
+  "staleCookie": 302,
+  "wrongBasic": 302
+ },
+ "/opds/new": {
+  "none": 200,
+  "staleCookie": 200,
+  "wrongBasic": 401
+ },
+ "/ajax/book/colophon-shape-pdf-only": {
+  "none": 200,
+  "staleCookie": 200,
+  "wrongBasic": 401
+ },
+ "/me": {
+  "none": 302,
+  "staleCookie": 302,
+  "wrongBasic": 302
+ },
+ "/download/1/epub": {
+  "none": 403,
+  "staleCookie": 403,
+  "wrongBasic": 403
+ },
+ "/": {
+  "none": 200,
+  "staleCookie": 200,
+  "wrongBasic": 200
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "script-ja": {
+  "status": 200,
+  "content-type": "application/epub+zip",
+  "content-disposition": "attachment; filename=%E5%90%BE%E8%BC%A9%E3%81%AF%E7%8C%AB%E3%81%A7%E3%81%82%E3%82%8B%20-%20%E5%A4%8F%E7%9B%AE%E6%BC%B1%E7%9F%B3.epub; filename*=UTF-8''%E5%90%BE%E8%BC%A9%E3%81%AF%E7%8C%AB%E3%81%A7%E3%81%82%E3%82%8B%20-%20%E5%A4%8F%E7%9B%AE%E6%BC%B1%E7%9F%B3.epub",
+  "bytes": 2483
+ },
+ "script-ar": {
+  "status": 200,
+  "content-type": "application/epub+zip",
+  "content-disposition": "attachment; filename=%D8%A3%D9%84%D9%81%20%D9%84%D9%8A%D9%84%D8%A9%20%D9%88%D9%84%D9%8A%D9%84%D8%A9%20-%20%D9%86%D8%AC%D9%8A%D8%A8%20%D9%85%D8%AD%D9%81%D9%88%D8%B8.epub; filename*=UTF-8''%D8%A3%D9%84%D9%81%20%D9%84%D9%8A%D9%84%D8%A9%20%D9%88%D9%84%D9%8A%D9%84%D8%A9%20-%20%D9%86%D8%AC%D9%8A%D8%A8%20%D9%85%D8%AD%D9%81%D9%88%D8%B8.epub",
+  "bytes": 2462
+ },
+ "long-title": {
+  "status": 200,
+  "content-type": "application/epub+zip",
+  "content-disposition": "attachment; filename=The%20Extraordinarily%20Long%20and%20Winding%20Title%20of%20a%20Book%20That%20Goes%20On%20The%20Extraordinarily%20Long%20and%20Winding%20Title%20of%20a%20Book%20That%20Goes.epub; filename*=UTF-8''The%20Extraordinarily%20Long%20and%20Winding%20Title%20of%20a%20Book%20That%20Goes%20On%20The%20Extraordinarily%20Long%20and%20Winding%20Title%20of%20a%20Book%20That%20Goes.epub",
+  "bytes": 2535
+ },
+ "comic-cbz": {
+  "status": 200,
+  "content-type": "application/vnd.comicbook+zip",
+  "content-disposition": "attachment; filename=Shape%20Comic%20CBZ%20-%20Shape%20Artist.cbz; filename*=UTF-8''Shape%20Comic%20CBZ%20-%20Shape%20Artist.cbz",
+  "bytes": 2354
+ },
+ "comic-cbr": {
+  "status": 200,
+  "content-type": "application/vnd.comicbook-rar",
+  "content-disposition": "attachment; filename=Shape%20Comic%20CBR%20-%20Shape%20Artist.cbr; filename*=UTF-8''Shape%20Comic%20CBR%20-%20Shape%20Artist.cbr",
+  "bytes": 2354
+ },
+ "punct-0": {
+  "status": 200,
+  "content-type": "application/epub+zip",
+  "content-disposition": "attachment; filename=...And%20Then%20the%20Rain%20-%20O%27Brien%7C%20Flann.epub; filename*=UTF-8''...And%20Then%20the%20Rain%20-%20O%27Brien%7C%20Flann.epub",
+  "bytes": 2447
+ }
+}

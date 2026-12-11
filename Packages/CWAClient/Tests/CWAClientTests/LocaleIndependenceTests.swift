@@ -158,6 +158,21 @@ struct LocaleIndependenceTests {
         await #expect(throws: CWAError.forbidden) { try await client.deleteShelf(999_999) }
     }
 
+    /// Anonymous browsing (docs/COMPATIBILITY.md "Library shapes"): a shelf page this session may
+    /// not open redirects to the index, which must not read as an empty shelf.
+    @Test func aShelfPageThatRedirectsIsNotAnEmptyShelf() async throws {
+        let (client, _) = try Self.client { method, path, _ in
+            switch (method, path) {
+            case ("GET", "/shelf/5"): .redirect(to: "/")
+            case ("GET", "/"): .html("<html><body>Guest's library</body></html>")
+            default: nil
+            }
+        }
+        await #expect(throws: CWAError.self) {
+            _ = try await client.htmlShelfBooks(RemoteShelf(id: 5, kind: .regular, name: "Private", isPublic: false))
+        }
+    }
+
     @Test func shelfFormRefusalIsReadByRedirectTarget() async throws {
         let (client, _) = try Self.client { method, path, _ in
             switch (method, path) {
