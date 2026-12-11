@@ -1148,6 +1148,12 @@ Stopped by the disk incident below; what was coherent is merged.
 - **Test-server finding:** after the disk incident `colophon-cwa-test` kept `/tmp/cwa_ingest_processing/<hash>.processing` from an import cut off at 03:41 UTC. With it CWA never runs its post-import follow-up, `/config/cwa_ingest_batch_dirty` stays, and every duplicate scan answers 409 "ingest in progress" (the admin contract test then times out). Removing the stale marker fixed it; a restart does not, because `/tmp` is in the container's layer. A real server whose import is interrupted would show the same: worth a line in SUPPORT.md.
 - Lessons for runs: one UI suite at a time on the Mac (a second agent's simulator tests push the load past 30 and produce lost connections and focus failures); four contract runs and two UI runs in an hour exhaust CWA's login limit.
 
+### TestFlight 0.1 (7) (2026-12-11)
+
+- Archived from commit `210c0d8` (Release, `CURRENT_PROJECT_VERSION=7`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 8 or higher.
+- Checked in the archive before upload: no OpenDyslexic font files (`find Colophon.app -iname '*dyslexic*'` prints nothing, so the strip step works in a Release archive); privacy manifests present for the app, ShareUpload and Widgets.
+- First build with the public-release work: read-only on untested CWA versions, diagnostics export, onboarding, plain-HTTP acceptance, provider cover previews off by default, reader kept off the network, gateway sign-in fixes. None of it has been tried on a device yet.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
