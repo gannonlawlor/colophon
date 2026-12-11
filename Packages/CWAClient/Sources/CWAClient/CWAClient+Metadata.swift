@@ -154,7 +154,7 @@ extension CWAClient {
             metadataLogger.notice("POST /metadata/provider/\(providerID, privacy: .public): HTTP \(status, privacy: .public), \(bytes, privacy: .public) bytes, \(records.count, privacy: .public) records")
             return records
         } catch {
-            metadataLogger.error("POST /metadata/provider/\(providerID, privacy: .public): HTTP \(status, privacy: .public), \(bytes, privacy: .public) bytes, not understood: \(String(describing: error), privacy: .public)")
+            metadataLogger.error("POST /metadata/provider/\(providerID, privacy: .public): HTTP \(status, privacy: .public), \(bytes, privacy: .public) bytes, not understood: \(LogSafe.error(error), privacy: .public) (\(String(describing: error), privacy: .private))")
             throw error
         }
     }

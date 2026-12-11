@@ -211,9 +211,9 @@ final class ConnectionCoordinator {
                     onAccountChanged?(account)
                 }
             case .differentLibrary(let reason):
-                logger.error("An address leads to another library: \(reason, privacy: .public)")
+                logger.error("An address leads to another library: \(reason, privacy: .private)")
             case .undecided(let reason):
-                logger.notice("Could not check an address: \(reason, privacy: .public)")
+                logger.notice("Could not check an address: \(reason, privacy: .private)")
             }
             return .verified(address.id, verdict)
         } catch {

@@ -1,4 +1,5 @@
 import CryptoKit
+import CWAClient
 import Foundation
 import os
 
@@ -78,7 +79,7 @@ struct CrashReportStore: Sendable {
             prune()
             return FileManager.default.fileExists(atPath: url.path) ? .saved(url) : .rejected
         } catch {
-            Self.logger.error("Could not store a diagnostic report: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Could not store a diagnostic report: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             return .rejected
         }
     }

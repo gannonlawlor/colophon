@@ -128,7 +128,7 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
         } else {
             inbox.removeFiles(id)
         }
-        logger.info("Upload finished: \(String(describing: state), privacy: .public)")
+        logger.info("Upload finished: \(state.logName, privacy: .public)")
         onChange?(id)
     }
 

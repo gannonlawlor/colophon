@@ -251,7 +251,7 @@ final class AppModel {
         #if DEBUG
         if let legacy = AppConfiguration.legacyAccountJSON, let keychain = dependencies.accountStore as? KeychainAccountStore {
             do { try keychain.saveRaw(Data(legacy.utf8)) } catch {
-                logger.error("Could not store the legacy test account: \(error.localizedDescription, privacy: .public)")
+                logger.error("Could not store the legacy test account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             }
         }
         #endif
@@ -260,7 +260,7 @@ final class AppModel {
         do {
             account = try dependencies.accountStore.load()
         } catch {
-            logger.error("Could not read the stored account: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not read the stored account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             startupMessage = "The saved sign-in could not be read. Please sign in again."
             account = nil
         }
@@ -363,7 +363,7 @@ final class AppModel {
     /// Stores a changed profile (addresses edited, an address verified) and follows it.
     func keepAccount(_ account: StoredAccount) {
         do { try dependencies.accountStore.save(account) } catch {
-            logger.error("Could not store the account: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not store the account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         guard var session else { return }
         session.account = account
@@ -531,7 +531,7 @@ final class AppModel {
                 let marked = try store.updateWishlistAcquisitions()
                 if !marked.isEmpty { logger.notice("Wishlist: \(marked.count) item(s) now in the library") }
             } catch {
-                logger.error("Wishlist update failed: \(error.localizedDescription, privacy: .public)")
+                logger.error("Wishlist update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             }
         }
     }
@@ -556,14 +556,14 @@ final class AppModel {
                 guard let bookID = sample else { return }
                 try session.engine.apply(editForm: try await session.client.editForm(bookID: bookID))
             } catch {
-                logger.notice("Custom column definitions not read: \(error.localizedDescription, privacy: .public)")
+                logger.notice("Custom column definitions not read: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             }
         }
     }
 
     private func failSync(_ error: any Error) {
         if error is CancellationError { return }
-        logger.error("Sync failed: \(error.localizedDescription, privacy: .public)")
+        logger.error("Sync failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         noteSignInProblem(error)
         syncActivity = .failed(Self.message(for: error))
     }
@@ -642,7 +642,7 @@ final class AppModel {
             account.capabilities = found
             client.capabilities = found
             self.keepAccount(account)
-            self.logger.notice("Server capabilities probed for \(info.version.raw, privacy: .public) (complete: \(found.isComplete))")
+            self.logger.notice("Server capabilities probed for CWA \(info.version.description, privacy: .public) (complete: \(found.isComplete))")
         }
     }
 
@@ -719,10 +719,10 @@ final class AppModel {
 
     private func eraseLocalState() async {
         do { try dependencies.accountStore.delete() } catch {
-            logger.error("Could not delete the stored account: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not delete the stored account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         do { try store.eraseAll() } catch {
-            logger.error("Could not erase the library: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not erase the library: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         await dependencies.transport.clearCookies()
         dependencies.coverPipeline.cache.removeAll()

@@ -107,7 +107,7 @@ final class SendCenter {
             }
         } catch {
             settingsError = AppModel.message(for: error)
-            logger.error("Send settings: \(error.localizedDescription, privacy: .public)")
+            logger.error("Send settings: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
     }
 

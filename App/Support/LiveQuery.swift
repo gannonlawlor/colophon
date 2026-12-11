@@ -1,3 +1,4 @@
+import CWAClient
 import Foundation
 import Observation
 import os
@@ -33,7 +34,7 @@ final class LiveQuery<Value: Sendable> {
             return
         } catch {
             Logger(subsystem: "com.jackabee.colophon", category: "LiveQuery")
-                .error("Observation failed: \(error.localizedDescription, privacy: .public)")
+                .error("Observation failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             self.error = error
         }
     }

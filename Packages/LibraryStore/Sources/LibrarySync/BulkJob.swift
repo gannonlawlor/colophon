@@ -40,6 +40,24 @@ public enum BulkAction: Sendable, Hashable, Codable {
         }
     }
 
+    /// The case name only, for logs: the values (tags, names, shelves) are library content and
+    /// `title` quotes them.
+    public var logName: String {
+        switch self {
+        case .addTags: "addTags"
+        case .removeTags: "removeTags"
+        case .setSeries: "setSeries"
+        case .setAuthor: "setAuthor"
+        case .setPublisher: "setPublisher"
+        case .setLanguage: "setLanguage"
+        case .addToShelf: "addToShelf"
+        case .removeFromShelf: "removeFromShelf"
+        case .setRead(let read): read ? "markRead" : "markUnread"
+        case .setArchived(let archived): archived ? "archive" : "unarchive"
+        case .sendToEReader: "sendToEReader"
+        }
+    }
+
     /// Changes metadata (through the save pipeline) rather than a flag or a shelf.
     public var isMetadata: Bool {
         switch self {
@@ -271,14 +289,14 @@ public actor BulkJobRunner {
         persist(record)
         progress(record)
         if let duration = record.duration, record.completed > 0 {
-            logger.info("Bulk job \(record.action.title, privacy: .public): \(record.completed) books in \(duration, format: .fixed(precision: 1)) s (\(Double(record.completed) / max(duration, 0.001), format: .fixed(precision: 2)) books/s)")
+            logger.info("Bulk job \(record.action.logName, privacy: .public): \(record.completed) books in \(duration, format: .fixed(precision: 1)) s (\(Double(record.completed) / max(duration, 0.001), format: .fixed(precision: 2)) books/s)")
         }
         return record
     }
 
     private func persist(_ record: BulkJobRecord) {
         do { try journal?.save(record) } catch {
-            logger.error("Could not journal bulk job: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not journal bulk job: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
     }
 }

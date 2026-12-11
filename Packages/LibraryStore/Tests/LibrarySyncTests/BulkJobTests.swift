@@ -276,3 +276,21 @@ private final class GateBox: @unchecked Sendable {
         set { lock.withLock { _count = newValue } }
     }
 }
+
+@Suite("bulk action log names")
+struct BulkActionLogNameTests {
+    /// Logged public: a case name only, never the tags, names or shelves the user chose.
+    @Test func logNamesCarryNoLibraryText() {
+        let secret = "Gothic Romance"
+        let actions: [BulkAction] = [
+            .addTags([secret]), .removeTags([secret]), .setSeries(secret, numberFrom: 1), .setAuthor(secret),
+            .setPublisher(secret), .setLanguage(secret), .addToShelf(serverID: 3, name: secret),
+            .removeFromShelf(serverID: 3, name: secret), .setRead(true), .setArchived(false), .sendToEReader,
+        ]
+        for action in actions {
+            #expect(action.title.contains(secret) || !action.isMetadata)
+            #expect(!action.logName.contains(secret))
+            #expect(action.logName.allSatisfy { $0.isLetter })
+        }
+    }
+}

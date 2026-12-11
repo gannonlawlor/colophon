@@ -1,4 +1,5 @@
 import CoreSpotlight
+import CWAClient
 import Foundation
 import LibraryStore
 import os
@@ -50,7 +51,7 @@ struct SpotlightIndexer: Sendable {
             defaults.set(fingerprint, forKey: Self.fingerprintKey)
             Self.logger.notice("Spotlight: indexed \(entries.count) books")
         } catch {
-            Self.logger.error("Spotlight update failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Spotlight update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
     }
 
@@ -58,7 +59,7 @@ struct SpotlightIndexer: Sendable {
         defaults.removeObject(forKey: Self.fingerprintKey)
         guard isAvailable() else { return }
         do { try await deleteAll() } catch {
-            Self.logger.error("Spotlight delete failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Spotlight delete failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
     }
 

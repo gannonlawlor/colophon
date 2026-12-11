@@ -144,7 +144,7 @@ final class ShareUploadModel {
             do {
                 staged.append(try inbox.stage(file, target: .newBook, origin: .shareExtension))
             } catch {
-                logger.error("Could not stage a shared file: \(error.localizedDescription, privacy: .public)")
+                logger.error("Could not stage a shared file: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             }
         }
         if let staging { try? FileManager.default.removeItem(at: staging) }

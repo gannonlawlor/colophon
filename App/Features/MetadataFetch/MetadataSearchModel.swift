@@ -198,7 +198,7 @@ final class MetadataSearchModel {
             } catch is CancellationError {
                 return
             } catch {
-                logger.error("Book \(bookID, privacy: .public): the provider list could not be loaded: \(String(describing: error), privacy: .public)")
+                logger.error("Book \(bookID, privacy: .public): the provider list could not be loaded: \(LogSafe.error(error), privacy: .public) (\(String(describing: error), privacy: .private))")
                 loadError = "The providers could not be loaded. \(AppModel.message(for: error))"
                 return
             }
@@ -206,7 +206,7 @@ final class MetadataSearchModel {
         guard !Task.isCancelled else { return }
         let targets = searchable
         logger.notice("""
-            Book \(bookID, privacy: .public): searching for “\(text, privacy: .public)”. \
+            Book \(bookID, privacy: .public): searching for “\(text, privacy: .private(mask: .hash))”. \
             Asking \(targets.isEmpty ? "none" : targets.map(\.id).joined(separator: ", "), privacy: .public); \
             skipped in the app: \(self.skipped.isEmpty ? "none" : self.skipped.map(\.id).joined(separator: ", "), privacy: .public); \
             switched off on the server: \(self.switchedOff.isEmpty ? "none" : self.switchedOff.map(\.id).joined(separator: ", "), privacy: .public)
@@ -236,7 +236,7 @@ final class MetadataSearchModel {
             for _ in 0..<(choice.hasOrder ? 1 : Self.concurrency) { startNext(&group) }
             while let answer = await group.next() {
                 guard !Task.isCancelled, lastQuery == text else {
-                    logger.notice("Book \(bookID, privacy: .public): search for “\(text, privacy: .public)” stopped (closed or replaced)")
+                    logger.notice("Book \(bookID, privacy: .public): search for “\(text, privacy: .private(mask: .hash))” stopped (closed or replaced)")
                     group.cancelAll()
                     return
                 }
@@ -249,7 +249,7 @@ final class MetadataSearchModel {
                     logger.notice("\(provider, privacy: .public): \(records.count, privacy: .public) results in \(Self.secondsText(answer.seconds), privacy: .public)")
                 case .failure(let error):
                     states[provider] = .failed(error is CancellationError ? "Cancelled" : AppModel.message(for: error))
-                    logger.error("\(provider, privacy: .public): failed after \(Self.secondsText(answer.seconds), privacy: .public): \(String(describing: error), privacy: .public)")
+                    logger.error("\(provider, privacy: .public): failed after \(Self.secondsText(answer.seconds), privacy: .public): \(LogSafe.error(error), privacy: .public) (\(String(describing: error), privacy: .private))")
                 }
                 startNext(&group)
             }

@@ -19,6 +19,16 @@ enum ServerAvailability: Equatable, Sendable {
         if case .unavailable = self { return true }
         return false
     }
+
+    /// The state without the failure text (which can name the server), for logs.
+    var logName: String {
+        switch self {
+        case .available: "available"
+        case .checking: "checking"
+        case .unavailable(.deviceOffline, _): "unavailable (device offline)"
+        case .unavailable(.serverUnreachable, _): "unavailable (server unreachable)"
+        }
+    }
 }
 
 enum UnavailableReason: Equatable, Sendable {
@@ -334,7 +344,7 @@ final class ServerReachability {
     private func publish() {
         if machine.availability == .available, localNetwork != .unknown { localNetwork = .unknown }
         if availability != machine.availability {
-            logger.info("Server availability: \(String(describing: self.machine.availability), privacy: .public)")
+            logger.info("Server availability: \(self.machine.availability.logName, privacy: .public)")
         }
         availability = machine.availability
         reporter.update(availability: availability)

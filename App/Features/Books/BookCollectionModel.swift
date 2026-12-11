@@ -1,3 +1,4 @@
+import CWAClient
 import Foundation
 import LibraryStore
 import Observation
@@ -60,7 +61,7 @@ final class BookCollectionModel {
             }
         } catch is CancellationError {
         } catch {
-            logger.error("Book list observation failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("Book list observation failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             self.error = error.localizedDescription
         }
     }
@@ -105,7 +106,7 @@ final class BookCollectionModel {
         do {
             for row in try store.books(ids: slice) { rows[row.id] = row }
         } catch {
-            logger.error("Could not load rows: \(error.localizedDescription, privacy: .public)")
+            logger.error("Could not load rows: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             return
         }
         pages.append(page)

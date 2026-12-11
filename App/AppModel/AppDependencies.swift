@@ -66,7 +66,7 @@ struct AppDependencies: Sendable {
         #endif
         let group = AppConfiguration.appGroup
         let databaseURL = try LibraryStore.defaultDatabaseURL(appGroupIdentifier: group)
-        logger.info("Library database at \(databaseURL.path, privacy: .public)")
+        logger.info("Library database at \(databaseURL.path, privacy: .private)")
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
         var dependencies = AppDependencies(
             accountStore: KeychainAccountStore(),

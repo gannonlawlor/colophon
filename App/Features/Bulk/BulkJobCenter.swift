@@ -124,7 +124,7 @@ final class BulkJobCenter {
             return
         }
         guard let operation = makeOperation(record.action) else {
-            logger.error("No operation for \(record.action.title, privacy: .public)")
+            logger.error("No operation for \(record.action.logName, privacy: .public)")
             return
         }
         active = record

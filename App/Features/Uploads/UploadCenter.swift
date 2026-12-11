@@ -139,7 +139,7 @@ final class UploadCenter {
             do {
                 staged.append(try inbox.stage(url, target: target, origin: .app, knownMaxBookID: known))
             } catch {
-                logger.error("Could not stage \(url.lastPathComponent, privacy: .private): \(error.localizedDescription, privacy: .public)")
+                logger.error("Could not stage \(url.lastPathComponent, privacy: .private): \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
                 let failed = UploadItem(fileName: url.lastPathComponent, byteCount: 0, target: target, origin: .app,
                                         state: .failed("Couldn’t read the file: \(error.localizedDescription)"))
                 try? inbox.save(failed)

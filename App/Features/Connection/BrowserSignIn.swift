@@ -192,7 +192,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
             result = BrowserSignInResult(username: name, cookies: cookies)
             state = .signedIn(name)
         } catch {
-            logger.error("Browser session not accepted for the app's requests: \(error.localizedDescription, privacy: .public)")
+            logger.error("Browser session not accepted for the app's requests: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             state = .failed(Self.notAcceptedMessage)
         }
     }

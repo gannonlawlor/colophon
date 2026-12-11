@@ -355,7 +355,7 @@ final class ReadingCenter {
         } catch KoboSyncError.syncDisabled {
             koboLink = .serverDisabled
         } catch {
-            logger.notice("Kobo state not read: \(error.localizedDescription, privacy: .public)")
+            logger.notice("Kobo state not read: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         return nil
     }
@@ -371,7 +371,7 @@ final class ReadingCenter {
     /// seconds per book while reading) or at once with `immediately`.
     func savePosition(_ record: ReadingProgressRecord, uuid: String, immediately: Bool = false) {
         do { try store.saveReadingProgress(record) } catch {
-            logger.error("Position not saved: \(error.localizedDescription, privacy: .public)")
+            logger.error("Position not saved: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             return
         }
         guard record.needsPush else { return }
@@ -413,7 +413,7 @@ final class ReadingCenter {
         } catch KoboSyncError.invalidToken {
             await tokenRefused()
         } catch {
-            logger.notice("Position not sent: \(error.localizedDescription, privacy: .public)")
+            logger.notice("Position not sent: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         return false
     }

@@ -486,6 +486,6 @@ final class NavigatorDelegateProxy: NSObject, EPUBNavigatorDelegate, PDFNavigato
 
     func navigator(_ navigator: Navigator, didFailToLoadResourceAt href: RelativeURL, withError error: ReadError) {
         Logger(subsystem: "com.jackabee.colophon", category: "Reader")
-            .error("Resource failed to load: \(href.string, privacy: .public)")
+            .error("Resource failed to load: \(href.string, privacy: .private)")
     }
 }
