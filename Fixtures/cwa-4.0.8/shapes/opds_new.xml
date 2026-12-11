@@ -2,7 +2,7 @@
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/">
   <icon>/static/favicon.ico</icon>
   <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
-  <updated>2026-12-11T18:07:44+00:00</updated>
+  <updated>2026-12-11T18:12:43+00:00</updated>
   <link rel="self"
         href="/opds/new?"
         type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>

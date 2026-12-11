@@ -90,6 +90,8 @@ def main() -> None:
     status, _, body = basic("/ajax/book/colophon-shape-restricted-1", accounts["restricted"]["user"],
                             accounts["restricted"]["password"])
     me = restricted.get("/me")
+    book_page = restricted.get(f"/book/{probe['id']}")
+    write("restricted_book.html", book_page.body)
     write("restricted.json", json.dumps({
         "listbooksTotal": seen["total"], "editorTotal": len(rows), "hiddenBooksListed": hidden,
         "downloadStatus": download.status, "downloadLocation": download.location,

@@ -153,6 +153,11 @@ struct LibraryShapesTests {
         #expect(!roles.isAdmin && !roles.canUpload)
         #expect(roles.canEdit == false)
         #expect(page.accountName == "restricted")
+        // The sidebar's "Downloaded Books" (/download/stored/) is on every page; only links to a
+        // book's files mean the download role.
+        let book = try Fixtures.text("shapes/restricted_book.html")
+        #expect(book.contains("/download/stored/"))
+        #expect(try HTMLPageParser().parse(book).bookPageRoles == BookPageRoles(canDelete: false, canDownload: false))
     }
 
     @Test func anonymousBrowsingStillSendsLostSessionsToSignIn() throws {
