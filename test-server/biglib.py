@@ -208,6 +208,12 @@ for start in range(0, len(rows), 500):
     if covers:
         cache.set_cover(covers)
     print('added %d (%.0f s)' % (start + len(batch), time.time() - t0), flush=True)
+# calibre 8's background page counter can still be reading a deleted temporary copy when the
+# interpreter shuts down, which crashes calibre-debug after every book was committed. Close the
+# library and leave without the interpreter's shutdown.
+cache.close()
+print('[all added]', flush=True)
+os._exit(0)
 """
 
 
@@ -262,7 +268,7 @@ def load(start: int, count: int, total_hint: int, chunk: int, method: str = "api
         else:
             r = subprocess.run(["docker", "exec", "-u", "abc", CONTAINER, "calibredb", "add", "--library-path=/calibre-library",
                                 "-d", "-r", folder], capture_output=True, text=True)
-        if r.returncode != 0:
+        if r.returncode != 0 and not (method == "api" and "[all added]" in r.stdout):
             raise SystemExit(f"adding books failed: {r.stdout[-1000:]} {r.stderr[-2000:]}")
         subprocess.run(["docker", "exec", "-u", "abc", CONTAINER, "rm", "-rf", folder], check=True)
         done += k

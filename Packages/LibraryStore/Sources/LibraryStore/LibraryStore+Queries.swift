@@ -20,18 +20,25 @@ extension LibraryStore {
     }
 
     /// Full-text search ranked by relevance (bm25: title weighs most, description least).
-    /// Archived books are included. Empty or token-less text returns no results.
+    /// Archived books are included. Empty or token-less text returns no results. Words in
+    /// scripts written without spaces match anywhere in a title, author, series or tag
+    /// (`SearchMatch`); text made only of such words is ranked newest first.
     public func search(_ text: String, limit: Int = 50) throws -> [BookListItem] {
-        guard let pattern = FTS5Pattern(matchingAllPrefixesIn: text) else { return [] }
+        guard let match = SearchMatch(text) else { return [] }
+        let order: SQL = match.pattern == nil
+            ? "book.dateAdded DESC"
+            : "bm25(bookSearch, 10.0, 5.0, 3.0, 2.0, 1.0), book.dateAdded DESC"
+        let request: SQL = """
+            SELECT \(sql: BookListItem.columns) FROM bookSearch
+            JOIN book ON book.id = bookSearch.rowid
+            LEFT JOIN series ON series.id = book.seriesId
+            WHERE \(match.rowCondition)
+            ORDER BY \(order)
+            LIMIT \(limit)
+            """
         return try writer.read { db in
-            try Row.fetchAll(db, sql: """
-                SELECT \(BookListItem.columns) FROM bookSearch
-                JOIN book ON book.id = bookSearch.rowid
-                LEFT JOIN series ON series.id = book.seriesId
-                WHERE bookSearch MATCH ?
-                ORDER BY bm25(bookSearch, 10.0, 5.0, 3.0, 2.0, 1.0), book.dateAdded DESC
-                LIMIT ?
-                """, arguments: [pattern, limit]).map(BookListItem.init(row:))
+            let (sql, arguments) = try request.build(db)
+            return try Row.fetchAll(db, sql: sql, arguments: arguments).map(BookListItem.init(row:))
         }
     }
 

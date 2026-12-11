@@ -120,8 +120,8 @@ public struct BookQuery: Sendable, Hashable, Codable {
         }
         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
-            guard let pattern = FTS5Pattern(matchingAllPrefixesIn: trimmed) else { return nil }
-            clauses.append("book.id IN (SELECT rowid FROM bookSearch WHERE bookSearch MATCH \(pattern))")
+            guard let match = SearchMatch(trimmed) else { return nil }
+            clauses.append("book.id IN (SELECT rowid FROM bookSearch WHERE \(match.rowCondition))")
         }
         return clauses.isEmpty ? "1" : clauses.map { "(\($0))" as SQL }.joined(separator: " AND ")
     }
