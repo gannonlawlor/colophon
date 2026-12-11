@@ -82,7 +82,10 @@ if on:
     db.execute("""update oauthProvider set oauth_client_id='cwa', oauth_client_secret=?, metadata_url=?,
                   scope='openid profile email', username_mapper='preferred_username', email_mapper='email',
                   login_button='OpenID Connect', active=1 where provider_name='generic'""", (secret, metadata))
-    db.execute("update settings set config_login_type=2, config_oauth_redirect_host=?", (redirect_host,))
+    # No "OAuth redirect host": with one set, CWA sends every sign-in, from any address, to that
+    # host (seen on 4.0.8: the oauth2-proxy address was redirected to cwa.gw.localhost). CWA
+    # builds the callback from the forwarded host and scheme instead.
+    db.execute("update settings set config_login_type=2, config_oauth_redirect_host=''")
 else:
     db.execute("update oauthProvider set active=0, oauth_client_secret=NULL where provider_name='generic'")
     db.execute("update settings set config_login_type=0, config_oauth_redirect_host=''")
