@@ -30,6 +30,6 @@ final class AboutTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["BSD 3-Clause License"].waitForExistence(timeout: 5)
                       || app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "BSD 3-Clause")).firstMatch.exists,
                       "Readium licence")
-        XCTAssertTrue(app.staticTexts["OpenDyslexic (font)"].exists, "OpenDyslexic listed under Readium")
+        XCTAssertTrue(app.staticTexts["AccessibleDfA (font)"].exists, "fonts bundled with Readium are listed under it")
     }
 }

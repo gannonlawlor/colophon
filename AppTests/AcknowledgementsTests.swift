@@ -39,9 +39,7 @@ struct AcknowledgementsTests {
         for package in acknowledgements.shippedPackages {
             #expect(package.licenseText.count > 200, "\(package.id)")
         }
-        let dyslexic = try #require(acknowledgements.components.first { $0.id == "opendyslexic" })
-        #expect(dyslexic.partOf == "swift-toolkit")
-        #expect(dyslexic.licenseText.contains("Creative Commons Attribution 3.0"))
+        #expect(!acknowledgements.components.contains { $0.id == "opendyslexic" }, "the font is stripped from the app, so it is not listed")
         for part in acknowledgements.components {
             #expect(shipped.contains(part.partOf), "\(part.id) belongs to a package that is shown")
             #expect(part.licenseText.count > 200, "\(part.id) has its full licence text")
@@ -54,8 +52,6 @@ struct AcknowledgementsTests {
         func part(_ id: String) throws -> Acknowledgements.Component {
             try #require(acknowledgements.components.first { $0.id == id }, "\(id)")
         }
-        #expect(try part("opendyslexic").licenseText.contains("Creative Commons Legal Code\n\nAttribution 3.0 Unported"), "CC BY 3.0 legal code")
-        #expect(try part("opendyslexic").note.contains("Bitstream"), "the missing Bitstream text is named")
         #expect(try part("minizip").licenseText.contains("Permission is granted to anyone to use this software for any purpose"), "zlib licence")
         #expect(try part("hypothesis").licenseText.contains("Hypothes.is Project"))
         #expect(try part("hypothesis").note.contains("v1.1763.0"))

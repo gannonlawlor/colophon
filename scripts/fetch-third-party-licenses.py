@@ -13,7 +13,6 @@ What it fetches, each from its own upstream:
   tarball. Each tarball is checked against the lockfile's `integrity` hash before its licence file
   is read, so the text is the one in the exact version Readium bundled.
 - Hypothesis client's licence at the tag Readium's vendored anchoring code names.
-- The Creative Commons Attribution 3.0 Unported legal code (named by the OpenDyslexic font).
 - zlib's licence (MiniZip is "distributed under the terms of the same license as zlib").
 
 Only public files are requested; nothing about this project is sent. Downloaded archives are read
@@ -37,8 +36,6 @@ OUT = ROOT / "scripts/third-party-licenses"
 # Fixed texts: (file name, URL, what it is). Pinned to a tag where the upstream has tags.
 HYPOTHESIS_TAG = "v1.1763.0"  # src/vendor/hypothesis/README.md in Readium's scripts
 FIXED = [
-    ("cc-by-3.0-unported.txt", "https://creativecommons.org/licenses/by/3.0/legalcode.txt",
-     "Creative Commons Attribution 3.0 Unported, legal code"),
     ("zlib.txt", "https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE", "zlib licence (zlib 1.3.1)"),
     ("hypothesis-client.txt", f"https://raw.githubusercontent.com/hypothesis/client/{HYPOTHESIS_TAG}/LICENSE",
      f"Hypothesis client {HYPOTHESIS_TAG}"),

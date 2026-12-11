@@ -115,10 +115,37 @@ struct ReaderHelperTests {
         var prefs = ReaderPreferences()
         prefs.appearance = .sepia
         prefs.fontSize = 1.4
-        prefs.typeface = .dyslexic
+        prefs.typeface = .sans
         prefs.scroll = true
         prefs.save(to: defaults)
         #expect(ReaderPreferences.load(from: defaults) == prefs)
+    }
+
+    /// OpenDyslexic was removed; an install that had chosen it keeps its other reading settings.
+    @Test func aRemovedTypefaceFallsBackToTheBooksFontAndKeepsTheRest() throws {
+        let defaults = freshDefaults()
+        var prefs = ReaderPreferences()
+        prefs.appearance = .sepia
+        prefs.typeface = .serif
+        prefs.save(to: defaults)
+        let stored = try #require(defaults.data(forKey: ReaderPreferences.key))
+        let text = String(decoding: stored, as: UTF8.self)
+        #expect(text.contains("\"serif\""))
+        defaults.set(Data(text.replacingOccurrences(of: "\"serif\"", with: "\"dyslexic\"").utf8), forKey: ReaderPreferences.key)
+        let loaded = ReaderPreferences.load(from: defaults)
+        #expect(loaded.typeface == .original)
+        #expect(loaded.appearance == .sepia)
+    }
+
+    /// The OpenDyslexic files Readium bundles are stripped from the app at build time (project.yml).
+    @Test func theAppShipsNoOpenDyslexicFontFiles() throws {
+        let root = try #require(Bundle.main.resourceURL)
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        #expect(!files.isEmpty)
+        // The test bundle embedded in the host app links Readium too and is not shipped.
+        let shipped = files.filter { !$0.path.contains(".xctest/") }
+        #expect(shipped.contains { $0.path.contains("Readium_ReadiumNavigator.bundle") }, "Readium's resources are where this test looks")
+        #expect(shipped.filter { $0.lastPathComponent.localizedCaseInsensitiveContains("dyslexic") }.isEmpty)
     }
 
     @Test func progressBarHidesFinishedAndUnstartedBooks() {

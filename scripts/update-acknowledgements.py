@@ -110,10 +110,6 @@ def components() -> list:
     direct, count, scripts_text = npm_scripts_text(scripts_dir)
     hypothesis = (scripts_dir / "src/vendor/hypothesis/README.md").read_text().strip()
     return [
-        dict(id="opendyslexic", name="OpenDyslexic (font)", partOf="swift-toolkit",
-             note="The OpenDyslexic typeface (version 2.001) in the reader. The notice embedded in the font, followed by the Creative Commons Attribution 3.0 Unported licence it names. "
-                  "The font also refers to a Bitstream licence at opendyslexic.org/legal; that page is no longer online and the font does not say which Bitstream licence it is, so its text is not included.",
-             licenseText=font_license(toolkit / "fonts/OpenDyslexic-Regular.otf") + "\n\n" + "-" * 40 + "\n\n" + fetched("cc-by-3.0-unported.txt")),
         dict(id="accessibledfa", name="AccessibleDfA (font)", partOf="swift-toolkit", note="Bundled with Readium CSS.",
              licenseText=(toolkit / "readium-css/fonts/LICENSE-AccessibleDfa").read_text().strip()),
         dict(id="iawriterduospace", name="iA Writer Duospace (font)", partOf="swift-toolkit", note="Bundled with Readium CSS.",

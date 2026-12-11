@@ -939,7 +939,7 @@ Built per `docs/READER_PLAN.md` (Readium Swift Toolkit 3.11.1: `ReadiumShared`, 
 What the owner gets:
 
 - **Book Detail → Read.** Downloads the book once (KEPUB, the "Kobo edition" the server converts, then EPUB, then PDF), with progress and Cancel, then opens it full screen. The button becomes "Continue Reading · 42%" / "Read Again"; a row shows "On this device · Kobo edition · 1.2 MB" with Remove. Removing keeps the position.
-- **Reader.** Paginated or scrolling; tap the edges or swipe to turn pages, tap the middle for the controls: Close, Contents, Appearance (Auto/Light/Sepia/Dark, text size, typeface incl. OpenDyslexic, line spacing, margins, scroll), a menu with "Sync Position with Kobo", the chapter title, percentage and a slider. Positions are saved locally ~0.5 s after a page settles.
+- **Reader.** Paginated or scrolling; tap the edges or swipe to turn pages, tap the middle for the controls: Close, Contents, Appearance (Auto/Light/Sepia/Dark, text size, typeface, line spacing, margins, scroll), a menu with "Sync Position with Kobo", the chapter title, percentage and a slider. Positions are saved locally ~0.5 s after a page settles.
 - **Kobo sync.** Colophon reads the account's Kobo token from the server ("Create/View" page; never regenerated, so the Kobo keeps working) and stores it in the Keychain. On open it asks the server once for the book's position:
   - server has none or the same → stays put;
   - the Kobo moved on and nothing here is unsent → jumps there, with a "Go Back" banner;
@@ -1043,8 +1043,15 @@ Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the wh
 - **Licence texts** (`aa7837f`): `scripts/fetch-third-party-licenses.py` → `scripts/third-party-licenses/`: 95 npm packages of Readium's scripts (integrity-checked tarballs), Hypothesis v1.1763.0, CC BY 3.0 for OpenDyslexic, zlib for MiniZip. Not established: the Bitstream licence OpenDyslexic 2.001 refers to. approx-string-match 1.1.0 uses its author's later MIT LICENSE.
 - Tests (worktree, iPhone Air): `make build`, `make test`, `make test-optimized` pass (app 284, CWAClient 228, LibrarySync 120, LibraryStore 77, UploadKit 5). UI: `IntroductionTests` (4, also the main one on iPad Air 11) and `AboutTests` pass. Not run: contract tests, full UI suite; the sign-in helpers and the tour/sign-in-method tests were updated to skip the introduction but not run.
 - Unverified: plain HTTP to a named host on a device; feature notes with a real restricted account; VoiceOver on a device.
-- Open: review-notes wording; the Bitstream licence; the approx-string-match caveat.
+- Open: review-notes wording; the approx-string-match caveat. (The Bitstream licence question ended with OpenDyslexic's removal, below.)
 - Screenshots: `~/Library/Mobile Documents/com~apple~CloudDocs/Agents/Screenshots/colophon/onboarding-*-20261210-192533.png`.
+
+### OpenDyslexic removed (2026-12-10, owner's decision)
+
+- The reader's font menu is Original, Serif and Sans Serif. A stored choice of OpenDyslexic reads as the book's own font and the other reading settings are kept (`Typeface.init(from:)`).
+- Readium ships the font inside its resource bundles, so removing the option alone would still distribute it. A post-build step on the app target ("Strip OpenDyslexic fonts", `project.yml`) deletes the five files before signing; Readium only names them in a font declaration, so nothing fails without them. Its Acknowledgements entry and the fetched CC BY 3.0 text are gone, which closes the missing Bitstream licence question.
+- Tests on `main` (iPhone 18 Pro): `make test` and `make test-optimized` pass, with `aRemovedTypefaceFallsBackToTheBooksFontAndKeepsTheRest` and `theAppShipsNoOpenDyslexicFontFiles` (it ignores the unshipped test bundle embedded in the host app); `AboutTests` (UI, iPhone 17e) passes.
+- Unverified: the strip step in a Release archive (same phase, before signing; check the first TestFlight build with `find Colophon.app -iname '*dyslexic*'`).
 
 ## Unverified (all phases)
 

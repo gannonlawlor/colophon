@@ -80,10 +80,9 @@ Texts the package checkouts lack come from `scripts/third-party-licenses/`, fetc
 
 - **Readium's navigator scripts**: the 95 npm packages in the runtime closure of Readium's `Scripts/pnpm-lock.yaml` (`@juggle/resize-observer` 3.4.0, Apache-2.0; `approx-string-match` 1.1.0, `css-selector-generator` 3.9.2, `string.prototype.matchall` 4.0.12 and its dependencies, MIT), each from the published npm tarball after checking it against the lockfile's integrity hash (`npm.json`). `approx-string-match` 1.1.0 declares MIT but ships no licence file; its author's MIT `LICENSE`, added to the repository in December 2020 (after that release), is used and says so.
 - **Hypothesis** (Readium vendors its anchoring code from client v1.1763.0): BSD 2-Clause `LICENSE` at that tag.
-- **OpenDyslexic 2.001**: the Creative Commons Attribution 3.0 Unported legal code, from creativecommons.org, after the notice embedded in the font.
 - **MiniZip**: the zlib licence (zlib 1.3.1's `LICENSE`), after MiniZip's own notice.
 
-Still missing (owner to decide): the **Bitstream licence** OpenDyslexic 2.001 refers to ("Bitstream license available here: http://opendyslexic.org/legal/"). That page is offline, the font names no specific licence, and OpenDyslexic's repository (which moved to the SIL OFL in 2019 because "the Bitstream license was too restrictive") keeps no copy. It is most likely the Bitstream Vera licence, but nothing upstream confirms it, so it is not included. Options: ask the font's author, use an archived copy of the old page, or have Readium ship a later OFL OpenDyslexic.
+**OpenDyslexic is not shipped** (owner's decision, 2026-12-10). Readium bundles the font, and the Bitstream licence version 2.001 refers to could not be established (its page is offline and the font names no specific licence). The reader does not offer the typeface, and a build step in `project.yml` ("Strip OpenDyslexic fonts") removes the five font files from Readium's resource bundles before the app is signed; `theAppShipsNoOpenDyslexicFontFiles` checks the built app. If a Readium update renames or adds font files, that test fails and the step's file list needs updating.
 
 ## Checklist before an App Store submission
 

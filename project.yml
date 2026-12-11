@@ -131,6 +131,23 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+    postBuildScripts:
+      # Readium bundles the OpenDyslexic fonts in its resource bundles. The reader does not offer
+      # that typeface (the licence the font refers to could not be established), so the files
+      # are removed from the app before it is signed. AppTests checks none is left.
+      - name: Strip OpenDyslexic fonts
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          for file in "$SCRIPT_OUTPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_3" "$SCRIPT_OUTPUT_FILE_4"; do
+            rm -f "$file"
+          done
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Readium_ReadiumNavigator.bundle/Assets/Static/fonts/OpenDyslexic-Regular.otf
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Readium_ReadiumNavigator.bundle/Assets/Static/fonts/OpenDyslexic-Italic.otf
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Readium_ReadiumNavigator.bundle/Assets/Static/fonts/OpenDyslexic-Bold.otf
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Readium_ReadiumNavigator.bundle/Assets/Static/fonts/OpenDyslexic-BoldItalic.otf
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Readium_ReadiumStreamer.bundle/Assets/fonts/OpenDyslexic-Regular.otf
   ShareUpload:
     type: app-extension
     platform: iOS

@@ -18,14 +18,21 @@ struct ReaderPreferences: Codable, Equatable {
     }
 
     enum Typeface: String, Codable, CaseIterable, Identifiable {
-        case original, serif, sans, dyslexic
+        case original, serif, sans
         var id: String { rawValue }
+
+        /// A typeface this build no longer offers (OpenDyslexic, removed 2026-12-10 because its
+        /// licence could not be established) reads as the book's own font, so the rest of the
+        /// stored preferences survive.
+        init(from decoder: any Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Typeface(rawValue: raw) ?? .original
+        }
         var title: String {
             switch self {
             case .original: "Original"
             case .serif: "Serif"
             case .sans: "Sans Serif"
-            case .dyslexic: "OpenDyslexic"
             }
         }
     }
@@ -85,7 +92,6 @@ struct ReaderPreferences: Codable, Equatable {
         case .original: nil
         case .serif: .serif
         case .sans: .sansSerif
-        case .dyslexic: .openDyslexic
         }
         // Line height and the font family override the publisher's styles.
         let overridesPublisher = spacing != .original || typeface != .original
