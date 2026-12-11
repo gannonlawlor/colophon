@@ -453,6 +453,12 @@ What an observed absence changes: no editor (single-field routes), value routes 
 - **Missing read routes.** A missing two-segment path (`/opds/colophonmissing`, `/duplicates/statusx`, `/metadata/providerx`) answers **308 to the same path with a trailing slash** (the catch-all's `/<data>/<sort_param>/` variant): an observed absence. A missing three-segment path asked with Basic only (`/ajax/bookx/abc`) answers 302 to `/login` (the catch-all wants a session): unknown, not absent. `GET /ajax/book/<a uuid that does not exist>` answers 200 with an empty `text/html` body, so the probe uses a real book's uuid.
 - **On 4.0.8 every probe answers present** for the editor and the admin, with no sign-in and no POST (`CWACapabilityContractTests`, which records every request the probes send). The editor's `GET /duplicates/status` also answers JSON (the route does not check the admin role), so the admin probe is gated on the account's role, not on the answer.
 
+### 14.2 The write self-check on CWA 4.0.8 (live, 2026-12-10)
+
+`WriteSelfCheck` passes against the test server as the editor, on the book the app picks (the oldest book without a series: Pride and Prejudice, book 2). It sends exactly two writes, both `POST /ajax/editbooks/series_index`, and no sign-in (`WriteSelfCheckContractTests`, which records every request). `test-server/snapshot.py` before and after shows 0 differences (it compares the raw `series_index` from `/ajax/listbooks`, read/archived state per account, tags, identifiers, custom columns, shelves and the cover hash).
+
+A series number on a book **without a series** is stored and kept: Persuasion's form showed `1`, then `2` after the change, and `/ajax/listbooks` returns the number even though the series is empty (the client's `RemoteBook` drops it when there is no series, so the app never shows it). Writing back the form's own text (`1`) stores exactly 1.0 again. The check is exactly reversible on 4.0.8 apart from what it discloses: the book's modification time, and the metadata CWA rewrites inside the book file.
+
 ## 15. Interface language (locale)
 
 Verified on the test server with the editor switched to German (`test-server/account_locale.py`, fixtures in `Fixtures/cwa-4.0.8/locale/`, `test-server/record_locale_fixtures.py`), and from CWA's source (`cps/cw_babel.py`, `cps/isoLanguages.py`, `cps/shelf.py`, `cps/editbooks.py`).
