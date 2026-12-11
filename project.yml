@@ -246,6 +246,9 @@ targets:
     sources: [AppUITests]
     dependencies:
       - target: Colophon
+      # StoredZip/MinimalEPUB build the test books ReaderRemoteContentTests opens.
+      - package: UploadKit
+        product: UploadKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jackabee.colophon.uitests

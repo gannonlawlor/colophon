@@ -66,6 +66,9 @@ struct RootView: View {
             @Bindable var reading = model.reading
             AdaptiveRootView()
                 .environment(model.reading)
+                #if DEBUG
+                .task { model.openReaderTestBookIfAsked() }
+                #endif
                 .fullScreenCover(item: $reading.presented) { book in
                     ReaderScreen(book: book)
                         .environment(model)
