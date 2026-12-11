@@ -87,6 +87,58 @@ struct WriteSelfCheckContractTests {
     }
 }
 
+/// The read/archive value-route fallback (`BookEditor.set` when `capabilities.toggleRoutes ==
+/// false`), driven against the real routes. Nothing about the server is changed or pretended: the
+/// client is told the toggle routes are missing, so it uses `/ajax/editbooks/read_status` and
+/// `is_archived` (which 4.0.8 has, with its toggle bug). Metamorphosis, as in the CWAClient toggle
+/// test, which already creates the editor's read record for it; restored to its starting state.
+@Suite(
+    "Read/archive value-route fallback (live local test server)",
+    .serialized,
+    .enabled(if: SelfCheckContract.isAvailable, "set CWA_CONTRACT_* (scripts/test-contract.sh) and start colophon-cwa-test")
+)
+struct ValueRouteFallbackContractTests {
+    @Test func everyChangeLandsThroughTheValueRoutes() async throws {
+        let (client, log) = try SelfCheckContract.client()
+        defer { SelfCheckContract.saveCookies() }
+        let previous = client.capabilities
+        client.capabilities = ServerCapabilities(serverVersion: "CWA/v4.0.8", toggleRoutes: false)
+        defer { client.capabilities = previous }
+
+        let hints = ["Metamorphosis"]
+        let id = try #require(try await client.listBooks(offset: 0, limit: 100, search: "Metamorphosis").books.first { $0.title == "Metamorphosis" }?.id)
+        let original = try #require(try await client.book(id: id, titleHints: hints))
+        let editor = BookEditor(remote: client, store: try LibraryStore.inMemory())
+        let start = log.all.count
+
+        var failure: (any Error)?
+        do {
+            for flag in [BookFlag.read, .archived] {
+                for from in [false, true] {
+                    for to in [false, true] {
+                        try await editor.set(flag, to: from, bookID: id, titleHints: hints)
+                        let change = try await editor.set(flag, to: to, bookID: id, titleHints: hints)
+                        let now = try #require(try await client.book(id: id, titleHints: hints))
+                        #expect(now.value(of: flag) == to, "\(flag) \(from) → \(to)")
+                        #expect(change == (from == to ? .alreadySet : .changed))
+                    }
+                }
+            }
+        } catch {
+            failure = error
+        }
+        try await editor.set(.read, to: original.isRead, bookID: id, titleHints: hints)
+        try await editor.set(.archived, to: original.isArchived, bookID: id, titleHints: hints)
+        let restored = try #require(try await client.book(id: id, titleHints: hints))
+        #expect(restored.isRead == original.isRead && restored.isArchived == original.isArchived)
+
+        let writes = Set(log.all.dropFirst(start).filter { !$0.hasPrefix("GET") })
+        #expect(writes == ["POST /ajax/editbooks/read_status", "POST /ajax/editbooks/is_archived"],
+                "only the value routes, never the toggle routes: \(writes)")
+        if let failure { throw failure }
+    }
+}
+
 /// Settings and the editor's client, sharing the CWAClient contract suite's session files.
 enum SelfCheckContract {
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
