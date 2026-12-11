@@ -322,7 +322,7 @@ struct SyncStatusLine: View {
         case .running(let progress):
             HStack(spacing: 6) {
                 ProgressView().controlSize(.mini)
-                Text(progress.map { "\(SyncStatusText.title(for: $0.phase)) \(SyncStatusText.detail(for: $0))" } ?? "Syncing…")
+                Text(SyncStatusText.describe(.running(progress)))
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -345,7 +345,7 @@ struct SyncStatusLine: View {
             .accessibilityIdentifier("sync.status")
         case .idle, .failed:
             TimelineView(.periodic(from: .now, by: 30)) { context in
-                Text(Self.idleText(lastSync: app.lastSyncDate, now: context.date))
+                Text(Self.idleText(lastSync: app.lastSyncDate, now: context.date, detailsPause: app.detailsPause))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("sync.status")
@@ -353,9 +353,15 @@ struct SyncStatusLine: View {
         }
     }
 
-    static func idleText(lastSync: Date?, now: Date) -> String {
+    static func idleText(lastSync: Date?, now: Date, detailsPause: DetailsPauseReason? = nil) -> String {
         guard let lastSync else { return "Not synced yet" }
-        if now.timeIntervalSince(lastSync) < 60 { return "Updated just now" }
-        return "Updated \(lastSync.formatted(.relative(presentation: .named, unitsStyle: .wide)))"
+        let updated = now.timeIntervalSince(lastSync) < 60
+            ? "Updated just now"
+            : "Updated \(lastSync.formatted(.relative(presentation: .named, unitsStyle: .wide)))"
+        // Only the pauses the user chose; an interrupted pass just continues next time.
+        guard detailsPause == .lowPowerMode || detailsPause == .lowDataMode, let note = SyncStatusText.pauseNote(detailsPause) else {
+            return updated
+        }
+        return "\(updated). \(note)."
     }
 }

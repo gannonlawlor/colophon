@@ -132,10 +132,10 @@ extension LibraryStore {
                         INSERT INTO bookEnrichment(bookId, detailsAt, detailsListingHash) VALUES (?, ?, ?)
                         ON CONFLICT(bookId) DO UPDATE SET detailsAt = excluded.detailsAt, detailsListingHash = excluded.detailsListingHash
                         """, arguments: [input.bookID, date, hash])
-                    if let tags = input.exactTags {
-                        try Self.replaceLinks(bookID: input.bookID, names: tags, table: "tag", ids: &ids, db: db)
-                        try Self.refreshSearchRow(bookID: input.bookID, db: db)
-                    }
+                }
+                if let tags = input.exactTags, try Self.storedTags(bookID: input.bookID, db: db) != Self.cleanedNames(tags) {
+                    try Self.replaceLinks(bookID: input.bookID, names: tags, table: "tag", ids: &ids, db: db)
+                    try Self.refreshSearchRow(bookID: input.bookID, db: db)
                 }
                 try db.execute(sql: "DELETE FROM bookFormat WHERE bookId = ?", arguments: [input.bookID])
                 for format in Self.unique(input.formats, by: \.format) {
@@ -172,6 +172,29 @@ extension LibraryStore {
                 LIMIT ?
                 """, arguments: [refreshBefore, refreshBefore, limit])
                 .map { BookReference(id: $0["id"], uuid: $0["uuid"]) }
+        }
+    }
+
+    /// Books whose details are missing or stale (listing changed since), newest first, followed
+    /// by at most `refreshLimit` books whose details are older than `refreshBefore`, oldest
+    /// details first. The limit spreads the periodic refresh: a library fetched in one go would
+    /// otherwise fall due all at once (release plan 1.4, docs/PERFORMANCE.md).
+    public func booksNeedingDetails(refreshBefore: Date, refreshLimit: Int) throws -> [BookReference] {
+        try writer.read { db in
+            let needed = try Row.fetchAll(db, sql: """
+                SELECT book.id, book.uuid FROM book
+                LEFT JOIN bookEnrichment e ON e.bookId = book.id
+                WHERE e.detailsAt IS NULL OR e.detailsListingHash IS NOT book.listingHash
+                ORDER BY book.dateAdded DESC, book.id DESC
+                """)
+            let due = refreshLimit <= 0 ? [] : try Row.fetchAll(db, sql: """
+                SELECT book.id, book.uuid FROM book
+                JOIN bookEnrichment e ON e.bookId = book.id
+                WHERE e.detailsAt IS NOT NULL AND e.detailsListingHash IS book.listingHash AND e.detailsAt < ?
+                ORDER BY e.detailsAt ASC, book.id ASC
+                LIMIT ?
+                """, arguments: [refreshBefore, refreshLimit])
+            return (needed + due).map { BookReference(id: $0["id"], uuid: $0["uuid"]) }
         }
     }
 
@@ -275,6 +298,19 @@ extension LibraryStore {
                            arguments: [book.id, column.key, column.label, column.value])
         }
         try refreshSearchRow(bookID: book.id, db: db)
+    }
+
+    /// A book's tag names in their stored order.
+    static func storedTags(bookID: Int, db: Database) throws -> [String] {
+        try String.fetchAll(db, sql: """
+            SELECT tag.name FROM bookTag JOIN tag ON tag.id = bookTag.tagId WHERE bookTag.bookId = ? ORDER BY bookTag.position
+            """, arguments: [bookID])
+    }
+
+    /// The names `replaceLinks` would store: trimmed, without empty ones, first of each kept.
+    static func cleanedNames(_ names: [String]) -> [String] {
+        var seen = Set<String>()
+        return names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     static func replaceLinks(bookID: Int, names: [String], table: String, ids: inout Cache, db: Database) throws {

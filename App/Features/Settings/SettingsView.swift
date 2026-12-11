@@ -95,7 +95,7 @@ struct SettingsView: View {
                 PrivacySettingsSection()
                 AppIconSettingsSection()
                 Section("Sync") {
-                    LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
+                    LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity, detailsPause: app.detailsPause))
                         .accessibilityIdentifier("settings.syncStatus")
                     if let lastFullSync {
                         LabeledContent("Last full sync", value: lastFullSync.formatted(date: .abbreviated, time: .shortened))

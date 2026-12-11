@@ -38,6 +38,8 @@ final class AppModel {
     /// Server version and permissions; loaded at connection and refreshed on launch.
     private(set) var serverInfo: ServerInfo?
     private(set) var syncActivity: SyncActivity = .idle
+    /// Why the last background details pass stopped early, if it did (`nil` when it finished).
+    private(set) var detailsPause: DetailsPauseReason?
     /// When the last sync of any kind finished successfully.
     private(set) var lastSyncDate: Date?
     /// Set when a launch-time problem should be shown on the connection screen.
@@ -461,19 +463,31 @@ final class AppModel {
         runFullSync()
     }
 
+    /// Listing and formats, then shelves, Spotlight and the widget, and only then the details
+    /// pass (one request per book; on a large library it runs for many minutes: docs/PERFORMANCE.md).
     private func runFullSync() {
         guard let session else { return }
         syncActivity = .running(nil)
         let onProgress = progressHandler()
+        let shouldContinue = detailsGate()
         syncTask = Task { [weak self] in
             do {
-                _ = try await session.engine.fullSync(progress: onProgress)
+                _ = try await session.engine.fullSync(includeDetails: false, progress: onProgress)
                 try await session.engine.syncShelves()
-                self?.finishSync()
+                self?.finishCheapPasses()
+                let details = try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
+                self?.finishSync(detailsPaused: details.detailsPaused)
             } catch {
                 self?.failSync(error)
             }
         }
+    }
+
+    /// Asked before each details request: stop in Low Power Mode or Low Data Mode. What was
+    /// fetched stays; the next sync continues.
+    private func detailsGate() -> @Sendable () -> Bool {
+        let lowData = reachability.lowDataMode
+        return { DetailsPauseReason.current(lowDataMode: lowData.withLock { $0 }) == nil }
     }
 
     /// On every foreground: a full sync when one is due (a day old or interrupted), otherwise a
@@ -511,20 +525,27 @@ final class AppModel {
         guard let session else { return }
         syncActivity = .running(nil)
         let onProgress = progressHandler()
+        let shouldContinue = detailsGate()
         syncTask = Task { [weak self] in
             do {
-                if try await session.engine.isFullSyncDue() {
-                    _ = try await session.engine.fullSync(progress: onProgress)
+                var full = try await session.engine.isFullSyncDue()
+                if full {
+                    _ = try await session.engine.fullSync(includeDetails: false, progress: onProgress)
                 } else {
                     let quick = try await session.engine.quickSync()
                     if quick.needsFullSync || !quick.reachedKnownBook {
-                        _ = try await session.engine.fullSync(progress: onProgress)
-                    } else {
-                        _ = try await session.engine.enrich()
+                        full = true
+                        _ = try await session.engine.fullSync(includeDetails: false, progress: onProgress)
                     }
                 }
                 try await session.engine.syncShelves()
-                self?.finishSync()
+                self?.finishCheapPasses()
+                // After a full sync: missing, stale and this sync's share of due details. After a
+                // quick sync: whatever an earlier pass left (interrupted, paused, new books).
+                let details = full
+                    ? try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
+                    : try await session.engine.enrich(shouldContinue: shouldContinue, progress: onProgress)
+                self?.finishSync(detailsPaused: details.detailsPaused)
             } catch {
                 self?.failSync(error)
             }
@@ -552,8 +573,19 @@ final class AppModel {
         }
     }
 
-    private func finishSync() {
+    /// Listing, formats and shelves are stored: what depends on them need not wait for the
+    /// details pass (Spotlight, the widget, the wishlist, custom column definitions).
+    private func finishCheapPasses() {
+        lastSyncDate = Self.lastSyncDate(in: store)
+        if route == .initialSync { route = .main }
+        discoverCustomColumnsIfNeeded()
+        updateWishlist()
+        updateSystemIntegration()
+    }
+
+    private func finishSync(detailsPaused: Bool = false) {
         syncActivity = .idle
+        detailsPause = detailsPaused ? DetailsPauseReason.current(lowDataMode: reachability.lowDataMode.withLock { $0 }) ?? .interrupted : nil
         lastSyncDate = Self.lastSyncDate(in: store)
         offlineCovers.resumeIfNeeded()
         if route == .initialSync { route = .main }

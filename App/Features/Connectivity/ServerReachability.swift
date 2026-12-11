@@ -269,6 +269,9 @@ final class ServerReachability {
     private(set) var availability: ServerAvailability = .available
     /// The current path is Wi-Fi or wired (not cellular, not Low Data Mode). `true` until known.
     private(set) var isOnUnmeteredNetwork = true
+    /// Low Data Mode is on for the current network; readable from any thread (the background
+    /// details pass asks before each request).
+    nonisolated let lowDataMode = OSAllocatedUnfairLock(initialState: false)
 
     /// Asks the server's `/health`; `nil` means "answered". Set per signed-in session.
     var probe: (@MainActor () async -> URLError?)?
@@ -319,6 +322,7 @@ final class ServerReachability {
         monitor.pathUpdateHandler = { [weak self] path in
             let satisfied = path.status == .satisfied
             let unmetered = !path.isExpensive && !path.isConstrained
+            self?.lowDataMode.withLock { $0 = path.isConstrained }
             Task { @MainActor in
                 guard let self else { return }
                 self.isOnUnmeteredNetwork = unmetered

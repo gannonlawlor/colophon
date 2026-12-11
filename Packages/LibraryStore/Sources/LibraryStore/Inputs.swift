@@ -98,7 +98,7 @@ public struct FormatInput: Sendable, Equatable {
 /// Fields that only enrichment sources provide.
 public struct EnrichmentInput: Sendable, Equatable {
     public enum Source: Sendable, Equatable {
-        /// OPDS feed page: formats, sizes, publication date.
+        /// OPDS feed page: formats, sizes, publication date, exact tags.
         case opds
         /// `/ajax/book/<uuid>`: also rating, last-modified and the exact tag list.
         case details
@@ -112,7 +112,8 @@ public struct EnrichmentInput: Sendable, Equatable {
     /// Only from `.details`.
     public var lastModified: Date?
     public var formats: [FormatInput]
-    /// Exact tag list (only from `.details`); replaces the listing's comma-split tags.
+    /// Exact tag list (`.details`, and `.opds` whose categories carry each tag whole); replaces
+    /// the listing's comma-split tags.
     public var exactTags: [String]?
 
     public init(
