@@ -103,22 +103,7 @@ struct BookCollectionView<Header: View>: View {
             header()
                 .id(Self.topID)
                 .listRowSeparator(.hidden)
-            ForEach(collection.ids, id: \.self) { id in
-                if let selection, selection.isActive {
-                    SelectableCell(id: id, selection: selection, order: collection.ids) {
-                        BookListRow(item: collection.item(for: id))
-                    }
-                    .onAppear { collection.willShow(id) }
-                } else {
-                    NavigationLink(value: BrowseRoute.book(id)) {
-                        BookListRow(item: collection.item(for: id))
-                    }
-                    .onAppear { collection.willShow(id) }
-                    .accessibilityIdentifier("library.book")
-                    .bookRowActions(collection.item(for: id))
-                    .bookDrag(id: id, title: collection.item(for: id)?.title)
-                }
-            }
+            BookListRows(collection: collection, selection: selection)
         }
         .listStyle(.plain)
         .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
@@ -148,7 +133,7 @@ struct BookCollectionView<Header: View>: View {
                             .hoverEffect(.lift)
                             .onAppear { collection.willShow(id) }
                             .accessibilityIdentifier("library.book")
-                            .bookRowActions(collection.item(for: id), swipes: false)
+                            .bookCellActions(collection.item(for: id))
                             .bookDrag(id: id, title: collection.item(for: id)?.title)
                         }
                     }
@@ -166,6 +151,42 @@ struct BookCollectionView<Header: View>: View {
         guard containerWidth > 0 else { return 0 }
         let usable = containerWidth - padding * 2 + spacing
         return max(1, Int(usable / (minimumCellWidth + spacing)))
+    }
+}
+
+/// The rows of the list layout.
+///
+/// A `List` counts a `ForEach`'s rows without building them only when every element has a
+/// fixed structure. So the choice between selecting and browsing is made once for the whole
+/// list here, not per row, and the row's modifiers keep one structure whatever its state
+/// (`bookRowActions`). With a branch per row the list built every row of the library each
+/// time it was invalidated: a stall of seconds at 20,000 books (docs/PERFORMANCE.md).
+///
+/// A view of its own, so that the screen above re-evaluating its body (a toolbar or header
+/// change) does not reach the `ForEach`: its inputs are two references that stay the same.
+private struct BookListRows: View {
+    let collection: BookCollectionModel
+    let selection: BookSelection?
+
+    var body: some View {
+        if let selection, selection.isActive {
+            ForEach(collection.ids, id: \.self) { id in
+                SelectableCell(id: id, selection: selection, order: collection.ids) {
+                    BookListRow(item: collection.item(for: id))
+                }
+                .onAppear { collection.willShow(id) }
+            }
+        } else {
+            ForEach(collection.ids, id: \.self) { id in
+                NavigationLink(value: BrowseRoute.book(id)) {
+                    BookListRow(item: collection.item(for: id))
+                }
+                .onAppear { collection.willShow(id) }
+                .accessibilityIdentifier("library.book")
+                .bookRowActions(collection.item(for: id))
+                .bookDrag(id: id, title: collection.item(for: id)?.title)
+            }
+        }
     }
 }
 

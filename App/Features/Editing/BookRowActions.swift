@@ -9,24 +9,28 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Actions for a book in a list or grid: read/unread, archive, shelves, Send To, and remove
-    /// from the shelf being shown. List rows get swipe actions (read on the leading side,
-    /// archive on the trailing side) and a context menu. Grid cells pass `swipes: false` and
-    /// get the context menu only: there a sideways swipe moves between tabs.
-    @ViewBuilder
-    func bookRowActions(_ item: BookListItem?, swipes: Bool = true) -> some View {
-        if swipes {
-            modifier(BookRowActionsModifier(item: item))
-        } else {
-            modifier(BookCellActionsModifier(item: item))
-        }
+    /// Actions for a book in a list row: swipe actions (read on the leading side, archive on
+    /// the trailing side), the context menu and accessibility actions: read/unread, archive,
+    /// shelves, Send To, and remove from the shelf being shown.
+    func bookRowActions(_ item: BookListItem?) -> some View {
+        modifier(BookRowActionsModifier(item: item))
+    }
+
+    /// The same actions for a grid cell, in the context menu only: there a sideways swipe
+    /// moves between tabs (and SwiftUI shows swipe actions only in a `List`).
+    func bookCellActions(_ item: BookListItem?) -> some View {
+        modifier(BookCellActionsModifier(item: item))
     }
 }
 
-/// A list row. The branches differ in structure, which a `List` copes with; do not flatten
-/// them into one chain with conditional swipe-action contents: with that, removing a book
-/// from a shelf by its swipe action made the list's collection view abort ("invalid number
-/// of items in section", found by `IPadTourTests`).
+/// A list row: swipe actions, the context menu and accessibility actions, in one view
+/// structure whatever the state (loaded or not, server available or not); only the modifiers'
+/// contents change.
+///
+/// Keep it that way. A `List` can count a `ForEach`'s rows without building them only when
+/// each element has a fixed structure; a branch here (it had three: not loaded, writes blocked,
+/// writable) made the list build every row of the library whenever it was invalidated, a stall
+/// of seconds at 20,000 books (docs/PERFORMANCE.md, "List layout stalls").
 private struct BookRowActionsModifier: ViewModifier {
     let item: BookListItem?
     @Environment(AppModel.self) private var app
@@ -34,48 +38,64 @@ private struct BookRowActionsModifier: ViewModifier {
     @Environment(\.startSelection) private var startSelection
 
     func body(content: Content) -> some View {
-        if let item, let actions = app.actions, let reason = app.writeBlockReason {
-            // Server unavailable: no write actions; say why in the context menu.
-            content
-                .contextMenu { BookActionsMenu(item: item, actions: actions, blocked: reason, shelf: shelf, startSelection: startSelection) }
-        } else if let item, let actions = app.actions {
-            content
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+        let actions = app.actions
+        let blocked = app.writeBlockReason
+        // Writes need the server: without it, no swipe or accessibility actions, and the
+        // context menu says why.
+        let writable = blocked == nil ? actions : nil
+        content
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if let item, let writable {
                     Button {
-                        actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+                        writable.setRead(!item.isRead, bookID: item.id, title: item.title)
                     } label: {
                         Label(item.isRead ? "Unread" : "Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
                     }
                     .tint(.green)
                     .accessibilityIdentifier("row.toggleRead")
                 }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if let item, let writable {
                     if let shelf, app.mayModify(shelf) {
-                        Button(role: .destructive) {
-                            actions.remove(bookID: item.id, title: item.title, from: shelf)
+                        // Red, but not `role: .destructive`: with that role the list deletes the
+                        // row itself as the button is tapped, while the shelf's ids (updated
+                        // asynchronously) still hold the book, and the collection view aborts
+                        // ("invalid number of items in section: 4 before, 4 after, 1 deleted";
+                        // reproduced by IPadTourTests). The row goes when the ids change, like
+                        // any other change to the shelf.
+                        Button {
+                            writable.remove(bookID: item.id, title: item.title, from: shelf)
                         } label: {
                             Label("Remove", systemImage: "minus.circle")
                         }
+                        .tint(.red)
                         .accessibilityIdentifier("row.removeFromShelf")
                     }
                     Button {
-                        actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+                        writable.setArchived(!item.isArchived, bookID: item.id, title: item.title)
                     } label: {
                         Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
                     }
                     .tint(.orange)
                     .accessibilityIdentifier("row.toggleArchived")
                 }
-                .contextMenu { BookActionsMenu(item: item, actions: actions, blocked: nil, shelf: shelf, startSelection: startSelection) }
-                .accessibilityAction(named: item.isRead ? "Mark as Unread" : "Mark as Read") {
-                    actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+            }
+            .contextMenu {
+                if let item, let actions {
+                    BookActionsMenu(item: item, actions: actions, blocked: blocked, shelf: shelf, startSelection: startSelection)
                 }
-                .accessibilityAction(named: item.isArchived ? "Unarchive" : "Archive") {
-                    actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+            }
+            .accessibilityActions {
+                if let item, let writable {
+                    Button(item.isRead ? "Mark as Unread" : "Mark as Read") {
+                        writable.setRead(!item.isRead, bookID: item.id, title: item.title)
+                    }
+                    Button(item.isArchived ? "Unarchive" : "Archive") {
+                        writable.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+                    }
                 }
-        } else {
-            content
-        }
+            }
     }
 }
 

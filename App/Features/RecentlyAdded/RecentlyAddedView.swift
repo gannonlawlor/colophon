@@ -31,6 +31,11 @@ private struct RecentlyAddedList: View {
     @Environment(AppModel.self) private var app
     @State private var selection = BookSelection()
 
+    /// Loads the next books when the last loaded one shows.
+    private func reached(_ entry: RecentlyAddedEntry) {
+        if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
+    }
+
     /// The loaded books in list order.
     private var order: [Int] { model.sections.flatMap { $0.entries.map(\.id) } }
 
@@ -40,22 +45,24 @@ private struct RecentlyAddedList: View {
                 NeedsAttentionSection(preferences: app.preferences)
                 ForEach(model.sections) { section in
                     Section {
-                        ForEach(section.entries) { entry in
-                            Group {
-                                if selection.isActive {
-                                    SelectableCell(id: entry.id, selection: selection, order: order) {
-                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
-                                    }
-                                } else {
-                                    NavigationLink(value: BrowseRoute.book(entry.id)) {
-                                        RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
-                                    }
-                                    .accessibilityIdentifier("recent.book")
-                                    .bookRowActions(entry.item)
+                        // Selecting or browsing is chosen once per section, not per row: a
+                        // `List` counts rows without building them only when every element of
+                        // a `ForEach` has a fixed structure (docs/PERFORMANCE.md).
+                        if selection.isActive {
+                            ForEach(section.entries) { entry in
+                                SelectableCell(id: entry.id, selection: selection, order: order) {
+                                    RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
                                 }
+                                .onAppear { reached(entry) }
                             }
-                            .onAppear {
-                                if entry.id == model.sections.last?.entries.last?.id { model.didReachEnd() }
+                        } else {
+                            ForEach(section.entries) { entry in
+                                NavigationLink(value: BrowseRoute.book(entry.id)) {
+                                    RecentlyAddedRow(entry: entry, isNew: visits.isNew(entry.item))
+                                }
+                                .accessibilityIdentifier("recent.book")
+                                .bookRowActions(entry.item)
+                                .onAppear { reached(entry) }
                             }
                         }
                     } header: {
