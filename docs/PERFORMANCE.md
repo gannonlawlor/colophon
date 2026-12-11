@@ -202,10 +202,42 @@ Debug build, iPhone 18 Pro simulator, synthetic library, 12 fast swipes up and 4
 
 The grid's late frames (about 2 %, 30 ms each, the same at both sizes) coincide with the test's own swipe events and accessibility snapshots.
 
-### List layout stalls (open)
+### List layout stalls (fixed 2026-12-11)
 
-In the list layout the app freezes for a time proportional to the library's size, several times per fling. A `sample` of the app during the list phase puts the time in `UpdateCollectionViewListCoordinator.updateValue → SectionAccumulator.formResult → ForEachList.applyNodes → ForEachState.forEachItem`: SwiftUI's `List` walks every element of the `ForEach` again whenever the list is invalidated. Counters showed two triggers: `BookCollectionView.body` being evaluated again while scrolling (twice in 16 swipes; the cause in the parent is not yet found) and every page of rows that loads. The likely reason each walk is expensive: a row's root is conditional (the `if` in the `ForEach` closure and the three branches of `BookRowActionsModifier`), so the list cannot count rows without evaluating each one. Not the cause: row eviction (same stall with eviction off).
+In the list layout the app froze for a time proportional to the library's size, several times per fling: SwiftUI's `List` (`UpdateCollectionViewListCoordinator.updateValue → SectionAccumulator.formResult → ForEachList.applyNodes → ForEachState.forEachItem`) ran the `ForEach` closure for **every book** each time the list was invalidated. A counter in the closure showed it directly: about 20,000 calls per invalidation at 20,000 books, 200,000 in one 16-swipe run.
 
-Done so far: `BookCollectionModel.apply` no longer re-assigns an unchanged id list (every library write used to invalidate the list). Tried and reverted: a separate view per row (no measurable change). Mind the note in `BookRowActions.swift`: flattening the branches once made the collection view abort when a book was removed from a shelf by its swipe action.
+**Why every row was built.** A `List` can count a `ForEach`'s rows without building them only when each element has a fixed view structure. Two things broke that, each enough on its own (variants of the row measured at 20,000 books, row closure calls counted):
 
-The test expects the list assertions to fail (`XCTExpectFailure`, not strict) until this is fixed; the grid must pass.
+| Row | Closure calls | Worst gap |
+|---|---|---|
+| `Text` only | a few hundred | 304 ms |
+| link + row, with or without drag | a few hundred | 73–150 ms |
+| link + `.swipeActions`/`.contextMenu` applied directly | a few hundred | 79 ms |
+| link + a custom modifier with an unconditional body | a few hundred | 77 ms |
+| link + `BookRowActionsModifier` (three branches: not loaded, writes blocked, writable) | 205,000–225,000 | 872–1,218 ms |
+| as shipped: `if selection.isActive { … } else { … }` per row + flattened modifier | 135,000 | 1,344 ms |
+
+**What invalidated the list while scrolling.** `Self._logChanges()` on the screens: `CollectionContent.body` ran again on every change of `ServerReachability.availability` (read by the toolbar's Add Books button through `writeBlockReason`; on the synthetic library it flips every 10–20 s because its server address is unreachable, on a phone whenever the network changes), and `BookCollectionView` took a new header closure each time, so its `List` and `ForEach` were rebuilt; also each row's switch between the modifier's branches (a page of rows loading, availability changing).
+
+**What changed.**
+
+- `BookRowActionsModifier` is one chain of modifiers whatever the state; only the swipe actions', context menu's and accessibility actions' contents change (as `BookCellActionsModifier` for grid cells already did). `bookRowActions(_:swipes:)` became `bookRowActions` (list) and `bookCellActions` (grid).
+- `BookListRows` chooses between selecting and browsing once for the whole list (two `ForEach`es in one `if`), not per row. As a view of its own whose inputs are two references, it is not re-evaluated when the screen above is (1 evaluation against 11 of `BookCollectionView.body` in one run), so the `ForEach` is out of the parent's invalidation path.
+- The shelf **Remove** swipe action is red by `.tint(.red)` instead of `role: .destructive`. With the flattened row and the destructive role, removing a book from a shelf by its swipe action aborted on iPad ("invalid number of items in section 0 … (4) … (4) … 1 deleted": the list deleted the row itself while the shelf's ids, updated asynchronously, still held the book), twice in a row in `IPadTourTests`; without the role it passed twice. This is the abort the old comment in `BookRowActions.swift` warned about. On iPhone the abort did not reproduce even with the role; `ShelfRowSwipeTests` keeps that flow (swipe Remove, then Undo) in the iPhone suite.
+- Recently Added chooses selecting or browsing once per section the same way. The other long lists were checked: the author/series/tag/column pickers and the dismissed-books list already have fixed rows (authors picker at 20,000 books: about 1.6 % late frames while flinging, nothing new above 234 ms); shelves are short; shelf books, presets, needs-attention rules and magic shelves use `BookCollectionView`.
+- `LargeLibraryScrollTests.testFrameGapsWhileFlinging` holds the list to the grid's bar (no `XCTExpectFailure`).
+
+**Before and after** (same test, iPhone 18 Pro simulator, iOS 27.2, synthetic library; "optimised" is the debug configuration with `SWIFT_OPTIMIZATION_LEVEL=-O`, so the overlay still exists; worst gap / late frames / late time):
+
+| Books | Build | Grid | List before | List after |
+|---|---|---|---|---|
+| 5,000 | debug | 76 ms / 44 / 1.7 s | 386 ms / 39 / 2.0 s | 77 ms / 40 / 1.5 s |
+| 20,000 | debug | 79 ms / 48 / 1.7 s | 1,700 ms / 76 / 5.6 s | 76 ms / 43 / 1.6 s |
+| 50,000 | debug | 78 ms / 50 / 1.8 s | 4,193 ms / 101 / 10.9 s | 86 ms / 41 / 1.6 s |
+| 5,000 | optimised | 100 ms / 45 / 1.7 s | 293 ms / 41 / 1.9 s | 80 ms / 40 / 1.5 s |
+| 20,000 | optimised | 78 ms / 46 / 1.7 s | 1,397 ms / 46 / 3.4 s | 81 ms / 35 / 1.5 s |
+| 50,000 | optimised | 73 ms / 48 / 1.7 s | 3,729 ms / 93 / 9.6 s | 79 ms / 43 / 1.6 s |
+
+Grid columns are from the runs after the change (the grid code did not change; before, it measured the same within noise). The list's remaining late frames (about 1.5 %) are the same as the grid's: the test's own swipes and accessibility snapshots.
+
+**Rule for new lists.** Inside a `List`, keep every `ForEach` element one view structure: no `if`/`switch` at the root of the closure or in a row modifier's body (put the condition inside the modifiers' contents, or choose between whole `ForEach`es once). A wrapper view whose inputs stay equal keeps parent re-renders away from a long `ForEach`.
