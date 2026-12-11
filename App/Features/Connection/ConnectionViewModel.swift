@@ -192,6 +192,7 @@ final class ConnectionViewModel {
                 state = .validating(.signingIn)
                 account.username = try await client.accountName()
                 account.browserCookies = browser.cookies.map(StoredCookie.init)
+                account.addresses[0].rememberSignInHosts(browser.trustedSignInHosts)
                 state = .validating(.checkingServer)
                 try await Self.checkVersion(client)
             }

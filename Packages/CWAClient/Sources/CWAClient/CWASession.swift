@@ -24,6 +24,17 @@ public actor CWASession {
     /// What this server offers (`ServerCapabilities`), shared by every client of the session.
     public nonisolated let capabilityBox = ServerCapabilityBox()
 
+    /// Whether HTTP Basic routes can be used at the active address. Not with a web-page profile
+    /// (no password), and not at an address whose own headers carry an `Authorization` header:
+    /// that is a gateway's or proxy's password (HTTP Basic at a reverse proxy, or Authelia's
+    /// header sign-in). CWA's credentials in its place would be refused by the proxy, and CWA
+    /// checks the gateway's credentials against its own accounts on these routes, even when its
+    /// reverse-proxy header login has signed the request in (verified live against Caddy
+    /// `basic_auth` and Authelia in front of CWA 4.0.8). The sync then reads the HTML pages.
+    public nonisolated var basicRoutesUsable: Bool {
+        basicPolicy != .unavailable && !configuration.carriesOwnAuthorization
+    }
+
     /// How HTTP Basic routes authenticate. They do not accept the session cookie.
     public enum BasicAuthPolicy: Sendable, Equatable {
         /// With the stored username and password (password sign-in).
@@ -97,6 +108,9 @@ public actor CWASession {
         let configuration = self.configuration
         let builder = RequestBuilder(configuration: configuration)
         var basic: Credentials?
+        // A gateway's or proxy's own Authorization header cannot go to CWA's Basic routes, nor be
+        // replaced by CWA's credentials (see `basicRoutesUsable`).
+        if request.auth == .basic, configuration.carriesOwnAuthorization { throw CWAError.unauthorized(.noCredentials) }
         if request.auth == .basic {
             switch basicPolicy {
             case .credentials:
@@ -139,6 +153,15 @@ public actor CWASession {
             guard request.replaysAfterRelogin else { throw CWAError.sessionRenewed }
             return try await perform(request, mayRelogin: false, mayRefreshCSRF: mayRefreshCSRF)
         }
+    }
+
+    /// Sends a request that carries no session (`.anonymous`: no cookies, no CSRF, no Basic) and
+    /// returns the answer as it came, without the session's interpretation. For the Kobo routes,
+    /// whose gateway answers need their own reading (`CWAClient.sendKobo`).
+    public func sendWithoutSession(_ request: HTTPRequest) async throws -> HTTPResponse {
+        precondition(request.auth == .anonymous && !request.attachesCSRF, "only for requests without a session")
+        try Task.checkCancellation()
+        return try await transmit(builder.urlRequest(for: request))
     }
 
     // MARK: - Downloads
@@ -313,6 +336,12 @@ public actor CWASession {
         guard let formToken = try HTMLPageParser().parse(page.bodyText).csrfToken else {
             throw CWAError.unsupportedServer("no csrf_token on the login page")
         }
+        // CWA 4.x marks its session cookie Secure when OAuth/OIDC login or "Use via HTTPS" is on
+        // (cps/__init__.py): over plain HTTP no client sends it back, so the form post would fail
+        // with "CSRF session token is missing" (400). Say what is wrong instead, before posting.
+        if configuration.baseURL.scheme?.lowercased() == "http", Self.setsSecureSessionCookie(page) {
+            throw CWAError.rejected(Self.secureCookieOverHTTPMessage)
+        }
 
         // 2. Count the attempt locally before it is sent.
         try await rateLimiter.acquire(for: credentials.username, kind: kind)
@@ -334,6 +363,18 @@ public actor CWASession {
         loginGeneration += 1
         if kind == .silent { silentRelogins += 1 }
         logger.info("Logged in (\(kind.rawValue, privacy: .public))")
+    }
+
+    static let secureCookieOverHTTPMessage = "This server keeps its sign-in only over HTTPS: CWA marks the session cookie as secure when its OAuth / OpenID Connect login or “Use via HTTPS” is on, so nothing can stay signed in at this plain-HTTP address. Use the server’s https:// address."
+
+    /// Whether the answer sets CWA's `session` cookie with the `Secure` attribute.
+    static func setsSecureSessionCookie(_ response: HTTPResponse) -> Bool {
+        guard let header = response.header("set-cookie") else { return false }
+        return header.components(separatedBy: ", session=").enumerated().contains { index, part in
+            let cookie = index == 0 ? part : "session=" + part
+            let attributes = cookie.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            return attributes.first?.hasPrefix("session=") == true && attributes.contains("secure")
+        }
     }
 
     private func interpretLoginResponse(_ response: HTTPResponse, username: String) async throws {

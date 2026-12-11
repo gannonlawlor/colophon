@@ -118,6 +118,12 @@ test-server/matrix.sh up v4.0.7          # create/start one (pulls the image), t
     `docker exec -u abc <container> rm /tmp/cwa_ingest_processing/<hash>.processing`.
 - **Disk.** Each image is 2.3–2.8 GB inside colima (40 GB disk, shared with other projects). `matrix.sh remove` keeps the image; `MATRIX_REMOVE_IMAGES=1 make test-matrix` deletes each image after its check (never the everyday server's).
 
+## Sign-in gateways (release plan 1.9)
+
+`test-server/gateways/` holds fixtures that put real gateways (Authelia, and later authentik,
+oauth2-proxy, HTTP Basic) in front of a matrix CWA of their own (`MATRIX_INSTANCE=gw`, port
+18120). See `test-server/gateways/README.md`; results are in `docs/COMPATIBILITY.md`.
+
 ## Settings switched on only during a test run (Phase 7, B3)
 
 - **Reverse-proxy header login** stays **off** on the test server (as on the owner's). `test-server/header_login.py enable|restore|check` switches it on with the header `X-Colophon-User` and back; the previous values wait in `.cache/header-login-previous.json` until restored. `make test-contract` (check and the Swift header test) and `make test-ui` (the header-only UI test) switch it on and restore it on exit, also after a failure. If a run was killed, run `mise exec -- python test-server/header_login.py restore`.

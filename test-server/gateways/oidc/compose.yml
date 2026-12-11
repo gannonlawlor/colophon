@@ -1,0 +1,37 @@
+# oauth2-proxy in front of CWA, Dex as the OpenID Connect provider (also used by CWA's own
+# "OpenID Connect" login), Caddy for TLS with its private CA. Started by gateway.sh, which writes the
+# configuration with throwaway secrets into $GW_STATE first.
+#
+# Caddy listens on the same port inside the network as on the host, and answers to
+# dex.gw.localhost inside the network too: the issuer URL must be the same for the browser on the
+# device and for oauth2-proxy and CWA, which fetch Dex's keys and tokens.
+name: colophon-gw-oidc
+services:
+  dex:
+    image: ghcr.io/dexidp/dex:v2.44.0
+    labels: [com.jackabee.colophon=gateway-fixture]
+    command: ["dex", "serve", "/config/dex.yml"]
+    volumes: ["${GW_STATE}/dex.yml:/config/dex.yml:ro"]
+    networks: [colophon-gw]
+  caddy:
+    image: caddy:2.10.2-alpine
+    labels: [com.jackabee.colophon=gateway-fixture]
+    ports: ["127.0.0.1:${GW_HTTPS_PORT}:${GW_HTTPS_PORT}"]
+    volumes:
+      - "${GW_STATE}/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "${GW_STATE}/caddy-data:/data"
+    networks:
+      colophon-gw:
+        aliases: [dex.gw.localhost]
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
+    labels: [com.jackabee.colophon=gateway-fixture]
+    env_file: ["${GW_STATE}/oauth2-proxy.env"]
+    volumes: ["${GW_STATE}/caddy-data/caddy/pki/authorities/local:/ca:ro"]
+    # It reads Dex's discovery document (through Caddy, trusting Caddy's CA) at start.
+    restart: on-failure:20
+    networks: [colophon-gw]
+    depends_on: [dex, caddy]
+networks:
+  colophon-gw:
+    external: true

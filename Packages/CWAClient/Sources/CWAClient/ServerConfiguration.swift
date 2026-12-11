@@ -73,6 +73,12 @@ public struct ServerConfiguration: Sendable, Equatable {
         URLComponents(url: baseURL, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? ""
     }
 
+    /// The address's own headers include `Authorization` (a reverse proxy's HTTP Basic password,
+    /// or a gateway's token): it goes on every request and HTTP Basic routes cannot carry CWA's.
+    public var carriesOwnAuthorization: Bool {
+        customHeaders.contains { $0.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("Authorization") == .orderedSame }
+    }
+
     /// Resolves a route path (`/ajax/listbooks`) plus query items against the base URL.
     public func url(for path: String, query: [URLQueryItem] = []) -> URL {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) ?? URLComponents()

@@ -1,0 +1,15 @@
+# HTTP Basic auth at a reverse proxy (Caddy basic_auth, private CA) in front of the gateway
+# fixtures' CWA. Started by gateway.sh, which writes the Caddyfile with a throwaway password first.
+name: colophon-gw-basic-auth
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    labels: [com.jackabee.colophon=gateway-fixture]
+    ports: ["127.0.0.1:${GW_HTTPS_PORT}:443"]
+    volumes:
+      - "${GW_STATE}/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "${GW_STATE}/caddy-data:/data"
+    networks: [colophon-gw]
+networks:
+  colophon-gw:
+    external: true

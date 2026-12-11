@@ -18,6 +18,8 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
 
     var cookieClears: Int { lock.withLock { _cookieClears } }
     var logins: Int { lock.withLock { _logins } }
+    /// A session made outside the app's requests (a web-page sign-in whose cookies were adopted).
+    func signInByWebPage() { lock.withLock { loggedIn = true } }
 
     static let emptyFeed = Data("""
         <?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>x</title></feed>

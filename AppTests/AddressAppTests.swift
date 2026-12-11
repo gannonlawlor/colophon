@@ -11,6 +11,8 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var _down: Set<String> = []
     private var _otherLibrary: Set<String> = []
+    private var _signedOut: Set<String> = []
+    private var _proxyError: Set<String> = []
     private var _hosts: [String] = []
 
     var down: Set<String> {
@@ -21,6 +23,17 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         get { lock.withLock { _otherLibrary } }
         set { lock.withLock { _otherLibrary = newValue } }
     }
+    /// Hosts where the app has no session (a web sign-in made at another host): every request but
+    /// `/health` is sent to CWA's login page.
+    var signedOut: Set<String> {
+        get { lock.withLock { _signedOut } }
+        set { lock.withLock { _signedOut = newValue } }
+    }
+    /// Hosts where a reverse proxy answers 502 for everything (the server behind it is down).
+    var proxyError: Set<String> {
+        get { lock.withLock { _proxyError } }
+        set { lock.withLock { _proxyError = newValue } }
+    }
     /// Hosts of the requests that went out (not the probes).
     var requestHosts: [String] { lock.withLock { _hosts } }
 
@@ -28,6 +41,12 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         let host = request.url?.host() ?? ""
         if down.contains(host) { throw URLError(.cannotConnectToHost) }
         if request.url?.path != "/health" { lock.withLock { _hosts.append(host) } }
+        if proxyError.contains(host), let url = request.url {
+            return HTTPResponse(statusCode: 502, headers: ["Content-Type": "text/html"], body: Data("<h1>502 Bad Gateway</h1>".utf8), url: url)
+        }
+        if signedOut.contains(host), request.url?.path != "/health", let url = request.url {
+            return HTTPResponse(statusCode: 302, headers: ["Location": "/login?next=\(url.path)"], url: url)
+        }
         var response = try await inner.send(request)
         if otherLibrary.contains(host), request.url?.path == "/ajax/listbooks" {
             response.body = Data(String(decoding: response.body, as: UTF8.self)
@@ -85,6 +104,81 @@ struct AddressAppTests {
     }
 
     // MARK: Failover
+
+    /// Release plan 1.9, seen with Authelia: a web-page profile signed in through a gateway
+    /// address; that address stops answering and the direct address answers, but the web
+    /// session's cookies belong to the gateway's host. The app asks for a sign-in at the direct
+    /// address instead of reporting the server unreachable, and uses it only after the
+    /// same-library check passes with the new session.
+    @Test func aWebSignInProfileIsAskedToSignInAtAnAddressWithoutItsSession() async throws {
+        transport.down = ["primary.test"]
+        transport.signedOut = ["lan.test"]
+        transport.inner.signInByWebPage() // the session made at the gateway address
+        let coordinator = coordinator()
+        var asked: [ServerAddress] = []
+        coordinator.onSignInNeeded = { asked.append($0) }
+        var account = StoredAccount(addresses: [primary, lan], username: "editor", password: "")
+        account.signIn = .browser
+        let endpoint = try coordinator.makeEndpoint(for: account)
+
+        await coordinator.evaluate()
+        #expect(asked == [lan], "a sign-in at the direct address is asked for")
+        #expect(coordinator.signInAddress == lan)
+        #expect(coordinator.statuses[lan.id] == .needsSignIn)
+        #expect(AddressRow.note(for: coordinator.statuses[lan.id]) == "Answers, but needs its own sign-in")
+        #expect(endpoint.configuration.baseURL.host() == "primary.test", "not used before the check")
+
+        // The user signed in there: the check passes and the address is used.
+        transport.signedOut = []
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == lan)
+        #expect(coordinator.signInAddress == nil)
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+    }
+
+    /// The gateway behind a reverse proxy stops (the proxy answers 502): a request's proxy error
+    /// starts a round, and the next checked address is used. Rounds are at most one per 15 s.
+    @Test func aProxyErrorAtTheActiveAddressSwitchesToTheNextOne() async throws {
+        let coordinator = coordinator()
+        let account = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                    verifiedAddressIDs: [primary.id, lan.id])
+        let endpoint = try coordinator.makeEndpoint(for: account)
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == primary)
+
+        transport.proxyError = ["primary.test"]
+        let now = Date()
+        coordinator.activeAddressAnsweredWithProxyError(now: now)
+        try await waitUntil { coordinator.activeAddress == lan }
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+        #expect(coordinator.statuses[primary.id] == .unusable(.notCWA("HTTP 502")))
+
+        // Within 15 s nothing more starts (many failing requests, one round).
+        transport.proxyError = []
+        coordinator.activeAddressAnsweredWithProxyError(now: now.addingTimeInterval(5))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(coordinator.activeAddress == lan)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { Issue.record("timed out"); return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// A password profile signs in by itself at another address: no web sign-in is asked for.
+    @Test func aPasswordProfileIsNeverAskedForAWebSignIn() async throws {
+        transport.down = ["primary.test"]
+        let coordinator = coordinator()
+        var asked: [ServerAddress] = []
+        coordinator.onSignInNeeded = { asked.append($0) }
+        _ = try coordinator.makeEndpoint(for: StoredAccount(addresses: [primary, lan], username: "editor", password: "secret"))
+        await coordinator.evaluate()
+        #expect(asked.isEmpty)
+        #expect(coordinator.activeAddress == lan)
+    }
 
     @Test func whenTheFirstAddressIsDownTheNextVerifiedOneIsUsedWithItsHeaders() async throws {
         transport.down = ["primary.test"]
@@ -170,6 +264,36 @@ struct AddressAppTests {
         #expect(app.connection.activeAddress == lan)
         #expect(try accounts.load()?.verifiedAddressIDs.contains(lan.id) == true)
         #expect(transport.requestHosts.allSatisfy { $0 == "lan.test" }, "nothing reached the first address")
+    }
+
+    /// The active address stops answering while the app runs (a proxy stopped): the failing sync
+    /// starts a round, another address takes over, and the sync runs again there by itself.
+    @Test func aSyncThatFailedBeforeASwitchRunsAgainAtTheNewAddress() async throws {
+        let accounts = InMemoryAccountStore()
+        try accounts.save(StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                        verifiedAddressIDs: [primary.id, lan.id]))
+        let dependencies = AppDependencies(
+            accountStore: accounts, libraryStore: try LibraryStore.inMemory(),
+            rateLimiter: LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10)), transport: transport
+        )
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        let clock = ContinuousClock()
+        var deadline = clock.now + .seconds(10)
+        while (app.route != .main || app.isSyncing || (try? app.store.totalBookCount()) != 3), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(app.connection.activeAddress == primary)
+
+        transport.down = ["primary.test"]
+        await app.syncNow()
+        deadline = clock.now + .seconds(10)
+        while !(app.connection.activeAddress == lan && app.syncActivity == .idle), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(app.connection.activeAddress == lan)
+        #expect(app.syncActivity == .idle, "synced again at the new address")
+        #expect(transport.requestHosts.last == "lan.test")
     }
 }
 

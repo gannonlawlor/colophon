@@ -23,18 +23,23 @@ public enum ResponseClassifier {
                 case .session, .none: return .loggedOut
                 }
             }
-            // A redirect to another host is a sign-in gateway in front of CWA whose own session
-            // ended (a browser sign-in's gateway cookie expired): the session is gone as well.
-            if isRedirectToAnotherHost(response, configuration: configuration) {
-                switch request.auth {
-                case .basic: return .failure(.unauthorized(.invalidCredentials))
-                case .anonymous: return .failure(.unauthorized(.noCredentials))
-                case .session, .none: return .loggedOut
-                }
+            // A redirect to another host, or to a gateway's path on this one, is a sign-in gateway
+            // in front of CWA whose own session ended (a browser sign-in's gateway cookie
+            // expired): the session is gone as well.
+            if isRedirectToAnotherHost(response, configuration: configuration)
+                || GatewayDetection.signIn(response, configuration: configuration) != nil {
+                return gatewaySignIn(for: request)
             }
             // Other redirects are a valid answer for some HTML routes (e.g. after a form post).
             if request.expects == .html || request.expects == .any { return .success }
             return .failure(.unsupportedServer("unexpected redirect to \(response.header("location") ?? "?")"))
+        }
+
+        // A gateway's sign-in that is not a redirect: Authelia answers requests that do not ask
+        // for HTML with 401 and the portal's `Location`; oauth2-proxy shows its sign-in page with 403.
+        if !(200...299).contains(response.statusCode),
+           GatewayDetection.signIn(response, configuration: configuration) != nil {
+            return gatewaySignIn(for: request)
         }
 
         switch response.statusCode {
@@ -76,6 +81,16 @@ public enum ResponseClassifier {
             return .success
         case .any:
             return .success
+        }
+    }
+
+    /// A gateway wants a sign-in: for a session request the session is gone (a web-page profile
+    /// is asked to sign in again); a request without cookies cannot pass it.
+    static func gatewaySignIn(for request: HTTPRequest) -> Outcome {
+        switch request.auth {
+        case .basic: .failure(.unauthorized(.invalidCredentials))
+        case .anonymous: .failure(.unauthorized(.noCredentials))
+        case .session, .none: .loggedOut
         }
     }
 

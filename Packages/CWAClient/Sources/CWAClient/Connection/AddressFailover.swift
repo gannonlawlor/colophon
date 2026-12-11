@@ -4,7 +4,8 @@ import Foundation
 /// app's coordinator feeds it events and carries out the effects it returns.
 ///
 /// Rules:
-/// - The first address in the user's order whose quick probe answered as CWA is used.
+/// - The first address in the user's order whose quick probe answered as CWA is used. A checked
+///   address whose sign-in gateway answered the probe counts as answering (see `answers`).
 /// - An address is used only after it was verified to lead to the same library (once; the
 ///   verified set is persisted with the profile). One that leads to another library is never used.
 /// - Everything is re-evaluated when the network path changes, when a request to the active
@@ -12,6 +13,10 @@ import Foundation
 ///   that becomes reachable is switched back to at the next evaluation.
 /// - When no address answers, the active one stays as it is (the reachability machinery shows
 ///   the server as unavailable and retries).
+/// - A web-page sign-in's session belongs to one host. When no checked address answers and
+///   another address answers but has no session (its check was refused, or its gateway answered
+///   and it was never checked), the machine asks for a sign-in there (`.signInNeeded`) instead of
+///   using it unchecked; the check runs again once the user has signed in.
 public struct AddressFailover: Sendable, Equatable {
     public enum Event: Sendable, Equatable {
         /// Launch, sign-in, foreground, or the reachability retry.
@@ -26,6 +31,9 @@ public struct AddressFailover: Sendable, Equatable {
         case verified(UUID, SameServerCheck.Verdict)
         /// The same-library check could not run (no answer, sign-in refused); try the next address.
         case verificationFailed(UUID, String)
+        /// The same-library check could not run because the address has no session of its own
+        /// (a web-page sign-in made at another host).
+        case needsSignIn(UUID)
         /// The user edited, reordered or removed addresses.
         case addressesChanged([UUID])
     }
@@ -39,6 +47,8 @@ public struct AddressFailover: Sendable, Equatable {
         case activate(UUID)
         /// No address can be used right now.
         case noneUsable
+        /// No checked address answers, but this one would after a sign-in there (web-page sign-in).
+        case signInNeeded(UUID)
     }
 
     /// What the machine knows about one address (for display).
@@ -50,6 +60,8 @@ public struct AddressFailover: Sendable, Equatable {
         case differentLibrary(String)
         /// Could not be checked (sign-in refused, no answer during the check).
         case unchecked(String)
+        /// Answers, but needs its own sign-in before it can be checked and used.
+        case needsSignIn
     }
 
     public private(set) var order: [UUID]
@@ -58,6 +70,7 @@ public struct AddressFailover: Sendable, Equatable {
     public private(set) var excluded: [UUID: String] = [:]
     public private(set) var probes: [UUID: AddressProbeResult] = [:]
     private var failedChecks: [UUID: String] = [:]
+    private var needsSignIn: Set<UUID> = []
     /// A probe round or a verification is under way; further triggers are folded into it.
     public private(set) var isEvaluating = false
     private var evaluateAgain = false
@@ -77,9 +90,19 @@ public struct AddressFailover: Sendable, Equatable {
 
     public func status(of id: UUID) -> Status {
         if let reason = excluded[id] { return .differentLibrary(reason) }
+        if needsSignIn.contains(id) { return .needsSignIn }
         if let reason = failedChecks[id] { return .unchecked(reason) }
         guard let probe = probes[id] else { return .unknown }
-        return probe.isUsable ? .usable(latency: probe.latency) : .unusable(probe.problem)
+        return answers(id) ? .usable(latency: probe.latency) : .unusable(probe.problem)
+    }
+
+    /// The address can be used now: CWA answered its probe, or it is an address already checked
+    /// to lead to this library whose sign-in gateway answered (the probe carries no session, so
+    /// a gateway in front always answers it with its sign-in; the session's own requests pass,
+    /// and an ended gateway session is handled like any ended session).
+    private func answers(_ id: UUID) -> Bool {
+        guard let probe = probes[id] else { return false }
+        return probe.isUsable || (probe.reachedGateway && verified.contains(id))
     }
 
     public mutating func handle(_ event: Event) -> [Effect] {
@@ -96,11 +119,13 @@ public struct AddressFailover: Sendable, Equatable {
             excluded = excluded.filter { keep.contains($0.key) }
             probes = probes.filter { keep.contains($0.key) }
             failedChecks = failedChecks.filter { keep.contains($0.key) }
+            needsSignIn.formIntersection(keep)
             if let current = active, !keep.contains(current) { active = nil }
             return startRound()
         case .probed(let results):
             probes = results
             failedChecks = [:]
+            needsSignIn = []
             return decide()
         case .verified(let id, let verdict):
             if verdict.isUsable {
@@ -113,6 +138,9 @@ public struct AddressFailover: Sendable, Equatable {
             return decide()
         case .verificationFailed(let id, let reason):
             failedChecks[id] = reason
+            return decide()
+        case .needsSignIn(let id):
+            needsSignIn.insert(id)
             return decide()
         }
     }
@@ -128,9 +156,15 @@ public struct AddressFailover: Sendable, Equatable {
 
     private mutating func decide() -> [Effect] {
         let candidates = order.filter { id in
-            probes[id]?.isUsable == true && excluded[id] == nil && failedChecks[id] == nil
+            answers(id) && excluded[id] == nil && failedChecks[id] == nil && !needsSignIn.contains(id)
         }
         guard let choice = candidates.first else {
+            if let id = order.first(where: { id in
+                excluded[id] == nil && (needsSignIn.contains(id)
+                    || (probes[id]?.reachedGateway == true && !verified.contains(id)))
+            }) {
+                return finish([.noneUsable, .signInNeeded(id)])
+            }
             return finish([.noneUsable])
         }
         if !verified.contains(choice) {

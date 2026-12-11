@@ -20,10 +20,15 @@ public struct AddressProbeResult: Sendable, Equatable {
         /// Plain HTTP the user has not accepted for this address (the app refuses it before sending
         /// anything), or, should the system ever refuse it, App Transport Security.
         case plainHTTPNotAllowed
-        /// Something in front of the server redirected to another host (a sign-in gateway).
-        case redirectedElsewhere(host: String)
+        /// A sign-in gateway in front of the server sends visitors to sign in first: a redirect
+        /// (or Authelia's 401 with a `Location`) to another host or to a gateway path on the same
+        /// host (`GatewayDetection`). `product` names the gateway when the answer gives it away.
+        case redirectedElsewhere(host: String, product: String? = nil)
         /// A gateway or proxy wants credentials first (401/403 before CWA).
         case gatewayRefused(status: Int)
+        /// The proxy in front of the server asks for its own HTTP Basic password
+        /// (`WWW-Authenticate: Basic` on `/health`, which CWA never protects).
+        case proxyPassword(realm: String?)
         /// The address answers, but not with Calibre-Web-Automated at this path.
         case notCWA(String)
     }
@@ -45,6 +50,15 @@ public struct AddressProbeResult: Sendable, Equatable {
 
     /// Usable for failover: CWA answered at this address.
     public var isUsable: Bool { version != nil && problem == nil }
+
+    /// A gateway in front of the server answered for it (a sign-in redirect or a refusal): the
+    /// network path to the server works, but the probe, which carries no session, cannot pass.
+    public var reachedGateway: Bool {
+        switch problem {
+        case .redirectedElsewhere?, .gatewayRefused?, .proxyPassword?: true
+        default: false
+        }
+    }
 }
 
 public enum AddressProbe {
@@ -61,7 +75,18 @@ public enum AddressProbe {
         let start = now()
         do {
             let response = try await transport.send(request)
-            return classify(response, configuration: configuration, latency: now().timeIntervalSince(start))
+            let result = classify(response, configuration: configuration, latency: now().timeIntervalSince(start))
+            guard case .gatewayRefused? = result.problem else { return result }
+            // Some gateways answer requests that do not accept HTML with a bare 401/403 and send
+            // only browsers to their sign-in (oauth2-proxy: 401 with "{}"). Ask once more as a
+            // browser would: a sign-in redirect then means a web sign-in, not a service token.
+            var asBrowser = request
+            asBrowser.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+            if let page = try? await transport.send(asBrowser) {
+                let second = classify(page, configuration: configuration, latency: result.latency)
+                if case .redirectedElsewhere? = second.problem { return second }
+            }
+            return result
         } catch {
             return AddressProbeResult(answered: false, version: nil, problem: problem(for: error),
                                       latency: now().timeIntervalSince(start))
@@ -74,12 +99,16 @@ public enum AddressProbe {
         func result(_ version: ServerVersion?, _ problem: AddressProbeResult.Problem?) -> AddressProbeResult {
             AddressProbeResult(answered: true, version: version, problem: problem, latency: latency)
         }
+        // CWA's /health never redirects and never asks for credentials: any of that is something in front of it.
+        if let gateway = GatewayDetection.signIn(response, configuration: configuration) {
+            return result(nil, .redirectedElsewhere(host: gateway.host, product: gateway.product))
+        }
         if response.isRedirect {
-            let location = response.header("location") ?? ""
-            if let url = URL(string: location), let host = url.host(), host.lowercased() != configuration.baseURL.host()?.lowercased() {
-                return result(nil, .redirectedElsewhere(host: host))
-            }
-            return result(nil, .notCWA("redirected to \(location)"))
+            return result(nil, .notCWA("redirected to \(response.header("location") ?? "")"))
+        }
+        if response.statusCode == 401, let challenge = response.header("www-authenticate"),
+           challenge.lowercased().hasPrefix("basic") {
+            return result(nil, .proxyPassword(realm: basicRealm(challenge)))
         }
         switch response.statusCode {
         case 200...299, 503:
@@ -97,6 +126,14 @@ public enum AddressProbe {
         default:
             return result(nil, .notCWA("HTTP \(response.statusCode)"))
         }
+    }
+
+    /// The realm of a `Basic realm="…"` challenge.
+    static func basicRealm(_ challenge: String) -> String? {
+        guard let range = challenge.range(of: "realm=", options: .caseInsensitive) else { return nil }
+        let value = challenge[range.upperBound...].trimmingCharacters(in: .whitespaces)
+        let realm = value.hasPrefix("\"") ? String(value.dropFirst().prefix { $0 != "\"" }) : String(value.prefix { $0 != "," })
+        return realm.isEmpty ? nil : realm
     }
 
     static func problem(for error: any Error) -> AddressProbeResult.Problem {

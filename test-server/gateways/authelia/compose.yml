@@ -1,0 +1,23 @@
+# Authelia (forward auth) behind Caddy, in front of the gateway fixtures' CWA. Started by gateway.sh,
+# which writes the configuration with throwaway secrets into $GW_STATE first.
+name: colophon-gw-authelia
+services:
+  authelia:
+    image: authelia/authelia:4.39
+    labels: [com.jackabee.colophon=gateway-fixture]
+    environment:
+      X_AUTHELIA_CONFIG: /config/configuration.yml
+    volumes: ["${GW_STATE}/authelia:/config"]
+    networks: [colophon-gw]
+  caddy:
+    image: caddy:2.10.2-alpine
+    labels: [com.jackabee.colophon=gateway-fixture]
+    ports: ["127.0.0.1:${GW_HTTPS_PORT}:443"]
+    volumes:
+      - "${GW_STATE}/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "${GW_STATE}/caddy-data:/data"
+    networks: [colophon-gw]
+    depends_on: [authelia]
+networks:
+  colophon-gw:
+    external: true

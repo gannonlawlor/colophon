@@ -468,6 +468,8 @@ enum DiagnosticsReportBuilder {
             return redactor.redact("leads to another library: \(reason)")
         case .unchecked(let reason):
             return redactor.redact("could not be checked: \(reason)")
+        case .needsSignIn:
+            return .constant("answers; needs its own sign-in")
         }
     }
 
@@ -480,8 +482,9 @@ enum DiagnosticsReportBuilder {
         case .untrustedCertificate: "untrusted certificate"
         case .certificateChanged: "certificate changed since it was trusted"
         case .plainHTTPNotAllowed: "plain HTTP not accepted for this address"
-        case .redirectedElsewhere(let host): "redirected to another host (\(redactor.placeholder(forHost: host).text))"
+        case .redirectedElsewhere(let host, let product): "sent to a gateway's sign-in (\(redactor.placeholder(forHost: host).text)\(product.map { ", \($0)" } ?? ""))"
         case .gatewayRefused(let status): "gateway refused (HTTP \(status))"
+        case .proxyPassword: "the proxy asks for its own password (HTTP Basic)"
         case .notCWA(let detail): "not CWA (\(detail))"
         }
     }

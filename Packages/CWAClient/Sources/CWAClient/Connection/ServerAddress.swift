@@ -14,18 +14,24 @@ public struct ServerAddress: Sendable, Hashable, Codable, Identifiable {
     /// unencrypted). Required for `http://` to anything but this device (Phase 7, B4); addresses
     /// stored before the rule count as accepted (the user chose them).
     public var plainHTTPAcknowledged: Bool
+    /// Origins (`https://auth.example.com:8443`) of a sign-in gateway's pages on another host whose
+    /// certificate the user trusted while signing in through this address (a private CA in front
+    /// of Authelia, for example). Their pins belong to this address: they are kept while the address
+    /// is in the profile and go with it, like the address's own.
+    public var signInHosts: [String]
 
     public init(id: UUID = UUID(), url: String, label: String = "", headers: [CustomHeader] = [],
-                plainHTTPAcknowledged: Bool = true) {
+                plainHTTPAcknowledged: Bool = true, signInHosts: [String] = []) {
         self.id = id
         self.url = url
         self.label = label
         self.headers = headers
         self.plainHTTPAcknowledged = plainHTTPAcknowledged
+        self.signInHosts = signInHosts
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, url, label, headers, plainHTTPAcknowledged
+        case id, url, label, headers, plainHTTPAcknowledged, signInHosts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -35,6 +41,26 @@ public struct ServerAddress: Sendable, Hashable, Codable, Identifiable {
         label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
         headers = try container.decodeIfPresent([CustomHeader].self, forKey: .headers) ?? []
         plainHTTPAcknowledged = try container.decodeIfPresent(Bool.self, forKey: .plainHTTPAcknowledged) ?? true
+        signInHosts = try container.decodeIfPresent([String].self, forKey: .signInHosts) ?? []
+    }
+
+    /// Every URL whose certificate pin belongs to this address: the address and its gateway's
+    /// sign-in hosts.
+    public var certificateURLs: [URL] {
+        ([url] + signInHosts).compactMap { URL(string: $0) }
+    }
+
+    /// Adds sign-in hosts (as origins) not already the address's own host or listed.
+    public mutating func rememberSignInHosts(_ urls: [URL]) {
+        let own = URL(string: url).flatMap(CertificateTrustStore.key(for:))
+        for url in urls {
+            guard let key = CertificateTrustStore.key(for: url), key != own,
+                  let scheme = url.scheme?.lowercased(), let host = url.host() else { continue }
+            let origin = url.port.map { "\(scheme)://\(host):\($0)" } ?? "\(scheme)://\(host)"
+            if !signInHosts.contains(where: { URL(string: $0).flatMap(CertificateTrustStore.key(for:)) == key }) {
+                signInHosts.append(origin)
+            }
+        }
     }
 
     /// `http://` to another machine: needs `plainHTTPAcknowledged`. Loopback never leaves the device.

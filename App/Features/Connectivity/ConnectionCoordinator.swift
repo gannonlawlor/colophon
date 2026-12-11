@@ -24,6 +24,10 @@ final class ConnectionCoordinator {
     var onAccountChanged: (@MainActor (StoredAccount) -> Void)?
     /// The active address changed.
     var onSwitch: (@MainActor (ServerAddress) -> Void)?
+    /// No checked address answers, but this one would after a web sign-in there.
+    var onSignInNeeded: (@MainActor (ServerAddress) -> Void)?
+    /// The address a web sign-in is needed at (see `onSignInNeeded`), until a round no longer asks.
+    private(set) var signInAddress: ServerAddress?
 
     private(set) var account: StoredAccount?
     private(set) var endpoint: ServerEndpoint?
@@ -108,6 +112,17 @@ final class ConnectionCoordinator {
         Task { await trigger(.pathChanged) }
     }
 
+    /// A reverse proxy at the active address answered for the server (502/503/504): the server
+    /// behind it does not answer there, so another address may be better (seen with oauth2-proxy
+    /// stopped behind Caddy). At most one round per 15 seconds, however many requests fail.
+    func activeAddressAnsweredWithProxyError(now: Date = Date()) {
+        guard hasAlternatives, let active = endpoint?.activeAddressID else { return }
+        if let last = lastProxyErrorRound, now.timeIntervalSince(last) < 15 { return }
+        lastProxyErrorRound = now
+        Task { await trigger(.requestFailed(address: active)) }
+    }
+    private var lastProxyErrorRound: Date?
+
     /// For the reachability probe: runs a round and says whether the active address answers.
     /// `nil` means usable; otherwise the active address's problem as a URL error.
     func probeForReachability() async -> URLError? {
@@ -140,31 +155,47 @@ final class ConnectionCoordinator {
 
     private func run(_ initial: [AddressFailover.Effect]) async {
         var effects = initial
+        var askedForSignIn = false
+        var decided = false
         while !effects.isEmpty, !Task.isCancelled {
             let effect = effects.removeFirst()
+            switch effect {
+            case .signInNeeded: askedForSignIn = true; decided = true
+            case .activate, .noneUsable: decided = true
+            case .probeAll, .verify: break
+            }
             effects += await perform(effect)
             publish()
         }
+        if decided, !askedForSignIn { signInAddress = nil }
     }
 
     private func perform(_ effect: AddressFailover.Effect) async -> [AddressFailover.Effect] {
         guard let account else { return [] }
         switch effect {
         case .probeAll:
+            logger.notice("Checking \(account.addresses.count, privacy: .public) addresses")
             let results = await probeAll(account.addresses)
             return machine.handle(.probed(results))
         case .verify(let id):
             guard let address = account.address(id) else { return machine.handle(.verificationFailed(id, "removed")) }
+            logger.notice("Checking that address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) leads to the same library")
             return machine.handle(await verify(address))
         case .activate(let id):
             guard let address = account.address(id), let configuration = try? address.configuration() else { return [] }
             endpoint?.activate(configuration, addressID: id)
             ActiveAddressRecord.save(id, defaults: sharedDefaults)
-            logger.info("Using address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) of \(account.addresses.count, privacy: .public)")
+            logger.notice("Using address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) of \(account.addresses.count, privacy: .public)")
             onSwitch?(address)
             return []
         case .noneUsable:
-            logger.info("No address answered")
+            logger.notice("No address answered")
+            return []
+        case .signInNeeded(let id):
+            guard let address = account.address(id) else { return [] }
+            logger.notice("Address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) needs its own sign-in")
+            signInAddress = address
+            if account.signIn == .browser { onSignInNeeded?(address) }
             return []
         }
     }
@@ -216,7 +247,11 @@ final class ConnectionCoordinator {
                 logger.notice("Could not check an address: \(reason, privacy: .private)")
             }
             return .verified(address.id, verdict)
+        } catch CWAError.unauthorized where account?.signIn == .browser {
+            // The web sign-in's cookies belong to the other address's host.
+            return .needsSignIn(address.id)
         } catch {
+            logger.notice("Could not sign in at an address to check it: \(String(describing: error), privacy: .private)")
             return .verificationFailed(address.id, AppModel.message(for: error))
         }
     }

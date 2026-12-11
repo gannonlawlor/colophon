@@ -129,6 +129,7 @@ final class ReachabilityReporter: @unchecked Sendable {
     private var failFast = false
     private var available = true
     private var handler: (@Sendable (ReachabilityMachine.Event) -> Void)?
+    private var proxyErrorHandler: (@Sendable () -> Void)?
     /// Debug/UI tests (`COLOPHON_UITEST_UNREACHABLE=1`): every request fails as if the server
     /// were down, the `/health` probe included.
     let simulatesUnreachableServer: Bool
@@ -157,6 +158,17 @@ final class ReachabilityReporter: @unchecked Sendable {
         handler?(.requestSucceeded)
     }
 
+    /// A reverse proxy answered for the server (502, 503, 504): the network path works, but the
+    /// server behind it does not answer there. Another address of the profile may (failover).
+    func setProxyErrorHandler(_ handler: (@Sendable () -> Void)?) {
+        lock.withLock { proxyErrorHandler = handler }
+    }
+
+    func reportProxyError() {
+        let handler = lock.withLock { proxyErrorHandler }
+        handler?()
+    }
+
     func reportFailure(_ error: URLError) {
         let handler = lock.withLock { self.handler }
         handler?(.requestFailed(deviceOffline: ReachabilityTransport.isDeviceOffline(error), message: error.localizedDescription))
@@ -180,6 +192,12 @@ struct ReachabilityTransport: HTTPTransport {
          .dnsLookupFailed, .timedOut, .internationalRoamingOff, .callIsActive].contains(error.code)
     }
 
+    /// What a reverse proxy answers when the server behind it is down (Caddy, nginx: 502;
+    /// Traefik: 502/503; a timeout: 504). CWA itself answers 503 only from `/health`.
+    static func isProxyError(_ status: Int) -> Bool {
+        [502, 503, 504].contains(status)
+    }
+
     static func isDeviceOffline(_ error: URLError) -> Bool {
         [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains(error.code)
     }
@@ -200,7 +218,10 @@ struct ReachabilityTransport: HTTPTransport {
         let probe = try gate(request)
         do {
             let response = try await inner.send(request)
-            if !probe { reporter.reportSuccess() }
+            if !probe {
+                reporter.reportSuccess()
+                if Self.isProxyError(response.statusCode) { reporter.reportProxyError() }
+            }
             return response
         } catch let error as URLError where Self.isReachabilityFailure(error) {
             if !probe { reporter.reportFailure(error) }
@@ -212,7 +233,10 @@ struct ReachabilityTransport: HTTPTransport {
         let probe = try gate(request)
         do {
             let result = try await inner.download(request, progress: progress)
-            if !probe { reporter.reportSuccess() }
+            if !probe {
+                reporter.reportSuccess()
+                if Self.isProxyError(result.0.statusCode) { reporter.reportProxyError() }
+            }
             return result
         } catch let error as URLError where Self.isReachabilityFailure(error) {
             if !probe { reporter.reportFailure(error) }

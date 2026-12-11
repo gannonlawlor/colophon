@@ -33,7 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
 from cwa import CACHE, CONTAINER, CWA, form_payload, load_env, parse_form  # noqa: E402
 
-HEADER = "X-Colophon-User"
+# HEADER_LOGIN_NAME overrides the header (the gateway fixtures use what their gateway sends, e.g. Remote-User).
+HEADER = os.environ.get("HEADER_LOGIN_NAME") or "X-Colophon-User"
 STATE = os.path.join(CACHE, "header-login-previous.json")
 
 

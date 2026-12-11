@@ -8,10 +8,18 @@ public enum KoboSyncError: Error, Sendable, Equatable {
     case syncDisabled
     /// The server does not know the book (it hands such requests on to the Kobo store).
     case bookNotFound
+    /// A sign-in gateway in front of the server stopped the request (`/kobo/` is not let through
+    /// without the gateway's sign-in). Its sign-in host, for the message.
+    case blockedByGateway(String)
     /// The token page would change the library: CWA before 4.0.7 (and 3.x) queues an EPUB → KEPUB
     /// conversion of every book without a KEPUB whenever the "Create/View" page is opened
     /// (`kobo_auth.py`, docs/COMPATIBILITY.md). The token must be pasted instead.
     case tokenPageChangesLibrary(ServerVersion)
+
+    /// What to tell the user when a gateway stops Kobo requests.
+    public static func gatewayMessage(_ host: String) -> String {
+        "A sign-in gateway in front of the server (\(host)) stops Kobo requests, so reading positions stay on this device. Let paths starting with /kobo/ through the gateway without its sign-in: a Kobo e-reader needs the same, and the token in the path still protects them."
+    }
 }
 
 extension KoboSyncError: LocalizedError {
@@ -20,6 +28,7 @@ extension KoboSyncError: LocalizedError {
         case .invalidToken: "The server refused the Kobo token."
         case .syncDisabled: "Kobo sync is off on the server."
         case .bookNotFound: "The server does not know this book."
+        case .blockedByGateway(let host): Self.gatewayMessage(host)
         case .tokenPageChangesLibrary(let version):
             "On CWA \(version) the server converts every book in the library for Kobo when its token page is opened, so Colophon does not open it. Paste the token from the web interface (Profile → Kobo Sync Token) in Settings → Reading."
         }
@@ -95,15 +104,36 @@ extension CWAClient {
     }
 
     private func sendKobo(_ request: HTTPRequest) async throws -> HTTPResponse {
-        do {
-            return try await session.send(request)
-        } catch CWAError.unauthorized(let reason) {
+        let response = try await session.sendWithoutSession(request)
+        let configuration = session.configuration
+        // A gateway's sign-in (a redirect to its portal, Authelia's 401 with one, oauth2-proxy's
+        // 403 page) is not CWA refusing the token. CWA's own hand-off of an unknown book goes to
+        // the Kobo store, which is not a gateway.
+        if let gateway = GatewayDetection.signIn(response, configuration: configuration),
+           !Self.isKoboStore(host: gateway.host) {
+            throw KoboSyncError.blockedByGateway(gateway.displayName)
+        }
+        switch ResponseClassifier.classify(response, for: request, configuration: configuration) {
+        case .success:
+            return response
+        case .failure(.unauthorized(let reason)):
             // 401: the token was refused. A redirect elsewhere (classified as "no credentials"
             // for a cookie-less request) is CWA passing an unknown book on to the Kobo store.
             throw reason == .noCredentials ? KoboSyncError.bookNotFound : KoboSyncError.invalidToken
-        } catch CWAError.server(let status, _) where status == 404 {
+        case .failure(.server(let status, _)) where status == 404:
             // The Kobo blueprint is only registered while Kobo sync is on.
             throw KoboSyncError.syncDisabled
+        case .failure(let error):
+            throw error
+        case .loggedOut, .csrfRejected:
+            // Not reachable for a request without a session; read as a refused token.
+            throw KoboSyncError.invalidToken
         }
+    }
+
+    /// Hosts CWA hands Kobo requests on to (`storeapi.kobo.com` and the like).
+    static func isKoboStore(host: String) -> Bool {
+        let host = host.lowercased()
+        return host == "kobo.com" || host.hasSuffix(".kobo.com") || host.hasSuffix(".kobobooks.com")
     }
 }

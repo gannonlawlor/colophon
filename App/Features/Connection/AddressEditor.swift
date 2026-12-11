@@ -20,6 +20,8 @@ struct AddressEditorSheet: View {
     @State private var report: AddressTestReport?
     @State private var isTesting = false
     private let id: UUID
+    /// The address as it was: its gateway's sign-in hosts stay with it while it points at the same server.
+    private let original: ServerAddress?
 
     init(address: ServerAddress?, title: String, credentials: Credentials?, method: SignInMethod = .password,
          onSave: @escaping (ServerAddress) -> Void) {
@@ -28,6 +30,7 @@ struct AddressEditorSheet: View {
         self.method = method
         self.onSave = onSave
         id = address?.id ?? UUID()
+        original = address
         _url = State(initialValue: address?.url ?? "")
         _label = State(initialValue: address?.label ?? "")
         _headers = State(initialValue: (address?.headers ?? []).map { HeaderRow(name: $0.name, value: $0.value) })
@@ -41,7 +44,18 @@ struct AddressEditorSheet: View {
                           let name = row.name.trimmingCharacters(in: .whitespaces)
                           return name.isEmpty ? nil : CustomHeader(name: name, value: row.value)
                       },
-                      plainHTTPAcknowledged: plainHTTPAccepted)
+                      plainHTTPAcknowledged: plainHTTPAccepted,
+                      signInHosts: Self.keptSignInHosts(of: original, newURL: url))
+    }
+
+    /// The sign-in hosts trusted for the address stay while it still points at the same host and
+    /// port; a changed address asks again (and their pins go at the next cleanup).
+    static func keptSignInHosts(of original: ServerAddress?, newURL: String) -> [String] {
+        guard let original,
+              let before = (try? ServerConfiguration.normalise(original.url)).flatMap(CertificateTrustStore.key(for:)),
+              let after = (try? ServerConfiguration.normalise(newURL)).flatMap(CertificateTrustStore.key(for:)),
+              before == after else { return [] }
+        return original.signInHosts
     }
 
     private var isValid: Bool { (try? ServerConfiguration.normalise(url)) != nil && address.isAllowed }
@@ -177,6 +191,15 @@ struct AddressTestReportView: View {
 struct HeaderRowsSection: View {
     @Binding var headers: [HeaderRow]
     var footer: String
+    @State private var askingProxyPassword = false
+    @State private var proxyUser = ""
+    @State private var proxyPassword = ""
+
+    /// `Authorization: Basic …` for a reverse proxy's own user name and password (HTTP Basic at
+    /// the proxy, before CWA). Sent on every request to this address only.
+    static func proxyPasswordHeader(user: String, password: String) -> HeaderRow {
+        HeaderRow(name: "Authorization", value: "Basic " + Data("\(user):\(password)".utf8).base64EncodedString())
+    }
 
     var body: some View {
         Section {
@@ -192,10 +215,30 @@ struct HeaderRowsSection: View {
             }
             .onDelete { headers.remove(atOffsets: $0) }
             Button("Add Header", systemImage: "plus") { headers.append(HeaderRow()) }
+            Button("Add Proxy Password…", systemImage: "key") {
+                proxyUser = ""
+                proxyPassword = ""
+                askingProxyPassword = true
+            }
+            .accessibilityIdentifier("headers.proxyPassword")
         } header: {
             Text("Custom headers")
         } footer: {
             Text(footer)
+        }
+        .alert("Proxy Password", isPresented: $askingProxyPassword) {
+            TextField("User name", text: $proxyUser)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            SecureField("Password", text: $proxyPassword)
+            Button("Add") {
+                headers.removeAll { $0.name.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("Authorization") == .orderedSame }
+                headers.append(Self.proxyPasswordHeader(user: proxyUser, password: proxyPassword))
+            }
+            .disabled(proxyUser.isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("For a reverse proxy that asks for its own user name and password (HTTP Basic) before CWA. They are sent to this address only and kept in the Keychain. CWA’s own sign-in is not affected.")
         }
     }
 }
@@ -250,13 +293,15 @@ struct AddressRow: View {
             case .untrustedCertificate?: "Certificate not trusted yet: test this address"
             case .certificateChanged?: "Certificate changed: not used until you decide"
             case .plainHTTPNotAllowed?: "Plain HTTP not accepted for this address"
-            case .redirectedElsewhere(let host)?: "Sent to sign in at \(host)"
+            case .redirectedElsewhere(let host, _)?: "Sent to sign in at \(host)"
             case .gatewayRefused(let status)?: "Gateway refused (HTTP \(status))"
+            case .proxyPassword?: "The proxy asks for a password"
             case .notCWA?: "Not CWA at this address"
             case .noAnswer?, nil: "Doesn’t answer on this network"
             }
         case .differentLibrary?: "Leads to a different library: not used"
         case .unchecked(let reason)?: "Not checked yet: \(reason)"
+        case .needsSignIn?: "Answers, but needs its own sign-in"
         case .unknown?, nil: nil
         }
     }

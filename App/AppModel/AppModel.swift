@@ -230,6 +230,27 @@ final class AppModel {
             return Dictionary(map.prefix(200).map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
         }
         connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
+        connection.onSignInNeeded = { [weak self] address in self?.askForWebSignIn(at: address) }
+        connection.onSwitch = { [weak self] _ in self?.addressSwitched() }
+        dependencies.reachabilityReporter.setProxyErrorHandler { [weak connection] in
+            Task { @MainActor in connection?.activeAddressAnsweredWithProxyError() }
+        }
+    }
+
+    /// Another address took over (most often because a sync failed at the active one, which is
+    /// what started the round): catch up there once the failing sync has ended. The reachability
+    /// machine announces no recovery here, as the server was never declared unavailable (seen
+    /// with a password profile behind an HTTP Basic proxy that stopped).
+    private func addressSwitched() {
+        guard route == .main, session != nil else { return }
+        if isSyncing, let running = syncTask {
+            Task { [weak self] in
+                await running.value
+                self?.serverRecovered()
+            }
+        } else {
+            serverRecovered()
+        }
     }
 
     /// The server answered again after being unavailable: catch up and continue paused work.
@@ -382,10 +403,11 @@ final class AppModel {
         }
     }
 
-    /// Pins are kept only for the stored profile's addresses: one removed in Settings, or one
-    /// tried and given up during sign-in, loses its pin (connecting to it again asks again).
+    /// Pins are kept only for the stored profile's addresses (with their gateways' sign-in hosts):
+    /// one removed in Settings, or one tried and given up during sign-in, loses its pin
+    /// (connecting to it again asks again).
     private func forgetCertificatePins(except account: StoredAccount) {
-        dependencies.trust?.forgetAll(except: account.addresses.compactMap { URL(string: $0.url) })
+        dependencies.trust?.forgetAll(except: account.addresses.flatMap(\.certificateURLs))
     }
 
     /// Settings → Offline → Clear Caches: the server's cover caches and the provider cover previews.
@@ -606,9 +628,21 @@ final class AppModel {
         needsWebSignIn = true
     }
 
-    /// The configuration the sign-in sheet opens (the address in use).
+    /// The configuration the sign-in sheet opens: the address in use, or another address that
+    /// answers while it does not and needs its own sign-in (a web session belongs to one host).
     var webSignInConfiguration: ServerConfiguration? {
-        session?.client.configuration
+        if let address = connection.signInAddress, let configuration = try? address.configuration() {
+            return configuration
+        }
+        return session?.client.configuration
+    }
+
+    /// The address in use does not answer, another one does but has no session: ask the user to
+    /// sign in there. It is checked to lead to the same library before it is used.
+    private func askForWebSignIn(at address: ServerAddress) {
+        guard session?.account.signIn == .browser, !needsWebSignIn else { return }
+        webSignInMessage = "\(connection.activeAddress?.displayName ?? "The address in use") doesn’t answer. \(address.displayName) does, but a web sign-in belongs to one address: sign in on the page below to use it."
+        needsWebSignIn = true
     }
 
     /// Keeps the cookies of a renewed web sign-in and syncs. Refuses another account's session.
@@ -621,10 +655,24 @@ final class AppModel {
             return
         }
         await session.client.session.adoptCookies(result.cookies)
-        account.browserCookies = result.cookies.map(StoredCookie.init)
+        // Cookies of the profile's other addresses (another host) stay for the next relaunch.
+        let renewed = result.cookies.map(StoredCookie.init)
+        account.browserCookies = account.browserCookies.filter { old in
+            !renewed.contains { $0.name == old.name && $0.domain == old.domain && $0.path == old.path }
+        } + renewed
+        let signedInAt = connection.signInAddress
+        if !result.trustedSignInHosts.isEmpty,
+           let id = signedInAt?.id ?? session.client.session.endpoint.activeAddressID ?? account.addresses.first?.id,
+           let index = account.addresses.firstIndex(where: { $0.id == id }) {
+            account.addresses[index].rememberSignInHosts(result.trustedSignInHosts)
+        }
         keepAccount(account)
         webSignInMessage = nil
         needsWebSignIn = false
+        if signedInAt != nil {
+            // Another address: check it leads to this library, then use it.
+            await connection.evaluate()
+        }
         if !isSyncing { startQuickSync() }
     }
 
