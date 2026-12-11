@@ -148,6 +148,20 @@ struct AppModelTests {
         #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["cwa.test:80"])
     }
 
+    /// CWA's own OpenID Connect button leads from CWA's sign-in page to the provider's host; when
+    /// that host's certificate is trusted in the sheet, the sign-in continues at the provider's
+    /// page rather than at the server's start page (which is CWA's sign-in page again).
+    @Test func trustingAnIdentityProvidersCertificateContinuesAtItsPage() throws {
+        let provider = try #require(URL(string: "https://dex.example.lan:8443/dex/auth?state=abc"))
+        #expect(BrowserSignInModel.continuesAt(provider, trustedHost: "dex.example.lan", serverHost: "books.example.lan"))
+        #expect(!BrowserSignInModel.continuesAt(try #require(URL(string: "https://books.example.lan/login")),
+                                                trustedHost: "books.example.lan", serverHost: "books.example.lan"),
+                "the server's own page starts over, with its custom headers")
+        #expect(!BrowserSignInModel.continuesAt(provider, trustedHost: "other.example.lan", serverHost: "books.example.lan"))
+        #expect(!BrowserSignInModel.continuesAt(try #require(URL(string: "http://dex.example.lan/dex/auth")),
+                                                trustedHost: "dex.example.lan", serverHost: "books.example.lan"))
+    }
+
     /// A gateway's sign-in page on another host with a private certificate (Authelia's portal
     /// behind Caddy's internal CA): the certificate trusted in the sign-in sheet becomes part of
     /// the address, so the cleanup after sign-in and after editing addresses keeps its pin, and it

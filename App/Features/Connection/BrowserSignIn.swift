@@ -179,6 +179,7 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
             let port = url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
             switch trust.lastRefusal(host: host, port: port) {
             case .unknown(let info)? where !info.sha256.isEmpty:
+                refusedPage = url
                 state = .untrustedCertificate(info)
                 return
             case .changed(_, let presented)?:
@@ -192,10 +193,30 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
     }
 
     /// Trusts the certificate the sign-in stopped at (its fingerprint was shown) and loads again.
+    /// A sign-in host other than the server's loads the page it stopped at: an identity provider
+    /// reached from CWA's own "OpenID Connect" button is not where the server's start page leads,
+    /// so starting over would land on CWA's sign-in page again.
     func trustCertificateAndContinue(_ info: CertificateInfo) {
         trust?.trust(info)
         if let url = URL(string: "https://\(info.host):\(info.port)") { trustedSignInHosts.append(url) }
-        start()
+        let page = refusedPage
+        refusedPage = nil
+        if let page, Self.continuesAt(page, trustedHost: info.host, serverHost: configuration.baseURL.host()) {
+            state = .loading
+            webView.load(URLRequest(url: page))
+        } else {
+            start()
+        }
+    }
+
+    @ObservationIgnored private var refusedPage: URL?
+
+    /// Whether the sign-in continues at the page whose certificate was refused rather than at the
+    /// server's start page: only for another host's https page (the server's own requests carry
+    /// its custom headers, which `start()` adds).
+    nonisolated static func continuesAt(_ page: URL, trustedHost: String, serverHost: String?) -> Bool {
+        guard page.scheme?.lowercased() == "https", let host = page.host()?.lowercased() else { return false }
+        return host == trustedHost.lowercased() && host != serverHost?.lowercased()
     }
 
     private func pageFinished() {

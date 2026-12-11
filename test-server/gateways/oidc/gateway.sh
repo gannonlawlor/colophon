@@ -79,8 +79,10 @@ db = sqlite3.connect("/config/app.db")
 if db.execute("select count(*) from oauthProvider where provider_name='generic'").fetchone()[0] == 0:
     db.execute("insert into oauthProvider (provider_name, active) values ('generic', 0)")
 if on:
+    # Dex's static users have no preferred_username claim (CWA's default username field); their
+    # name is in "name", which CWA matches to the existing user of that name.
     db.execute("""update oauthProvider set oauth_client_id='cwa', oauth_client_secret=?, metadata_url=?,
-                  scope='openid profile email', username_mapper='preferred_username', email_mapper='email',
+                  scope='openid profile email', username_mapper='name', email_mapper='email',
                   login_button='OpenID Connect', active=1 where provider_name='generic'""", (secret, metadata))
     # No "OAuth redirect host": with one set, CWA sends every sign-in, from any address, to that
     # host (seen on 4.0.8: the oauth2-proxy address was redirected to cwa.gw.localhost). CWA
