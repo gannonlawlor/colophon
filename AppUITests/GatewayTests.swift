@@ -434,9 +434,10 @@ final class GatewayTests: XCTestCase {
         let consent = web.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(grant access|allow|accept|approve)")).firstMatch
         let deadline2 = Date().addingTimeInterval(45)
         var left2 = false
+        var consented = false // once: a second tap re-posts a consumed approval (Dex: "not found")
         while Date() < deadline2 {
             if !status.exists || !status.label.contains("first (a gateway") { left2 = true; break }
-            if consent.exists, consent.isHittable { consent.tap() }
+            if !consented, consent.exists, consent.isHittable { consent.tap(); consented = true }
             usleep(500_000)
         }
         XCTAssertTrue(left2, "the gateway's page goes away: \(status.exists ? status.label : "")")
