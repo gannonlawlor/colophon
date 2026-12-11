@@ -103,7 +103,12 @@ public struct ParsedPage: @unchecked Sendable {
     /// Role markers on a book detail page (`/book/<id>`).
     public var bookPageRoles: BookPageRoles {
         let canDelete = (try? document.getElementById("delete_confirm")) != nil
-        let downloadLinks = (try? document.select("a[href*=/download/]").count) ?? 0
+        // A book file's link is /download/<id>/<format>/…; the sidebar's "Downloaded Books"
+        // (/download/stored/) is on every page, download role or not.
+        let downloadLinks = ((try? document.select("a[href*=/download/]").array()) ?? []).filter { link in
+            guard let href = try? link.attr("href") else { return false }
+            return href.range(of: #"/download/[0-9]+/"#, options: .regularExpression) != nil
+        }.count
         let hasEditButton = (try? document.getElementById("edit_book")) != nil
         return BookPageRoles(canDelete: canDelete, canDownload: downloadLinks > 0, hasEditButton: hasEditButton)
     }

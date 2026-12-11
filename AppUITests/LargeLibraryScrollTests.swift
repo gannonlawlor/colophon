@@ -1,7 +1,8 @@
 import XCTest
 
-/// Scrolling a 5,000-book synthetic library (debug launch argument; no server, no login).
-/// Reports hitch metrics for the grid and the list; the numbers go in docs/STATUS.md.
+/// Scrolling a synthetic library (debug launch argument; no server, no login): 5,000 books, or
+/// `TEST_RUNNER_COLOPHON_PERF_BOOKS` when set. Reports hitch metrics for the grid and the list;
+/// the numbers go in docs/PERFORMANCE.md.
 final class LargeLibraryScrollTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -17,10 +18,12 @@ final class LargeLibraryScrollTests: XCTestCase {
         measureScrolling(layout: "library.list")
     }
 
+    private static let books = Int(ProcessInfo.processInfo.environment["COLOPHON_PERF_BOOKS"] ?? "") ?? 5000
+
     @MainActor
     private func measureScrolling(layout: String) {
         let app = XCUIApplication()
-        app.launchArguments += ["-ColophonSyntheticBooks", "5000"]
+        app.launchArguments += ["-ColophonSyntheticBooks", "\(Self.books)"]
         app.launch()
         let count = app.element("library.resultCount")
         XCTAssertTrue(count.waitForExistence(timeout: 60), "synthetic library")
@@ -33,7 +36,7 @@ final class LargeLibraryScrollTests: XCTestCase {
         let options = XCTMeasureOptions()
         options.iterationCount = 3
         measure(metrics: [XCTOSSignpostMetric.scrollDecelerationMetric], options: options) {
-            // Each iteration continues further down the 5,000 books.
+            // Each iteration continues further down the library.
             for _ in 0..<4 {
                 collection.swipeUp(velocity: .fast)
             }

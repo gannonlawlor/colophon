@@ -12,8 +12,9 @@
 # both to .cache/bench/results.jsonl. Removes the server afterwards unless KEEP=1.
 #
 # Settings: BENCH_VERSION (image tag, v4.0.8), BENCH_BOOKS (20000), BENCH_FILTER (the Swift test
-# filter, default the whole suite), BENCH_DETAIL_CONCURRENCY, MATRIX_INSTANCE, MATRIX_PORT, KEEP.
-# Disk: about 10 MB of library per 1,000 books inside the container's volume.
+# filter, default the whole suite, then `biglib.py change` and quickSyncAfterChanges),
+# BENCH_DETAIL_CONCURRENCY, MATRIX_INSTANCE, MATRIX_PORT, KEEP.
+# Disk: about 10 MB of library per 1,000 books inside the container's volume (measured: PERFORMANCE.md).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -55,13 +56,23 @@ cleanup() {
 trap cleanup EXIT
 
 RESULT="$OUT_DIR/run-$(date +%s).jsonl"
+KEPT_DB="$COLOPHON_CACHE_DIR/bench-synced.sqlite"
 status=0
-(cd Packages/LibraryStore && \
-  CWA_BENCH_URL="$CWA_URL" CWA_BENCH_USER="$CWA_EDITOR_USER" CWA_BENCH_PASSWORD="$CWA_EDITOR_PASSWORD" \
-  CWA_BENCH_CACHE_DIR="$COLOPHON_CACHE_DIR" CWA_BENCH_OUT="$RESULT" \
-  CWA_BENCH_DETAIL_CONCURRENCY="${BENCH_DETAIL_CONCURRENCY:-}" \
-  CWA_BENCH_KILL_LISTING_AT="$((BOOKS / 2))" \
-  swift test -c release --no-parallel --filter "${BENCH_FILTER:-SyncBenchmarkTests}") || status=$?
+bench() {
+  (cd Packages/LibraryStore && \
+    CWA_BENCH_URL="$CWA_URL" CWA_BENCH_USER="$CWA_EDITOR_USER" CWA_BENCH_PASSWORD="$CWA_EDITOR_PASSWORD" \
+    CWA_BENCH_CACHE_DIR="$COLOPHON_CACHE_DIR" CWA_BENCH_OUT="$RESULT" \
+    CWA_BENCH_DETAIL_CONCURRENCY="${BENCH_DETAIL_CONCURRENCY:-}" \
+    CWA_BENCH_KILL_LISTING_AT="$((BOOKS / 2))" CWA_BENCH_KEEP_DB="$KEPT_DB" \
+    "$@" swift test -c release --no-parallel --filter "${BENCH_FILTER:-SyncBenchmarkTests}")
+}
+bench env || status=$?
+# A handful of server-side changes, then the next foreground sync on the kept database.
+if [ "$status" = 0 ] && [ -f "$KEPT_DB" ] && [ -z "${BENCH_FILTER:-}" ]; then
+  mise exec -- python test-server/biglib.py change --add 5 --edit 3
+  BENCH_FILTER=quickSyncAfterChanges bench env CWA_BENCH_DB="$KEPT_DB" || status=$?
+fi
+rm -f "$KEPT_DB"
 kill "$SAMPLER" 2>/dev/null || true
 mise exec -- python test-server/bench_report.py "$RESULT" "$CPU_LOG" --books "$(count_books)" --version "$VERSION" \
   | tee -a "$OUT_DIR/results.jsonl"

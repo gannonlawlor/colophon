@@ -120,6 +120,27 @@ struct MediaTests {
         #expect(CWAClient.filename("Emma: A Novel", format: "EPUB") == "Emma - A Novel.epub")
     }
 
+    /// Long non-Latin titles (docs/COMPATIBILITY.md "Library shapes"): file names stay within the
+    /// file system's 255 bytes, cut at whole characters, keeping the extension.
+    @Test func longFileNamesAreCutToFitTheFileSystem() throws {
+        let chinese = String(repeating: "红楼梦", count: 60)
+        let fallback = CWAClient.filename(chinese, format: "EPUB")
+        #expect(fallback.utf8.count <= 200)
+        #expect(fallback.hasSuffix(".epub"))
+        #expect(fallback.hasPrefix("红楼梦红楼梦"))
+        let encoded = try #require((chinese + ".pdf").addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+        let served = try #require(ContentDisposition.filename("attachment; filename=book.pdf; filename*=UTF-8''\(encoded)"))
+        #expect(served.utf8.count <= 200)
+        #expect(served.hasSuffix(".pdf"))
+        let decomposed = String(repeating: "Zoë ".decomposedStringWithCanonicalMapping, count: 80) + ".cbz"
+        let cut = ContentDisposition.capped(decomposed)
+        #expect(cut.utf8.count <= 200 && cut.hasSuffix(".cbz"))
+        #expect(ContentDisposition.capped("Short.epub") == "Short.epub")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(fallback)
+        try Data("x".utf8).write(to: url)
+        try FileManager.default.removeItem(at: url)
+    }
+
     @Test func shelfPagingFollowsNextLinksDespiteTheServersRounding() async throws {
         let client = makeClient()
         server.mutate { $0.shelfSeven = ["u1"] }

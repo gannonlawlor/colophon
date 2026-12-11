@@ -18,8 +18,22 @@ struct AdminContractTests {
         let admin = try await UploadContractEnvironment.client(.admin)
         let editor = try await UploadContractEnvironment.client(.editor)
         _ = try await admin.libraryRefreshMessages()
-        let convert = try await admin.convertLibraryStatus()
-        #expect(!convert.isRunning)
+        // Up to 4.0.6 the route has no login or admin check and reads /config/convert-library.log
+        // without checking it exists, so it answers 500 to anyone until a library conversion has
+        // run once (cps/cwa_functions.py `get_status`; both fixed in 4.0.7). The admin panel shows
+        // "Not Reported" for it (AdminModel); non-admins never see the panel.
+        let version = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"].flatMap { ServerVersion($0) } ?? .tested
+        let statusRouteUnguarded = version < ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7)
+        if statusRouteUnguarded {
+            do {
+                #expect(!(try await admin.convertLibraryStatus()).isRunning)
+            } catch CWAError.server(status: 500, message: _) {
+                // the known missing-log answer
+            }
+        } else {
+            let convert = try await admin.convertLibraryStatus()
+            #expect(!convert.isRunning)
+        }
         let fixer = try await admin.epubFixerStatus()
         #expect(!fixer.isRunning)
         let status = try await admin.duplicateStatus()
@@ -32,7 +46,15 @@ struct AdminContractTests {
         // The editor may read the duplicate status but not preview a resolution or read job status.
         _ = try await editor.duplicateStatus()
         await #expect(throws: CWAError.forbidden) { _ = try await editor.previewDuplicateResolution(.newest) }
-        await #expect(throws: CWAError.forbidden) { _ = try await editor.convertLibraryStatus() }
+        if statusRouteUnguarded {
+            do {
+                _ = try await editor.convertLibraryStatus()
+            } catch CWAError.server(status: 500, message: _) {
+                // the same missing-log answer: the route does not check the role
+            }
+        } else {
+            await #expect(throws: CWAError.forbidden) { _ = try await editor.convertLibraryStatus() }
+        }
         let editorInfo = try await editor.serverInfo()
         #expect(!editorInfo.permissions.isAdmin)
         await UploadContractEnvironment.saveCookies()

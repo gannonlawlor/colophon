@@ -340,6 +340,13 @@ extension CWAClient {
     public func htmlShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
         let path = shelf.kind == .regular ? "/shelf/\(shelf.id)" : "/magicshelf/\(shelf.id)"
         let response = try await session.send(HTTPRequest(path: path, expects: .html))
+        // CWA answers a shelf this session may not open with a redirect to the index, not an
+        // error: a session that ended on a server with anonymous browsing (the index then shows
+        // the Guest's library), or a shelf made private meanwhile. Its page has no books, and the
+        // sync replaces the shelf's local membership with this list.
+        if response.isRedirect {
+            throw CWAError.unsupportedServer("\(path) redirected to \(response.header("location") ?? "?"): the shelf is not open to this session")
+        }
         return try ShelfPageParser.bookIDs(response.bodyText).map(OPDSBookEntry.init(bookID:))
     }
 }

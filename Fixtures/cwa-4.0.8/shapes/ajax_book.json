@@ -1,0 +1,540 @@
+{
+ "punct-0": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "...And Then the Rain",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.336300+00:00",
+    "size": 1458,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/337",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [
+   "Shape Punctuation"
+  ],
+  "application_id": 337,
+  "series_index": 1.5,
+  "last_modified": "2026-12-11 18:05:38.336300+00:00",
+  "author_sort": "O'Brien, Flann",
+  "uuid": "colophon-shape-punct-0",
+  "timestamp": "2026-12-11 18:05:38.333645+00:00",
+  "thumbnail": "/opds/cover/337",
+  "main_format": {
+   "epub": "/opds/download/337/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "O'Brien, Flann"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "...And Then the Rain"
+ },
+ "punct-2": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "'Salem Revisited",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.341816+00:00",
+    "size": 1452,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/339",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [
+   "Shape Punctuation"
+  ],
+  "application_id": 339,
+  "series_index": 100.0,
+  "last_modified": "2026-12-11 18:05:38.341816+00:00",
+  "author_sort": "Tolkien, J. R. R. & hooks, bell",
+  "uuid": "colophon-shape-punct-2",
+  "timestamp": "2026-12-11 18:05:38.339371+00:00",
+  "thumbnail": "/opds/cover/339",
+  "main_format": {
+   "epub": "/opds/download/339/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "J. R. R. Tolkien",
+   "bell hooks"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Salem Revisited"
+ },
+ "script-ja": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "吾輩は猫である",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.350482+00:00",
+    "size": 1527,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/342",
+  "languages": [
+   "jpn"
+  ],
+  "comments": null,
+  "tags": [
+   "Shape Script"
+  ],
+  "application_id": 342,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.350482+00:00",
+  "author_sort": "夏目漱石",
+  "uuid": "colophon-shape-script-ja",
+  "timestamp": "2026-12-11 18:05:38.347320+00:00",
+  "thumbnail": "/opds/cover/342",
+  "main_format": {
+   "epub": "/opds/download/342/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "夏目漱石"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "吾輩は猫である"
+ },
+ "script-ar": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "ألف ليلة وليلة",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.364957+00:00",
+    "size": 1505,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/347",
+  "languages": [
+   "ara"
+  ],
+  "comments": null,
+  "tags": [
+   "Shape Script"
+  ],
+  "application_id": 347,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.364957+00:00",
+  "author_sort": "محفوظ, نجيب",
+  "uuid": "colophon-shape-script-ar",
+  "timestamp": "2026-12-11 18:05:38.362552+00:00",
+  "thumbnail": "/opds/cover/347",
+  "main_format": {
+   "epub": "/opds/download/347/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "نجيب محفوظ"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "ألف ليلة وليلة"
+ },
+ "script-nfd": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Café Zoë Decomposed",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.373946+00:00",
+    "size": 1480,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/350",
+  "languages": [
+   "fra"
+  ],
+  "comments": null,
+  "tags": [
+   "Shape Script"
+  ],
+  "application_id": 350,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.373946+00:00",
+  "author_sort": "Ünal, Zoë",
+  "uuid": "colophon-shape-script-nfd",
+  "timestamp": "2026-12-11 18:05:38.371040+00:00",
+  "thumbnail": "/opds/cover/350",
+  "main_format": {
+   "epub": "/opds/download/350/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Zoë Ünal"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Café Zoë Decomposed"
+ },
+ "comic-cbz": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Shape Comic CBZ",
+  "format_metadata": {
+   "CBZ": {
+    "mtime": "2026-12-11 18:05:38.386073+00:00",
+    "size": 2354,
+    "path": ""
+   }
+  },
+  "formats": [
+   "CBZ"
+  ],
+  "series": null,
+  "cover": "/opds/cover/351",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [
+   "Comics"
+  ],
+  "application_id": 351,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.386073+00:00",
+  "author_sort": "Artist, Shape",
+  "uuid": "colophon-shape-comic-cbz",
+  "timestamp": "2026-12-11 18:05:38.374208+00:00",
+  "thumbnail": "/opds/cover/351",
+  "main_format": {
+   "cbz": "/opds/download/351/cbz/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Artist"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Shape Comic CBZ"
+ },
+ "comic-cbr": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Shape Comic CBR",
+  "format_metadata": {
+   "CBR": {
+    "mtime": "2026-12-11 18:05:38.388414+00:00",
+    "size": 2354,
+    "path": ""
+   }
+  },
+  "formats": [
+   "CBR"
+  ],
+  "series": null,
+  "cover": "/opds/cover/352",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [
+   "Comics"
+  ],
+  "application_id": 352,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.388414+00:00",
+  "author_sort": "Artist, Shape",
+  "uuid": "colophon-shape-comic-cbr",
+  "timestamp": "2026-12-11 18:05:38.386595+00:00",
+  "thumbnail": "/opds/cover/352",
+  "main_format": {
+   "cbr": "/opds/download/352/cbr/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Artist"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Shape Comic CBR"
+ },
+ "pdf-only": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Shape PDF Only",
+  "format_metadata": {
+   "PDF": {
+    "mtime": "2026-12-11 18:05:38.391172+00:00",
+    "size": 770,
+    "path": ""
+   }
+  },
+  "formats": [
+   "PDF"
+  ],
+  "series": null,
+  "cover": "/opds/cover/353",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [],
+  "application_id": 353,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.391172+00:00",
+  "author_sort": "Author, Shape",
+  "uuid": "colophon-shape-pdf-only",
+  "timestamp": "2026-12-11 18:05:38.388690+00:00",
+  "thumbnail": "/opds/cover/353",
+  "main_format": {
+   "pdf": "/opds/download/353/pdf/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Author"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Shape PDF Only"
+ },
+ "no-author": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Shape No Author",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.396425+00:00",
+    "size": 1433,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/355",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [],
+  "application_id": 355,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.396425+00:00",
+  "author_sort": "Unknown",
+  "uuid": "colophon-shape-no-author",
+  "timestamp": "2026-12-11 18:05:38.394190+00:00",
+  "thumbnail": "/opds/cover/355",
+  "main_format": {
+   "epub": "/opds/download/355/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Unknown"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Shape No Author"
+ },
+ "long-title": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.399264+00:00",
+    "size": 1593,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/356",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [],
+  "application_id": 356,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.399264+00:00",
+  "author_sort": "Author, Shape",
+  "uuid": "colophon-shape-long-title",
+  "timestamp": "2026-12-11 18:05:38.397133+00:00",
+  "thumbnail": "/opds/cover/356",
+  "main_format": {
+   "epub": "/opds/download/356/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Author"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On The Extraordinarily Long and Winding Title of a Book That Goes On, The"
+ },
+ "many-formats": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Shape Many Formats",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 1459,
+    "path": ""
+   },
+   "PDF": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 799,
+    "path": ""
+   },
+   "TXT": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 42,
+    "path": ""
+   },
+   "HTML": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 53,
+    "path": ""
+   },
+   "RTF": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 31,
+    "path": ""
+   },
+   "FB2": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 255,
+    "path": ""
+   },
+   "DOCX": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 953,
+    "path": ""
+   },
+   "CBZ": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 953,
+    "path": ""
+   },
+   "MOBI": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 43,
+    "path": ""
+   },
+   "AZW3": {
+    "mtime": "2026-12-11 18:05:38.405436+00:00",
+    "size": 43,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB",
+   "PDF",
+   "TXT",
+   "HTML",
+   "RTF",
+   "FB2",
+   "DOCX",
+   "CBZ",
+   "MOBI",
+   "AZW3"
+  ],
+  "series": null,
+  "cover": "/opds/cover/357",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [],
+  "application_id": 357,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:38.405436+00:00",
+  "author_sort": "Author, Shape",
+  "uuid": "colophon-shape-many-formats",
+  "timestamp": "2026-12-11 18:05:38.399548+00:00",
+  "thumbnail": "/opds/cover/357",
+  "main_format": {
+   "epub": "/opds/download/357/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Author"
+  ],
+  "publishers": [],
+  "other_formats": {
+   "pdf": "/opds/download/357/pdf/",
+   "txt": "/opds/download/357/txt/",
+   "html": "/opds/download/357/html/",
+   "rtf": "/opds/download/357/rtf/",
+   "fb2": "/opds/download/357/fb2/",
+   "docx": "/opds/download/357/docx/",
+   "cbz": "/opds/download/357/cbz/",
+   "mobi": "/opds/download/357/mobi/",
+   "azw3": "/opds/download/357/azw3/"
+  },
+  "title_sort": "Shape Many Formats"
+ },
+ "comma-000": {
+  "pubdate": "0101-01-01 00:00:00+00:00",
+  "title": "Comma Tag Book 000",
+  "format_metadata": {
+   "EPUB": {
+    "mtime": "2026-12-11 18:05:37.538648+00:00",
+    "size": 1452,
+    "path": ""
+   }
+  },
+  "formats": [
+   "EPUB"
+  ],
+  "series": null,
+  "cover": "/opds/cover/37",
+  "languages": [
+   "eng"
+  ],
+  "comments": null,
+  "tags": [
+   "Fiction, Historical",
+   "History, Modern"
+  ],
+  "application_id": 37,
+  "series_index": null,
+  "last_modified": "2026-12-11 18:05:37.538648+00:00",
+  "author_sort": "Author, Shape",
+  "uuid": "colophon-shape-comma-000",
+  "timestamp": "2026-12-11 18:05:37.531955+00:00",
+  "thumbnail": "/opds/cover/37",
+  "main_format": {
+   "epub": "/opds/download/37/epub/"
+  },
+  "rating": 0.0,
+  "authors": [
+   "Shape Author"
+  ],
+  "publishers": [],
+  "other_formats": {},
+  "title_sort": "Comma Tag Book 000"
+ }
+}

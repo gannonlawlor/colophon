@@ -7,7 +7,9 @@
 #
 # CWA_VERSION=<image tag> runs the suite against that version's matrix server instead
 # (test-server/matrix.sh up/seed <tag> first; docs/COMPATIBILITY.md). The tag of the everyday
-# server (cwa.env) or an empty value means the everyday server.
+# server (cwa.env) or an empty value means the everyday server, unless MATRIX_INSTANCE or
+# MATRIX_PORT is set: then even the everyday server's tag means that instance's matrix server
+# (a 4.0.8 server of one's own; every helper script then reads from its container).
 # CONTRACT_KEEP_GOING=1 runs every step even after a failure and prints a summary (exit 1 if any failed).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +23,7 @@ set -a; . "$ENV_FILE"; set +a
 # shellcheck disable=SC1091
 . "$ROOT/test-server/cwa.env"
 CWA_VERSION="${CWA_VERSION:-}"
-if [ -n "$CWA_VERSION" ] && [ "$CWA_VERSION" != "${CWA_IMAGE##*:}" ]; then
+if [ -n "$CWA_VERSION" ] && { [ "$CWA_VERSION" != "${CWA_IMAGE##*:}" ] || [ -n "${MATRIX_INSTANCE:-}${MATRIX_PORT:-}" ]; }; then
   eval "$("$ROOT/test-server/matrix.sh" env "$CWA_VERSION")"
   if [ "$(docker inspect --format '{{.State.Running}}' "$COLOPHON_CWA_CONTAINER" 2>/dev/null)" != true ]; then
     echo "$COLOPHON_CWA_CONTAINER is not running: test-server/matrix.sh up $CWA_VERSION && test-server/matrix.sh seed $CWA_VERSION" >&2

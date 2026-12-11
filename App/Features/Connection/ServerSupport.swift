@@ -5,11 +5,11 @@ import Foundation
 /// `ServerVersion.compatibility` and `WriteAccessPolicy`; this only says it.
 ///
 /// - Calibre-Web-Automated 4.x connects.
-/// - The tested versions (`ServerVersion.testedVersions`: 4.0.7 and 4.0.8) can be edited at once.
+/// - The tested versions (`ServerVersion.testedVersions`: 4.0.6, 4.0.7 and 4.0.8) can be edited at once.
 /// - Other 4.x versions connect read-only until editing is turned on in Settings → Editing.
 /// - Other major versions, and plain Calibre-Web, are not supported yet.
 enum ServerSupport {
-    /// "4.0.7 and 4.0.8": every version editing is on by default for.
+    /// "4.0.6, 4.0.7 and 4.0.8": every version editing is on by default for.
     static var testedVersion: String { ServerVersion.testedVersionsText }
     static var supportedSeries: String { "\(ServerVersion.tested.major).x" }
 

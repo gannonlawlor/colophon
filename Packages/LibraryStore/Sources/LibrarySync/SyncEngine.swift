@@ -7,10 +7,13 @@ import os
 ///
 /// - **Full sync** pages through `/ajax/listbooks`, upserts every row stamped with a new
 ///   generation, deletes books the pass did not see, then enriches (`enrich`).
-/// - **Enrichment** runs an OPDS pass (formats, sizes, publication dates for every non-archived
-///   book, cheap) and then fetches `/ajax/book/<uuid>` only for books whose details are missing,
-///   whose listing changed since (fingerprint), or that are older than `detailsRefreshInterval`.
-///   Progress is committed in small batches, so it is incremental across launches.
+/// - **Enrichment** runs an OPDS pass (formats, sizes, publication dates and exact tags for every
+///   non-archived book, cheap) and then fetches `/ajax/book/<uuid>` only for books whose details
+///   are missing, whose listing changed since (fingerprint), or that are older than
+///   `detailsRefreshInterval` (at most `detailsRefreshShare` of the library per full sync, so the
+///   refresh never falls due all at once). Progress is committed in small batches, so it is
+///   incremental across launches. The details pass is one request per book: on a large library
+///   the app runs it last (`fullSync(includeDetails: false)`, shelves, then `refreshDetails`).
 /// - **Quick sync** reads the newest pages until it meets a book it already had.
 /// - **Shelves sync** replaces shelves and regular-shelf membership from OPDS.
 ///
@@ -24,10 +27,18 @@ public actor SyncEngine {
     public struct Configuration: Sendable {
         /// listbooks page size (API_NOTES §4.1 recommends 500).
         public var pageSize = 500
-        /// Parallel `/ajax/book` requests (each costs the server one password hash, ~50 ms).
-        public var detailConcurrency = 4
+        /// Parallel `/ajax/book` requests (each costs the server one password hash, ~50 ms). CWA
+        /// answers them one at a time: on a 20,000-book server 1, 2 and 4 in flight all gave about
+        /// 20 a second, while another user's page took 34, 71 and 168 ms (docs/PERFORMANCE.md).
+        /// Two hide some network latency on a remote server without crowding out other users.
+        public var detailConcurrency = 2
         /// Details older than this are refetched during a full sync.
         public var detailsRefreshInterval: TimeInterval = 30 * 86_400
+        /// The share of the library whose due details one full sync refreshes (at least
+        /// `detailsRefreshMinimum` books). With a daily full sync, 1/30 refreshes every book about
+        /// once in `detailsRefreshInterval` without a library-wide refresh on one day.
+        public var detailsRefreshShare: Double = 1.0 / 30
+        public var detailsRefreshMinimum = 100
         /// Rows re-read before a resumed listing offset, to cover deletions that shifted pages.
         public var resumeOverlap = 50
         /// Quick sync page size and page budget.
@@ -69,13 +80,43 @@ public actor SyncEngine {
     // MARK: - Full sync
 
     /// Listing pass, delete detection, then enrichment. Progress is reported per page / batch.
-    public func fullSync(progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> FullSyncReport {
+    /// - Parameter includeDetails: `false` stops after the cheap passes (listing, OPDS); the
+    ///   caller then runs `refreshDetails`, typically after shelves, so a large library's
+    ///   one-request-per-book details pass does not hold everything else back.
+    public func fullSync(includeDetails: Bool = true,
+                         progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> FullSyncReport {
         try begin()
         defer { end() }
         var report = try await listingPass(progress: progress)
         await recordAccountLocale()
-        report.enrichment = try await enrichmentPasses(fullRefresh: true, progress: progress)
+        report.enrichment = try await enrichmentPasses(fullRefresh: true, includeDetails: includeDetails, progress: progress)
         return report
+    }
+
+    /// The details pass on its own, as after `fullSync(includeDetails: false)`: missing and stale
+    /// details, plus this sync's share of the periodic refresh. `shouldContinue` is asked before
+    /// each request; when it says no the pass stops early (`EnrichmentReport.detailsPaused`) with
+    /// everything fetched so far stored, and the next run picks up the rest.
+    public func refreshDetails(shouldContinue: @escaping @Sendable () -> Bool = { true },
+                               progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> EnrichmentReport {
+        try begin()
+        defer { end() }
+        var report = EnrichmentReport()
+        try await runDetails(refs: try refreshCandidates(), into: &report, shouldContinue: shouldContinue, progress: progress)
+        return report
+    }
+
+    /// How many books `refreshDetails` would fetch now (missing, stale and this sync's share of due ones).
+    public func detailsCandidateCount() throws -> Int {
+        try refreshCandidates().count
+    }
+
+    /// Missing and stale details, then the oldest due ones within this sync's refresh budget.
+    private func refreshCandidates() throws -> [BookReference] {
+        let total = try store.totalBookCount()
+        let budget = max(configuration.detailsRefreshMinimum, Int((Double(total) * configuration.detailsRefreshShare).rounded(.up)))
+        return try store.booksNeedingDetails(refreshBefore: now().addingTimeInterval(-configuration.detailsRefreshInterval),
+                                             refreshLimit: budget)
     }
 
     /// A second, independent answer that the library is empty: the OPDS "new" feed (a different
@@ -103,10 +144,11 @@ public actor SyncEngine {
     }
 
     /// Only the enrichment passes (e.g. to finish an interrupted enrichment on launch).
-    public func enrich(progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> EnrichmentReport {
+    public func enrich(shouldContinue: @escaping @Sendable () -> Bool = { true },
+                       progress: @escaping @Sendable (SyncProgress) -> Void = { _ in }) async throws -> EnrichmentReport {
         try begin()
         defer { end() }
-        return try await enrichmentPasses(fullRefresh: false, progress: progress)
+        return try await enrichmentPasses(fullRefresh: false, includeDetails: true, shouldContinue: shouldContinue, progress: progress)
     }
 
     private func listingPass(progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> FullSyncReport {
@@ -166,7 +208,8 @@ public actor SyncEngine {
 
     // MARK: - Enrichment
 
-    private func enrichmentPasses(fullRefresh: Bool, progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> EnrichmentReport {
+    private func enrichmentPasses(fullRefresh: Bool, includeDetails: Bool, shouldContinue: @escaping @Sendable () -> Bool = { true },
+                                  progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> EnrichmentReport {
         var report = EnrichmentReport()
         // A browser sign-in has no password for the OPDS feeds (HTTP Basic): the formats and
         // sizes come from the details pass alone, which then reads the books' HTML pages.
@@ -174,13 +217,20 @@ public actor SyncEngine {
         if remote.supportsFeeds, fullRefresh || opdsPending {
             report.opdsBooks = try await opdsPass(progress: progress)
         }
-        let cutoff = fullRefresh ? now().addingTimeInterval(-configuration.detailsRefreshInterval) : nil
-        let refs = try store.booksNeedingDetails(refreshBefore: cutoff)
-        let details = try await detailsPass(refs, progress: progress)
+        guard includeDetails else { return report }
+        let refs = fullRefresh ? try refreshCandidates() : try store.booksNeedingDetails(refreshBefore: nil)
+        try await runDetails(refs: refs, into: &report, shouldContinue: shouldContinue, progress: progress)
+        return report
+    }
+
+    private func runDetails(refs: [BookReference], into report: inout EnrichmentReport,
+                            shouldContinue: @escaping @Sendable () -> Bool,
+                            progress: @escaping @Sendable (SyncProgress) -> Void) async throws {
+        let details = try await detailsPass(refs, shouldContinue: shouldContinue, progress: progress)
         report.detailsFetched = details.fetched
         report.detailsMissing = details.missing
-        try store.setSyncDate(now(), for: SyncStateKey.lastEnrichment)
-        return report
+        report.detailsPaused = details.paused
+        if !details.paused { try store.setSyncDate(now(), for: SyncStateKey.lastEnrichment) }
     }
 
     private func opdsPass(progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> Int {
@@ -208,8 +258,9 @@ public actor SyncEngine {
         return applied
     }
 
-    private func detailsPass(_ refs: [BookReference], progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> (fetched: Int, missing: Int) {
-        guard !refs.isEmpty else { return (0, 0) }
+    private func detailsPass(_ refs: [BookReference], shouldContinue: @escaping @Sendable () -> Bool = { true },
+                             progress: @escaping @Sendable (SyncProgress) -> Void) async throws -> (fetched: Int, missing: Int, paused: Bool) {
+        guard !refs.isEmpty else { return (0, 0, false) }
         let remote = self.remote
         let detailsRoute = remote.supportsDetailsRoute
         let fetch: @Sendable (BookReference) async throws -> RemoteBookDetails? = { ref in
@@ -219,22 +270,33 @@ public actor SyncEngine {
         let batchSize = max(1, configuration.detailsBatchSize)
         let stamp = now()
         var tally = DetailsTally()
+        let estimator = RemainingTimeEstimator(start: Date())
+        var paused = false
+        let total = refs.count
+        let report: @Sendable (Int) -> Void = { completed in
+            progress(SyncProgress(phase: .details, completed: completed, total: total,
+                                  estimatedSecondsRemaining: estimator.secondsRemaining(completed: completed, total: total, now: Date())))
+        }
 
         progress(SyncProgress(phase: .details, completed: 0, total: refs.count))
         do {
             try await withThrowingTaskGroup(of: (BookReference, RemoteBookDetails?).self) { group in
                 var pending = refs.makeIterator()
                 for _ in 0..<concurrency {
-                    guard let ref = pending.next() else { break }
+                    guard shouldContinue(), let ref = pending.next() else { break }
                     group.addTask { (ref, try await fetch(ref)) }
                 }
                 while let (ref, details) = try await group.next() {
                     try tally.record(ref, details, store: store, stamp: stamp)
                     if tally.buffer.count >= batchSize {
                         try tally.flush(store: store, stamp: stamp)
-                        progress(SyncProgress(phase: .details, completed: tally.completed, total: refs.count))
+                        report(tally.completed)
                     }
-                    if let next = pending.next() {
+                    guard !paused else { continue }
+                    if !shouldContinue() {
+                        // Let the requests in flight finish; ask for nothing more.
+                        paused = true
+                    } else if let next = pending.next() {
                         group.addTask { (next, try await fetch(next)) }
                     }
                 }
@@ -245,8 +307,10 @@ public actor SyncEngine {
             throw error
         }
         try tally.flush(store: store, stamp: stamp)
-        progress(SyncProgress(phase: .details, completed: tally.completed, total: refs.count))
-        return (tally.fetched, tally.missing)
+        paused = paused || (tally.completed < refs.count)
+        report(tally.completed)
+        if paused { logger.info("Details pass paused after \(tally.completed) of \(refs.count)") }
+        return (tally.fetched, tally.missing, paused)
     }
 
     /// Accumulates details results and applies them in batches.

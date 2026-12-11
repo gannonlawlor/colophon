@@ -94,7 +94,12 @@ extension EnrichmentInput {
 
     /// Maps an OPDS entry whose book id is known.
     init(_ entry: OPDSBookEntry, bookID: Int) {
-        self.init(bookID: bookID, source: .opds, pubdate: entry.pubdate, formats: entry.formats.map(FormatInput.init))
+        // The feed's categories carry each tag whole (a tag with a comma stays one tag), unlike
+        // the listing's comma-joined `tags`. An entry without tag categories never clears the
+        // listing's tags: a book without tags has none there either, and a feed that left them
+        // out must not erase them.
+        self.init(bookID: bookID, source: .opds, pubdate: entry.pubdate, formats: entry.formats.map(FormatInput.init),
+                  exactTags: entry.tags.isEmpty ? nil : entry.tags)
     }
 }
 

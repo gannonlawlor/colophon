@@ -1,0 +1,1507 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Calibre-Web Automated | Shape PDF Only</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Bootstrap -->
+    <link rel="apple-touch-icon" sizes="140x140" href="/static/favicon.ico">
+    <link rel="shortcut icon" href="/static/favicon.ico">
+    <link href="/static/css/libs/bootstrap.min.css" rel="stylesheet" media="screen">
+    
+    <meta property="og:type" content="book" />
+    <meta property="og:title" content="Shape PDF Only" />
+    
+    <style>
+        .modal-card {
+            background-color: #6d6d6d40;
+            padding: 2rem;
+            margin: 2rem;
+            border-radius: 1rem;
+        }
+
+        .book-detail-page {
+            display: flex;
+            justify-content: center;
+            margin-top: 2rem;
+            margin-left: 1rem;
+        }
+
+        .book-detail-card {
+            width: min(1500px, 100%);
+            background: rgba(0, 0, 0, 0.20);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 4rem;
+            display: flex;
+            flex-direction: column;
+            gap: 4rem;
+            backdrop-filter: blur(6px);
+        }
+
+        .book-detail-main {
+            display: flex;
+            gap: 6rem;
+            align-items: flex-start;
+        }
+
+        .book-detail-cover {
+            flex: 0 0 240px;
+            max-width: 240px;
+        }
+
+        .book-detail-cover img {
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        }
+
+        .book-detail-meta {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .book-detail-actions .btn-group {
+            flex-wrap: wrap;
+        }
+
+        .book-detail-meta h2#title {
+            margin: 0;
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .book-detail-meta .author {
+            margin: 0;
+            opacity: 0.85;
+        }
+
+        .book-metadata {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+        }
+
+        .meta-chip {
+            display: flex;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            flex-wrap: wrap;
+            width: fit-content;
+            gap: 10px;
+        }
+
+        .meta-label {
+            font-weight: 600;
+            opacity: 0.85;
+            margin-left: 10px;
+        }
+
+        .meta-value {
+            opacity: 0.9;
+            margin-left: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            flex-direction: row;
+            gap: 10px;
+        }
+
+        .meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 0.85em;
+        }
+
+        .meta-pill.tag-pill,
+        .meta-pill.shelf-pill {
+            position: relative;
+            padding-right: 20px;
+        }
+
+        .meta-pill.tag-pill::after,
+        .meta-pill.shelf-pill::after {
+            content: "•";
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.45);
+            font-size: 12px;
+            line-height: 1;
+        }
+
+        .meta-pill.tag-pill:hover::after,
+        .meta-pill.shelf-pill:hover::after {
+            opacity: 0;
+        }
+
+        .tag-remove,
+        .shelf-remove {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 12px;
+            line-height: 1;
+            padding: 0 8px;
+            cursor: pointer;
+            display: none;
+            width: 24px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        .meta-pill.tag-pill:hover .tag-remove,
+        .meta-pill.shelf-pill:hover .shelf-remove {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+        }
+
+        .meta-pill.tag-pill:hover .tag-remove,
+        .meta-pill.shelf-pill:hover .shelf-remove {
+            display: inline-flex;
+        }
+
+        .tag-add,
+        .shelf-add {
+            cursor: pointer;
+        }
+
+        button#add-tag-pill:hover,
+        button#add-shelf-pill:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .tag-add-input,
+        .shelf-add-select {
+            background: transparent;
+            border: none;
+            color: inherit;
+            font: inherit;
+            outline: none;
+            width: 140px;
+            min-width: 80px;
+        }
+
+        .shelf-add-select {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 999px;
+            padding: 2px 28px 2px 10px;
+            color: rgba(255, 255, 255, 0.95);
+            margin-top: 4px;
+            margin-bottom: 4px;
+        }
+
+        .shelf-add-select:focus {
+            border-color: rgba(255, 255, 255, 0.45);
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+        }
+
+        .shelf-add-select option {
+            background: rgba(15, 15, 15, 0.98);
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        .meta-pill.uuid-copy {
+            cursor: pointer;
+            color: inherit;
+            margin-left: 10px;
+        }
+
+        .meta-pill.uuid-copy:focus {
+            outline: none;
+        }
+
+        .meta-link {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .meta-link:hover {
+            text-decoration: underline;
+        }
+
+        .book-detail-description {
+            padding-top: 4rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .book-detail-description h3 {
+            margin-top: 0;
+            margin-bottom: 3rem;
+        }
+
+        .book-detail-card .hr {
+            display: none;
+        }
+
+        .rating {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .rating .glyphicon {
+            font-size: 18px;
+            color: #f6d365;
+        }
+
+        .rating .glyphicon-star-empty {
+            color: #ffffff82;
+        }
+
+        .rating .rating-input {
+            display: inline-flex;
+            gap: 4px;
+        }
+
+        .rating .rating-input .glyphicon {
+            cursor: pointer;
+        }
+
+        .action-toast {
+            position: fixed;
+            z-index: 1055;
+            background: rgba(20, 20, 20, 0.92);
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+            font-size: 12px;
+            display: none;
+            white-space: nowrap;
+        }
+
+        .meta-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .book-action-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .book-action-bar .action-group {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 8px;
+            align-items: flex-start;
+            justify-content: flex-start;
+        }
+
+        .book-action-bar .btn-group {
+            position: relative;
+            z-index: 3;
+            pointer-events: auto;
+        }
+
+        .book-action-bar .dropdown-menu {
+            z-index: 4;
+        }
+
+        .book-action-bar .action-icon-btn {
+            position: static;
+            align-content: center;
+            height: 60px;
+            border: none !important;
+            width: 50px;
+        }
+
+        .action-icon-btn {
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background-color: transparent !important;
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            box-shadow: none !important;
+            line-height: 1;
+        }
+
+        .action-icon-btn:hover {
+            background-color: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.35) !important;
+        }
+
+        .action-icon-btn .glyphicon {
+            font-size: 18px;
+        }
+
+        .action-icon-btn .caret {
+            margin-left: 0;
+        }
+
+        ul.dropdown-menu > li {
+            cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+            body > div.container-fluid > div > div.col-sm-10 > div.single {
+                padding-left: 0px !important;
+                padding-right: 0px !important;
+            }
+
+            .book-detail-page {
+                margin-left: 0rem;
+            }
+
+            .well > h2, body.shelf > div.container-fluid > div > div.col-sm-10 > div.discover > h2, body:not(.admin) > div.container-fluid > div > div.col-sm-10 > div.discover:only-of-type > h2 {
+                display: none;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .book-detail-card {
+                margin-inline: 0rem !important;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .book-detail-main {
+                flex-direction: column;
+                align-items: center;
+                gap: 2rem;
+            }
+
+            body > div.container-fluid > div > div.col-sm-10 > div.single {
+                padding: 0 !important;
+            }
+
+            .book-action-bar {
+                justify-content: center;
+            }
+
+            .book-detail-cover {
+                max-width: 60%;
+            }
+
+            .book-detail-meta {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .book-detail-cover {
+                max-width: 75%;
+            }
+
+            .book-detail-meta h2#title {
+                font-size: 3rem;
+            }
+
+            .book-detail-actions .btn {
+                font-size: 12px;
+                padding: 6px 10px;
+            }
+        }
+        
+        
+        /* Pre-apply actual caliBlur button styles to prevent FOUC on detail page */
+        .btn {
+            display: inline-block;
+            padding: 6px 16px;
+            font-family: Open Sans Bold, Helvetica Neue, Helvetica, Arial, sans-serif;
+            border: 0;
+            margin-bottom: 0;
+            line-height: 1.71428571;
+            text-align: center;
+            border-radius: 3px;
+            white-space: nowrap;
+            -o-user-select: none;
+            user-select: none;
+        }
+        
+        .btn-primary {
+            color: #fff;
+            background-color: #161f27b3;
+            border-color: hsla(0, 0%, 100%, .25);
+        }
+        
+        .book-meta .btn-info,
+        .book-meta .btn-success {
+            background-color: rgba(0, 0, 0, .15);
+            color: hsla(0, 0%, 100%, .7);
+            font-size: 13px;
+            display: inline-block;
+            border-radius: 4px;
+            vertical-align: middle;
+            font-family: Open Sans Bold, Helvetica Neue, Helvetica, Arial, sans-serif;
+            -webkit-transition: background-color .2s, color .2s;
+            -o-transition: background-color .2s, color .2s;
+            transition: background-color .2s, color .2s;
+            text-transform: none;
+            overflow: hidden;
+        }
+
+        .book-meta .btn-info:hover,
+        .book-meta .btn-success:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
+
+        #add-to-shelf > span, #btnGroupDrop1 > span, #readbtn > span, #sendbtn, #sendToEReaderBtn > span, .book-meta .btn-toolbar > .btn-group > .btn-group:nth-child(1) > a:first-of-type > span, .book-meta .btn-toolbar > .btn-group > .btn-warning > span, .btn-toolbar > .btn-group > #btnGroupDrop2 > span, .btn-toolbar > .btn-group > .btn-group > #btnGroupDrop2 > span {
+            color: #fff !important;
+        }
+
+        @media only screen and (max-width: 445px) {
+            .btn-group {
+                height: auto !important;
+            }
+        }
+        
+    </style>
+
+    <link href="/static/css/style.css" rel="stylesheet" media="screen">
+    <link href="/static/css/upload.css" rel="stylesheet" media="screen">
+    
+      <link href="/static/css/caliBlur.css" rel="stylesheet" media="screen">
+      <link href="/static/css/caliBlur_override.css" rel="stylesheet" media="screen">
+      <link href="/static/css/layout-refresh.css" rel="stylesheet" media="screen">
+    
+    <link href="/static/css/cwa.css" rel="stylesheet" media="screen">
+    
+    <script>
+      let checkMessagesInterval = null; // Store interval ID
+
+      function refreshLibrary() {
+          fetch("/cwa-library-refresh", {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json"
+              }
+          })
+          .then(response => response.json())
+          .then(data => {
+            updateLibraryRefreshMessage(data.message);  // Show immediate confirmation
+            startCheckingMessages(); // Start checking for messages
+          })
+          .catch(error => console.error("Error:", error));
+      }
+
+      function checkLibraryMessages() {
+          fetch("/cwa-library-refresh/messages")
+              .then(response => response.json())
+              .then(data => {
+                  if (data.messages.length > 0) {
+                    updateLibraryRefreshMessage(data.messages.join("<br>")); // Show messages
+                      stopCheckingMessages(); // Stop checking once we get a message
+                  }
+              })
+              .catch(error => console.error("Error fetching messages:", error));
+      }
+
+      function startCheckingMessages() {
+          if (!checkMessagesInterval) { // Prevent multiple intervals
+              checkMessagesInterval = setInterval(checkLibraryMessages, 500);
+          }
+      }
+
+      function stopCheckingMessages() {
+          if (checkMessagesInterval) {
+              clearInterval(checkMessagesInterval);
+              checkMessagesInterval = null;
+          }
+      }
+
+      function updateLibraryRefreshMessage(message) {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = message; // Set the message inside the div
+            messageDiv.style.display = "inline-flex"; // Make sure it's visible
+        }
+      }
+
+    function dismissLibraryRefreshMessage() {
+        const messageDiv = document.getElementById("message_library_refresh");
+        const messagePara = document.getElementById("library_refresh_message")
+        if (messageDiv) {
+            messagePara.innerHTML = ""; // Set the message inside the div
+            messageDiv.style.display = "none"; // Make sure it's visible
+        }
+      }
+
+    </script>
+  </head>
+  <body class="book  blur allow-mobile-blur" data-text="Home" data-textback="Back">
+    <input type="hidden" name="csrf_token" value="ImRlMGE2MGNjMmYxNzdkZjZhMGM1OGE1MDk4NTIyNDAzNGQ2YTBiODYi.axw9HQ.phomXP94qm0EmmyR6noQ43JJ6dY">
+    <!-- Static navbar -->
+    <div class="navbar navbar-default navbar-static-top" role="navigation">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+            <span class="sr-only">Toggle Navigation</span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+            <span class="icon-bar"></span>
+          </button>
+          <a class="navbar-brand" href="/">Calibre-Web Automated</a>
+        </div>
+        
+            <div class="home-btn"><a class="home-btn-tooltip" href="/" data-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
+            <div class="plexBack"><a href="/"></a></div>
+        
+        
+          <form class="navbar-form navbar-left" role="search" action="/search" method="GET">
+            <div class="form-group input-group input-group-sm">
+              <label for="query" class="sr-only">Search</label>
+              <input type="text" class="form-control" id="query" name="query" placeholder="Search Library" value="">
+              <span class="input-group-btn">
+                <button type="submit" id="query_submit" class="btn btn-default">Search</button>
+              </span>
+            </div>
+          </form>
+        
+        <div class="navbar-collapse collapse">
+          
+          <ul class="nav navbar-nav ">
+            <li><a href="/advsearch" id="advanced_search"><span class="glyphicon glyphicon-search" style="padding-left: 10px; padding-right: 6px;"></span><span class="hidden-sm"> Advanced Search</span></a></li>
+          </ul>
+          
+          <ul class="nav navbar-nav navbar-right" id="main-nav">
+            
+              
+              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span class="glyphicon glyphicon-user"></span></a>
+                <ul class="dropdown-menu profileDropli">
+                    <li><a id="top_user" data-text="Account" href="/me"><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">restricted</span></a></li>
+                    
+                    
+                    <li><a id="logout" href="/logout?next=/book/353"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">Logout</span></a></li>
+                    
+                </ul>
+              </li>
+              
+              <li class="cwa-switch-theme">
+                <a id="cwa-switch-theme" href="#" class="disabled" style="opacity: 0.5; cursor: not-allowed;" title="Temporarily disabled until v5.0.0" data-toggle="tooltip" data-placement="bottom" onclick="return false;">
+                  <span class="glyphicon glyphicon-sunglasses"></span>
+                  <span class="hidden-sm">Switch Theme</span>
+                </a>
+              </li>
+              
+              
+                <li class="top_tasks"><a id="top_tasks" href="/tasks"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">Tasks</span></a></li>
+              
+              
+              <li><a id="refresh-library" style="cursor: pointer;" data-text="Refresh Library" onclick="refreshLibrary()"><span class="glyphicon glyphicon-refresh"></span> <span class="hidden-sm">Refresh Library</span></a></li>
+              
+            
+            
+          </ul>
+        </div><!--/.nav-collapse -->
+      </div>
+    </div>
+    
+    <div class="row-fluid text-center">
+      <div id="message_library_refresh" style="display: none;" class="alert alert-info refresh-cwa">
+        <p id="library_refresh_message"></p>
+        <button id="refresh_message_dismiss_btn" type="button" class="close" onclick="dismissLibraryRefreshMessage()" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+    </div>
+
+    
+    
+    
+      <div id="loader" hidden="true">
+        <center>
+          <h3>Uploading...</h3>
+          <span>Please do not refresh the page</span>.
+        </center>
+      </div>
+    
+    <div class="container-fluid">
+      <div class="row-fluid">
+        
+        <div class="col-sm-2">
+          <nav class="navigation">
+            <ul class="list-unstyled" id="scnd-nav" intent in-standard-append="nav.navigation" in-mobile-after="#main-nav" in-mobile-class="nav navbar-nav">
+              <li class="nav-head hidden-xs">Browse</li>
+              
+                
+                    <li id="nav_new"  style="">
+                      <a href="/?data=root&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-book"></span> Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_hot"  style="">
+                      <a href="/hot/stored/">
+                        <span class="glyphicon glyphicon-fire"></span> Hot Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_download"  style="">
+                      <a href="/download/stored/">
+                        <span class="glyphicon glyphicon-download"></span> Downloaded Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rated"  style="">
+                      <a href="/rated/stored/">
+                        <span class="glyphicon glyphicon-star"></span> Top Rated Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_read"  style="">
+                      <a href="/read/stored/">
+                        <span class="glyphicon glyphicon-eye-open"></span> Read Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_unread"  style="">
+                      <a href="/unread/stored/">
+                        <span class="glyphicon glyphicon-eye-close"></span> Unread Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rand"  style="">
+                      <a href="/discover/stored/">
+                        <span class="glyphicon glyphicon-random"></span> Discover
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_cat"  style="">
+                      <a href="/category?data=category&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-inbox"></span> Categories
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_serie"  style="">
+                      <a href="/series?data=series&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-bookmark"></span> Series
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_author"  style="">
+                      <a href="/author?data=author&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-user"></span> Authors
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_publisher"  style="">
+                      <a href="/publisher?data=publisher&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-text-size"></span> Publishers
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_lang"  style="">
+                      <a href="/language?data=language&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-flag"></span> Languages
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_rate"  style="">
+                      <a href="/ratings?data=rating&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-star-empty"></span> Ratings
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_format"  style="">
+                      <a href="/formats?data=format&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-file"></span> File formats
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_archived"  style="">
+                      <a href="/archived/stored/">
+                        <span class="glyphicon glyphicon-trash"></span> Archived Books
+                        
+                      </a>
+                    </li>
+                
+              
+                
+                    <li id="nav_list"  style="">
+                      <a href="/table?data=list&amp;sort_param=stored">
+                        <span class="glyphicon glyphicon-th-list"></span> Books List
+                        
+                      </a>
+                    </li>
+                
+              
+              
+                <li class="nav-head hidden-xs public-shelves">Shelves</li>
+                
+                  
+                  <li><a href="/shelf/1" title="Detective Fiction (6)"><span class="glyphicon glyphicon-list shelf"></span> Detective Fiction (Public) <span style="font-size: 80%; color: #888;">(6)</span></a></li>
+                
+              
+                <li id="nav_createshelf" class="create-shelf"><a href="/shelf/create">Create Shelf</a></li>
+              
+              
+              
+                <li class="nav-head hidden-xs" style="margin-top: 1rem;">Magic Shelves ✨</li>
+                  
+                    <li><a href="/magicshelf/19" title="Currently Reading (0)"><span style="font-size: 14px;">📖</span> Currently Reading <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/18" title="Highly Rated (4)"><span style="font-size: 14px;">⭐</span> Highly Rated <span style="font-size: 80%; color: #888;">(4)</span></a></li>
+                  
+                    <li><a href="/magicshelf/21" title="Recent Publications (0)"><span style="font-size: 14px;">🌱</span> Recent Publications <span style="font-size: 80%; color: #888;">(0)</span></a></li>
+                  
+                    <li><a href="/magicshelf/17" title="Recently Added (358)"><span style="font-size: 14px;">⏰</span> Recently Added <span style="font-size: 80%; color: #888;">(358)</span></a></li>
+                  
+                    <li><a href="/magicshelf/20" title="Yet to Read (358)"><span style="font-size: 14px;">📚</span> Yet to Read <span style="font-size: 80%; color: #888;">(358)</span></a></li>
+                  
+                
+                  <li id="nav_createmagicshelf" class="create-shelf"><a href="/magicshelf" style="display: flex; align-items: center;">Create Magic Shelf</a></li>
+                
+              
+              <!-- 
+                <li id="nav_about" ><a href="/package-versions"><span class="glyphicon glyphicon-info-sign"></span> About</a></li>
+               -->
+            </ul>
+          </nav>
+        </div>
+        
+        <div class="col-sm-10">
+          
+<div class="discover" style="margin: 0px !important;">
+<h2>Shape PDF Only</h2>
+<div class="single">
+    <div class="book-detail-page">
+        <div class="book-detail-card">
+            <div class="book-detail-main">
+                <div class="book-detail-cover cover">
+                <img id="detailcover" title="Shape PDF Only"
+                     src="/cover/353/og?c=1797012338"/>
+            </div>
+                    <div class="book-detail-meta">
+                        <div class="book-detail-actions">
+                            <div class="book-action-bar" role="toolbar">
+                                <div class="action-group" role="group" aria-label="Primary actions">
+                                    
+                                    
+                                        <a target="_blank"
+                                           href="/read/353/pdf"
+                                           class="btn btn-primary action-icon-btn" role="button"
+                                           title="Read in Browser" aria-label="Read in Browser">
+                                            <span class="glyphicon glyphicon-book"></span>
+                                        </a>
+                                    
+
+                                    
+                                        <button type="button" class="btn btn-default action-icon-btn" id="toggle-read-btn"
+                                                title="Mark As Read"
+                                                aria-label="Mark As Read"
+                                                data-toast-on="Marked as read"
+                                                data-toast-off="Marked as unread">
+                                            <span id="read-icon" class="glyphicon glyphicon-eye-close"></span>
+                                        </button>
+                                        
+                                            <button type="button" class="btn btn-default action-icon-btn" id="toggle-archive-btn"
+                                                    title="Add to archive"
+                                                    aria-label="Add to archive"
+                                                    data-toast-on="Archived"
+                                                    data-toast-off="Restored from archive">
+                                                <span id="archive-icon" class="glyphicon glyphicon-folder-close"></span>
+                                            </button>
+                                        
+                                    
+
+                                    
+                                    
+                                    
+                                        
+                                        
+                                            
+                                        
+                                        
+                                        
+                                    
+                                </div>
+                            </div>
+                        </div>
+
+                        <h2 id="title">Shape PDF Only</h2>
+                        <p class="author">
+                            
+                                <a href="/author/stored/25">Shape Author</a>
+                                
+                            
+                        </p>
+                        
+                        <div class="rating" id="detail-rating-block">
+                            
+                                <p>
+                                    
+                                    
+                                        
+                                            <span class="glyphicon glyphicon-star-empty"></span>
+                                        
+                                            <span class="glyphicon glyphicon-star-empty"></span>
+                                        
+                                            <span class="glyphicon glyphicon-star-empty"></span>
+                                        
+                                            <span class="glyphicon glyphicon-star-empty"></span>
+                                        
+                                            <span class="glyphicon glyphicon-star-empty"></span>
+                                        
+                                    
+                                </p>
+                            
+                        </div>
+                        
+
+                        <div class="book-metadata">
+                            <div class="book-id meta-chip">
+                                <span>ID:</span>
+                                <span class="meta-value">353</span>
+                            </div>
+                            
+                                <div class="book-uuid meta-chip">
+                                    <span>UUID:</span>
+                                    <button type="button" class="meta-pill uuid-copy"
+                                            data-uuid="colophon-shape-pdf-only"
+                                            data-toast="UUID copied to clipboard"
+                                            data-toast-error="Unable to copy UUID"
+                                            aria-label="Copy UUID">
+                                        Copy UUID
+                                    </button>
+                                </div>
+                            
+                            <div class="book-date-added meta-chip">
+                                <span>Date added:</span>
+                                <span class="meta-value">Dec 11, 2026</span>
+                            </div>
+                            <div class="book-last-modified meta-chip">
+                                <span>Last modified:</span>
+                                <span class="meta-value">Dec 11, 2026</span>
+                            </div>
+                            
+                                <div class="formats meta-chip">
+                                    <span>File sizes</span>
+                                    <span class="meta-value">
+                                        
+                                            
+                                                <span class="meta-pill">PDF (770 B)</span>
+                                            
+                                        
+                                    </span>
+                                </div>
+                            
+                            
+                                <div class="languages meta-chip">
+                                    <span>Languages</span>
+                                    <span class="meta-value">
+                                        
+                                            <span class="meta-pill">English</span>
+                                        
+                                    </span>
+                                </div>
+                            
+                            
+                            
+                            
+                                
+                                
+                                    
+                                
+                                <div class="shelves meta-chip" id="detail-shelves"
+                                     data-book-id="353">
+                                    <span class="glyphicon glyphicon-list"></span>
+                                    
+                                        
+                                    
+                                    
+                                </div>
+                            
+                            
+                            
+                            
+                            
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                                    
+                                
+                            
+                        </div>
+
+                        
+                            <div class="meta-actions" style="display:none;">
+                                <form id="have_read_form" action="/ajax/toggleread/353" method="POST">
+                                    <input type="hidden" name="csrf_token" value="ImRlMGE2MGNjMmYxNzdkZjZhMGM1OGE1MDk4NTIyNDAzNGQ2YTBiODYi.axw9HQ.phomXP94qm0EmmyR6noQ43JJ6dY">
+                                    <input id="have_read_cb" data-checked="Mark As Unread"
+                                           data-unchecked="Mark As Read" type="checkbox"
+                                           >
+                                </form>
+                                
+                                    <form id="archived_form" action="/ajax/togglearchived/353" method="POST">
+                                        <input type="hidden" name="csrf_token" value="ImRlMGE2MGNjMmYxNzdkZjZhMGM1OGE1MDk4NTIyNDAzNGQ2YTBiODYi.axw9HQ.phomXP94qm0EmmyR6noQ43JJ6dY">
+                                        <input id="archived_cb" data-checked="Restore from archive"
+                                               data-unchecked="Add to archive" type="checkbox"
+                                               >
+                                    </form>
+                                
+                            </div>
+                        
+                    </div>
+                </div>
+
+                
+                <div id="shelf-action-errors" class="pull-left" role="alert"></div>
+            </div>
+        </div>
+        <div id="action-toast" class="action-toast" role="status" aria-live="polite"></div>
+        
+        
+
+
+    </div>
+</div>
+
+          
+      </div>
+    </div>
+  </div>
+    <div class="modal fade" id="bookDetailsModal" tabindex="-1" role="dialog" aria-labelledby="bookDetailsModalLabel">
+      <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            <h4 class="modal-title" id="bookDetailsModalLabel">Book Details</h4>
+          </div>
+          <div class="modal-body">...</div>
+          <div class="modal-footer">
+            <button type="button" id="details_close" class="btn btn-default" data-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <script src="/static/js/libs/jquery.min.js"></script>
+    <script src="/static/js/libs/bootstrap.min.js"></script>
+
+  <!-- Patch: Define global bootstrap object for plugins expecting Bootstrap 5+ -->
+  <script>window.bootstrap = window.bootstrap || {};</script>
+    <!-- Include all compiled plugins (below), or include individual files as needed -->
+    <script src="/static/js/libs/underscore-umd-min.js"></script>
+    <script src="/static/js/libs/intention.min.js"></script>
+    <script src="/static/js/libs/context.min.js"></script>
+    <script src="/static/js/libs/plugins.js"></script>
+    <script src="/static/js/libs/jquery.form.min.js"></script>
+    <script src="/static/js/uploadprogress.js"> </script>
+    <script src="/static/js/main.js"></script>
+    
+      <script src="/static/js/libs/jquery.visible.min.js"></script>
+      <script src="/static/js/libs/compromise.min.js"></script>
+      <script src="/static/js/libs/readmore.min.js"></script>
+      <script>
+        // Make script root available for JS
+        window.scriptRoot = "";
+        // Make user email data available for quick actions
+        window.cwaUserData = {};
+        
+        window.cwaUserData.primaryEmail = null;
+        
+        // Add user permissions
+        window.cwaUserData.canEditBooks = false;
+      </script>
+      <script src="/static/js/caliBlur.js"></script>
+    
+    
+<script type="text/template" id="template-shelf-add">
+    <li>
+        <a data-href="<%= add %>" data-remove-href="<%= remove %>" data-shelf-action="add">
+            <%= content %>
+        </a>
+    </li>
+</script>
+<script type="text/template" id="template-shelf-remove">
+    <li>
+        <a data-href="<%= remove %>" data-add-href="<%= add %>" data-shelf-action="remove">
+            <%= content %>
+        </a>
+    </li>
+</script>
+<script src="/static/js/details.js"></script>
+<script src="/static/js/email_selection.js"></script>
+<script src="/static/js/fullscreen.js"></script>
+
+<script type="text/javascript">
+    $(function () {
+        var toastTimer;
+        function showActionToast(message, anchor) {
+            if (!message) {
+                return;
+            }
+            var $toast = $("#action-toast");
+            $toast.text(message);
+            if (anchor && anchor.getBoundingClientRect) {
+                var rect = anchor.getBoundingClientRect();
+                var top = rect.bottom + 8;
+                var left = rect.left;
+                $toast.css({ top: top + "px", left: left + "px" });
+            }
+            $toast.fadeIn(150);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () {
+                $toast.fadeOut(200);
+            }, 1800);
+        }
+        $("#toggle-read-btn").on("click", function () {
+            var $cb = $("#have_read_cb");
+            var $form = $("#have_read_form");
+            if (!$cb.length || !$form.length) {
+                return;
+            }
+            var nextChecked = !$cb.prop("checked");
+            $cb.prop("checked", nextChecked);
+            $.ajax({
+                url: $form[0].action,
+                method: "post",
+                data: $form.serialize(),
+                success: function (data) {
+                    if (typeof handleResponse === "function") {
+                        handleResponse(data);
+                    }
+                    var $icon = $("#read-icon");
+                    var isRead = $cb.prop("checked");
+                    $icon.toggleClass("glyphicon-eye-open", isRead)
+                         .toggleClass("glyphicon-eye-close", !isRead);
+                    var title = isRead ? $cb.data("checked") : $cb.data("unchecked");
+                    $("#toggle-read-btn").attr("title", title).attr("aria-label", title);
+                    var $btn = $("#toggle-read-btn");
+                    var toastMsg = isRead ? $btn.data("toast-on") : $btn.data("toast-off");
+                    showActionToast(toastMsg, $btn[0]);
+                },
+                error: function () {
+                    $cb.prop("checked", !nextChecked);
+                }
+            });
+        });
+
+        $("#toggle-archive-btn").on("click", function () {
+            var $cb = $("#archived_cb");
+            var $form = $("#archived_form");
+            if (!$cb.length || !$form.length) {
+                return;
+            }
+            var nextChecked = !$cb.prop("checked");
+            $cb.prop("checked", nextChecked);
+            $.ajax({
+                url: $form[0].action,
+                method: "post",
+                data: $form.serialize(),
+                success: function (data) {
+                    if (typeof handleResponse === "function") {
+                        handleResponse(data);
+                    }
+                    var $icon = $("#archive-icon");
+                    var isArchived = $cb.prop("checked");
+                    $icon.toggleClass("glyphicon-folder-open", isArchived)
+                        .toggleClass("glyphicon-folder-close", !isArchived);
+                    var title = isArchived ? $cb.data("checked") : $cb.data("unchecked");
+                    $("#toggle-archive-btn").attr("title", title).attr("aria-label", title);
+                    var $btn = $("#toggle-archive-btn");
+                    var toastMsg = isArchived ? $btn.data("toast-on") : $btn.data("toast-off");
+                    showActionToast(toastMsg, $btn[0]);
+                },
+                error: function () {
+                    $cb.prop("checked", !nextChecked);
+                }
+            });
+        });
+
+        var $ratingInput = $("#detail-rating");
+        if ($ratingInput.length && typeof $ratingInput.rating === "function") {
+            $ratingInput.rating();
+            $ratingInput.data("previous", $ratingInput.val());
+            $ratingInput.on("change", function () {
+                var value = $ratingInput.val();
+                var sendValue = value === "0" ? "" : value;
+                $.ajax({
+                    url: $ratingInput.data("update-url"),
+                    method: "post",
+                    data: {
+                        pk: $ratingInput.data("book-id"),
+                        value: sendValue
+                    },
+                    success: function () {
+                        var toastMsg = sendValue ? $ratingInput.data("toast-on") : $ratingInput.data("toast-off");
+                        showActionToast(toastMsg, $("#detail-rating-block")[0]);
+                        $ratingInput.data("previous", value);
+                    },
+                    error: function () {
+                        var previous = $ratingInput.data("previous");
+                        $ratingInput.val(previous);
+                        var ratingWidget = $ratingInput.data("rating");
+                        if (ratingWidget && typeof ratingWidget.setValue === "function") {
+                            ratingWidget.setValue(previous);
+                        }
+                    }
+                });
+            });
+        }
+
+        $(".uuid-copy").on("click", function () {
+            var $btn = $(this);
+            var uuid = $btn.data("uuid");
+            if (!uuid) {
+                return;
+            }
+            var successMessage = $btn.data("toast");
+            var errorMessage = $btn.data("toast-error");
+            function showSuccess() {
+                showActionToast(successMessage, $btn[0]);
+            }
+            function showError() {
+                showActionToast(errorMessage, $btn[0]);
+            }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(uuid).then(showSuccess).catch(showError);
+                return;
+            }
+            var $temp = $("<textarea>").val(uuid).css({ position: "fixed", left: "-9999px", top: "-9999px" });
+            $("body").append($temp);
+            $temp[0].select();
+            try {
+                var copied = document.execCommand("copy");
+                if (copied) {
+                    showSuccess();
+                } else {
+                    showError();
+                }
+            } catch (e) {
+                showError();
+            }
+            $temp.remove();
+        });
+
+        var $tagsContainer = $("#detail-tags");
+        function getCurrentTags() {
+            return $tagsContainer.find(".tag-pill").map(function () {
+                return $(this).data("tag");
+            }).get().filter(function (tag) {
+                return tag && tag.trim().length > 0;
+            });
+        }
+
+        function updateTags(tags) {
+            if (!$tagsContainer.length) {
+                return;
+            }
+            $.ajax({
+                url: $tagsContainer.data("update-url"),
+                method: "post",
+                data: {
+                    pk: $tagsContainer.data("book-id"),
+                    value: tags.join(",")
+                }
+            }).done(function () {
+                window.location.reload();
+            }).fail(function (xhr) {
+                showActionToast(xhr.responseText || "Failed to update tags", $tagsContainer[0]);
+            });
+        }
+
+        $(document).on("click", ".tag-remove", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $pill = $(this).closest(".tag-pill");
+            var tagToRemove = $pill.data("tag");
+            var tags = getCurrentTags().filter(function (tag) {
+                return tag !== tagToRemove;
+            });
+            updateTags(tags);
+        });
+
+        $("#add-tag-pill").on("click", function (e) {
+            e.preventDefault();
+            var $pill = $(this);
+            if ($pill.data("editing")) {
+                $pill.find("input").focus();
+                return;
+            }
+            var label = $pill.data("label") || "Add tag";
+            var finalized = false;
+
+            function restorePill() {
+                $pill.text("+ " + label);
+                $pill.data("editing", false);
+            }
+
+            function submitTags(rawValue) {
+                if (finalized) {
+                    return;
+                }
+                finalized = true;
+                var additions = rawValue.split(",").map(function (tag) {
+                    return tag.trim();
+                }).filter(function (tag) {
+                    return tag.length > 0;
+                });
+                if (!additions.length) {
+                    restorePill();
+                    return;
+                }
+                var existing = getCurrentTags();
+                var merged = existing.slice();
+                additions.forEach(function (tag) {
+                    if (merged.indexOf(tag) === -1) {
+                        merged.push(tag);
+                    }
+                });
+                restorePill();
+                updateTags(merged);
+            }
+
+            function cancelEdit() {
+                if (finalized) {
+                    return;
+                }
+                finalized = true;
+                restorePill();
+            }
+
+            var $input = $("<input>", {
+                type: "text",
+                "class": "tag-add-input",
+                "aria-label": label
+            });
+
+            $pill.data("editing", true);
+            $pill.empty().append($input);
+            $input.trigger("focus");
+
+            $input.on("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    submitTags($input.val());
+                    return;
+                }
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelEdit();
+                }
+            });
+
+            $input.on("blur", function () {
+                if (finalized) {
+                    return;
+                }
+                submitTags($input.val());
+            });
+        });
+
+        var $shelvesContainer = $("#detail-shelves");
+        var availableShelves = [
+            
+                
+            
+        ];
+        var publicSuffix = "(Public)";
+        var shelfFailureMessage = "Failed to update shelves";
+
+        function postShelfAction(url) {
+            if (!url) {
+                return;
+            }
+            $.ajax({
+                url: url,
+                method: "post",
+                data: { csrf_token: $("input[name='csrf_token']").val() }
+            }).done(function () {
+                window.location.reload();
+            }).fail(function (xhr) {
+                if ($shelvesContainer.length) {
+                    showActionToast(xhr.responseText || shelfFailureMessage, $shelvesContainer[0]);
+                }
+            });
+        }
+
+        $(document).on("click", ".shelf-remove", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $pill = $(this).closest(".shelf-pill");
+            postShelfAction($pill.data("remove-href"));
+        });
+
+        $("#add-shelf-pill").on("click", function (e) {
+            e.preventDefault();
+            var $pill = $(this);
+            if ($pill.data("editing")) {
+                $pill.find("select").focus();
+                return;
+            }
+            if (!availableShelves.length) {
+                return;
+            }
+            var label = $pill.data("label") || "Add to shelf";
+            var finalized = false;
+
+            function restorePill() {
+                $pill.text("+ " + label);
+                $pill.data("editing", false);
+            }
+
+            function cancelEdit() {
+                if (finalized) {
+                    return;
+                }
+                finalized = true;
+                restorePill();
+            }
+
+            function submitShelf(shelfId) {
+                if (finalized) {
+                    return;
+                }
+                finalized = true;
+                var selected = availableShelves.filter(function (shelf) {
+                    return String(shelf.id) === String(shelfId);
+                })[0];
+                restorePill();
+                if (!selected) {
+                    return;
+                }
+                postShelfAction(selected.addUrl);
+            }
+
+            var $select = $("<select>", {
+                "class": "shelf-add-select",
+                "aria-label": label
+            });
+            $select.append($("<option>", { value: "", text: label }));
+            availableShelves.forEach(function (shelf) {
+                var text = shelf.name + (shelf.isPublic ? " " + publicSuffix : "");
+                $select.append($("<option>", { value: shelf.id, text: text }));
+            });
+            $pill.empty().append($select);
+            $pill.data("editing", true);
+            $select.focus();
+            $select.on("change", function () {
+                var value = $(this).val();
+                if (!value) {
+                    cancelEdit();
+                } else {
+                    submitShelf(value);
+                }
+            });
+            $select.on("blur", function () {
+                setTimeout(cancelEdit, 150);
+            });
+            $select.on("keydown", function (event) {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelEdit();
+                }
+            });
+        });
+    });
+</script>
+
+
+    
+    <script src="/static/user-profile-data/CWA-profile-updater.js"></script>
+    
+    <!-- Makes sure filter buttons are only on the title bar of the page when there is no pagination -->
+    <script>
+      function updateFilterHeaderFixed() {
+        document.querySelectorAll('.row-fluid').forEach(function(row) {
+          var filterheader = row.querySelector('.filterheader');
+          if (!filterheader) return;
+          var hasPagination = !!row.querySelector('.pagination');
+          if (window.innerWidth >= 915 && !hasPagination) {
+            filterheader.classList.add('filterheader-fixed');
+          } else {
+            filterheader.classList.remove('filterheader-fixed');
+          }
+        });
+      }
+      window.addEventListener('DOMContentLoaded', updateFilterHeaderFixed);
+      window.addEventListener('resize', updateFilterHeaderFixed);
+      </script>
+    
+  </body>
+</html>

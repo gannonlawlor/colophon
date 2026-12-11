@@ -18,6 +18,8 @@ enum ContractEnvironment {
         let probe: Credentials?
         /// The `admin` account (read-only uses here: the capability probes).
         let admin: Credentials?
+        /// The library-shapes `restricted` account (test-server/shapes.py), when set.
+        let restricted: Credentials?
     }
 
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
@@ -34,6 +36,8 @@ enum ContractEnvironment {
     /// Shared with UploadKit's contract suite (same files, same User-Agent), so one admin session serves both.
     static let adminCookieFile = cacheDirectory.appendingPathComponent("contract-admin-cookies.plist")
     static let adminAttemptsFile = cacheDirectory.appendingPathComponent("contract-admin-login-attempts.json")
+    static let restrictedCookieFile = cacheDirectory.appendingPathComponent("contract-restricted-cookies.plist")
+    static let restrictedAttemptsFile = cacheDirectory.appendingPathComponent("contract-restricted-login-attempts.json")
 
     /// The CWA version the server under test runs: `CWA_CONTRACT_VERSION` (an image tag, set by
     /// scripts/test-contract.sh for a version-matrix run), otherwise the tested version.
@@ -60,7 +64,12 @@ enum ContractEnvironment {
         if let adminUser = env["CWA_CONTRACT_ADMIN_USER"], let adminPassword = env["CWA_CONTRACT_ADMIN_PASSWORD"], !adminUser.isEmpty {
             admin = Credentials(username: adminUser, password: adminPassword)
         }
-        return Settings(url: url, credentials: Credentials(username: user, password: password), probe: probe, admin: admin)
+        var restricted: Credentials?
+        if let name = env["CWA_CONTRACT_RESTRICTED_USER"], let secret = env["CWA_CONTRACT_RESTRICTED_PASSWORD"], !name.isEmpty {
+            restricted = Credentials(username: name, password: secret)
+        }
+        return Settings(url: url, credentials: Credentials(username: user, password: password), probe: probe, admin: admin,
+                        restricted: restricted)
     }()
 
     /// True when the suite is configured and the server answers `/health` within 3 seconds.
@@ -88,7 +97,7 @@ enum ContractEnvironment {
 /// One client for the whole suite, with cookies restored from and saved to disk.
 actor ContractContext {
     enum Account {
-        case editor, probe, admin
+        case editor, probe, admin, restricted
     }
 
     static let shared = ContractContext(.editor)
@@ -96,6 +105,8 @@ actor ContractContext {
     static let probe = ContractContext(.probe)
     /// The `admin` account, sharing UploadKit's contract session.
     static let admin = ContractContext(.admin)
+    /// The library-shapes `restricted` account, with its own cookies and login budget.
+    static let restricted = ContractContext(.restricted)
 
     private let account: Account
     /// Every request this account's client sent in this process, as "METHOD /path".
@@ -112,6 +123,7 @@ actor ContractContext {
         case .editor: ContractEnvironment.cookieFile
         case .probe: ContractEnvironment.probeCookieFile
         case .admin: ContractEnvironment.adminCookieFile
+        case .restricted: ContractEnvironment.restrictedCookieFile
         }
     }
 
@@ -120,6 +132,7 @@ actor ContractContext {
         case .editor: ContractEnvironment.attemptsFile
         case .probe: ContractEnvironment.probeAttemptsFile
         case .admin: ContractEnvironment.adminAttemptsFile
+        case .restricted: ContractEnvironment.restrictedAttemptsFile
         }
     }
 
@@ -136,6 +149,9 @@ actor ContractContext {
         case .admin:
             guard let admin = settings.admin else { throw ContractError.notConfigured }
             credentials = admin
+        case .restricted:
+            guard let restricted = settings.restricted else { throw ContractError.notConfigured }
+            credentials = restricted
         }
         let storage = URLSessionConfiguration.ephemeral.httpCookieStorage ?? HTTPCookieStorage.shared
         restoreCookies(into: storage)

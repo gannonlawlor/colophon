@@ -19,11 +19,15 @@ public struct SyncProgress: Sendable, Equatable {
     public var phase: SyncPhase
     public var completed: Int
     public var total: Int?
+    /// Seconds the phase still needs at its rate so far; `nil` until the rate is known (the
+    /// details pass only, where it is long enough to matter).
+    public var estimatedSecondsRemaining: Double?
 
-    public init(phase: SyncPhase, completed: Int, total: Int?) {
+    public init(phase: SyncPhase, completed: Int, total: Int?, estimatedSecondsRemaining: Double? = nil) {
         self.phase = phase
         self.completed = completed
         self.total = total
+        self.estimatedSecondsRemaining = estimatedSecondsRemaining
     }
 
     /// 0…1 within the phase, `nil` when the total is unknown.
@@ -54,6 +58,8 @@ public struct EnrichmentReport: Sendable, Equatable {
     public var detailsFetched = 0
     /// Books the server had no details for.
     public var detailsMissing = 0
+    /// The details pass stopped early because `shouldContinue` said so; the rest is fetched next time.
+    public var detailsPaused = false
 
     public init() {}
 }
@@ -96,4 +102,28 @@ public enum SyncStateKey {
     static let resumeOffset = "sync.resume.offset"
     /// Next OPDS offset of an interrupted OPDS pass.
     static let opdsResumeOffset = "sync.resume.opdsOffset"
+}
+
+/// Estimates the time a phase still needs from its rate so far. Silent until enough has been
+/// done for the rate to mean something (`minimumCompleted` items and `minimumElapsed` seconds).
+public struct RemainingTimeEstimator: Sendable {
+    public var minimumCompleted = 20
+    public var minimumElapsed: TimeInterval = 5
+    private let start: Date
+    private let alreadyDone: Int
+
+    /// - Parameter alreadyDone: items counted as completed before this run started (not timed).
+    public init(start: Date, alreadyDone: Int = 0) {
+        self.start = start
+        self.alreadyDone = alreadyDone
+    }
+
+    public func secondsRemaining(completed: Int, total: Int, now: Date) -> Double? {
+        let done = completed - alreadyDone
+        let elapsed = now.timeIntervalSince(start)
+        guard done >= minimumCompleted, elapsed >= minimumElapsed, total > completed else {
+            return total <= completed ? 0 : nil
+        }
+        return Double(total - completed) * elapsed / Double(done)
+    }
 }

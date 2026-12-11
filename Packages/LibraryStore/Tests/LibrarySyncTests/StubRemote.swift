@@ -20,6 +20,8 @@ final class StubRemote: LibraryRemote, @unchecked Sendable {
     /// Overrides the `total` the listing reports.
     var reportedTotal: Int?
     var opdsPageSize = 3
+    /// Tags the OPDS feed gives instead of the listing's (the listing splits a comma tag).
+    var opdsTags: [String: [String]] = [:]
     var detailsDelay: Duration = .zero
     /// False: a browser sign-in (no OPDS or `/ajax/book`; details come from the book pages).
     var feeds = true
@@ -74,7 +76,9 @@ final class StubRemote: LibraryRemote, @unchecked Sendable {
             let visible = _books.filter { !$0.isArchived }
             let slice = Array(visible.dropFirst(offset).prefix(opdsPageSize))
             let entries = slice.enumerated().map { index, book in
-                Self.opdsEntry(for: book, withID: index % 2 == 0) // half resolve by uuid only
+                var book = book
+                if let tags = opdsTags[book.uuid] { book.tags = tags }
+                return Self.opdsEntry(for: book, withID: index % 2 == 0) // half resolve by uuid only
             }
             return OPDSBookPage(books: entries, entryCount: entries.count, hasNextLink: false)
         }
@@ -125,7 +129,8 @@ final class StubRemote: LibraryRemote, @unchecked Sendable {
             : OPDSLink(rel: "alternate", href: "/book", type: nil, length: nil, mtime: nil)
         let entry = OPDSEntry(id: "urn:uuid:\(book.uuid)", title: book.title, authors: book.authors,
                               published: "1900-01-01T00:00:00+00:00", updated: nil, languages: ["eng"],
-                              categories: [], summary: nil, links: [link])
+                              categories: book.tags.map { OPDSCategory(scheme: "http://www.bisg.org/standards/bisac_subject/index.html", term: $0, label: $0) },
+                              summary: nil, links: [link])
         guard let parsed = OPDSBookEntry(entry: entry) else { preconditionFailure("valid entry") }
         return parsed
     }

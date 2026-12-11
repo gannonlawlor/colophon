@@ -16,6 +16,11 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
     /// The series number the edit form shows for every book (`/ajax/editbooks/series_index` sets it).
     private var seriesIndex = "1"
 
+    /// `/ajax/book/` requests fail at the network level (an app suspended mid-pass).
+    var failDetails = false
+    private var _requests: [String] = []
+    /// Every request's path, in order.
+    var requests: [String] { lock.withLock { _requests } }
     var cookieClears: Int { lock.withLock { _cookieClears } }
     var logins: Int { lock.withLock { _logins } }
     /// A session made outside the app's requests (a web-page sign-in whose cookies were adopted).
@@ -53,9 +58,14 @@ final class FakeServerTransport: HTTPTransport, @unchecked Sendable {
         func xml(_ body: Data) -> HTTPResponse {
             HTTPResponse(statusCode: 200, headers: ["Content-Type": "application/atom+xml"], body: body, url: url)
         }
+        if path.hasPrefix("/ajax/book/"), lock.withLock({ failDetails }) {
+            lock.withLock { _requests.append(path) }
+            throw URLError(.networkConnectionLost)
+        }
         let loginPage = #"<form action="/login"><input name="csrf_token" value="t"><input name="username"><input type="password" name="password"></form>"#
 
         return lock.withLock {
+            _requests.append(path)
             switch (method, path) {
             case ("GET", "/health"):
                 return json(Data(#"{"status": "ok", "version": "\#(version)"}"#.utf8))
