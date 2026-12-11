@@ -59,19 +59,32 @@ struct SystemIntegrationTests {
 
     // MARK: Spotlight
 
-    @Test func spotlightIndexesUnarchivedBooksOnceUntilTheyChange() async throws {
-        let store = try store()
-        let defaults = freshDefaults()
-        final class Log: @unchecked Sendable {
-            let lock = NSLock()
-            var indexed: [[String]] = []
-            var deletes = 0
-        }
-        let log = Log()
+    final class SpotlightLog: @unchecked Sendable {
+        let lock = NSLock()
+        var indexed: [[String]] = []
+        var deleted: [[String]] = []
+        var deletes = 0
+    }
+
+    func spotlightIndexer(_ log: SpotlightLog, digests: URL?) -> SpotlightIndexer {
         var indexer = SpotlightIndexer()
         indexer.isAvailable = { true }
         indexer.index = { items in log.lock.withLock { log.indexed.append(items.map(\.uniqueIdentifier)) } }
+        indexer.delete = { ids in log.lock.withLock { log.deleted.append(ids) } }
         indexer.deleteAll = { log.lock.withLock { log.deletes += 1 } }
+        indexer.digestsURL = digests
+        return indexer
+    }
+
+    func temporaryDigestsURL() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("spotlight-\(UUID().uuidString).json")
+    }
+
+    @Test func spotlightIndexesUnarchivedBooksOnceUntilTheyChange() async throws {
+        let store = try store()
+        let defaults = freshDefaults()
+        let log = SpotlightLog()
+        let indexer = spotlightIndexer(log, digests: temporaryDigestsURL())
 
         await indexer.update(store: store, defaults: defaults)
         #expect(log.indexed.flatMap { $0 }.sorted() == (1...7).map { "book-\($0)" }.sorted(), "archived book 8 left out")
@@ -81,12 +94,46 @@ struct SystemIntegrationTests {
         try store.upsertBooks([BookInput(id: 9, uuid: "u9", title: "New", titleSort: "New", authors: ["A"], authorSort: "A",
                                          dateAdded: Date(timeIntervalSince1970: 1_800_000_000))])
         await indexer.update(store: store, defaults: defaults)
-        #expect(log.indexed.count == 2 && log.deletes == 2)
+        #expect(log.indexed.count == 2 && log.indexed.last == ["book-9"], "only the new book is sent")
+        #expect(log.deletes == 1, "no rebuild")
 
         await indexer.removeAll(defaults: defaults)
-        #expect(log.deletes == 3)
+        #expect(log.deletes == 2)
         await indexer.update(store: store, defaults: defaults)
-        #expect(log.indexed.count == 3, "after sign-out the next sign-in indexes again")
+        #expect(log.indexed.count == 3 && log.indexed.last?.count == 8, "after sign-out the next sign-in indexes everything again")
+    }
+
+    /// A large library changes a little between syncs: only what changed is sent (docs/PERFORMANCE.md).
+    @Test func spotlightSendsOnlyChangedAndRemovedBooks() async throws {
+        let store = try LibraryStore.inMemory()
+        try store.upsertBooks(SyntheticLibrary.books(count: 1_200))
+        let defaults = freshDefaults()
+        let log = SpotlightLog()
+        let indexer = spotlightIndexer(log, digests: temporaryDigestsURL())
+        let first = try #require(await indexer.update(store: store, defaults: defaults))
+        #expect(first.rebuilt && log.deletes == 1)
+        let visible = first.indexed
+        #expect(log.indexed.allSatisfy { $0.count <= SpotlightIndexer.batchSize })
+
+        // One book renamed, one deleted, one added.
+        let ids = try store.bookIDs(matching: BookQuery())
+        var renamed = try #require(SyntheticLibrary.books(count: 1_200).first { $0.id == ids[10] })
+        renamed.title += " (Revised)"
+        try store.upsertBooks([renamed])
+        try store.deleteBooks(ids: [ids[20]])
+        try store.upsertBooks([BookInput(id: 7, uuid: "new", title: "Brand New", titleSort: "Brand New", authors: ["A"],
+                                         authorSort: "A", dateAdded: Date(timeIntervalSince1970: 1_900_000_000))])
+        log.indexed = []
+        let second = try #require(await indexer.update(store: store, defaults: defaults))
+        #expect(!second.rebuilt && log.deletes == 1)
+        #expect(Set(log.indexed.flatMap { $0 }) == ["book-\(ids[10])", "book-7"])
+        #expect(log.deleted.flatMap { $0 } == ["book-\(ids[20])"])
+        #expect(second.indexed == 2 && second.deleted == 1 && visible > 1_000)
+
+        // Without digests (no file location) every change rebuilds, as before.
+        let plain = spotlightIndexer(SpotlightLog(), digests: nil)
+        let rebuilt = try #require(await plain.update(store: store, defaults: freshDefaults()))
+        #expect(rebuilt.rebuilt)
     }
 
     @Test func spotlightItemCarriesSeriesTagsAndLink() throws {
