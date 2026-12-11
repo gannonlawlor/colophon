@@ -27,6 +27,7 @@ struct ColophonApp: App {
             if let model {
                 RootView()
                     .environment(model)
+                    .environment(model.providerImages)
                     .preferredColorScheme(AppConfiguration.forcedColorScheme.flatMap { $0 == "dark" ? .dark : $0 == "light" ? .light : nil })
                     .dynamicTypeSize(AppConfiguration.forcesLargestText ? .accessibility5 ... .accessibility5 : .xSmall ... .accessibility5)
                     .task {
@@ -65,6 +66,9 @@ struct RootView: View {
             @Bindable var reading = model.reading
             AdaptiveRootView()
                 .environment(model.reading)
+                #if DEBUG
+                .task { model.openReaderTestBookIfAsked() }
+                #endif
                 .fullScreenCover(item: $reading.presented) { book in
                     ReaderScreen(book: book)
                         .environment(model)

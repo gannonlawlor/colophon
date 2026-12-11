@@ -154,8 +154,7 @@ struct ISBNLookupModelTests {
             loadBook: { _, _ in throw CancellationError() },
             save: { _, _, _, _ in SaveReport() },
             replaceCover: { _, _, _ in },
-            currentCover: { _ in Data() },
-            remoteImage: { _ in Data() }
+            currentCover: { _ in Data() }
         )
         let clock = ContinuousClock()
         let start = clock.now

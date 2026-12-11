@@ -52,7 +52,7 @@ final class EditingPresenter {
         guard let pipeline = app.editor else { return }
         let bookID = book.id
         let hints = [book.title]
-        coverEditor = CoverEditorModel(bookID: bookID, title: book.title) { source in
+        coverEditor = CoverEditorModel(bookID: bookID, title: book.title, images: app.providerImages) { source in
             try await pipeline.replaceCover(bookID: bookID, titleHints: hints, source: source)
         }
     }

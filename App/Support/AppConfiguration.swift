@@ -105,6 +105,20 @@ enum AppConfiguration {
         #endif
     }
 
+    /// Launch environment `COLOPHON_UITEST_READER_BOOK=<base64 of a book file>` with
+    /// `COLOPHON_UITEST_READER_FORMAT=EPUB|PDF`: in the synthetic library, the reader opens that
+    /// file at launch (reader tests without a server). Debug builds only.
+    static var readerTestBook: (data: Data, format: String)? {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        guard syntheticBookCount > 0, let text = environment["COLOPHON_UITEST_READER_BOOK"],
+              let data = Data(base64Encoded: text) else { return nil }
+        return (data, environment["COLOPHON_UITEST_READER_FORMAT"] ?? "EPUB")
+        #else
+        nil
+        #endif
+    }
+
     /// Launch environment `COLOPHON_UITEST_UPLOAD=1`: Add Books offers a generated test EPUB
     /// (UI tests cannot drive the document picker). Debug builds only.
     static var offersTestUploadBook: Bool {

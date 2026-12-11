@@ -16,8 +16,6 @@ struct MetadataFetchService: Sendable {
     var replaceCover: @Sendable (_ bookID: Int, _ titleHints: [String], _ url: String) async throws -> Void
     /// The book's current cover at full size (for its pixel dimensions).
     var currentCover: @Sendable (_ bookID: Int) async throws -> Data
-    /// A proposed cover from a provider's public URL.
-    var remoteImage: @Sendable (_ url: URL) async throws -> Data
 
     static func live(client: CWAClient, editor: BookEditor) -> MetadataFetchService {
         MetadataFetchService(
@@ -26,16 +24,7 @@ struct MetadataFetchService: Sendable {
             loadBook: { bookID, hints in try await editor.load(bookID: bookID, titleHints: hints) },
             save: { bookID, base, edited, progress in await editor.save(bookID: bookID, base: base, edited: edited, progress: progress) },
             replaceCover: { bookID, hints, url in _ = try await editor.replaceCover(bookID: bookID, titleHints: hints, source: .url(url)) },
-            currentCover: { bookID in try await client.coverData(bookID: bookID, resolution: .original) },
-            remoteImage: { url in
-                var request = URLRequest(url: url, timeoutInterval: 30)
-                request.setValue("image/*", forHTTPHeaderField: "Accept")
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                    throw CWAError.server(status: (response as? HTTPURLResponse)?.statusCode ?? 0, message: "The cover could not be loaded.")
-                }
-                return data
-            }
+            currentCover: { bookID in try await client.coverData(bookID: bookID, resolution: .original) }
         )
     }
 
@@ -53,7 +42,6 @@ struct MetadataFetchService: Sendable {
             try await Task.sleep(for: .milliseconds(300))
             return records.filter { $0.providerID == provider }
         }
-        service.remoteImage = { _ in throw CWAError.rejected("Covers are not loaded in UI tests.") }
         return service
     }
 }

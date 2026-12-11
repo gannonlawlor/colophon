@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Synchronization
 import Testing
 @testable import CWAClient
 
@@ -69,6 +70,63 @@ struct CertificateTrustTests {
                 == .certificateChanged(pinned: info, presented: info))
         #expect(AddressProbe.problem(for: URLError(.appTransportSecurityRequiresSecureConnection)) == .plainHTTPNotAllowed)
         #expect(AddressProbe.problem(for: URLError(.serverCertificateUntrusted)) == .tls(URLError(.serverCertificateUntrusted).localizedDescription))
+    }
+
+    @Test func forgettingAProfilesAddressesAsksAgainAndKeepsOtherPins() throws {
+        let defaults = try #require(UserDefaults(suiteName: "colophon.tests.\(UUID().uuidString)"))
+        let store = CertificateTrustStore.persisted(in: defaults)
+        let presented = try #require(CertificateTrustStore.info(of: try trust(), host: "books.example.test", port: 443))
+        store.trust(presented)
+        store.trust(CertificateInfo(host: "nas.local", port: 8083, sha256: "AB", subject: "nas"))
+        store.trust(CertificateInfo(host: "other.example.test", port: 443, sha256: "CD", subject: "other"))
+        #expect(store.decide(try trust(), host: "books.example.test", port: 443) == .pinned)
+
+        store.forget(addresses: [URL(string: "https://BOOKS.example.test/cwa")!, URL(string: "https://nas.local:8083")!,
+                                 URL(string: "/relative")!])
+        // Signing in again to the same self-signed server shows the certificate and asks.
+        #expect(store.decide(try trust(), host: "books.example.test", port: 443) == .unknown(presented))
+        #expect(store.pin(host: "nas.local", port: 8083) == nil)
+        // Pins of addresses that were not signed out stay, and a changed certificate is still refused.
+        #expect(store.pin(host: "other.example.test", port: 443) != nil)
+        guard case .changed = store.decide(try trust(), host: "other.example.test", port: 443) else {
+            Issue.record("a changed certificate must still be refused")
+            return
+        }
+        // Gone from the shared defaults too (the share extension and background uploads read them).
+        let reloaded = CertificateTrustStore.persisted(in: defaults)
+        #expect(reloaded.allPins.map(\.certificate.key) == ["other.example.test:443"])
+    }
+
+    @Test func forgettingAllButTheProfilesAddressesKeepsTheirTrust() throws {
+        let defaults = try #require(UserDefaults(suiteName: "colophon.tests.\(UUID().uuidString)"))
+        let store = CertificateTrustStore.persisted(in: defaults)
+        store.trust(CertificateInfo(host: "books.example.test", port: 443, sha256: "AA", subject: "books"))
+        store.trust(CertificateInfo(host: "given-up.example.test", port: 443, sha256: "BB", subject: "given up"))
+        store.forgetAll(except: [URL(string: "https://Books.example.test/cwa")!])
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["books.example.test:443"])
+        guard case .changed = store.decide(try trust(), host: "books.example.test", port: 443) else {
+            Issue.record("a changed certificate must still be refused for a kept address")
+            return
+        }
+        store.forgetAll()
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.isEmpty)
+    }
+
+    @Test func forgettingNothingWritesNothing() {
+        let writes = Mutex(0)
+        let store = CertificateTrustStore(pins: [CertificatePin(certificate: CertificateInfo(host: "a.test", port: 443, sha256: "AA", subject: "a"),
+                                                                trustedAt: Date())],
+                                          persist: { _ in writes.withLock { $0 += 1 } })
+        store.forgetAll(except: [URL(string: "https://a.test")!])
+        #expect(writes.withLock { $0 } == 0)
+        #expect(store.allPins.count == 1)
+    }
+
+    @Test func addressKeysUseTheSchemesPort() {
+        #expect(CertificateTrustStore.key(for: URL(string: "https://Books.example.test/x")!) == "books.example.test:443")
+        #expect(CertificateTrustStore.key(for: URL(string: "http://nas.local/cwa")!) == "nas.local:80")
+        #expect(CertificateTrustStore.key(for: URL(string: "https://nas.local:8443")!) == "nas.local:8443")
+        #expect(CertificateTrustStore.key(for: URL(string: "/relative")!) == nil)
     }
 
     final class Saved: @unchecked Sendable {

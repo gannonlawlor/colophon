@@ -75,9 +75,9 @@ struct OfflineSettingsSection: View {
             }
         }
         .confirmationDialog("Clear the cover caches?", isPresented: $confirmClear, titleVisibility: .visible) {
-            Button("Clear Caches", role: .destructive) { covers.clearCaches() }
+            Button("Clear Caches", role: .destructive) { app.clearCoverCaches() }
         } message: {
-            Text("Removes downloaded covers and offline thumbnails and turns Keep Covers Offline off. Your library is not affected.")
+            Text("Removes downloaded covers, offline thumbnails and cover previews from providers, and turns Keep Covers Offline off. Your library is not affected.")
         }
     }
 }

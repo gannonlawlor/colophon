@@ -115,6 +115,47 @@ public final class CertificateTrustStore: @unchecked Sendable {
         persist(all)
     }
 
+    /// Forgets the pins (and remembered refusals) of these addresses, in one write. Ports
+    /// default to the scheme's (443 for https, 80 for http), as `error(for:)` does. Used at
+    /// sign-out for every address of the profile being signed out: the next connection to that
+    /// address then shows its certificate and asks again (trust on first use is kept), and no
+    /// host name stays on the device.
+    public func forget(addresses: [URL]) {
+        let keys = Set(addresses.compactMap(Self.key(for:)))
+        guard !keys.isEmpty else { return }
+        let all: [CertificatePin] = lock.withLock {
+            for key in keys {
+                pins[key] = nil
+                refusals[key] = nil
+            }
+            return Array(pins.values)
+        }
+        persist(all)
+    }
+
+    /// Forgets every pin and remembered refusal except those of `addresses`, in one write (none
+    /// when nothing changes). Used when a profile is stored (pins trusted for addresses tried and
+    /// given up during sign-in go) and at launch without a profile (`addresses` empty: a sign-in
+    /// that was abandoned leaves nothing behind). Kept pins are untouched, so a changed
+    /// certificate is still refused for them.
+    public func forgetAll(except addresses: [URL] = []) {
+        let keep = Set(addresses.compactMap(Self.key(for:)))
+        let all: [CertificatePin]? = lock.withLock {
+            let before = pins.count
+            pins = pins.filter { keep.contains($0.key) }
+            refusals = refusals.filter { keep.contains($0.key) }
+            return pins.count == before ? nil : Array(pins.values)
+        }
+        if let all { persist(all) }
+    }
+
+    /// The `host:port` key for an address, `nil` without a host.
+    public static func key(for url: URL) -> String? {
+        guard let host = url.host(), !host.isEmpty else { return nil }
+        let port = url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
+        return key(host: host, port: port)
+    }
+
     /// Why the last connection to the address was refused, if it was refused for its certificate.
     public func lastRefusal(host: String, port: Int) -> Decision? {
         lock.withLock { refusals[Self.key(host: host, port: port)] }

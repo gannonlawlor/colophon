@@ -55,8 +55,7 @@ struct MetadataFetchTests {
                     recorder.events.append("cover")
                 }
             },
-            currentCover: { _ in Data() },
-            remoteImage: { _ in Data() }
+            currentCover: { _ in Data() }
         )
     }
 
@@ -235,6 +234,7 @@ struct MetadataFetchTests {
         let normaliser = ProviderMetadataNormaliser(vocabulary: LibraryVocabulary(tags: ["Classics"]))
         let model = ProposalComparisonModel(subject: Self.subject, proposal: normaliser.proposal(from: Self.record),
                                             service: Self.service(recorder, saveReport: saveReport),
+                                            images: ProviderImageGate(fetcher: ProviderImageFetcher(diskCacheName: nil), defaults: freshDefaults()),
                                             vocabulary: LibraryVocabulary(tags: ["Classics"]), canEdit: true)
         await model.load()
         return model
@@ -266,6 +266,7 @@ struct MetadataFetchTests {
         let proposal = normaliser.proposal(from: record)
         let model = ProposalComparisonModel(subject: Self.subject, proposal: proposal,
                                             service: Self.service(recorder, records: ["amazon": [record]]),
+                                            images: ProviderImageGate(fetcher: ProviderImageFetcher(diskCacheName: nil), defaults: freshDefaults()),
                                             vocabulary: LibraryVocabulary(tags: []), canEdit: true)
         await model.load()
         let row = try #require(model.comparison?.row(.description))
