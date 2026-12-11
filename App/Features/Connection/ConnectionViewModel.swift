@@ -205,6 +205,8 @@ final class ConnectionViewModel {
             state = .editing
         } catch is HeadersRefused {
             state = .failed(Self.headersRefusedMessage)
+        } catch let notSupported as NotSupported {
+            state = .failed(notSupported.message)
         } catch {
             state = .failed(AppModel.message(for: error))
         }
@@ -212,10 +214,23 @@ final class ConnectionViewModel {
 
     private struct HeadersRefused: Error {}
 
+    /// A server Colophon does not support, in plain words (`ServerSupport`).
+    struct NotSupported: Error, Equatable {
+        let message: String
+    }
+
     private static func checkVersion(_ client: CWAClient) async throws {
-        let version = try await client.serverVersion()
+        let version: ServerVersion
+        do {
+            version = try await client.serverVersion()
+        } catch {
+            if let message = ServerSupport.connectionMessage(for: error) { throw NotSupported(message: message) }
+            // An answer at /health that is not CWA's status (decoding) is another server too.
+            if case CWAError.decoding = error { throw NotSupported(message: ServerSupport.notCWA) }
+            throw error
+        }
         guard version.compatibility != .unsupported else {
-            throw CWAError.unsupportedServer("version \(version.raw); this app supports CWA 4.x")
+            throw NotSupported(message: ServerSupport.unsupported(version))
         }
     }
 

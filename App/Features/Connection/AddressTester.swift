@@ -211,28 +211,20 @@ enum AddressDiagnosis {
             lines.append(.init(kind: .failure, title: "A gateway refused the app (HTTP \(status))",
                                detail: "A proxy in front of the server wants credentials first. Add the headers it expects to this address, or sign in with the web page."))
             return AddressTestReport(lines: lines)
-        case .notCWA(let reason)?:
+        case .notCWA?:
             if let rootProbe, rootProbe.isUsable, let prefix = configuration?.pathPrefix, !prefix.isEmpty {
                 lines.append(.init(kind: .failure, title: "Wrong path",
                                    detail: "Calibre-Web-Automated answers at the root of \(host), not at \(prefix). Remove “\(prefix)” from the address."))
             } else {
                 lines.append(.init(kind: .failure, title: "Not Calibre-Web-Automated here",
-                                   detail: "This address answers, but not as CWA (\(reason)). If CWA runs below a path, include it (for example https://host/calibre)."))
+                                   detail: ServerSupport.notCWAAtAddress))
             }
             return AddressTestReport(lines: lines)
         default:
             break
         }
         if let version = probe.version {
-            switch version.compatibility {
-            case .tested:
-                lines.append(.init(kind: .ok, title: "CWA \(version.description)", detail: nil))
-            case .untested:
-                lines.append(.init(kind: .warning, title: "CWA \(version.description)",
-                                   detail: "Not tested with Colophon (tested: \(ServerVersion.tested.description))."))
-            case .unsupported:
-                lines.append(.init(kind: .failure, title: "CWA \(version.description)", detail: "Colophon needs CWA 4.x."))
-            }
+            lines.append(ServerSupport.versionLine(version))
         }
 
         // 3. Sign-in.

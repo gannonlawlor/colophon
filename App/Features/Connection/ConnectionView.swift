@@ -110,6 +110,9 @@ struct ConnectionView: View {
 
                 Section {
                     statusContent
+                } footer: {
+                    Text(ServerSupport.summary)
+                        .accessibilityIdentifier("connection.support")
                 }
             }
             .navigationTitle("Connect")
@@ -200,9 +203,9 @@ private struct ValidatedSummary: View {
         LabeledContent("Server", value: "CWA \(result.info.version.description)")
             .accessibilityIdentifier("connection.version")
         if result.info.version.compatibility == .untested {
-            Label("This version has not been tested with Colophon (tested: \(ServerVersion.tested.description)).",
-                  systemImage: "exclamationmark.triangle")
+            Label(ServerSupport.untested(result.info.version), systemImage: "exclamationmark.triangle")
                 .font(.footnote)
+                .accessibilityIdentifier("connection.untested")
         }
         LabeledContent("Books", value: "\(result.bookTotal)")
         LabeledContent("Permissions", value: result.info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
