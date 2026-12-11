@@ -358,6 +358,24 @@ struct DescriptionRendererTests {
         String(DescriptionRenderer.render(html).characters)
     }
 
+    /// The 300 KB description of test-server/shapes.py ("Library shapes"): cut to the cap, still
+    /// paragraphs, and quick enough to render when the detail screen opens.
+    @Test func aHugeDescriptionIsCutAndStaysQuick() {
+        let html = "<p>" + (0..<640).map { index in
+            "Paragraph \(index): " + String(repeating: "A long description of nothing in particular. ", count: 10)
+        }.joined(separator: "</p><p>") + "</p>"
+        #expect(html.count > 290_000)
+        let start = Date()
+        let rendered = DescriptionRenderer.render(html)
+        let seconds = Date().timeIntervalSince(start)
+        let text = String(rendered.characters)
+        #expect(text.count < DescriptionRenderer.maximumInputLength)
+        #expect(text.hasPrefix("Paragraph 0: A long description"))
+        #expect(text.contains("\n\nParagraph 1: "))
+        print("DescriptionRenderer: \(html.count) characters in, \(text.count) out, \(String(format: "%.3f", seconds)) s")
+        #expect(seconds < 5)
+    }
+
     @Test func paragraphsAndInlineStyles() {
         let rendered = DescriptionRenderer.render("<p>Elizabeth and Mr <b>Darcy</b>.</p><p>Second <i>paragraph</i>.</p>")
         #expect(String(rendered.characters) == "Elizabeth and Mr Darcy.\n\nSecond paragraph.")
