@@ -104,7 +104,8 @@ final class SignInMethodTests: XCTestCase {
         // keyboard from the address field: close the keyboard (Return does nothing else in the
         // address field) and scroll the button into view first.
         let returnKey = app.keyboards.buttons["Return"]
-        if returnKey.exists { returnKey.tap() }
+        // (A keyboard already sliding away still exists, off screen: tapping it fails.)
+        if returnKey.exists, returnKey.isHittable { returnKey.tap() }
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
         let use = app.buttons["connection.useSuggestion"]
         for _ in 0..<4 where !use.isHittable { app.swipeUp() }
@@ -181,9 +182,14 @@ final class SignInMethodTests: XCTestCase {
         type(account.url, into: app.textFields["connection.serverURL"], "server address")
         app.segmentedControls["connection.method"].buttons["Headers Only"].tap()
         XCTAssertFalse(app.secureTextFields["connection.password"].exists)
-        XCTAssertFalse(app.buttons["connection.connect"].isEnabled, "a header is needed first")
+        // The form is long and lazy: the button exists only once scrolled near.
+        let connectBefore = app.buttons["connection.connect"]
+        for _ in 0..<4 where !connectBefore.exists { app.swipeUp() }
+        XCTAssertTrue(connectBefore.exists, "the Connect button")
+        XCTAssertFalse(connectBefore.isEnabled, "a header is needed first")
         let add = app.buttons["Add Header"]
-        for _ in 0..<4 where !add.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeDown() }
+        for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeUp() }
         add.tap()
         type(header, into: app.textFields["Header name"], "header name")
         type(account.username, into: app.textFields["Value"], "header value")
