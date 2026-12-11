@@ -81,7 +81,7 @@ final class LibraryActions {
             previous = try store.setBookState(id: bookID, isRead: flag == .read ? value : nil, isArchived: flag == .archived ? value : nil)
         } catch {
             previous = nil
-            logger.error("Optimistic update failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("Optimistic update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         let performer = self.performer
         return Task { [weak self] in
@@ -142,7 +142,7 @@ final class LibraryActions {
         do {
             if adding { try store.addBook(bookID, toShelf: shelf.serverID) } else { try store.removeBook(bookID, fromShelf: shelf.serverID) }
         } catch {
-            logger.error("Optimistic shelf update failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("Optimistic shelf update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
         let performer = self.performer
         return Task { [weak self] in

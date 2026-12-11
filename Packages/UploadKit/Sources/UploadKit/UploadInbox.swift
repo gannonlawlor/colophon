@@ -17,6 +17,18 @@ public struct UploadItem: Sendable, Hashable, Codable, Identifiable {
         /// The server refused the file or the upload failed; the reason.
         case failed(String)
 
+        /// The case name only, for logs: the title and the server's refusal text stay out.
+        public var logName: String {
+            switch self {
+            case .waiting: "waiting"
+            case .uploading: "uploading"
+            case .accepted: "accepted"
+            case .inLibrary: "inLibrary"
+            case .formatAdded: "formatAdded"
+            case .failed: "failed"
+            }
+        }
+
         public var isFinished: Bool {
             switch self {
             case .waiting, .uploading, .accepted: false

@@ -90,4 +90,5 @@ Texts the package checkouts lack come from `scripts/third-party-licenses/`, fetc
 2. The privacy manifests (three, see above; Xcode's Product → Archive → Generate Privacy Report summarises them) and the usage strings (camera: ISBN scan and cover photos; local network: servers at home) are current.
 3. Review notes: a demo CWA server and account, since the app needs a Calibre-Web server to do anything.
 4. Settings → About → Acknowledgements is current (`scripts/update-acknowledgements.py`; `AcknowledgementsTests` passes).
-5. ATS is `NSAllowsArbitraryLoads` alone in both `Info.plist`s (`plutil -p App/Info.plist`), with no `NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent` or `NSAllowsArbitraryLoadsForMedia` (any of them switches it off), and the review notes carry the justification above.
+5. The store texts in `docs/store/` (privacy policy, privacy label answers, listing with age rating, export compliance and review notes, screenshot list, support page) are current, published where they need a URL, and their placeholders filled.
+6. ATS is `NSAllowsArbitraryLoads` alone in both `Info.plist`s (`plutil -p App/Info.plist`), with no `NSAllowsLocalNetworking`, `NSAllowsArbitraryLoadsInWebContent` or `NSAllowsArbitraryLoadsForMedia` (any of them switches it off), and the review notes carry the justification above.

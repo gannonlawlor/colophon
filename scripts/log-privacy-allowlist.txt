@@ -1,0 +1,28 @@
+# Reviewed log values marked `privacy: .public`, checked by scripts/check-log-privacy.py.
+# Format: file | expression (as written, whitespace collapsed) | why it is safe to be public
+#
+# Rule (docs/ARCHITECTURE.md, Conventions): counts, durations, states, HTTP status codes, fixed
+# words and ids may be public; anything from the user's library, account, server address or
+# typing is private. Book ids are the server's row numbers: they identify nothing without access
+# to that server, and they are what ties a Fetch Metadata trace to the book the user reports.
+# Add an entry only after checking every value the expression can take.
+
+App/Features/MetadataFetch/MetadataSearchModel.swift | bookID | Integer book id (see above).
+App/Features/MetadataFetch/MetadataSearchModel.swift | new.order.joined(separator: ", ") | Provider ids: CWA's fixed metadata-provider ids (google, amazon, …), not user text.
+App/Features/MetadataFetch/MetadataSearchModel.swift | new.skipped.sorted().joined(separator: ", ") | Provider ids, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | targets.isEmpty ? "none" : targets.map(\.id).joined(separator: ", ") | Provider ids, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | self.skipped.isEmpty ? "none" : self.skipped.map(\.id).joined(separator: ", ") | Provider ids, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | self.switchedOff.isEmpty ? "none" : self.switchedOff.map(\.id).joined(separator: ", ") | Provider ids, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | provider | A provider id, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | list(empty) | Provider ids, as above.
+App/Features/MetadataFetch/MetadataSearchModel.swift | list(failed) | Provider ids, as above.
+Packages/CWAClient/Sources/CWAClient/CWAClient+Metadata.swift | summary | Provider ids, each with one of three fixed words (on / off for this account / off for the server).
+Packages/CWAClient/Sources/CWAClient/CWAClient+Metadata.swift | providerID | A provider id, as above.
+Packages/CWAClient/Sources/CWAClient/CWAClient+Metadata.swift | status | HTTP status code.
+Packages/CWAClient/Sources/CWAClient/CWAClient+Metadata.swift | bytes | Response size in bytes.
+App/Features/Reader/ReadingCenter.swift | format | A book format name (EPUB, KEPUB, PDF, …) from the app's format choice.
+App/Features/Bulk/BulkJobCenter.swift | reason | AppModel.writeBlockReason: the app's own sentences (offline, or WriteAccessPolicy.reason with parsed version numbers only).
+App/Features/Connectivity/ConnectionCoordinator.swift | account.addresses.firstIndex(of: address) ?? -1 | Index of the address in the profile's list, not the address.
+App/AppModel/AppModel.swift | info.version.description | Parsed CWA version numbers ("4.0.8"), not the raw server string.
+App/AppModel/AppDependencies.swift | clock.now - start | A duration.
+Packages/CWAClient/Sources/CWAClient/CWASession.swift | kind.rawValue | Sign-in method enum (password, headers, browser, …).

@@ -1,8 +1,11 @@
 #!/bin/sh
 # Unit tests: both packages on the host (swift test), then the app scheme on the simulator
 # (app unit tests plus the package test targets on iOS). No network access is needed.
+# First: the log privacy check (no value logged public without review).
 set -eu
 . "$(dirname "$0")/common.sh"
+echo "== Log privacy (scripts/check-log-privacy.py) =="
+python3 -I "$ROOT/scripts/check-log-privacy.py"
 echo "== CWAClient (swift test) =="
 (cd Packages/CWAClient && swift test)
 echo "== LibraryStore + LibrarySync (swift test) =="

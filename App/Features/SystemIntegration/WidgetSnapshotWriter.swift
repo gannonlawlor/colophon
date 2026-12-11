@@ -1,3 +1,4 @@
+import CWAClient
 import Foundation
 import ImageIO
 import LibraryStore
@@ -41,7 +42,7 @@ struct WidgetSnapshotWriter: Sendable {
             removeCovers(except: Set(entries.compactMap(\.coverFile)))
             reload()
         } catch {
-            Self.logger.error("Widget snapshot failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("Widget snapshot failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
     }
 

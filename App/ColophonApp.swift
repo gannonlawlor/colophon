@@ -1,4 +1,5 @@
 import CoreSpotlight
+import CWAClient
 import os
 import SwiftUI
 
@@ -16,7 +17,7 @@ struct ColophonApp: App {
             IntentContext.model = model
         } catch {
             Logger(subsystem: "com.jackabee.colophon", category: "App")
-                .fault("Could not open the library: \(error.localizedDescription, privacy: .public)")
+                .fault("Could not open the library: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             _launchError = State(initialValue: error.localizedDescription)
         }
     }

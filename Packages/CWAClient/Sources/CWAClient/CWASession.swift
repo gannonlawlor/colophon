@@ -121,7 +121,7 @@ public actor CWASession {
             guard mayRefreshCSRF else {
                 throw CWAError.server(status: 400, message: ResponseClassifier.errorMessage(response))
             }
-            logger.info("CSRF token rejected on \(request.path, privacy: .public); refreshing once")
+            logger.info("CSRF token rejected on \(LogSafe.route(request.path), privacy: .public); refreshing once")
             csrfToken = nil
             _ = try await currentCSRFToken()
             // Reading the new token found the session gone and signed in again: the write met an
@@ -131,7 +131,7 @@ public actor CWASession {
         case .loggedOut:
             guard mayRelogin else { throw CWAError.unauthorized(.sessionExpired) }
             if generation == loginGeneration {
-                logger.info("Session lost on \(request.path, privacy: .public); trying one silent login")
+                logger.info("Session lost on \(LogSafe.route(request.path), privacy: .public); trying one silent login")
                 try await silentRelogin()
             }
             // Reads are sent again once. A write was refused by the sign-in check, so it did not
@@ -196,7 +196,7 @@ public actor CWASession {
         case .success, .loggedOut:
             guard mayRelogin else { throw CWAError.unauthorized(.sessionExpired) }
             if generation == loginGeneration {
-                logger.info("Session lost on download \(request.path, privacy: .public); trying one silent login")
+                logger.info("Session lost on download \(LogSafe.route(request.path), privacy: .public); trying one silent login")
                 try await silentRelogin()
             }
             return try await performDownload(request, progress: progress, mayRelogin: false)

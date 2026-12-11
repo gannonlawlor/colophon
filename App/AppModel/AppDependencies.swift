@@ -66,10 +66,12 @@ struct AppDependencies: Sendable {
         #endif
         let group = AppConfiguration.appGroup
         let databaseURL = try LibraryStore.defaultDatabaseURL(appGroupIdentifier: group)
-        logger.info("Library database at \(databaseURL.path, privacy: .public)")
+        logger.info("Library database at \(databaseURL.path, privacy: .private)")
         let cookies = group.map(HTTPCookieStorage.sharedCookieStorage(forGroupContainerIdentifier:))
+        let accountStore = KeychainAccountStore()
+        ReinstallCleanup.run(defaults: .standard, libraryURL: databaseURL, accountStore: accountStore)
         var dependencies = AppDependencies(
-            accountStore: KeychainAccountStore(),
+            accountStore: accountStore,
             libraryStore: try LibraryStore(url: databaseURL),
             rateLimiter: LoginRateLimiter(store: UserDefaultsLoginAttemptStore(suiteName: group)),
             transport: URLSessionTransport(cookieStorage: cookies, trust: CertificatePins.shared),
