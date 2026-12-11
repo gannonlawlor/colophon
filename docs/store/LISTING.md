@@ -2,7 +2,7 @@
 
 > **Draft**, 2026-12-10 (release plan item 1.15). Decisions left to the owner are marked **[OWNER: …]**. Lengths were counted with a script; Apple's limits are from *Creating your product page* (<https://developer.apple.com/app-store/product-page/>) and *Platform version information* (<https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information>), read 2026-12-10: name 30 characters, subtitle 30, promotional text 170 (changeable at any time without a new version), description 4,000, keywords 100 (bytes on one page, characters on the other; the drafts below fit both), What's New 4,000. Parts of those pages were read only through a summary, so check the limits in App Store Connect when entering the text.
 >
-> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x, tested with 4.0.7 and 4.0.8 since the version matrix of 2026-12-10, other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
+> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8 since the version matrix of 2026-12-10 and the 4.0.6 rerun of 2026-12-11, other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
 
 ## Name
 

@@ -5,7 +5,8 @@ other CWA releases do with the same seed library and the same contract suite. Ea
 short-lived local server (`test-server/matrix.sh`, docs/TEST_SERVER.md "Other CWA versions").
 To check a new release, run `make test-matrix VERSIONS=<tag>`.
 
-Matrix run: 2026-12-10, on images `crocodilestick/calibre-web-automated:<tag>`.
+Matrix run: 2026-12-10, on images `crocodilestick/calibre-web-automated:<tag>`; 4.0.6 rerun on
+2026-12-11 (four fresh servers; the last passed every step).
 
 ## Releases around 4.0.8
 
@@ -13,7 +14,7 @@ Matrix run: 2026-12-10, on images `crocodilestick/calibre-web-automated:<tag>`.
 |---|---|---|
 | v4.0.8 | 2026-09-28 | Kobo and ingest fixes. Same digest as `latest`. No later 4.x release exists; only `dev-*` tags. |
 | v4.0.7 | 2026-09-27 | Security fixes |
-| v4.0.6 | 2026-02-04 | |
+| v4.0.6 | 2026-02-04 | (4.0.7's security fixes include role checks on CWA's job routes: see e below) |
 | v4.0.5 | 2026-02-02 | Skips ImageMagick for JPEG covers, so covers are stored as sent |
 | v4.0.4 | 2026-02-01 | Fixes for the Add to Shelf and Remove from Shelf buttons |
 | v4.0.3 | 2026-01-31 | OPDS magic-shelf routes; book details page redesign |
@@ -31,7 +32,7 @@ wrong. "—" means not run.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | v4.0.8 | ✅ | 200 ok | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | tested |
 | v4.0.7 | ✅ | 200 ok | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | tested |
-| v4.0.6 | ✅ | 200 ok | ✅ | ✅ | ✅ | ⚠️ n | ✅ | ✅ | ✅ | ✅ | ❌ e | ✅ | read-only until opted in |
+| v4.0.6 | ✅ | 200 ok | ✅ | ✅ | ✅ | ✅ n | ✅ | ✅ | ✅ | ⚠️ o | ⚠️ e | ✅ | tested (since 2026-12-11) |
 | v4.0.0 | ⚠️ ¹ | 200 ok | ⚠️ a | ✅ | ⚠️ b | ⚠️ c | ⚠️ b | ❌ d | ✅ | ✅ | ❌ e | ⚠️ f | read-only until opted in |
 | V3.1.4 | ⚠️ ² | **503 degraded** g | ❌ h | ✅ | ⚠️ a | ❌ c | ❌ i | ❌ j | ⚠️ k | — l | ❌ m | ❌ f | refused |
 | v4.0.1–4.0.5, V3.0.4 | — | — | — | — | — | — | — | — | — | — | — | — | (as their series) |
@@ -75,7 +76,15 @@ library snapshot unchanged afterwards. It passed on every version that was run.
   duplicate. Server bugs. On 3.1.4, uploads are off server-wide by default
   (`config_uploading=0`), the duplicates route answers 405, and an admin route answers 500.
 - **e. Admin.** 4.0.0 and 4.0.6 answer 500 on `/convert-library-status` on a freshly seeded
-  server (4.0.7 and 4.0.8 answer). Only the admin screen's job status reads it. 3.1.4 has none of the CWA admin
+  server (4.0.7 and 4.0.8 answer). Cause, from 4.0.6's source (`cps/cwa_functions.py`
+  `get_status`): the route opens `/config/convert-library.log` without checking that it exists,
+  and the file is only written by a library conversion, so every server that never ran one
+  answers 500. On 4.0.6 the route also has no login or admin check (nor do
+  `/convert-library-cancel` and the other job routes of that blueprint), so the editor gets the
+  same 500 instead of 403; 4.0.7 added `@login_required_if_no_ano @admin_required` and the
+  missing-file fallback. Only the admin screen's job status reads it, and it shows "Not
+  Reported" with an explanation for a route that fails (`AdminModel`); non-admins never see the
+  screen. The contract test expects exactly this below 4.0.7. 3.1.4 has none of the CWA admin
   routes the client probes.
 - **f. Covers.** Before 4.0.5 an uploaded JPEG is re-encoded, so it is not stored byte for byte
   and restoring the original cover is not byte-exact. On 3.1.4 a missing cover returns a
@@ -100,11 +109,38 @@ library snapshot unchanged afterwards. It passed on every version that was run.
   reads the role from the book page's Edit button (`id="edit_book"`) when the layout flag is
   missing.
 
-- **n. 4.0.6, one unexplained change.** In the English run of `everySingleFieldRouteRoundTrips`,
-  The Great Gatsby ended the test with two files instead of one. Every field was restored, and
-  the German run of the same test passed. This looks like a background ingest or conversion
-  finishing during the test, not an edit difference, but one run cannot show that. A second
-  4.0.6 run (`make test-matrix VERSIONS=v4.0.6`) is needed before 4.0.6 can join the tested set.
+- **n. 4.0.6, the "two files" change (explained, fixed in the app).** In the first matrix run The
+  Great Gatsby ended `everySingleFieldRouteRoundTrips` with two files. CWA up to 4.0.6 (and 3.x)
+  converts every book to KEPUB whenever the Kobo "Create/View" token page is rendered
+  (`cps/kobo_auth.py`; gone in 4.0.7), and the app used to open that page to read the token.
+  `koboAuthToken()` now refuses below 4.0.7 (`KoboSyncError.tokenPageChangesLibrary`; the user
+  pastes the token in Settings → Reading). Reruns on 2026-12-11, each on a fresh server:
+  - run 1: seed failed (this Mac's TLS interception broke the Gutenberg download; the books are
+    now taken from the local cache, nothing to do with 4.0.6);
+  - run 2: every write step passed; two failures, both explained below (o, and the admin route e);
+    no "Permission denied" this time;
+  - run 3: invalid (the harness compiled a half-edited source file);
+  - run 4: everything passed except the editor's call of the job status route (e);
+  - run 5: **every step passed** (English, write self-check with the snapshot unchanged,
+    German, header sign-in, TLS, Kobo device sync, session protection, UploadKit/admin).
+
+  The "Permission denied" on the upload test's admin delete, seen once in the run cut short by
+  the disk incident, did not come back in four runs; the library volume is owned by `abc`
+  throughout (`find /calibre-library ! -user abc` prints nothing). It is most likely a casualty of
+  the failing disk at the time; it is not reproducible.
+- **o. Kobo on 4.0.6.** Two differences, neither caused by the app:
+  - CWA allows 3 failed Kobo token checks a minute per address and resets the count only on a
+    successful check (same code in 4.0.8). Without a token (below 4.0.7 the suite does not open
+    the page) the English and German refusals can fall in one minute, and the server answers
+    429. The contract test waits out the window once.
+  - A Kobo device's `/v1/library/sync` on 4.0.6 stores a KEPUB conversion for every synced book
+    that has an EPUB and no KEPUB (`cps/kobo.py` 281: `helper.convert_book_format(…, 'EPUB',
+    'KEPUB')`); 4.0.8 converts on the fly instead and stores nothing. In the run, the Kobo check
+    added a KEPUB to the two books on the editor's Kobo shelf. The app never calls that route
+    (only a Kobo device does), and Send To → Kobo only puts a book on the Kobo shelf; on 4.0.6
+    the device's next sync then adds the KEPUB to the library. That is the server's normal Kobo
+    behaviour on that version, recorded here so a changed file count is not mistaken for an
+    edit.
 
 ### Test bugs found and fixed (not server differences)
 
@@ -131,10 +167,11 @@ and the `probe` account, which the seed now creates.
 
 ## Support policy (1.2)
 
-- **Tested: 4.0.7 and 4.0.8** (`ServerVersion.testedVersions`). Both passed every step of the
-  contract run on a freshly seeded server. Editing is available at once.
+- **Tested: 4.0.6, 4.0.7 and 4.0.8** (`ServerVersion.testedVersions`). Each passed every step of
+  the contract run on a freshly seeded server (4.0.6 on 2026-12-11, with the differences e and o
+  above, which the app handles or which do not involve it). Editing is available at once.
 - **Other 4.x: read-only until the owner opts in** (`.untested`), as before. The evidence
-  supports this. On 4.0.6 everything except one admin status route passed in one run. On 4.0.0
+  supports this. On 4.0.0
   reading and syncing work, while several writes are rejected. Because
   every write is read back, those rejections show up as failed changes instead of silent damage.
   Opting in runs the write self-check first, as before.
@@ -142,7 +179,7 @@ and the `probe` account, which the seed now creates.
   admin all differ, and `/health` reports the server as degraded.
 - **Next major (5.x): refused** until it is run through the matrix.
 
-The wording comes from one place, `ServerSupport` ("tested with 4.0.7 and 4.0.8"), and is used
+The wording comes from one place, `ServerSupport` ("tested with 4.0.6, 4.0.7 and 4.0.8"), and is used
 by the connection screen, Settings → Editing and the plain-HTTP summary.
 
 ## Gateways (1.9)

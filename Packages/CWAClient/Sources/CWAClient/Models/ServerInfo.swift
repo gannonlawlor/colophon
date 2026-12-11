@@ -10,6 +10,7 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     /// The versions the whole contract suite passes on (the version matrix, docs/COMPATIBILITY.md):
     /// writes are on by default. Add a version only after `make test-matrix VERSIONS=<tag>` passes.
     public static let testedVersions: [ServerVersion] = [
+        ServerVersion(raw: "CWA/v4.0.6", major: 4, minor: 0, patch: 6),
         ServerVersion(raw: "CWA/v4.0.7", major: 4, minor: 0, patch: 7),
         ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8),
     ]
@@ -17,7 +18,7 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     /// The newest tested version, where one version is named (the test server runs it).
     public static let tested = testedVersions.max()!
 
-    /// The tested versions in words: "4.0.7 and 4.0.8".
+    /// The tested versions in words: "4.0.6, 4.0.7 and 4.0.8".
     public static var testedVersionsText: String {
         let names = testedVersions.sorted().map(\.description)
         guard names.count > 1 else { return names.first ?? "" }

@@ -10,7 +10,7 @@ Colophon is an iPhone and iPad app for **your own Calibre-Web-Automated server**
 
 ### What do I need?
 
-A [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) (CWA) server that your iPhone or iPad can reach, and an account on it. ⟨versions⟩ Colophon works with CWA **4.x** and is tested with **4.0.7 and 4.0.8**. Other 4.x versions connect read-only until you turn editing on (below). Other major versions and plain Calibre-Web (without "Automated") are not supported yet; Colophon tells you when it finds one.
+A [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) (CWA) server that your iPhone or iPad can reach, and an account on it. ⟨versions⟩ Colophon works with CWA **4.x** and is tested with **4.0.6, 4.0.7 and 4.0.8**. Other 4.x versions connect read-only until you turn editing on (below). Other major versions and plain Calibre-Web (without "Automated") are not supported yet; Colophon tells you when it finds one.
 
 ### What address do I type?
 
@@ -75,7 +75,7 @@ Two side effects matter for Colophon. Turning OAuth login on makes CWA mark its 
 There are three possible reasons; Colophon says which on the button you tap:
 
 1. **Your account lacks the permission.** Editing, uploading, deleting and admin tasks follow your CWA account's roles. Ask the server's administrator, or see Settings → Account → Permissions → What You Can Do.
-2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a CWA 4.x version other than 4.0.7 and 4.0.8, Colophon starts read-only, because some edits rely on exactly how that version behaves. Go to **Settings → Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
+2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a CWA 4.x version other than 4.0.6, 4.0.7 and 4.0.8, Colophon starts read-only, because some edits rely on exactly how that version behaves. Go to **Settings → Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
 3. **You're offline or the server can't be reached.** Browsing works; changes wait until the server is back.
 
 ### What does the editing check change?
