@@ -87,8 +87,13 @@ public enum GatewayDetection {
         if let product = sameHostProduct(path: url.path) { return product }
         let host = url.host()?.lowercased() ?? ""
         if host.hasSuffix(".cloudflareaccess.com") { return "Cloudflare Access" }
-        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? []
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = items.map(\.name)
         if query.contains("rd"), query.contains("rm") { return "Authelia" }
+        // An identity provider's sign-in that returns to oauth2-proxy's callback.
+        if let back = items.first(where: { $0.name == "redirect_uri" })?.value, back.contains("/oauth2/callback") {
+            return "oauth2-proxy"
+        }
         if url.path.hasPrefix("/application/o/") || url.path.hasPrefix("/if/flow/") { return "authentik" }
         return nil
     }

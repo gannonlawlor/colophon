@@ -9,13 +9,14 @@
 #   test-server/gateways/oidc/gateway.sh down     stop and remove the containers, CWA's OIDC login off, state removed
 #
 # GW_HTTPS_PORT (default 18133): https://oauth.gw.localhost:<port> (oauth2-proxy) and
-# https://cwa.gw.localhost:<port> (CWA with its OIDC button). GW_DEX_PORT (default 18135): Dex, plain HTTP.
+# https://cwa.gw.localhost:<port> (CWA with its OIDC button) and https://dex.gw.localhost:<port> (Dex).
+# CWA must trust Caddy's private CA to talk to Dex: `up` adds it to the CA bundle inside the fixtures'
+# disposable CWA container (as an administrator with a private CA would), `down` removes it.
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../lib.sh"
 NAME=oidc
 export GW_STATE="$(gw_state_dir $NAME)"
 export GW_HTTPS_PORT="${GW_HTTPS_PORT:-18133}"
-export GW_DEX_PORT="${GW_DEX_PORT:-18135}"
 compose() { docker compose -f "$here/compose.yml" "$@"; }
 
 proxy_env() {
@@ -23,7 +24,8 @@ proxy_env() {
   cat > "$GW_STATE/oauth2-proxy.env" <<ENV
 OAUTH2_PROXY_PROVIDER=oidc
 OAUTH2_PROXY_PROVIDER_DISPLAY_NAME=Dex
-OAUTH2_PROXY_OIDC_ISSUER_URL=http://dex.gw.localhost:$GW_DEX_PORT/dex
+OAUTH2_PROXY_OIDC_ISSUER_URL=https://dex.gw.localhost:$GW_HTTPS_PORT/dex
+OAUTH2_PROXY_PROVIDER_CA_FILES=/ca/root.crt
 OAUTH2_PROXY_CLIENT_ID=oauth2-proxy
 OAUTH2_PROXY_CLIENT_SECRET=$GW_PROXY_CLIENT_SECRET
 OAUTH2_PROXY_REDIRECT_URL=https://oauth.gw.localhost:$GW_HTTPS_PORT/oauth2/callback
@@ -56,11 +58,11 @@ render() {
   local hash
   # Dex reads bcrypt; htpasswd writes the same algorithm under the $2y$ prefix.
   hash="$(htpasswd -bnBC 10 "" "$GW_PASSWORD" | tr -d ':\n' | sed 's/^\$2y\$/$2a$/')"
-  sed -e "s/@DEX_PORT@/$GW_DEX_PORT/g" -e "s/@HTTPS_PORT@/$GW_HTTPS_PORT/g" -e "s/@USER@/$GW_USER/g" \
+  sed -e "s/@HTTPS_PORT@/$GW_HTTPS_PORT/g" -e "s/@USER@/$GW_USER/g" \
       -e "s#@PASSWORD_HASH@#$hash#" -e "s/@USER_ID@/$(python3 -c 'import uuid;print(uuid.uuid4())')/" \
       -e "s/@PROXY_CLIENT_SECRET@/$GW_PROXY_CLIENT_SECRET/" -e "s/@CWA_CLIENT_SECRET@/$GW_CWA_CLIENT_SECRET/" \
       "$here/dex.template.yml" > "$GW_STATE/dex.yml"
-  cp "$here/Caddyfile.template" "$GW_STATE/Caddyfile"
+  sed -e "s/@HTTPS_PORT@/$GW_HTTPS_PORT/g" "$here/Caddyfile.template" > "$GW_STATE/Caddyfile"
   proxy_env
 }
 
@@ -69,7 +71,7 @@ render() {
 cwa_oidc() {
   local on="$1"
   source "$GW_STATE/secrets.env" 2>/dev/null || true
-  docker exec -i "$GW_CWA_CONTAINER" python3 - "$on" "http://dex.gw.localhost:$GW_DEX_PORT/dex/.well-known/openid-configuration" \
+  docker exec -i "$GW_CWA_CONTAINER" python3 - "$on" "https://dex.gw.localhost:$GW_HTTPS_PORT/dex/.well-known/openid-configuration" \
       "${GW_CWA_CLIENT_SECRET:-}" "https://cwa.gw.localhost:$GW_HTTPS_PORT" <<'PY'
 import sqlite3, sys
 on, metadata, secret, redirect_host = sys.argv[1] == "on", sys.argv[2], sys.argv[3], sys.argv[4]
@@ -91,12 +93,30 @@ PY
   gw_wait_url "http://127.0.0.1:$MATRIX_PORT/health" 180
 }
 
+# Caddy's root certificate in the CA bundle CWA's Python requests use (certifi), between markers.
+cwa_trust_ca() {
+  local action="$1" ca="$GW_STATE/caddy-data/caddy/pki/authorities/local/root.crt"
+  [[ "$action" == remove || -f "$ca" ]] || { echo "No Caddy CA yet at $ca" >&2; return 1; }
+  { [[ "$action" == add ]] && cat "$ca"; true; } | docker exec -i "$GW_CWA_CONTAINER" python3 -c '
+import sys, certifi
+action, path = sys.argv[1], certifi.where()
+begin, end = "# colophon-gw-oidc CA begin\n", "# colophon-gw-oidc CA end\n"
+text = open(path).read()
+if begin in text:
+    text = text[:text.index(begin)] + text[text.index(end) + len(end):]
+if action == "add":
+    text += begin + sys.stdin.read() + end
+open(path, "w").write(text)
+print("CWA trusts the fixture CA:", action == "add")
+' "$action"
+}
+
 print_env() {
   source "$GW_STATE/secrets.env"
   cat <<ENV
 export GW_OIDC_PROXY=https://oauth.gw.localhost:$GW_HTTPS_PORT
 export GW_OIDC_CWA=https://cwa.gw.localhost:$GW_HTTPS_PORT
-export GW_OIDC_DEX=http://dex.gw.localhost:$GW_DEX_PORT/dex
+export GW_OIDC_DEX=https://dex.gw.localhost:$GW_HTTPS_PORT/dex
 export GW_OIDC_USER=$GW_USER@example.invalid
 export GW_OIDC_PASSWORD=$GW_PASSWORD
 export GW_OIDC_CA=$GW_STATE/caddy-data/caddy/pki/authorities/local/root.crt
@@ -109,8 +129,9 @@ case "${1:-}" in
     gw_header_login ""
     render
     compose up -d --quiet-pull
+    gw_wait_url "https://dex.gw.localhost:$GW_HTTPS_PORT/dex/.well-known/openid-configuration" 120 -k
+    cwa_trust_ca add
     cwa_oidc on
-    gw_wait_url "http://127.0.0.1:$GW_DEX_PORT/dex/.well-known/openid-configuration" 120
     gw_wait_url "https://oauth.gw.localhost:$GW_HTTPS_PORT/ping" 120 -k
     print_env
     ;;
@@ -127,8 +148,9 @@ case "${1:-}" in
     gw_wait_url "https://oauth.gw.localhost:$GW_HTTPS_PORT/ping" 60 -k
     ;;
   down)
-    compose down --remove-orphans
     gw_cwa_up
+    cwa_trust_ca remove
+    compose down --remove-orphans
     cwa_oidc off
     rm -rf "$GW_STATE"
     gw_network_down

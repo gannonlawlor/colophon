@@ -75,7 +75,18 @@ public enum AddressProbe {
         let start = now()
         do {
             let response = try await transport.send(request)
-            return classify(response, configuration: configuration, latency: now().timeIntervalSince(start))
+            let result = classify(response, configuration: configuration, latency: now().timeIntervalSince(start))
+            guard case .gatewayRefused? = result.problem else { return result }
+            // Some gateways answer requests that do not accept HTML with a bare 401/403 and send
+            // only browsers to their sign-in (oauth2-proxy: 401 with "{}"). Ask once more as a
+            // browser would: a sign-in redirect then means a web sign-in, not a service token.
+            var asBrowser = request
+            asBrowser.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+            if let page = try? await transport.send(asBrowser) {
+                let second = classify(page, configuration: configuration, latency: result.latency)
+                if case .redirectedElsewhere? = second.problem { return second }
+            }
+            return result
         } catch {
             return AddressProbeResult(answered: false, version: nil, problem: problem(for: error),
                                       latency: now().timeIntervalSince(start))

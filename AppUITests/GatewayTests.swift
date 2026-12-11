@@ -149,7 +149,7 @@ final class GatewayTests: XCTestCase {
               let gateway = gateway("OIDC_PROXY", fixture: "oidc", marker: "Log in") else {
             throw XCTSkip("Run through scripts/test-gateways.sh with the oidc fixture up.")
         }
-        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: true, product: nil)
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: true, product: "oauth2-proxy")
     }
 
     /// CWA's own "OpenID Connect" login (generic OIDC, Dex): no gateway in front, so Test Address

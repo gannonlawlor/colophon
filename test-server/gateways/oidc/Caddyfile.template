@@ -2,6 +2,13 @@
 {
 	skip_install_trust
 	admin off
+	https_port @HTTPS_PORT@
+}
+
+# Dex, the identity provider.
+dex.gw.localhost {
+	tls internal
+	reverse_proxy dex:5556
 }
 
 # oauth2-proxy in front of CWA (CWA's own login follows; /kobo/ is let through, see dex.template.yml).

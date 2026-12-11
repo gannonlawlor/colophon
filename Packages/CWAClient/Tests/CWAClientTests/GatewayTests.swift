@@ -135,6 +135,28 @@ struct GatewayTests {
         #expect(machine.status(of: outside) == .usable(latency: 0.2))
     }
 
+    /// oauth2-proxy (seen with v7.12): a request that does not accept HTML gets 401 "{}" without a
+    /// Location; a browser gets a redirect to the identity provider. The probe asks again as a
+    /// browser and reports the sign-in, so Web Page is suggested instead of Headers Only.
+    @Test func theProbeAsksAgainAsABrowserWhenAGatewayAnswersWithABare401() async throws {
+        let transport = StubTransport { request in
+            if request.value(forHTTPHeaderField: "Accept")?.contains("text/html") == true {
+                return HTTPResponse(statusCode: 302, headers: [
+                    "Location": "https://dex.example.test/dex/auth?client_id=oauth2-proxy&redirect_uri=https%3A%2F%2Fbooks.example.test%2Foauth2%2Fcallback",
+                ], url: request.url!)
+            }
+            return HTTPResponse(statusCode: 401, headers: ["Content-Type": "application/json"], body: Data("{}".utf8), url: request.url!)
+        }
+        let result = await AddressProbe.run(try configuration(), transport: transport)
+        #expect(result.problem == .redirectedElsewhere(host: "dex.example.test", product: "oauth2-proxy"),
+                "named from the provider's return address")
+        #expect(transport.requests.count == 2)
+
+        // A service-token gateway refuses both: still a refusal (Headers Only).
+        let refusing = StubTransport { request in HTTPResponse(statusCode: 403, url: request.url!) }
+        #expect(await AddressProbe.run(try configuration(), transport: refusing).problem == .gatewayRefused(status: 403))
+    }
+
     @Test func anUncheckedAddressBehindAGatewayIsNotUsed() {
         let first = UUID(), other = UUID()
         let gateway = AddressProbeResult(answered: true, version: nil, problem: .redirectedElsewhere(host: "auth.example.test"), latency: 0.2)
