@@ -1106,6 +1106,33 @@ Run from the main checkout at `e7d349a`, with nothing else using the simulators 
 - `IPadTourTests` on iPad Pro 13-inch (M5): passes.
 - Library snapshot before and after everything: 0 differences.
 
+### Privacy review follow-ups (merged 2026-12-11)
+
+- **Provider cover previews off by default** (`14b261d`). Every load from a host other than the user's server goes through `ProviderImageFetcher` (`App/Features/ProviderImages/ProviderImageGate.swift`): its own cookie-less session and cache. It refuses a request unless Settings → Privacy → "Load Cover Previews from Providers" is on or the user tapped Load Preview on that image. `scripts/check-network-call-sites.py` (in `make test`) fails on any unreviewed `AsyncImage`/`URLSession`/web view/`Data(contentsOf:)` call site. Tests: `ProviderImagePrivacyTests` (with the switch off, no provider request during a search, an ISBN lookup, the comparison screen or the wishlist; the test's screens are drawn in the host's window scene, fixed in `1171d09`); `ProviderCoverPreviewTests` (UI). Wishlist items keep the provider's image address and request it only with the switch on or after Load Preview.
+- **Certificate pins only for the profile's addresses** (`a99b257`, `7bd79ed`). `CertificateTrustStore.forgetAll(except:)`. Sign-out removes all pins. A launch without a profile removes pins from an abandoned sign-in. `completeConnection` and `updateAddresses` remove pins of addresses not in the profile. Trust on first use is unchanged.
+- **Reader kept off the network** (`26da1c0`). Measured by `ReaderRemoteContentTests` (UI, synthetic library, loopback host): without the policy an EPUB page loaded 8 of 8 remote resource kinds, with it none. `ReaderContentPolicy` adds a CSP to every HTML page through `onCreatePublication` (only the book's own resources; no book scripts) and removes meta refresh and connection hints. Readium gets `NoNetworkHTTPClient`. Tapped EPUB/PDF links open in Safari/Mail (http, https, mailto only). Readium 3.11.1 offers no web view configuration, content rules or navigation delegate, so the policy works on the book's pages instead. Debug-only switches: `-ColophonReaderAllowsRemoteContent YES`, `COLOPHON_UITEST_READER_BOOK`/`_FORMAT`. Not covered: SVG pages in the spine.
+- **Clear Caches** also empties the provider-preview cache. The diagnostics export carries `features.providerCoverPreviews`.
+- **Documents** (`20c1e1d`): PRIVACY_POLICY.md (text and appendix), PRIVACY_LABEL.md (reasoning only; still "Data Not Collected"), SUPPORT.md, ARCHITECTURE.md.
+- Verified in the worktree on iPhone Air: `make build`, `make test`, `make test-optimized`; UI tests `ReaderRemoteContentTests` and `ProviderCoverPreviewTests`.
+- Open: a pin trusted in the address editor and then cancelled stays until the next address edit or sign-out; SVG pages in the spine are not protected; a gateway host that is not one of the profile's addresses loses its pin at the end of sign-in (for the gateway work).
+
+### Large libraries and 4.0.6 (items 1.4, 1.5 and the 4.0.6 rerun; partly done, merged 2026-12-11)
+
+Stopped by the disk incident below; what was coherent is merged.
+
+- **4.0.6 stays untested.** Its "two files" result came from CWA up to 4.0.6 (and 3.x) converting every book to KEPUB whenever the Kobo "Create/View" token page is opened (`cps/kobo_auth.py`; gone in 4.0.7). The reader opened that page by itself to read the token, so this was an app defect on those servers: one open added a KEPUB to 29 of 34 books. `koboAuthToken()` now reads `/health` first and below 4.0.7 refuses with `KoboSyncError.tokenPageChangesLibrary` (the user pastes the token in Settings → Reading) (`9817e86`). With the fix one rerun passed apart from the known 500 on `/convert-library-status` and one `Permission denied` on the upload test's admin delete, minutes before the disk filled; one more clean run is needed (`MATRIX_INSTANCE=… MATRIX_PORT=… MATRIX_SKIP_MAIN=1 make test-matrix VERSIONS=v4.0.6`).
+- **Admin**: a job status route that fails shows "Not Reported" with an explanation instead of "Unknown" (`4478bc8`).
+- **Spotlight is incremental** (`8f7929e`): it rebuilt the whole index whenever any book changed; at 20,000 books (iPhone 17 simulator) that took 74 s and then failed. One changed book now takes 0.45 s. Other costs at 20,000 books: unchanged check 0.42 s, first full index 0.92 s, widget snapshot 0.03 s.
+- **Tooling** (`b1217e1`, `c5e6546`): `make bench-sync`, `LibrarySyncBenchmarks`, `test-server/biglib.py` (calibre's library API through `calibre-debug`: about 15 books/s; `calibredb add -r`: 11 books/s), `bench_report.py`; `MATRIX_INSTANCE`, `MATRIX_PORT` and `CONTRACT_TLS_PORT` let several matrix servers run at once. The benchmark compiles but has never run end to end: **there are no sync numbers yet.**
+- Found by reading the code, waiting on measurements: shelves, Spotlight and the widget update only after the whole details pass (one Basic-auth request per book), so on a large library shelves would arrive tens of minutes after sign-in; the 30-day details refresh comes due for the whole library at once; progress has no time estimate.
+- Not started: library shapes (1.5). Not run in that worktree: `make build`, `make test`, `make test-optimized`, the contract suite.
+
+### Disk-full incident (2026-12-11, about 04:50 UTC)
+
+- The Mac's disk filled (105 MB free): eleven agent worktrees each held 3–4 GB of build output that the parent had not cleaned up, the Docker VM's disk image had grown to 39 GB, and a 20,000-book load was running. The Docker VM (colima) then got I/O errors on every write: all containers unhealthy, containerd's metadata store unwritable.
+- Recovery: build output of finished worktrees deleted (35 GB back); with the owner's go-ahead `colima restart`. `colophon-cwa-test` is Ready again and its library snapshot shows 0 differences from the last verified state. The unrelated `squaredaway-pipeline-test-20261111-source` Postgres container came back by its restart policy, ran its automatic recovery and accepts connections (its log: last known up 2026-12-10 20:58 UTC, nothing to redo). The stopped agent's matrix servers, their volumes and the 4.0.6 image were removed.
+- For later runs: delete a worktree's `.build` when its branch is merged; check free space before starting a batch; the Docker VM's data disk is 40 GB, so a large test library must be budgeted against it.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
