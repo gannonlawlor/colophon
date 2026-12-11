@@ -1184,6 +1184,12 @@ Stopped by the disk incident below; what was coherent is merged.
 - Not verified: on a device; the scroll position when bulk selection starts far down a long list; VoiceOver and Dynamic Type by hand.
 - Open, harmless now: the Add Books button could read `writeBlockReason` in its own small view; `OfflineLaunchTests` hard-codes three books without a cover, so it fails on a freshly seeded server.
 
+### TestFlight 0.1 (8) (2026-12-11)
+
+- Archived from commit `da61439` (Release, `CURRENT_PROJECT_VERSION=8`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 9 or higher.
+- Checked in the archive before upload: no OpenDyslexic font files; no `FrameGapMonitor` symbols (debug only).
+- New since 0.1 (7): 4.0.6 tested, large-library sync (shelves, Spotlight and widget before the details pass; time estimate; spread refresh), library-shape fixes, the list layout scrolling fix, and the Settings sub-screens with Kobo position-sync options (`1ab43bf`, another session). None of it has been tried on a device yet.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
