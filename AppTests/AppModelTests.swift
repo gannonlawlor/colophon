@@ -72,6 +72,31 @@ struct AppModelTests {
         #expect(transport.cookieClears >= 2)
     }
 
+    /// On a large library the details pass (one `/ajax/book` request per book) runs for many
+    /// minutes: shelves must not wait for it (docs/PERFORMANCE.md).
+    @Test func shelvesAreReadBeforeThePerBookDetails() async throws {
+        let app = try await signedIn(trust: CertificateTrustStore.persisted(in: freshDefaults()))
+        let requests = transport.requests
+        let shelves = try #require(requests.firstIndex(of: "/opds/shelfindex"))
+        let firstDetails = try #require(requests.firstIndex { $0.hasPrefix("/ajax/book/") })
+        let lastListing = try #require(requests.lastIndex(of: "/ajax/listbooks"))
+        #expect(lastListing < shelves)
+        #expect(shelves < firstDetails, "shelves first, then the details pass: \(requests)")
+        #expect(app.detailsPause == nil)
+    }
+
+    /// A details request that fails after the library, formats and shelves are stored (the app
+    /// suspended mid-pass) pauses the pass instead of failing the sync.
+    @Test func aFailingDetailsPassIsAPauseNotAFailedSync() async throws {
+        transport.failDetails = true
+        let app = try await signedIn(trust: CertificateTrustStore.persisted(in: freshDefaults()))
+        #expect(app.syncActivity == .idle)
+        #expect(app.detailsPause == .interrupted)
+        #expect(try app.store.totalBookCount() == 3)
+        #expect(transport.requests.contains { $0.hasPrefix("/ajax/book/") })
+        #expect(SyncStatusText.describe(app.syncActivity, detailsPause: app.detailsPause) == "Up to date. Ratings and details continue at the next sync.")
+    }
+
     /// Signs in to http://cwa.test with a persisted pin store in `defaults`.
     private func signedIn(trust: CertificateTrustStore, whileSigningIn: () -> Void = {}) async throws -> AppModel {
         var dependencies = self.dependencies
@@ -297,5 +322,34 @@ struct SupportTests {
         #expect(SyncStatusText.describe(.idle) == "Up to date")
         #expect(SyncStatusText.describe(.running(SyncProgress(phase: .listing, completed: 500, total: 3000))) == "Reading the library 500 of 3000")
         #expect(SyncStatusText.describe(.failed("Offline")) == "Offline")
+    }
+
+    /// The details pass on a large library takes many minutes: its progress says how long is left.
+    @Test func statusTextEstimatesTheTimeLeft() {
+        func text(_ seconds: Double?) -> String {
+            SyncStatusText.describe(.running(SyncProgress(phase: .details, completed: 1200, total: 20000, estimatedSecondsRemaining: seconds)))
+        }
+        #expect(text(nil) == "Reading ratings and details 1200 of 20000")
+        #expect(text(10) == "Reading ratings and details 1200 of 20000", "a few seconds are not worth saying")
+        #expect(text(70) == "Reading ratings and details 1200 of 20000, about a minute left")
+        #expect(text(14 * 60 + 20) == "Reading ratings and details 1200 of 20000, about 14 minutes left")
+        #expect(text(65 * 60) == "Reading ratings and details 1200 of 20000, about an hour left")
+        #expect(text(3 * 3600 + 600) == "Reading ratings and details 1200 of 20000, about 3 hours left")
+        #expect(text(.infinity) == "Reading ratings and details 1200 of 20000")
+    }
+
+    @MainActor @Test func pausedDetailsAreExplained() {
+        #expect(DetailsPauseReason.current(lowPowerMode: true, lowDataMode: true) == .lowPowerMode)
+        #expect(DetailsPauseReason.current(lowPowerMode: false, lowDataMode: true) == .lowDataMode)
+        #expect(DetailsPauseReason.current(lowPowerMode: false, lowDataMode: false) == nil)
+        #expect(SyncStatusText.describe(.idle, detailsPause: nil) == "Up to date")
+        #expect(SyncStatusText.describe(.idle, detailsPause: .lowPowerMode)
+                == "Up to date. Ratings and details wait while Low Power Mode is on.")
+        #expect(SyncStatusText.describe(.idle, detailsPause: .interrupted) == "Up to date. Ratings and details continue at the next sync.")
+        let now = Date()
+        #expect(SyncStatusLine.idleText(lastSync: now, now: now, detailsPause: .lowDataMode)
+                == "Updated just now. Ratings and details wait while Low Data Mode is on.")
+        #expect(SyncStatusLine.idleText(lastSync: now, now: now, detailsPause: .interrupted) == "Updated just now",
+                "an interrupted pass just continues; the library line does not mention it")
     }
 }

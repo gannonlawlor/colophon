@@ -475,8 +475,12 @@ final class AppModel {
                 _ = try await session.engine.fullSync(includeDetails: false, progress: onProgress)
                 try await session.engine.syncShelves()
                 self?.finishCheapPasses()
-                let details = try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
-                self?.finishSync(detailsPaused: details.detailsPaused)
+                do {
+                    let details = try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
+                    self?.finishSync(detailsPaused: details.detailsPaused)
+                } catch {
+                    self?.detailsPassStopped(error)
+                }
             } catch {
                 self?.failSync(error)
             }
@@ -542,10 +546,14 @@ final class AppModel {
                 self?.finishCheapPasses()
                 // After a full sync: missing, stale and this sync's share of due details. After a
                 // quick sync: whatever an earlier pass left (interrupted, paused, new books).
-                let details = full
-                    ? try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
-                    : try await session.engine.enrich(shouldContinue: shouldContinue, progress: onProgress)
-                self?.finishSync(detailsPaused: details.detailsPaused)
+                do {
+                    let details = full
+                        ? try await session.engine.refreshDetails(shouldContinue: shouldContinue, progress: onProgress)
+                        : try await session.engine.enrich(shouldContinue: shouldContinue, progress: onProgress)
+                    self?.finishSync(detailsPaused: details.detailsPaused)
+                } catch {
+                    self?.detailsPassStopped(error)
+                }
             } catch {
                 self?.failSync(error)
             }
@@ -636,6 +644,20 @@ final class AppModel {
                 logger.notice("Custom column definitions not read: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             }
         }
+    }
+
+    /// The details pass failed after everything the library screens show was stored. What it
+    /// fetched is kept and the next sync continues (an app suspended mid-pass loses its requests),
+    /// so it reads as a pause, not a failed sync. A sign-in problem still fails the sync, so the
+    /// usual sign-in handling runs.
+    private func detailsPassStopped(_ error: any Error) {
+        if error is CancellationError { return }
+        if case CWAError.unauthorized = error {
+            failSync(error)
+            return
+        }
+        logger.notice("Details pass stopped: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
+        finishSync(detailsPaused: true)
     }
 
     private func failSync(_ error: any Error) {
