@@ -50,12 +50,8 @@ final class LargeLibraryScrollTests: XCTestCase {
             let frames = values["frames"] ?? 0
             XCTAssertGreaterThan(frames, 300, "frames were counted: \(summary)")
             // Gross stalls only: a quarter of a second without a frame is a visible freeze anywhere.
-            // Known defect (docs/PERFORMANCE.md "List layout stalls"): in the list layout SwiftUI's
-            // `List` walks every row again whenever the list is invalidated, 1–2 s at 20,000 books
-            // in a debug build. Expected to fail there until that is fixed; the grid must pass.
-            if layout == "library.list" {
-                XCTExpectFailure("List layout stalls at large sizes", strict: false)
-            }
+            // The list is held to the same bar as the grid: it used to build every row of the
+            // library whenever it was invalidated (docs/PERFORMANCE.md, "List layout stalls").
             XCTAssertLessThan(values["worstMs"] ?? .max, 250, "\(layout): \(summary)")
             XCTAssertLessThan((values["late"] ?? .max) * 20, frames, "\(layout): fewer than 5 % late frames: \(summary)")
         }
