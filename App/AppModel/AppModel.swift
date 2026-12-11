@@ -620,12 +620,14 @@ final class AppModel {
     // MARK: - Capabilities and editing on untested versions
 
     private var capabilityProbe: Task<Void, Never>?
+    /// Set while `signOut` runs: no probe starts or stores its result then.
+    private var isSigningOut = false
 
     /// Probes what the server offers when this profile has no capabilities for the server's
     /// current version (first sign-in, a server update, or an earlier probe that could not tell).
     /// Read-only, and it reuses the session (no login of its own).
     func probeCapabilitiesIfNeeded() {
-        guard let session, let info = serverInfo, capabilityProbe == nil, !reachability.availability.isUnavailable else { return }
+        guard !isSigningOut, let session, let info = serverInfo, capabilityProbe == nil, !reachability.availability.isUnavailable else { return }
         if let stored = session.account.capabilities, !stored.needsProbe(for: info.version) { return }
         let client = session.client
         let store = self.store
@@ -635,7 +637,8 @@ final class AppModel {
             let found = try? await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: sample)
             guard let self else { return }
             self.capabilityProbe = nil
-            guard let found, var account = self.session?.account, self.session?.client.session === client.session else { return }
+            guard !Task.isCancelled, !self.isSigningOut, let found, var account = self.session?.account,
+                  self.session?.client.session === client.session else { return }
             account.capabilities = found
             client.capabilities = found
             self.keepAccount(account)
@@ -685,6 +688,12 @@ final class AppModel {
     func signOut() async {
         syncTask?.cancel()
         syncTask = nil
+        // A probe finishing during the awaits below would store the account again after it was
+        // deleted (seen as a flaky AppModelTests.connectSyncAndSignOut).
+        isSigningOut = true
+        defer { isSigningOut = false }
+        capabilityProbe?.cancel()
+        capabilityProbe = nil
         if let session { await session.client.logout() }
         await eraseLocalState()
         session = nil
