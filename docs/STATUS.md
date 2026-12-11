@@ -1096,6 +1096,16 @@ Run from the main checkout with nothing else using the simulator or the test ser
 - Tests (worktree): `make build`, `make test`, `make test-optimized`, `make test-contract` on 4.0.8 pass. Matrix containers, volumes and pulled images removed; `colophon-cwa-test` snapshot 0 differences.
 - Open: a second run to admit 4.0.6 (`make test-matrix VERSIONS=v4.0.6`); a rating fallback through the full form for 4.0.0–4.0.x without the route; whether 3.x should connect read-only; the 4.0.0 edit failures need a rerun on a freshly restarted server before they are blamed on 4.0.0.
 
+### All three batches on `main`: full verification (2026-12-10/11)
+
+Run from the main checkout at `e7d349a`, with nothing else using the simulators or the test server.
+
+- `make test` and `make test-optimized`: pass. App 292, CWAClient 242, LibrarySync 121, LibraryStore 77, UploadKit 5.
+- `make test-contract` (CWA 4.0.8): passes. 39 in English, 39 with the editor in German, the self-check suite, UploadKit/admin 3.
+- `make test-ui` (iPhone 18 Pro, 37 minutes): 32 tests, 31 passed, 1 skipped (the iPad tour), 0 failed. The SSO sign-in test that failed in the previous full run passed in the suite with its fix.
+- `IPadTourTests` on iPad Pro 13-inch (M5): passes.
+- Library snapshot before and after everything: 0 differences.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
