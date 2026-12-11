@@ -213,6 +213,16 @@ final class GatewayTests: XCTestCase {
         XCTContext.runActivity(named: "A second address without the gateway takes over") { _ in
             // The CWA behind the gateway, directly on loopback (as a home address would be).
             addSecondAddress(account.url, label: "Direct")
+            // Started again even when a step below fails, so the next run finds the gateway up.
+            if let base = environment["COLOPHON_UITEST_GW_CONTROL"],
+               let url = URL(string: base + "/proxy/\(gateway.fixture)/start") {
+                addTeardownBlock {
+                    var request = URLRequest(url: url)
+                    request.httpMethod = "POST"
+                    request.timeoutInterval = 180
+                    _ = try? await URLSession.shared.data(for: request)
+                }
+            }
             control("/proxy/\(gateway.fixture)/stop")
             syncNowFromSettings()
             // The web session's cookies belong to the gateway's host, so the direct address needs
