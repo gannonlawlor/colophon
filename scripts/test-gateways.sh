@@ -33,14 +33,6 @@ if [ -f "$ROOT/.cache/gateways/authelia/secrets.env" ]; then
   export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHELIA_PASSWORD="$GW_AUTHELIA_PASSWORD"
   found="$found authelia"
 fi
-if [ -f "$ROOT/.cache/gateways/authentik/secrets.env" ]; then
-  eval "$("$GW/authentik/gateway.sh" env)"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHENTIK_A_URL="$GW_AUTHENTIK_MODE_A"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHENTIK_B_URL="$GW_AUTHENTIK_MODE_B"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHENTIK_USER="$GW_AUTHENTIK_USER"
-  export TEST_RUNNER_COLOPHON_UITEST_GW_AUTHENTIK_PASSWORD="$GW_AUTHENTIK_PASSWORD"
-  found="$found authentik"
-fi
 if [ -f "$ROOT/.cache/gateways/oidc/secrets.env" ]; then
   eval "$("$GW/oidc/gateway.sh" env)"
   export TEST_RUNNER_COLOPHON_UITEST_GW_OIDC_PROXY_URL="$GW_OIDC_PROXY"

@@ -148,22 +148,29 @@ by the connection screen, Settings → Editing and the plain-HTTP summary.
 ## Gateways (1.9)
 
 Sign-in gateways and reverse proxies tested in front of a local CWA v4.0.8 (fixtures under
-`test-server/gateways/`, all on 127.0.0.1, names under `*.gw.localhost`). Run on 2026-12-11.
-The run stopped part way: the Mac's disk filled and the Docker VM's disk went read-only, so
-only the Authelia fixture was exercised. Rows marked "not run" are still open.
+`test-server/gateways/`, all on 127.0.0.1, names under `*.gw.localhost`, every HTTPS name on
+Caddy's private CA). Run on 2026-12-11 with `scripts/test-gateways.sh` (XCUITest suite
+`GatewayTests`, iPhone 18 Pro simulator, iOS 26). "Passed" means the UI test drove it in the
+app against the real containers. Each life-cycle row ends with Sign Out. The share extension
+was not driven (XCUITest cannot reach another app's share sheet reliably); it uses the same
+upload path and headers as the in-app upload, which passed.
+The Authelia and oauth2-proxy rows ran before the last two fixes below (sync again after a
+failover; continue at the provider's page after trusting its certificate), which are covered by
+unit tests and by the HTTP Basic and CWA OpenID Connect runs.
 
-| Setup | Method | Detected by Test Address | Sign-in | Sync | Covers / download | Edit | Upload | Expiry → Sign In Again | Kobo | Second address |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Authelia 4.39 + Caddy, mode A (gateway, then CWA login) | Web Page | yes, "Authelia", suggests Web Page (app) | passed (app, incl. private-CA trust in the sheet) | first listing passed (35 books); the next sync hit a 500 as the Docker disk failed | not run | not run | not run | not run | 401 + Location → "stops Kobo requests" (unit tests on recorded answers) | failover rule unit-tested only |
-| Authelia 4.39 + Caddy, mode B (Remote-User → CWA header login) | Web Page, or Headers Only + proxy password | yes (curl; same answers as mode A) | `/me` 200 with the gateway's cookie and with `Authorization: Basic` (curl) | not run in the app | not run | `OPTIONS` 200 (curl) | not run | not run | `/kobo/` bypass passes through (curl) | not run |
-| Authelia, path prefix `/books/` | Web Page | yes (curl: `rd` keeps `/books/health`) | `/books/me` reaches CWA's login (curl) | not run | not run | not run | not run | not run | not run | not run |
-| authentik (proxy provider), both modes | Web Page | outpost redirect recognised (unit tests on recorded answers) | not run | not run | not run | not run | not run | not run | not run | not run |
-| oauth2-proxy + Dex | Web Page | 403 sign-in page recognised (unit tests) | not run | not run | not run | not run | not run | not run | not run | not run |
-| CWA's own generic OIDC login | Web Page | not run | not run | not run | not run | not run | not run | not run | not run | not run |
-| HTTP Basic at a proxy | Password + Add Proxy Password | `WWW-Authenticate: Basic` → "The proxy asks for a password" (unit tests) | not run | not run | not run | not run | not run | not run | not run | not run |
-| TLS with a private CA (Caddy `tls internal`) | any | certificate trust offered in Test Address and in the sign-in sheet (app) | passed (app) | — | — | — | — | — | — | — |
-| Cloudflare Access | Web Page, or service-token headers | `*.cloudflareaccess.com` / `/cdn-cgi/access/` recognised (unit tests) | not verified: needs Cloudflare's service | | | | | | | |
-| Tailscale Serve / Funnel | Password, or Headers Only with `Tailscale-User-Login` header login | nothing to detect (no gateway answer) | not verified: needs a tailnet | | | | | | | |
+| Setup | Method | Test Address | Sign-in | Sync | Download | Edit (CSRF) | Upload (background) | Gateway session ends | CWA session ends | Kobo | Second address without the gateway |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Authelia 4.39 + Caddy, mode A (gateway, then CWA's form) | Web Page | passed: "Authelia", suggests Web Page | passed, incl. trusting the portal's private certificate in the sheet | passed (35 books) | passed | passed | passed | passed: Sign In Again, gateway step only | passed: Sign In Again, CWA's form only | passed: no `/kobo/` bypass, Settings says the gateway stops Kobo requests | passed: asked to sign in at the direct address, then synced there |
+| Authelia, mode B (Remote-User → CWA's reverse-proxy login) | Web Page | passed | passed (gateway only) | passed | passed | passed | passed | passed | passed (the header signs CWA in again by itself) | passed: `/kobo/` bypass, "Linked" | passed |
+| Authelia, CWA under `/books/` | Web Page | passed (prefix kept) | passed | passed | passed | passed | passed | passed | passed | passed (stopped, named) | passed |
+| oauth2-proxy 7.12 + Dex 2.44 | Web Page | passed: "oauth2-proxy", suggests Web Page | passed, incl. Dex's consent page | passed | passed | passed | passed | passed (cookie secret rotated) | passed | passed: `--skip-auth-route=^/kobo/`, "Linked" | passed: proxy stopped → 502 → `https://cwa.gw.localhost` with its own sign-in |
+| CWA's own generic OpenID Connect (Dex) | Web Page, chosen by hand | passed: CWA answers, Password suggested | passed: CWA's button → Dex → back | passed | passed | passed | passed | — (no gateway) | passed: Sign In Again through Dex | passed: "Linked" | not run: the only other address is behind oauth2-proxy, and plain HTTP cannot keep CWA's Secure cookie (unit-tested) |
+| HTTP Basic at Caddy (`basic_auth`) | Password + Add Proxy Password | passed: "The proxy asks for a password", suggests Add Proxy Password | passed | passed | passed | passed | passed | — (Basic has no session) | passed: signs in again by itself, no sheet | passed: `/kobo/` exempt, "Linked" | passed: proxy stopped → `http://127.0.0.1` (direct CWA), signs in by itself and syncs |
+| TLS with a private CA (Caddy `tls internal`) | any | passed: trust offered with the fingerprint | passed: separate trust for a sign-in host in the sheet; kept with its address after sign-in | — | — | — | — | — | — | — | — |
+| Plain HTTP | any | loopback only (`http://127.0.0.1`, which needs no acceptance); the acceptance flow for another machine is covered by unit tests | | | | | | | | | |
+| authentik (proxy provider), both modes | Web Page | outpost redirect recognised (unit tests on recorded answers) | not verified: skipped for the Docker disk budget (server image ~1.8 GB plus PostgreSQL) | | | | | | | | |
+| Cloudflare Access | Web Page, or service-token headers | `*.cloudflareaccess.com` / `/cdn-cgi/access/` recognised (unit tests) | not verified: needs Cloudflare's service | | | | | | | | |
+| Tailscale Serve / Funnel | Password, or Headers Only with `Tailscale-User-Login` header login | nothing to detect (no gateway answer) | not verified: needs a tailnet | | | | | | | | |
 
 What the run established, and what the app now does about it:
 
@@ -190,3 +197,25 @@ What the run established, and what the app now does about it:
 - With CWA's header login on, a header sent by a client is only safe if the proxy removes it:
   with Caddy, `request_header -Remote-User` must sit in the same `route` as `forward_auth`,
   otherwise Caddy's directive order runs it after the copy and deletes the real header.
+- **A web sign-in at a second address.** A Web Page profile has no session at an address
+  without the gateway, so failover found it "not reachable". The round now marks it as
+  needing its own sign-in and the app asks for one there (on CWA's page; never a password post).
+- **oauth2-proxy answers the app's own requests with a bare 401** (`{}`, no `Location`). The
+  probe now asks once more as a browser, finds the redirect to the provider and names
+  oauth2-proxy.
+- **CWA's Secure session cookie over plain HTTP.** With OAuth login or "Use via HTTPS" on, CWA
+  4.x marks its cookie Secure, and the password post then failed with a CSRF 400. The app now
+  says why, before posting the password.
+- **A stopped server behind a reverse proxy** showed "Server error 502" and stayed there. A
+  502/503/504 at the active address now starts a failover round (at most one per 15 s).
+- **After a failover the sync did not run again.** The failing sync that started the round left
+  "could not be reached" until the next manual sync (the web-profile runs only passed because
+  the sign-in sheet started one). The app now syncs again at the new address.
+- **Trusting an identity provider's certificate in the sheet** restarted the sign-in at the
+  server's start page (CWA's form again) instead of the provider's page. It now continues at
+  the page that was stopped.
+- **The pin of a sign-in host trusted in the sheet** was removed by the pin cleanup after
+  sign-in. It is now kept as part of its address (`signInHosts`) and goes with it.
+- CWA's OIDC side needs an `https://` provider whose certificate CWA trusts, and the username
+  claim it is configured for (Dex's static users have no `preferred_username`); setting CWA's
+  OAuth redirect host sends every address's sign-in to that host. See SUPPORT.md.
