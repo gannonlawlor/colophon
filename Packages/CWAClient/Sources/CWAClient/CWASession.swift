@@ -336,6 +336,12 @@ public actor CWASession {
         guard let formToken = try HTMLPageParser().parse(page.bodyText).csrfToken else {
             throw CWAError.unsupportedServer("no csrf_token on the login page")
         }
+        // CWA 4.x marks its session cookie Secure when OAuth/OIDC login or "Use via HTTPS" is on
+        // (cps/__init__.py): over plain HTTP no client sends it back, so the form post would fail
+        // with "CSRF session token is missing" (400). Say what is wrong instead, before posting.
+        if configuration.baseURL.scheme?.lowercased() == "http", Self.setsSecureSessionCookie(page) {
+            throw CWAError.rejected(Self.secureCookieOverHTTPMessage)
+        }
 
         // 2. Count the attempt locally before it is sent.
         try await rateLimiter.acquire(for: credentials.username, kind: kind)
@@ -357,6 +363,18 @@ public actor CWASession {
         loginGeneration += 1
         if kind == .silent { silentRelogins += 1 }
         logger.info("Logged in (\(kind.rawValue, privacy: .public))")
+    }
+
+    static let secureCookieOverHTTPMessage = "This server keeps its sign-in only over HTTPS: CWA marks the session cookie as secure when its OAuth / OpenID Connect login or “Use via HTTPS” is on, so nothing can stay signed in at this plain-HTTP address. Use the server’s https:// address."
+
+    /// Whether the answer sets CWA's `session` cookie with the `Secure` attribute.
+    static func setsSecureSessionCookie(_ response: HTTPResponse) -> Bool {
+        guard let header = response.header("set-cookie") else { return false }
+        return header.components(separatedBy: ", session=").enumerated().contains { index, part in
+            let cookie = index == 0 ? part : "session=" + part
+            let attributes = cookie.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            return attributes.first?.hasPrefix("session=") == true && attributes.contains("secure")
+        }
     }
 
     private func interpretLoginResponse(_ response: HTTPResponse, username: String) async throws {

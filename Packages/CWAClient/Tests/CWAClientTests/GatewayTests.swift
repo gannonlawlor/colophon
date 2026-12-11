@@ -157,6 +157,29 @@ struct GatewayTests {
         #expect(await AddressProbe.run(try configuration(), transport: refusing).problem == .gatewayRefused(status: 403))
     }
 
+    /// CWA 4.0.8 with OAuth login on forces Secure session cookies: at a plain-HTTP address the
+    /// app says so before posting the password (the post would only fail with a CSRF 400).
+    @Test func aSecureSessionCookieOverPlainHTTPIsExplained() async throws {
+        let loginPage = #"<form method="POST"><input type="hidden" name="csrf_token" value="t"><input name="username"><input type="password" name="password"></form>"#
+        let transport = StubTransport { request in
+            HTTPResponse(statusCode: 200, headers: [
+                "Content-Type": "text/html; charset=utf-8",
+                "Set-Cookie": "session=abc.def; Secure; HttpOnly; Path=/; SameSite=Lax",
+            ], body: Data(loginPage.utf8), url: request.url!)
+        }
+        let session = CWASession(configuration: try configuration("http://192.168.1.20:8083"), transport: transport,
+                                 credentialProvider: StaticCredentials(Credentials(username: "editor", password: "pw")))
+        await #expect(throws: CWAError.rejected(CWASession.secureCookieOverHTTPMessage)) {
+            try await session.login(Credentials(username: "editor", password: "pw"))
+        }
+        #expect(!transport.requests.contains { $0.httpMethod == "POST" }, "the password is not sent")
+
+        #expect(!CWASession.setsSecureSessionCookie(HTTPResponse(statusCode: 200, headers: ["Set-Cookie": "session=a; HttpOnly; Path=/"],
+                                                                 url: URL(string: "http://x")!)))
+        #expect(CWASession.setsSecureSessionCookie(HTTPResponse(statusCode: 200, headers: ["Set-Cookie": "remember_token=x; Path=/, session=a; Secure; Path=/"],
+                                                                url: URL(string: "http://x")!)))
+    }
+
     @Test func anUncheckedAddressBehindAGatewayIsNotUsed() {
         let first = UUID(), other = UUID()
         let gateway = AddressProbeResult(answered: true, version: nil, problem: .redirectedElsewhere(host: "auth.example.test"), latency: 0.2)

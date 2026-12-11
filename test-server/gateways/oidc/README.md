@@ -18,6 +18,6 @@ CWA's OAuth library refuses a plain-HTTP provider, and CWA checks the provider's
 ./gateway.sh up            # renders config (user editor@example.invalid, generated password), starts the stack, CWA's OIDC on
 eval "$(./gateway.sh env)" # GW_OIDC_* URLs, user, password, CA path
 ./gateway.sh expire        # oauth2-proxy gets a new cookie secret: its sessions end
-./gateway.sh proxy-stop    # / proxy-start: Caddy stops, the addresses stop answering
+./gateway.sh proxy-stop    # / proxy-start: oauth2-proxy stops (Caddy answers 502 there)
 ./gateway.sh down          # stops the stack, CWA's OIDC login off, CA removed from CWA, state removed
 ```

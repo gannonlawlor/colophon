@@ -4,6 +4,7 @@ The simulator's test runner cannot run shell commands, so the tests ask this ser
 sessions mid-run. Only these fixed actions exist; nothing else is executed:
 
     POST /expire/<gateway>         end every session at that gateway fixture (gateway.sh expire)
+    POST /cwa/delete-uploads       remove the books the UI tests uploaded (calibredb in the CWA container)
     POST /cwa/end-sessions/<user>  end every CWA session of that account on the fixtures' CWA
                                    (deletes its rows in app.db's user_session: the session and the
                                    remember-me cookie stop working, exactly as after a logout elsewhere)
@@ -39,6 +40,17 @@ def end_cwa_sessions(user: str) -> tuple[int, str]:
     return run(["docker", "exec", CWA_CONTAINER, "python3", "-c", code, user])
 
 
+def delete_uploads() -> tuple[int, str]:
+    """Removes the books the UI tests uploaded (titles starting "Colophon UI Test Upload") with
+    calibredb inside the fixtures' CWA container: works whatever CWA's sign-in (an OAuth login makes
+    CWA's session cookie Secure, so a plain-HTTP admin session is impossible)."""
+    script = ('set -e; export HOME=/tmp; ids=$(calibredb list --with-library /calibre-library -s \'title:"Colophon UI Test Upload"\' '
+              '--fields id --for-machine | python3 -c "import json,sys;'
+              'print(\',\'.join(str(b[\'id\']) for b in json.load(sys.stdin)))"); '
+              '[ -z "$ids" ] && echo 0 || { calibredb remove --with-library /calibre-library --permanent "$ids" && echo "$ids"; }')
+    return run(["docker", "exec", "-u", "abc", CWA_CONTAINER, "sh", "-c", script])
+
+
 class Handler(BaseHTTPRequestHandler):
     def _answer(self, status: int, text: str) -> None:
         body = text.encode()
@@ -58,6 +70,8 @@ class Handler(BaseHTTPRequestHandler):
             status, out = run([os.path.join(HERE, m[1], "gateway.sh"), "expire"])
         elif m := re.fullmatch(r"/cwa/end-sessions/([A-Za-z0-9_.-]+)", self.path):
             status, out = end_cwa_sessions(m[1])
+        elif self.path == "/cwa/delete-uploads":
+            status, out = delete_uploads()
         elif m := re.fullmatch(r"/proxy/([a-z0-9-]+)/(stop|start)", self.path):
             if m[1] not in GATEWAYS:
                 return self._answer(404, "no such gateway")

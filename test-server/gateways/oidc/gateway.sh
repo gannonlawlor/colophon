@@ -5,7 +5,7 @@
 #   test-server/gateways/oidc/gateway.sh up       start (creates the CWA if needed), print the addresses
 #   test-server/gateways/oidc/gateway.sh env      print the variables the tests read
 #   test-server/gateways/oidc/gateway.sh expire   end every oauth2-proxy session (new cookie secret)
-#   test-server/gateways/oidc/gateway.sh proxy-stop|proxy-start   stop or start Caddy
+#   test-server/gateways/oidc/gateway.sh proxy-stop|proxy-start   stop or start oauth2-proxy (Caddy then answers 502)
 #   test-server/gateways/oidc/gateway.sh down     stop and remove the containers, CWA's OIDC login off, state removed
 #
 # GW_HTTPS_PORT (default 18133): https://oauth.gw.localhost:<port> (oauth2-proxy) and
@@ -145,9 +145,10 @@ case "${1:-}" in
     gw_wait_url "https://oauth.gw.localhost:$GW_HTTPS_PORT/ping" 60 -k
     echo "oauth2-proxy has a new cookie secret: every gateway session ended"
     ;;
-  proxy-stop) compose stop caddy ;;
+  # Only oauth2-proxy: Caddy also serves CWA's own address (the second address in the UI test).
+  proxy-stop) compose stop oauth2-proxy ;;
   proxy-start)
-    compose start caddy
+    compose start oauth2-proxy
     gw_wait_url "https://oauth.gw.localhost:$GW_HTTPS_PORT/ping" 60 -k
     ;;
   down)

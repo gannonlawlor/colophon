@@ -149,7 +149,10 @@ final class GatewayTests: XCTestCase {
               let gateway = gateway("OIDC_PROXY", fixture: "oidc", marker: "Log in") else {
             throw XCTSkip("Run through scripts/test-gateways.sh with the oidc fixture up.")
         }
-        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: true, product: "oauth2-proxy")
+        // CWA's OAuth login is on in this fixture, so CWA only keeps sessions over HTTPS: the address
+        // without the gateway is CWA through Caddy (https://cwa.gw.localhost), not plain HTTP.
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: true, product: "oauth2-proxy",
+                               directURL: environment["COLOPHON_UITEST_GW_OIDC_CWA_URL"])
     }
 
     /// CWA's own "OpenID Connect" login (generic OIDC, Dex): no gateway in front, so Test Address
@@ -160,8 +163,10 @@ final class GatewayTests: XCTestCase {
               let gateway = gateway("OIDC_CWA", fixture: "oidc", marker: "Log in") else {
             throw XCTSkip("Run through scripts/test-gateways.sh with the oidc fixture up.")
         }
+        // No second address: the only other one is behind oauth2-proxy, and plain HTTP cannot hold
+        // CWA's Secure session cookie (unit-tested: aSecureSessionCookieOverPlainHTTPIsExplained).
         try await runLifeCycle(gateway, account: account, cwaFormFollows: false, koboPasses: true, product: nil,
-                               behindGateway: false)
+                               behindGateway: false, skipSecondAddress: true)
     }
 
     // MARK: - The life cycle
@@ -170,7 +175,8 @@ final class GatewayTests: XCTestCase {
     ///   each sign-in starts with CWA's "OpenID Connect" button, and there is no gateway session.
     @MainActor
     private func runLifeCycle(_ gateway: Gateway, account: TestServerAccount, cwaFormFollows: Bool,
-                              koboPasses: Bool, product: String?, behindGateway: Bool = true) async throws {
+                              koboPasses: Bool, product: String?, behindGateway: Bool = true,
+                              directURL: String? = nil, skipSecondAddress: Bool = false) async throws {
         app = XCUIApplication()
         app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
         app.launchEnvironment["COLOPHON_UITEST_UPLOAD"] = "1"
@@ -232,7 +238,8 @@ final class GatewayTests: XCTestCase {
 
         try await exerciseLibrary(koboPasses: koboPasses)
         try await exerciseSessionsAddressesAndSignOut(gateway, account: account, cwaFormFollows: cwaFormFollows,
-                                                       behindGateway: behindGateway)
+                                                       behindGateway: behindGateway, directURL: directURL,
+                                                       skipSecondAddress: skipSecondAddress)
     }
 
     /// First sync, a download, an edit (CSRF), Kobo requests and an upload, through the address.
@@ -302,9 +309,10 @@ final class GatewayTests: XCTestCase {
             }
             app.buttons["upload.done"].tap()
         }
-        if !uploaded.isEmpty, let admin = TestServerAdmin.fromEnvironment {
-            let deleted = try await admin.deleteBooks(titled: uploaded)
-            XCTAssertEqual(deleted, 1, "the uploaded book is removed again")
+        if !uploaded.isEmpty {
+            // Through the fixtures' control endpoint (calibredb in the CWA container): an admin
+            // session over plain HTTP is impossible once CWA's OAuth login is on (Secure cookies).
+            control("/cwa/delete-uploads")
         }
     }
 
@@ -312,7 +320,8 @@ final class GatewayTests: XCTestCase {
     @MainActor
     private func exerciseSessionsAddressesAndSignOut(_ gateway: Gateway, account: TestServerAccount,
                                                      cwaFormFollows: Bool, behindGateway: Bool,
-                                                     passwordProfile: Bool = false) async throws {
+                                                     passwordProfile: Bool = false, directURL: String? = nil,
+                                                     skipSecondAddress: Bool = false) async throws {
         if behindGateway && !passwordProfile { XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
             control("/expire/\(gateway.fixture)")
             syncNowFromSettings()
@@ -344,9 +353,10 @@ final class GatewayTests: XCTestCase {
             waitForSyncUpdated()
         }
 
+        if !skipSecondAddress { let directURL = directURL ?? account.url
         XCTContext.runActivity(named: "A second address without the gateway takes over") { _ in
-            // The CWA behind the gateway, directly on loopback (as a home address would be).
-            addSecondAddress(account.url, label: "Direct")
+            // The CWA behind the gateway without it (as a home address would be).
+            addSecondAddress(directURL, label: "Direct")
             // Started again even when a step below fails, so the next run finds the gateway up.
             if let base = environment["COLOPHON_UITEST_GW_CONTROL"],
                let url = URL(string: base + "/proxy/\(gateway.fixture)/start") {
@@ -376,7 +386,7 @@ final class GatewayTests: XCTestCase {
             app.buttons["Delete"].tap()
             XCTAssertTrue(app.element("address.row.1").waitForNonExistence(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
+        } }
 
         XCTContext.runActivity(named: "Sign out") { _ in
             app.openSettingsRoot()
@@ -495,6 +505,16 @@ final class GatewayTests: XCTestCase {
         let labelField = app.textFields["address.label"]
         labelField.tap()
         labelField.typeText(label)
+        if url.hasPrefix("https://") {
+            // Its own certificate (the fixtures' private CA): trusted after looking at it, as in
+            // Test Address on the connection screen.
+            app.buttons["address.test"].tap()
+            let trust = app.buttons["address.trustCertificate"]
+            if trust.waitForExistence(timeout: 30) {
+                for _ in 0..<4 where !trust.isHittable { app.swipeUp() }
+                trust.tap()
+            }
+        }
         app.buttons["address.done"].tap()
         XCTAssertTrue(app.element("address.row.1").waitForExistence(timeout: 5), "the second address is listed")
         app.navigationBars.buttons.element(boundBy: 0).tap()
