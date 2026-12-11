@@ -120,6 +120,8 @@ final class GatewayTests: XCTestCase {
             alert.secureTextFields.firstMatch.tap()
             alert.secureTextFields.firstMatch.typeText(gateway.password)
             alert.buttons["Add"].tap()
+            // The alert's secure field makes iOS offer to save the password: it covers the form.
+            app.dismissSavePasswordPromptIfShown()
             for _ in 0..<6 where !app.textFields["connection.username"].isHittable { app.swipeDown() }
             type(account.username, into: app.textFields["connection.username"], "user name")
             type(account.password, into: app.secureTextFields["connection.password"], "password")

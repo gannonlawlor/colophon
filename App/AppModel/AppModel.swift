@@ -231,8 +231,25 @@ final class AppModel {
         }
         connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
         connection.onSignInNeeded = { [weak self] address in self?.askForWebSignIn(at: address) }
+        connection.onSwitch = { [weak self] _ in self?.addressSwitched() }
         dependencies.reachabilityReporter.setProxyErrorHandler { [weak connection] in
             Task { @MainActor in connection?.activeAddressAnsweredWithProxyError() }
+        }
+    }
+
+    /// Another address took over (most often because a sync failed at the active one, which is
+    /// what started the round): catch up there once the failing sync has ended. The reachability
+    /// machine announces no recovery here, as the server was never declared unavailable (seen
+    /// with a password profile behind an HTTP Basic proxy that stopped).
+    private func addressSwitched() {
+        guard route == .main, session != nil else { return }
+        if isSyncing, let running = syncTask {
+            Task { [weak self] in
+                await running.value
+                self?.serverRecovered()
+            }
+        } else {
+            serverRecovered()
         }
     }
 

@@ -265,6 +265,36 @@ struct AddressAppTests {
         #expect(try accounts.load()?.verifiedAddressIDs.contains(lan.id) == true)
         #expect(transport.requestHosts.allSatisfy { $0 == "lan.test" }, "nothing reached the first address")
     }
+
+    /// The active address stops answering while the app runs (a proxy stopped): the failing sync
+    /// starts a round, another address takes over, and the sync runs again there by itself.
+    @Test func aSyncThatFailedBeforeASwitchRunsAgainAtTheNewAddress() async throws {
+        let accounts = InMemoryAccountStore()
+        try accounts.save(StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                        verifiedAddressIDs: [primary.id, lan.id]))
+        let dependencies = AppDependencies(
+            accountStore: accounts, libraryStore: try LibraryStore.inMemory(),
+            rateLimiter: LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10)), transport: transport
+        )
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        let clock = ContinuousClock()
+        var deadline = clock.now + .seconds(10)
+        while (app.route != .main || app.isSyncing || (try? app.store.totalBookCount()) != 3), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(app.connection.activeAddress == primary)
+
+        transport.down = ["primary.test"]
+        await app.syncNow()
+        deadline = clock.now + .seconds(10)
+        while !(app.connection.activeAddress == lan && app.syncActivity == .idle), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(app.connection.activeAddress == lan)
+        #expect(app.syncActivity == .idle, "synced again at the new address")
+        #expect(transport.requestHosts.last == "lan.test")
+    }
 }
 
 @Suite("address test diagnostics")

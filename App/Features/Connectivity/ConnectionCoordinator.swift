@@ -174,24 +174,26 @@ final class ConnectionCoordinator {
         guard let account else { return [] }
         switch effect {
         case .probeAll:
+            logger.notice("Checking \(account.addresses.count, privacy: .public) addresses")
             let results = await probeAll(account.addresses)
             return machine.handle(.probed(results))
         case .verify(let id):
             guard let address = account.address(id) else { return machine.handle(.verificationFailed(id, "removed")) }
+            logger.notice("Checking that address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) leads to the same library")
             return machine.handle(await verify(address))
         case .activate(let id):
             guard let address = account.address(id), let configuration = try? address.configuration() else { return [] }
             endpoint?.activate(configuration, addressID: id)
             ActiveAddressRecord.save(id, defaults: sharedDefaults)
-            logger.info("Using address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) of \(account.addresses.count, privacy: .public)")
+            logger.notice("Using address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) of \(account.addresses.count, privacy: .public)")
             onSwitch?(address)
             return []
         case .noneUsable:
-            logger.info("No address answered")
+            logger.notice("No address answered")
             return []
         case .signInNeeded(let id):
             guard let address = account.address(id) else { return [] }
-            logger.info("Address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) needs its own sign-in")
+            logger.notice("Address \(account.addresses.firstIndex(of: address) ?? -1, privacy: .public) needs its own sign-in")
             signInAddress = address
             if account.signIn == .browser { onSignInNeeded?(address) }
             return []
@@ -249,6 +251,7 @@ final class ConnectionCoordinator {
             // The web sign-in's cookies belong to the other address's host.
             return .needsSignIn(address.id)
         } catch {
+            logger.notice("Could not sign in at an address to check it: \(String(describing: error), privacy: .private)")
             return .verificationFailed(address.id, AppModel.message(for: error))
         }
     }
