@@ -2,23 +2,30 @@ import SwiftUI
 
 /// Settings section exposing the in-app App Icon colorway picker.
 struct AppIconSettingsSection: View {
+    var body: some View {
+        Section("App Icon") {
+            AppIconNavigationRow()
+        }
+    }
+}
+
+/// Navigation row to the App Icon colorway picker (used in Appearance on iPhone, or directly in Preferences on iPad).
+struct AppIconNavigationRow: View {
     @State private var currentIcon = AppIconOption(alternateIconName: UIApplication.shared.alternateIconName)
 
     var body: some View {
-        Section("Appearance") {
-            NavigationLink {
-                AppIconPickerView()
-            } label: {
-                HStack(spacing: 12) {
-                    AppIconPreview(option: currentIcon, size: 28)
-                    Text("App Icon")
-                    Spacer()
-                    Text(currentIcon.title)
-                        .foregroundStyle(.secondary)
-                }
+        NavigationLink {
+            AppIconPickerView()
+        } label: {
+            HStack(spacing: 12) {
+                AppIconPreview(option: currentIcon, size: 28)
+                Text("App Icon")
+                Spacer()
+                Text(currentIcon.title)
+                    .foregroundStyle(.secondary)
             }
-            .accessibilityIdentifier("settings.appIcon")
         }
+        .accessibilityIdentifier("settings.appIcon")
         .onAppear {
             currentIcon = AppIconOption(alternateIconName: UIApplication.shared.alternateIconName)
         }

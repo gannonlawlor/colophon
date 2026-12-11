@@ -1169,6 +1169,12 @@ Stopped by the disk incident below; what was coherent is merged.
 - `BookCollectionModel.apply` no longer re-assigns an unchanged id list.
 - In progress: an agent on the list fix (branch to come). Not in TestFlight 0.1 (7), which also predates the large-library merge.
 
+### Settings sub-screens and Kobo position-sync options (2026-12-11)
+
+- **Settings reorganized into sub-screens:** the root Settings screen now groups detail settings into compact rows with trailing summaries — **Server & Editing** (`ServerAndEditingSettingsView`), **Kobo Sync** (`KoboSettingsView`), **Offline & Storage** (`OfflineStorageSettingsView`, combining offline covers and downloaded books), **Appearance** (`AppearanceSettingsView`, combining App Icon and iPhone Tab Bar toggles; iPad keeps App Icon directly in Preferences), **Privacy** (`PrivacySettingsView`), **Diagnostics** (`DiagnosticsSettingsView`, combining support export/crash reports and Sign-In session renewals), and **About** (`AboutSettingsView`). All existing options and accessibility identifiers are preserved inside their sub-screens; `ServerSupport` and `CWAClient` Kobo error copy updated to match the new paths (`Settings → Server & Editing`, `Settings → Kobo Sync`).
+- **Kobo position-sync mode and background flush:** added `ReadingCenter.PositionSyncMode` (`whileReading`, `onClose`, `manual`), configurable in **Settings → Kobo Sync → Update Position** (default `whileReading`). Closing a book now saves locally first and sends the Kobo update in the background under a `UIApplication` background task assertion so dismissal stays instant and backgrounding/exiting does not get suspended mid-request. Concurrent pushes for the same book (such as `.inactive` followed by `.background`) are deduplicated.
+- **Verified (iPhone 18 Pro simulator):** `make generate` and `make test` pass (log privacy + network call sites + App 333, CWAClient 277, LibraryStore 84, LibrarySync 132, UploadKit 5). Offline UI tests pass: `SettingsNavigationTests`, `ProviderCoverPreviewTests` (light), `AboutTests`, `DiagnosticsExportTests`, `IntroductionTests.testIntroductionFromSettingsAbout`, `TabBarTests.testInteractiveTabSwipe`. Live-server UI tests (`EditingAccessTests`, `AdminPanelTests`, `GatewayTests`, `TabBarTests.testOptionalTabsAndSwipingBetweenTabs`) updated for the sub-screens but not run against the local test server yet.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

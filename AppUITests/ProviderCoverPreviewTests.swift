@@ -83,13 +83,9 @@ final class ProviderCoverPreviewTests: XCTestCase {
             saveScreenshot(app, "wishlist-item-loaded-\(scheme)")
         }
         XCTContext.runActivity(named: "The switch is in Settings → Privacy and off") { _ in
-            // Tapping the selected tab returns to its first screen.
-            app.tabBars.buttons["Settings"].tap()
-            app.tabBars.buttons["Settings"].tap()
-            XCTAssertTrue(app.element("settings.wishlist").waitForExistence(timeout: 10), "back in Settings")
+            app.openSettingsSection("settings.privacy", title: "Privacy")
             let toggle = app.switches["settings.privacy.providerCovers"]
-            for _ in 0..<10 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
-            XCTAssertTrue(toggle.isHittable, "the privacy switch")
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the privacy switch")
             XCTAssertEqual(toggle.value as? String, "0", "off by default")
             saveScreenshot(app, "privacy-setting-\(scheme)")
         }

@@ -281,10 +281,9 @@ final class GatewayTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Kobo position requests") { _ in
-            app.openSettingsRoot()
+            app.openSettingsSection("settings.kobo", title: "Kobo Sync")
             let status = app.element("settings.reading.koboStatus")
-            for _ in 0..<8 where !(status.exists && status.isHittable) { app.swipeUp() }
-            XCTAssertTrue(status.waitForExistence(timeout: 10), "Kobo status in Settings")
+            XCTAssertTrue(status.waitForExistence(timeout: 10), "Kobo status in Settings → Kobo Sync")
             if koboPasses {
                 XCTAssertTrue(status.label.contains("Linked"), "Kobo requests pass the gateway: \(status.label)")
             } else {

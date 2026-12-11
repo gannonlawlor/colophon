@@ -272,8 +272,9 @@ final class ReaderModel {
         return toc.last { KoboPosition.normalise($0.link.href) == href }?.title
     }
 
-    /// Saves the current position; `immediately` also sends it to the server now.
-    func savePosition(_ locator: Locator, immediately: Bool = false) async {
+    /// Saves the current position; `immediately` also sends it to the server now when
+    /// `scheduleNetworkPush` is true and the sync mode allows it.
+    func savePosition(_ locator: Locator, immediately: Bool = false, scheduleNetworkPush: Bool = true) async {
         guard let publication else { return }
         let hrefs = publication.readingOrder.map(\.href)
         let index = KoboPosition.readingOrderIndex(for: locator.href.string, hrefs: hrefs)
@@ -328,7 +329,7 @@ final class ReaderModel {
             next.needsPush = true
         }
         record = next
-        center.savePosition(next, uuid: book.uuid, immediately: immediately && next.needsPush)
+        center.savePosition(next, uuid: book.uuid, immediately: immediately && next.needsPush, scheduleNetworkPush: scheduleNetworkPush)
     }
 
     /// Kobo's `Source`: the chapter's path inside the EPUB, without percent-encoding.
@@ -339,14 +340,25 @@ final class ReaderModel {
         return value
     }
 
-    /// The reader is closing or the app is leaving: save and send the latest position now.
-    func flush() async {
+    /// The reader is closing or the app is leaving: save the latest position and (unless the
+    /// sync mode is manual) send it to the server under a background task assertion.
+    func flush(awaitPush: Bool = true) async {
         saveTask?.cancel()
         saveTask = nil
-        if let locator = navigator?.currentLocation ?? locator {
-            await savePosition(locator, immediately: true)
+        let run: () async -> Void = {
+            if let locator = self.navigator?.currentLocation ?? self.locator {
+                await self.savePosition(locator, immediately: false, scheduleNetworkPush: false)
+            }
+            if awaitPush {
+                await self.center.pushIfAutomatic(bookID: self.book.bookID, uuid: self.book.uuid)
+            } else {
+                self.center.pushInBackgroundIfAutomatic(bookID: self.book.bookID, uuid: self.book.uuid)
+            }
+        }
+        if awaitPush {
+            await center.withBackgroundTime("Sync reading position", work: run)
         } else {
-            await center.push(bookID: book.bookID, uuid: book.uuid)
+            await run()
         }
     }
 
@@ -415,7 +427,7 @@ final class ReaderModel {
         defer { isCheckingKobo = false }
         // Make sure this device's latest position is saved before comparing.
         saveTask?.cancel()
-        if let current = navigator?.currentLocation ?? locator { await savePosition(current) }
+        if let current = navigator?.currentLocation ?? locator { await savePosition(current, scheduleNetworkPush: false) }
         guard let server = await center.serverState(uuid: book.uuid) else {
             if manual { await center.push(bookID: book.bookID, uuid: book.uuid) }
             return
@@ -423,7 +435,9 @@ final class ReaderModel {
         switch KoboPosition.decide(local: record, server: server) {
         case .stay:
             markInStep(with: server)
-            if record?.needsPush == true { await center.push(bookID: book.bookID, uuid: book.uuid) }
+            if record?.needsPush == true, manual || center.positionSyncMode == .whileReading {
+                await center.push(bookID: book.bookID, uuid: book.uuid)
+            }
             if manual { banner = .inStep }
         case .jump(let state):
             guard let target = await locator(for: state, in: publication) else { return }

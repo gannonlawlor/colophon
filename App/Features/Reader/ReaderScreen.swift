@@ -180,15 +180,21 @@ private struct ReaderContent: View {
     }
 
     private var syncCaption: String {
-        guard app.reading.syncsWithKobo else { return "Kobo sync is off (Settings → Reading)." }
+        guard app.reading.syncsWithKobo else { return "Kobo sync is off (Settings → Kobo Sync)." }
         switch app.reading.koboLink {
         case .serverDisabled: return "The server’s Kobo sync is off."
         case .invalidToken: return "The server refused the Kobo token."
         case .failed(let message): return message
         case .off: return "Kobo sync is off."
         case .unknown, .linked:
-            if model.isKEPUB { return "Kobo edition: positions match your Kobo exactly." }
-            return "Positions sync by percentage (not the Kobo edition)."
+            let precision = model.isKEPUB
+                ? "Kobo edition: positions match your Kobo exactly."
+                : "Positions sync by percentage (not the Kobo edition)."
+            switch app.reading.positionSyncMode {
+            case .whileReading: return precision
+            case .onClose: return "\(precision) Sends when closing."
+            case .manual: return "\(precision) Manual updates only."
+            }
         }
     }
 
@@ -230,7 +236,7 @@ private struct ReaderContent: View {
         guard !closing else { return }
         closing = true
         Task {
-            await model.flush()
+            await model.flush(awaitPush: false)
             app.reading.presented = nil
         }
     }

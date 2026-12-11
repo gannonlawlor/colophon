@@ -1,6 +1,25 @@
 import SwiftUI
 
-/// Settings → Offline: Keep Covers Offline (estimate first, progress, cancel), cellular switch,
+/// Settings → Offline & Storage: offline cover cache and downloaded books.
+struct OfflineStorageSettingsView: View {
+    var body: some View {
+        Form {
+            OfflineSettingsSection()
+            DownloadedBooksSettingsSection()
+        }
+        .navigationTitle("Offline & Storage")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    static func summary(covers: OfflineCovers, reading: ReadingCenter) -> String {
+        if covers.isRunning { return "Downloading…" }
+        let total = covers.usage.bytes + covers.browsingCacheBytes + reading.downloadedSize
+        guard total > 0 else { return "None" }
+        return OfflineCovers.format(bytes: total)
+    }
+}
+
+/// Settings → Offline & Storage: Keep Covers Offline (estimate first, progress, cancel), cellular switch,
 /// storage used, Clear Caches.
 struct OfflineSettingsSection: View {
     @Environment(AppModel.self) private var app

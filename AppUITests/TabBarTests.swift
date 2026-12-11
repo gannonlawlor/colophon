@@ -44,8 +44,7 @@ final class TabBarTests: XCTestCase {
 
         // Slow interactive drag left slides Settings in and commits.
         drag(from: 0.85, to: 0.20)
-        XCTAssertTrue(app.switches["settings.tabs.recentlyAdded"].waitForExistence(timeout: 10)
-                      || app.navigationBars["Settings"].waitForExistence(timeout: 10), "slid to Settings")
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "slid to Settings")
         XCTAssertTrue(tabs["Settings"].isSelected)
 
         // Edge rubber-band at the last tab stays on Settings.
@@ -55,6 +54,7 @@ final class TabBarTests: XCTestCase {
         // Enable both optional tabs and interactively swipe across all four tabs and back.
         setTab("recentlyAdded", on: true)
         setTab("shelves", on: true)
+        app.openSettingsRoot()
         XCTAssertTrue(tabs["Recently Added"].waitForExistence(timeout: 5))
         XCTAssertTrue(tabs["Shelves"].waitForExistence(timeout: 5))
 
@@ -190,12 +190,15 @@ final class TabBarTests: XCTestCase {
         }
     }
 
-    /// Sets one of the Tab Bar switches in Settings (which must be showing).
+    /// Sets one of the Tab Bar switches in Settings → Appearance.
     @MainActor
     private func setTab(_ name: String, on: Bool) {
+        if !app.navigationBars["Appearance"].exists {
+            app.openSettingsSection("settings.appearance", title: "Appearance")
+        }
         let toggle = app.switches["settings.tabs.\(name)"]
         let tabBarTop = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.windows.firstMatch.frame.maxY
-        for _ in 0..<8 where !(toggle.exists && toggle.isHittable && toggle.frame.maxY < tabBarTop - 8) {
+        for _ in 0..<6 where !(toggle.exists && toggle.isHittable && toggle.frame.maxY < tabBarTop - 8) {
             app.swipeUp()
         }
         XCTAssertTrue(toggle.exists, "\(name) tab switch")

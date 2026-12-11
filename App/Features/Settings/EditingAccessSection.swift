@@ -2,7 +2,44 @@ import CWAClient
 import LibrarySync
 import SwiftUI
 
-/// Settings → Server: whether this server version may be edited, the switch that turns editing
+/// Settings → Server & Editing: server version, permissions, editing compatibility/toggle, and
+/// probed server features.
+struct ServerAndEditingSettingsView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            if let info = app.serverInfo {
+                Section("Server") {
+                    LabeledContent("Version", value: "CWA \(info.version.description)")
+                    NavigationLink {
+                        AccountFeaturesView()
+                    } label: {
+                        LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
+                    }
+                    .accessibilityIdentifier("settings.features")
+                }
+            }
+            EditingAccessSection()
+        }
+        .navigationTitle("Server & Editing")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    static func summary(serverInfo: ServerInfo?, writeAccess: WriteAccessGrant?) -> String {
+        guard let info = serverInfo else { return "" }
+        switch WriteAccessPolicy.decide(version: info.version, grant: writeAccess, compatibility: info.version.appCompatibility) {
+        case .allowed where info.version.appCompatibility == .tested:
+            return "CWA \(info.version.description)"
+        case .allowed:
+            return "Editing On"
+        default:
+            return "Read Only"
+        }
+    }
+}
+
+/// Settings → Server & Editing: whether this server version may be edited, the switch that turns editing
 /// on for an untested version (after the write self-check), and what the server offers.
 struct EditingAccessSection: View {
     @Environment(AppModel.self) private var app

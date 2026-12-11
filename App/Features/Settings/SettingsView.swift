@@ -3,7 +3,7 @@ import LibraryStore
 import LibrarySync
 import SwiftUI
 
-/// Account, server, sync status and sign-out.
+/// Account, server, library tools, preferences, diagnostics, and sign-out.
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var confirmSignOut = false
@@ -29,19 +29,22 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.addresses")
                         LabeledContent("User", value: account.username)
-                    }
-                    if let info = app.serverInfo {
-                        LabeledContent("Version", value: "CWA \(info.version.description)")
                         NavigationLink {
-                            AccountFeaturesView()
+                            ServerAndEditingSettingsView()
                         } label: {
-                            LabeledContent("Permissions", value: info.permissions.roleNames.joined(separator: ", ").ifEmpty("read only"))
+                            LabeledContent {
+                                Text(ServerAndEditingSettingsView.summary(
+                                    serverInfo: app.serverInfo,
+                                    writeAccess: account.writeAccess
+                                ))
+                            } label: {
+                                Label("Server & Editing", systemImage: "checkmark.seal")
+                            }
                         }
-                        .accessibilityIdentifier("settings.features")
+                        .accessibilityIdentifier("settings.serverAndEditing")
                     }
                 }
-                EditingAccessSection()
-                Section {
+                Section("Library") {
                     NavigationLink(value: BrowseRoute.attention) {
                         Label("Needs Attention", systemImage: "wand.and.stars")
                     }
@@ -70,10 +73,6 @@ struct SettingsView: View {
                         Label("Wishlist", systemImage: "star")
                     }
                     .accessibilityIdentifier("settings.wishlist")
-                } header: {
-                    Text("Library")
-                } footer: {
-                    Text("Books missing a cover, description, tags and more (also in Recently Added), which providers Fetch Metadata asks and in which order, what you have sent to your devices, books you have uploaded, and books you want (scan an ISBN to remember one).")
                 }
                 if app.showsAdmin, let admin = app.makeAdminModel() {
                     Section {
@@ -87,13 +86,48 @@ struct SettingsView: View {
                         Text("Library refresh, server tasks, background jobs and duplicates. Shown to admin accounts only.")
                     }
                 }
-                if app.navigator.usesTabs {
-                    TabBarSettingsSection()
+                Section("Preferences") {
+                    NavigationLink {
+                        KoboSettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(KoboSettingsView.summary(for: app.reading))
+                        } label: {
+                            Label("Kobo Sync", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.kobo")
+                    NavigationLink {
+                        OfflineStorageSettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(OfflineStorageSettingsView.summary(covers: app.offlineCovers, reading: app.reading))
+                        } label: {
+                            Label("Offline & Storage", systemImage: "internaldrive")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.offlineStorage")
+                    if app.navigator.usesTabs {
+                        NavigationLink {
+                            AppearanceSettingsView()
+                        } label: {
+                            Label("Appearance", systemImage: "paintbrush")
+                        }
+                        .accessibilityIdentifier("settings.appearance")
+                    } else {
+                        AppIconNavigationRow()
+                    }
+                    NavigationLink {
+                        PrivacySettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(app.providerImages.loadsAutomatically ? "Previews On" : "Previews Off")
+                        } label: {
+                            Label("Privacy", systemImage: "hand.raised")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.privacy")
                 }
-                ReadingSettingsSection()
-                OfflineSettingsSection()
-                PrivacySettingsSection()
-                AppIconSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity, detailsPause: app.detailsPause))
                         .accessibilityIdentifier("settings.syncStatus")
@@ -103,9 +137,30 @@ struct SettingsView: View {
                     Button("Sync Now") { app.refresh() }
                         .disabled(app.isSyncing)
                 }
-                SessionDiagnosticsSection()
-                DiagnosticsSettingsSection()
-                AboutSettingsSection()
+                Section("App") {
+                    NavigationLink {
+                        DiagnosticsSettingsView()
+                    } label: {
+                        LabeledContent {
+                            if app.diagnosticReports.count > 0 {
+                                Text(DiagnosticsText.reportCount(app.diagnosticReports.count))
+                            }
+                        } label: {
+                            Label("Diagnostics", systemImage: "stethoscope")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.diagnostics")
+                    NavigationLink {
+                        AboutSettingsView()
+                    } label: {
+                        LabeledContent {
+                            Text(AppVersion.current)
+                        } label: {
+                            Label("About", systemImage: "info.circle")
+                        }
+                    }
+                    .accessibilityIdentifier("settings.about")
+                }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmSignOut = true }
                         .accessibilityIdentifier("settings.signOut")
@@ -124,11 +179,30 @@ struct SettingsView: View {
             .task(id: app.syncActivity) {
                 lastFullSync = try? app.store.syncDate(SyncStateKey.lastFullSync)
             }
+            .onAppear {
+                app.offlineCovers.refreshUsage()
+                app.diagnosticReports.refresh()
+            }
         }
         .inNavigationStack(embedsStack)
     }
 }
 
+/// Settings → Appearance: app icon and (on iPhone) optional tabs.
+struct AppearanceSettingsView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            AppIconSettingsSection()
+            if app.navigator.usesTabs {
+                TabBarSettingsSection()
+            }
+        }
+        .navigationTitle("Appearance")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
 /// Which optional tabs the iPhone tab bar shows. Library and Settings are always there.
 struct TabBarSettingsSection: View {

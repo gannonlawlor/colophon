@@ -165,6 +165,26 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10), "Settings root", file: file, line: line)
     }
 
+    /// Opens a sub-screen from the Settings tab root.
+    @MainActor
+    func openSettingsSection(_ identifier: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsRoot(file: file, line: line)
+        let row = element(identifier)
+        let tabBarTop = tabBars.firstMatch.exists ? tabBars.firstMatch.frame.minY : windows.firstMatch.frame.maxY
+        let navBarBottom = navigationBars["Settings"].exists ? navigationBars["Settings"].frame.maxY : 0
+        func isClear() -> Bool {
+            row.exists && row.isHittable && row.frame.minY > navBarBottom + 4 && row.frame.maxY < tabBarTop - 8
+        }
+        for _ in 0..<6 where !isClear() { swipeUp() }
+        for _ in 0..<6 where !isClear() { swipeDown() }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(title) row in Settings", file: file, line: line)
+        for _ in 0..<2 where !navigationBars[title].exists {
+            row.tap()
+            if navigationBars[title].waitForExistence(timeout: 5) { return }
+        }
+        XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 10), "\(title) screen", file: file, line: line)
+    }
+
     /// Replaces the library search text; an empty string clears it and ends the search.
     @MainActor
     func searchLibrary(_ text: String, file: StaticString = #filePath, line: UInt = #line) {

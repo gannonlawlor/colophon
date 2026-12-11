@@ -219,7 +219,7 @@ struct ServerSupportTests {
         let summary = ServerSupport.summary
         #expect(summary.contains("Calibre-Web-Automated 4.x"))
         #expect(summary.contains("tested with \(ServerVersion.testedVersionsText);"), "every tested version is named")
-        #expect(summary.contains("read-only until you turn editing on in Settings → Editing"))
+        #expect(summary.contains("read-only until you turn editing on in Settings → Server & Editing"))
         #expect(summary.contains("plain Calibre-Web, aren’t supported yet"))
     }
 
@@ -229,7 +229,7 @@ struct ServerSupportTests {
         #expect(ServerSupport.versionLine(.tested).kind == .ok)
         let warning = ServerSupport.versionLine(untested)
         #expect(warning.kind == .warning)
-        #expect(warning.detail?.contains("read-only") == true && warning.detail?.contains("Settings → Editing") == true)
+        #expect(warning.detail?.contains("read-only") == true && warning.detail?.contains("Settings → Server & Editing") == true)
         let failure = ServerSupport.versionLine(other)
         #expect(failure.kind == .failure)
         #expect(failure.detail?.contains("CWA 4.x only") == true)

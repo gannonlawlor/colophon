@@ -6,7 +6,7 @@ import Foundation
 ///
 /// - Calibre-Web-Automated 4.x connects.
 /// - The tested versions (`ServerVersion.testedVersions`: 4.0.6, 4.0.7 and 4.0.8) can be edited at once.
-/// - Other 4.x versions connect read-only until editing is turned on in Settings → Editing.
+/// - Other 4.x versions connect read-only until editing is turned on in Settings → Server & Editing.
 /// - Other major versions, and plain Calibre-Web, are not supported yet.
 enum ServerSupport {
     /// "4.0.6, 4.0.7 and 4.0.8": every version editing is on by default for.
@@ -15,7 +15,7 @@ enum ServerSupport {
 
     /// The whole policy, shown before anything fails (the connection screen, the introduction).
     static var summary: String {
-        "Colophon works with Calibre-Web-Automated \(supportedSeries). It is tested with \(testedVersion); other \(supportedSeries) versions connect read-only until you turn editing on in Settings → Editing. Other versions, and plain Calibre-Web, aren’t supported yet."
+        "Colophon works with Calibre-Web-Automated \(supportedSeries). It is tested with \(testedVersion); other \(supportedSeries) versions connect read-only until you turn editing on in Settings → Server & Editing. Other versions, and plain Calibre-Web, aren’t supported yet."
     }
 
     /// For a server that answers but is not CWA (no CWA status page at `/health`).
@@ -40,7 +40,7 @@ enum ServerSupport {
 
     /// For a 4.x version other than the tested one.
     static func untested(_ version: ServerVersion) -> String {
-        "Colophon hasn’t been tested with CWA \(version.description) yet (tested: \(testedVersion)). It connects read-only; you can turn editing on in Settings → Editing after a quick check."
+        "Colophon hasn’t been tested with CWA \(version.description) yet (tested: \(testedVersion)). It connects read-only; you can turn editing on in Settings → Server & Editing after a quick check."
     }
 
     /// The line Test Address shows for a version.

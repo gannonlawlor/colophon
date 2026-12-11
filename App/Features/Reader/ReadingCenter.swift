@@ -3,6 +3,7 @@ import Foundation
 import LibraryStore
 import Observation
 import os
+import UIKit
 
 /// The network calls reading needs. `live` wires the signed-in client; tests pass closures.
 struct ReadingService: Sendable {
@@ -60,6 +61,45 @@ final class ReadingCenter {
         case failed(String)
     }
 
+    /// When Colophon sends this device's reading position to the server's Kobo sync state.
+    enum PositionSyncMode: String, CaseIterable, Identifiable, Sendable {
+        /// Throttled while reading (`pushInterval`) plus immediately on close or leaving the app.
+        case whileReading
+        /// Only when closing the book or leaving/backgrounding the app.
+        case onClose
+        /// Only when requested manually from the reader menu.
+        case manual
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .whileReading: "While Reading"
+            case .onClose: "When Closing Book or App"
+            case .manual: "Manual Only"
+            }
+        }
+
+        var shortTitle: String {
+            switch self {
+            case .whileReading: "While Reading"
+            case .onClose: "On Close"
+            case .manual: "Manual"
+            }
+        }
+
+        var footer: String {
+            switch self {
+            case .whileReading:
+                "Sends your position to the server periodically as you read, and immediately when you close the book or leave the app."
+            case .onClose:
+                "Sends your position only when you close the book or leave the app, with no updates while turning pages."
+            case .manual:
+                "Never sends your position automatically. Use Sync Position with Kobo in the reader’s menu when you want to update it."
+            }
+        }
+    }
+
     /// Progress badges, downloaded books and Continue Reading, kept current from the store.
     private(set) var overview: ReadingOverview = .empty
     private(set) var activities: [Int: DownloadActivity] = [:]
@@ -81,6 +121,7 @@ final class ReadingCenter {
 
     private var downloadTasks: [Int: Task<Void, Never>] = [:]
     private var pushTasks: [Int: Task<Void, Never>] = [:]
+    private var activePushes: [Int: Task<Bool, Never>] = [:]
     private var lastPush: [Int: Date] = [:]
     private var tokenTask: Task<String?, Never>?
     /// The sweep of stray files at the start of a session; a download waits for it before
@@ -102,15 +143,36 @@ final class ReadingCenter {
     // MARK: - Preferences
 
     static let syncKey = "reader.koboSync"
+    static let positionSyncModeKey = "reader.koboSyncMode"
     static let preferKEPUBKey = "reader.preferKEPUB"
 
-    /// Settings → Reading: keep the reading position in step with the Kobo (default on).
+    /// Settings → Kobo Sync: keep the reading position in step with the Kobo (default on).
     var syncsWithKobo: Bool {
         get { access(keyPath: \.syncsWithKobo); return defaults.storedBool(forKey: Self.syncKey) ?? true }
         set {
             withMutation(keyPath: \.syncsWithKobo) { defaults.set(newValue, forKey: Self.syncKey) }
             koboLink = newValue ? (loadToken() == nil ? .unknown : .linked) : .off
+            if !newValue { cancelScheduledPushes() }
         }
+    }
+
+    /// Settings → Kobo Sync: when reading positions are sent automatically (default while reading).
+    var positionSyncMode: PositionSyncMode {
+        get {
+            access(keyPath: \.positionSyncMode)
+            guard let raw = defaults.string(forKey: Self.positionSyncModeKey),
+                  let mode = PositionSyncMode(rawValue: raw) else { return .whileReading }
+            return mode
+        }
+        set {
+            withMutation(keyPath: \.positionSyncMode) { defaults.set(newValue.rawValue, forKey: Self.positionSyncModeKey) }
+            if newValue != .whileReading { cancelScheduledPushes() }
+        }
+    }
+
+    private func cancelScheduledPushes() {
+        for task in pushTasks.values { task.cancel() }
+        pushTasks = [:]
     }
 
     /// Download the Kobo edition (KEPUB, converted by the server) so positions match the Kobo to
@@ -135,8 +197,10 @@ final class ReadingCenter {
     func reset(service: ReadingService?, loadToken: @escaping () -> String?, saveToken: @escaping (String?) -> Void) {
         for task in downloadTasks.values { task.cancel() }
         for task in pushTasks.values { task.cancel() }
+        for task in activePushes.values { task.cancel() }
         downloadTasks = [:]
         pushTasks = [:]
+        activePushes = [:]
         lastPush = [:]
         activities = [:]
         tokenTask = nil
@@ -369,15 +433,24 @@ final class ReadingCenter {
         koboLink = .invalidToken
     }
 
-    /// Saves a position here; it is sent to the server shortly (at most every `pushInterval`
-    /// seconds per book while reading) or at once with `immediately`.
-    func savePosition(_ record: ReadingProgressRecord, uuid: String, immediately: Bool = false) {
+    /// Saves a position here; depending on `positionSyncMode`, it is sent shortly (at most every
+    /// `pushInterval` seconds per book while reading) or at once with `immediately`.
+    func savePosition(_ record: ReadingProgressRecord, uuid: String, immediately: Bool = false, scheduleNetworkPush: Bool = true) {
         do { try store.saveReadingProgress(record) } catch {
             logger.error("Position not saved: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             return
         }
-        guard record.needsPush else { return }
-        schedulePush(bookID: record.bookID, uuid: uuid, immediately: immediately)
+        guard scheduleNetworkPush, record.needsPush else { return }
+        switch positionSyncMode {
+        case .whileReading:
+            schedulePush(bookID: record.bookID, uuid: uuid, immediately: immediately)
+        case .onClose:
+            if immediately {
+                schedulePush(bookID: record.bookID, uuid: uuid, immediately: true)
+            }
+        case .manual:
+            break
+        }
     }
 
     func schedulePush(bookID: Int, uuid: String, immediately: Bool) {
@@ -400,44 +473,111 @@ final class ReadingCenter {
         }
     }
 
+    /// Runs `work` while holding an iOS background task assertion so closing or leaving the app
+    /// does not suspend mid-request.
+    func withBackgroundTime(_ name: String, work: () async -> Void) async {
+        let guardTask = BackgroundTaskGuard(name: name)
+        defer { guardTask.end() }
+        await work()
+    }
+
+    /// Sends a book's saved position immediately when automatic sync allows it (closing the book
+    /// or leaving the app), cancelling any delayed timer.
+    @discardableResult
+    func pushIfAutomatic(bookID: Int, uuid: String) async -> Bool {
+        guard syncsWithKobo, positionSyncMode != .manual else { return false }
+        pushTasks[bookID]?.cancel()
+        pushTasks[bookID] = nil
+        return await push(bookID: bookID, uuid: uuid)
+    }
+
+    /// Starts an immediate background-protected push when automatic sync allows it, without
+    /// blocking the caller (used when closing the reader so dismissal stays instant).
+    func pushInBackgroundIfAutomatic(bookID: Int, uuid: String) {
+        guard syncsWithKobo, positionSyncMode != .manual, service != nil else { return }
+        pushTasks[bookID]?.cancel()
+        pushTasks[bookID] = Task { [weak self] in
+            guard let self else { return }
+            self.pushTasks[bookID] = nil
+            await self.withBackgroundTime("Sync reading position") {
+                _ = await self.push(bookID: bookID, uuid: uuid)
+            }
+        }
+    }
+
     /// Sends a book's saved position if it still needs sending. Returns whether it is stored.
+    /// Deduplicates concurrent pushes for the same book (for example `.inactive` then `.background`).
     @discardableResult
     func push(bookID: Int, uuid: String) async -> Bool {
+        if let existing = activePushes[bookID] {
+            let result = await existing.value
+            // Re-check in case a newer position was saved while the first push was in flight.
+            guard (try? store.readingProgress(bookID: bookID))?.needsPush == true else { return result }
+        }
         guard syncsWithKobo, isServerAvailable(), mayWrite(), let service,
               let record = try? store.readingProgress(bookID: bookID), record.needsPush else { return false }
-        guard let token = await token() else { return false }
-        lastPush[bookID] = Date()
-        do {
-            try await service.writeState(token, record.koboUpdate(bookUUID: uuid))
-            try store.markReadingProgressPushed(bookID: bookID, localUpdatedAt: record.localUpdatedAt, serverTimestamp: nil)
-            koboLink = .linked
-            return true
-        } catch KoboSyncError.invalidToken {
-            await tokenRefused()
-        } catch KoboSyncError.blockedByGateway(let host) {
-            koboLink = .failed(KoboSyncError.gatewayMessage(host))
-        } catch {
-            logger.notice("Position not sent: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
+        let task = Task<Bool, Never> { [weak self] in
+            guard let self else { return false }
+            guard let token = await self.token() else { return false }
+            self.lastPush[bookID] = Date()
+            do {
+                try await service.writeState(token, record.koboUpdate(bookUUID: uuid))
+                try self.store.markReadingProgressPushed(bookID: bookID, localUpdatedAt: record.localUpdatedAt, serverTimestamp: nil)
+                self.koboLink = .linked
+                return true
+            } catch KoboSyncError.invalidToken {
+                await self.tokenRefused()
+            } catch KoboSyncError.blockedByGateway(let host) {
+                self.koboLink = .failed(KoboSyncError.gatewayMessage(host))
+            } catch {
+                self.logger.notice("Position not sent: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
+            }
+            return false
         }
-        return false
+        activePushes[bookID] = task
+        let result = await task.value
+        if activePushes[bookID] == task { activePushes[bookID] = nil }
+        return result
     }
 
     /// Sends every position still waiting (foreground, server back, reader closed).
     func flushPending() async {
-        guard syncsWithKobo, service != nil, isServerAvailable(), mayWrite() else { return }
+        guard syncsWithKobo, positionSyncMode != .manual, service != nil, isServerAvailable(), mayWrite() else { return }
         guard let pending = try? store.readingProgressNeedingPush(), !pending.isEmpty else { return }
+        let skipOpenBookID = positionSyncMode == .onClose ? presented?.bookID : nil
         let uuids = (try? store.bookIDsByUUID()).map { Dictionary($0.map { ($0.value, $0.key) }, uniquingKeysWith: { a, _ in a }) } ?? [:]
-        for record in pending {
-            guard let uuid = uuids[record.bookID] else { continue }
-            pushTasks[record.bookID]?.cancel()
-            pushTasks[record.bookID] = nil
-            await push(bookID: record.bookID, uuid: uuid)
+        await withBackgroundTime("Sync reading positions") {
+            for record in pending where record.bookID != skipOpenBookID {
+                guard let uuid = uuids[record.bookID] else { continue }
+                pushTasks[record.bookID]?.cancel()
+                pushTasks[record.bookID] = nil
+                await push(bookID: record.bookID, uuid: uuid)
+            }
         }
     }
 
     /// Records that a pulled server position is now this device's position.
     func adoptServerPosition(_ record: ReadingProgressRecord) {
         try? store.saveReadingProgress(record)
+    }
+}
+
+/// Holds an iOS background task assertion until `end()` is called or iOS expires it.
+@MainActor
+private final class BackgroundTaskGuard {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            Task { @MainActor in self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        let current = id
+        id = .invalid
+        UIApplication.shared.endBackgroundTask(current)
     }
 }
 

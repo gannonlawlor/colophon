@@ -80,15 +80,14 @@ final class IntroductionTests: XCTestCase {
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
         XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
-        app.openSettingsRoot()
+        app.openSettingsSection("settings.about", title: "About")
         let row = app.buttons["settings.about.introduction"]
-        for _ in 0..<8 where !row.isHittable { app.swipeUp() }
-        XCTAssertTrue(row.isHittable, "Introduction under About")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Introduction under About")
         row.tap()
         XCTAssertTrue(app.element("intro.title").waitForExistence(timeout: 10), "introduction again")
         XCTAssertFalse(app.buttons["intro.skip"].exists, "nothing to skip from Settings")
         app.buttons["intro.continue"].tap()
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "back in Settings")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "back in About")
     }
 
     /// Screenshots for review: dark mode and the largest accessibility text size.

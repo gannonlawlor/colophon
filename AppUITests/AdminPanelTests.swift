@@ -49,9 +49,9 @@ final class AdminPanelTests: XCTestCase {
             dismissLateSavePasswordPrompt()
             openSettings(app)
             let entry = app.element("settings.admin")
-            // Settings gained the Editing section above it: the row may be below the fold, and the
-            // list is lazy (rows exist only once scrolled to).
-            XCTAssertTrue(app.staticTexts["Permissions"].waitForExistence(timeout: 20), "server info loaded")
+            let server = app.element("settings.serverAndEditing")
+            XCTAssertTrue(server.waitForExistence(timeout: 20), "server row")
+            waitUntil(server, "label CONTAINS %@", "CWA", timeout: 20, "server info loaded")
             for _ in 0..<4 where !(entry.exists && entry.isHittable) { app.swipeUp() }
             XCTAssertTrue(entry.waitForExistence(timeout: 30), "admin entry in Settings")
             entry.tap()
@@ -75,9 +75,9 @@ final class AdminPanelTests: XCTestCase {
             app.dismissEarlierJobReport()
             dismissLateSavePasswordPrompt()
             openSettings(app)
-            // The roles row appears once server info has loaded; the admin row would sit just
-            // below the Library section (scrolled to: the list is lazy and Editing sits above it).
-            XCTAssertTrue(app.staticTexts["Permissions"].waitForExistence(timeout: 20), "server info loaded")
+            let server = app.element("settings.serverAndEditing")
+            XCTAssertTrue(server.waitForExistence(timeout: 20), "server row")
+            waitUntil(server, "label CONTAINS %@", "CWA", timeout: 20, "server info loaded")
             let uploads = app.element("settings.uploads")
             for _ in 0..<4 where !(uploads.exists && uploads.isHittable) { app.swipeUp() }
             XCTAssertTrue(uploads.waitForExistence(timeout: 5))

@@ -1,5 +1,17 @@
 import SwiftUI
 
+/// Settings → Diagnostics: support export, crash/hang reports, and sign-in renewal diagnostics.
+struct DiagnosticsSettingsView: View {
+    var body: some View {
+        Form {
+            DiagnosticsSettingsSection()
+            SessionDiagnosticsSection()
+        }
+        .navigationTitle("Diagnostics")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Settings → Diagnostics: export a redacted report for support, and the stored crash and hang
 /// reports. Nothing is sent automatically.
 struct DiagnosticsSettingsSection: View {

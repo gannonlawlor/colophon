@@ -13,13 +13,10 @@ final class DiagnosticsExportTests: XCTestCase {
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
         XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
-        app.tabBars.buttons["Settings"].tap()
+        app.openSettingsSection("settings.diagnostics", title: "Diagnostics")
 
         let export = app.element("settings.exportDiagnostics")
-        for _ in 0..<8 where !export.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(export.isHittable, "Export Diagnostics is in Settings")
+        XCTAssertTrue(export.waitForExistence(timeout: 5), "Export Diagnostics is in Diagnostics")
         XCTAssertEqual(app.element("settings.crashReportCount").label.contains("None"), true,
                        "no MetricKit reports in synthetic mode")
         export.tap()

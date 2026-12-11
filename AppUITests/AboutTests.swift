@@ -12,12 +12,11 @@ final class AboutTests: XCTestCase {
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
         XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
-        app.openSettingsRoot()
+        app.openSettingsSection("settings.about", title: "About")
 
         let version = app.element("settings.about.version")
         let acknowledgements = app.buttons["settings.about.acknowledgements"]
-        for _ in 0..<8 where !acknowledgements.isHittable { app.swipeUp() }
-        XCTAssertTrue(version.exists, "version row")
+        XCTAssertTrue(version.waitForExistence(timeout: 5), "version row")
         XCTAssertTrue(acknowledgements.isHittable, "Acknowledgements row")
         acknowledgements.tap()
 

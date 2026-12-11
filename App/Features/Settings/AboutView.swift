@@ -52,12 +52,23 @@ enum AppVersion {
     static var current: String { describe(Bundle.main.infoDictionary) }
 }
 
-/// Settings → About: version and build, and the acknowledgements.
+/// Settings → About: version and build, introduction, and acknowledgements.
+struct AboutSettingsView: View {
+    var body: some View {
+        Form {
+            AboutSettingsSection(showsHeader: false)
+        }
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct AboutSettingsSection: View {
     @State private var showsIntroduction = false
+    var showsHeader = true
 
     var body: some View {
-        Section("About") {
+        Section {
             LabeledContent("Version", value: AppVersion.current)
                 .accessibilityIdentifier("settings.about.version")
             Button {
@@ -75,6 +86,8 @@ struct AboutSettingsSection: View {
                 Label("Acknowledgements", systemImage: "text.book.closed")
             }
             .accessibilityIdentifier("settings.about.acknowledgements")
+        } header: {
+            if showsHeader { Text("About") }
         }
     }
 }

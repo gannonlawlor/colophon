@@ -170,6 +170,7 @@ private final class FakeKobo: @unchecked Sendable {
     private var _tokenReads = 0
     var server: KoboReadingState?
     var missingFormats: Set<String> = []
+    var writeDelay: Duration?
 
     var updates: [KoboStateUpdate] { lock.withLock { _updates } }
     var formats: [String] { lock.withLock { _formats } }
@@ -192,7 +193,10 @@ private final class FakeKobo: @unchecked Sendable {
                 return "0123456789abcdef0123456789abcdef"
             },
             readState: { [self] _, _ in server },
-            writeState: { [self] _, update in lock.withLock { _updates.append(update) } }
+            writeState: { [self] _, update in
+                if let writeDelay { try? await Task.sleep(for: writeDelay) }
+                lock.withLock { _updates.append(update) }
+            }
         )
     }
 }
@@ -300,6 +304,83 @@ struct ReadingCenterTests {
         #expect(!center.setToken("not a token!"))
         #expect(center.setToken(nil))
         #expect(center.koboToken == nil)
+    }
+
+    @Test func positionSyncModeDefaultsToWhileReadingAndPersists() {
+        let defaults = freshDefaults()
+        let first = ReadingCenter(store: store, files: BookFileStore(root: directory.appending(path: "ModeA")), defaults: defaults)
+        #expect(first.positionSyncMode == .whileReading)
+        first.positionSyncMode = .onClose
+        let reloaded = ReadingCenter(store: store, files: BookFileStore(root: directory.appending(path: "ModeB")), defaults: defaults)
+        #expect(reloaded.positionSyncMode == .onClose)
+        reloaded.positionSyncMode = .manual
+        #expect(first.positionSyncMode == .manual)
+    }
+
+    @Test func onCloseModeSkipsMidReadPushesAndSendsOnClose() async throws {
+        connect(storedToken: "0123456789abcdef0123456789abcdef")
+        center.positionSyncMode = .onClose
+        let record = ReadingProgressRecord(bookID: 1, progressPercent: 25, needsPush: true)
+        center.savePosition(record, uuid: "u1", immediately: false)
+        // Even waiting past the normal 1 s first-push wait sends nothing while reading.
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(kobo.updates.isEmpty)
+        #expect(try store.readingProgress(bookID: 1)?.needsPush == true)
+
+        // While the book is presented, flushPending() also skips it in onClose mode.
+        center.presented = ReaderBook(bookID: 1, uuid: "u1", title: "Emma", authors: "Jane Austen", format: "EPUB",
+                                      fileURL: directory.appending(path: "emma.epub"))
+        await center.flushPending()
+        #expect(kobo.updates.isEmpty)
+
+        // Closing or backgrounding pushes immediately.
+        let pushed = await center.pushIfAutomatic(bookID: 1, uuid: "u1")
+        #expect(pushed)
+        #expect(kobo.updates.count == 1)
+        #expect(try store.readingProgress(bookID: 1)?.needsPush == false)
+    }
+
+    @Test func manualModeNeverPushesAutomaticallyButManualPushWorks() async throws {
+        connect(storedToken: "0123456789abcdef0123456789abcdef")
+        center.positionSyncMode = .manual
+        let record = ReadingProgressRecord(bookID: 1, progressPercent: 30, needsPush: true)
+        center.savePosition(record, uuid: "u1", immediately: true)
+        let autoPushed = await center.pushIfAutomatic(bookID: 1, uuid: "u1")
+        center.pushInBackgroundIfAutomatic(bookID: 1, uuid: "u1")
+        await center.flushPending()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!autoPushed)
+        #expect(kobo.updates.isEmpty)
+        #expect(try store.readingProgress(bookID: 1)?.needsPush == true)
+
+        // Explicit manual sync still sends the position.
+        let manualPushed = await center.push(bookID: 1, uuid: "u1")
+        #expect(manualPushed)
+        #expect(kobo.updates.count == 1)
+        #expect(try store.readingProgress(bookID: 1)?.needsPush == false)
+    }
+
+    @Test func concurrentPushesForTheSameBookSendOnce() async throws {
+        kobo.writeDelay = .milliseconds(80)
+        connect(storedToken: "0123456789abcdef0123456789abcdef")
+        let record = ReadingProgressRecord(bookID: 1, progressPercent: 40, needsPush: true)
+        center.savePosition(record, uuid: "u1", immediately: false, scheduleNetworkPush: false)
+        async let first = center.push(bookID: 1, uuid: "u1")
+        async let second = center.push(bookID: 1, uuid: "u1")
+        let results = await (first, second)
+        #expect(results.0 && results.1)
+        #expect(kobo.updates.count == 1)
+    }
+
+    @Test func koboSettingsRowSummaryReflectsLinkAndMode() {
+        connect(storedToken: "0123456789abcdef0123456789abcdef")
+        #expect(KoboSettingsView.summary(for: center) == "Linked")
+        center.positionSyncMode = .onClose
+        #expect(KoboSettingsView.summary(for: center) == "Linked · On Close")
+        center.positionSyncMode = .manual
+        #expect(KoboSettingsView.summary(for: center) == "Linked · Manual")
+        center.syncsWithKobo = false
+        #expect(KoboSettingsView.summary(for: center) == "Off")
     }
 }
 

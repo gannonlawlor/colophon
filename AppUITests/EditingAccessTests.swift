@@ -29,7 +29,7 @@ final class EditingAccessTests: XCTestCase {
         app.openLibraryList(account)
 
         XCTContext.runActivity(named: "Start read-only (turn off a grant an interrupted run left)") { _ in
-            app.openSettingsRoot()
+            app.openSettingsSection("settings.serverAndEditing", title: "Server & Editing")
             let on = app.element("settings.editingOn")
             let off = app.element("settings.editingOff")
             waitUntilEither(on, off, "the Editing section once the server's version is read")
@@ -48,8 +48,8 @@ final class EditingAccessTests: XCTestCase {
             XCTAssertFalse(app.buttons["detail.edit"].isEnabled, "Edit is off")
         }
 
-        XCTContext.runActivity(named: "Settings → Editing explains and turns editing on") { _ in
-            app.openSettingsRoot()
+        XCTContext.runActivity(named: "Settings → Server & Editing explains and turns editing on") { _ in
+            app.openSettingsSection("settings.serverAndEditing", title: "Server & Editing")
             let off = app.element("settings.editingOff")
             XCTAssertTrue(off.waitForExistence(timeout: 10), "editing is off")
             XCTAssertTrue(off.label.contains("4.0.8"), off.label)
@@ -93,7 +93,7 @@ final class EditingAccessTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Turn editing off again") { _ in
-            app.openSettingsRoot()
+            app.openSettingsSection("settings.serverAndEditing", title: "Server & Editing")
             turnOffEditing()
             openBook()
             XCTAssertTrue(app.element("detail.writeBlocked").waitForExistence(timeout: 10), "read-only again")
