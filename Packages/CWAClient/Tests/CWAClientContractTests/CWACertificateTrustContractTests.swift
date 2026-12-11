@@ -51,7 +51,7 @@ struct CWACertificateTrustContractTests {
         let (response, file) = try await URLSessionTransport(trust: store)
             .download(URLRequest(url: URL(string: url + "/health")!), progress: { _, _ in })
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(response.statusCode == 200)
+        #expect([200, 503].contains(response.statusCode), "503: CWA 3.1.4's /health always reports degraded")
 
         // 3. The server presents another certificate: blocked, both fingerprints reported.
         try await rotate(store)

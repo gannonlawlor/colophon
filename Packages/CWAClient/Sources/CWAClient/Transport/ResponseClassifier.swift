@@ -40,6 +40,11 @@ public enum ResponseClassifier {
         switch response.statusCode {
         case 200...299:
             break
+        case 503 where request.path == "/health" && looksLikeJSON(response.body):
+            // CWA's own status JSON with "degraded": an answer, not a failure. CWA 3.1.4 reports
+            // degraded on every server (it looks for metadata.db at a path without a slash), and the
+            // version it carries is what the sign-in decision needs (docs/COMPATIBILITY.md).
+            break
         case 400 where request.attachesCSRF:
             // Flask-WTF answers a stale or missing token with its HTML error page. Routes that
             // refuse a request themselves (the shelf routes) answer 400 with a plain-text reason;

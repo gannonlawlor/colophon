@@ -68,16 +68,29 @@ step() {
   fi
 }
 in_dir() { (cd "$1" && shift && "$@"); }
+# swift_in <dir> <command…>: a swift test step that also fails when a suite that needs the server
+# skipped (an unreachable server, or a /health the suites do not recognise, reads as "skipped").
+swift_in() {
+  out="$CACHE_DIR/swift-step.log"
+  (cd "$1" && shift && "$@") >"$out" 2>&1
+  swift_status=$?
+  cat "$out"
+  if grep -qF -e 'skipped: "set CWA_CONTRACT_* (' -e 'skipped: "set CWA_CONTRACT_* with' -e 'skipped: "scripts/test-contract.sh starts' "$out"; then
+    echo "Suites that need the server were skipped: is it up and does /health answer as CWA?" >&2
+    return 1
+  fi
+  return $swift_status
+}
 py() { (cd "$ROOT" && mise exec -- python "$@"); }
 
-step "CWAClient contract (English)" in_dir "$ROOT/Packages/CWAClient" swift test --no-parallel --filter CWAClientContractTests "$@"
+step "CWAClient contract (English)" swift_in "$ROOT/Packages/CWAClient" swift test --no-parallel --filter CWAClientContractTests "$@"
 # The write self-check (LibrarySync) on the book the app would choose, with the library snapshot
 # compared before and after: the check must leave nothing behind (0 differences).
 SNAP_BEFORE="$CACHE_DIR/selfcheck-before.json"
 SNAP_AFTER="$CACHE_DIR/selfcheck-after.json"
 self_check() {
   py test-server/snapshot.py >"$SNAP_BEFORE" || return 1
-  (cd "$ROOT/Packages/LibraryStore" && swift test --no-parallel --filter LibrarySyncContractTests "$@") || return 1
+  swift_in "$ROOT/Packages/LibraryStore" swift test --no-parallel --filter LibrarySyncContractTests "$@" || return 1
   py test-server/snapshot.py >"$SNAP_AFTER" || return 1
   if py test-server/snapshot.py --compare "$SNAP_BEFORE" "$SNAP_AFTER" | tail -1 | grep -qx "0 difference(s)"; then
     echo "Write self-check left the library unchanged"
@@ -95,7 +108,7 @@ CONTRACT_LOCALE="${CONTRACT_LOCALE:-de}"
 locale_suite() {
   py test-server/account_locale.py set "$CONTRACT_LOCALE" || return 1
   status=0
-  (cd "$ROOT/Packages/CWAClient" && CWA_CONTRACT_LOCALE="$CONTRACT_LOCALE" swift test --no-parallel --filter CWAClientContractTests "$@") || status=1
+  swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_LOCALE="$CONTRACT_LOCALE" swift test --no-parallel --filter CWAClientContractTests "$@" || status=1
   restore_locale
   return $status
 }
@@ -107,7 +120,7 @@ header_suite() {
   echo "Header login check passed"
   py test-server/header_login.py enable || return 1
   status=0
-  (cd "$ROOT/Packages/CWAClient" && CWA_CONTRACT_HEADER_NAME=X-Colophon-User swift test --no-parallel --filter headerOnlySignInNeedsNoLoginForm "$@") || status=1
+  swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_HEADER_NAME=X-Colophon-User swift test --no-parallel --filter headerOnlySignInNeedsNoLoginForm "$@" || status=1
   restore_header_login
   return $status
 }
@@ -120,14 +133,14 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   curl -fsSk -m 2 "https://127.0.0.1:18086/_tls/fingerprint" >/dev/null 2>&1 && break
   sleep 1
 done
-step "Certificate trust (TLS stand-in)" in_dir "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
+step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
 kill "$TLS_PID" 2>/dev/null || true
 TLS_PID=""
 # Kobo device sync (Phase 7): adding a book to the editor's Kobo shelf offers it at the next sync.
 step "Kobo device sync check" py test-server/kobo_sync_check.py
 # Strong session protection (Phase 7, A6): what a changed network does to a plain and a remembered session.
 step "Session protection check" py test-server/session_drop_check.py
-step "UploadKit contract" in_dir "$ROOT/Packages/UploadKit" swift test --no-parallel --filter UploadKitContractTests "$@"
+step "UploadKit contract" swift_in "$ROOT/Packages/UploadKit" swift test --no-parallel --filter UploadKitContractTests "$@"
 
 if [ -n "$FAILED" ]; then
   echo "Contract run against CWA $CWA_VERSION: failed steps:$FAILED" >&2

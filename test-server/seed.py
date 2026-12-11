@@ -319,6 +319,35 @@ def upload_format(c: CWA, book_id: int, name: str, content: bytes) -> None:
         raise RuntimeError(f"format upload {name} failed: {r.status} {r.text[:200]}")
 
 
+def add_format(c: CWA, book_id: int, name: str, content: bytes, fmt: str) -> None:
+    """Adds a format through the server's upload route. CWA 4.0.0 imports such an upload as a new
+    book (titled "format_<id>_…", or the PDF's own title) instead (docs/COMPATIBILITY.md): then that book is removed and the
+    format is added with calibredb, so the seed library is the same on every version."""
+    newest = library_sql("select coalesce(max(id), 0) from books")[0][0]
+    upload_format(c, book_id, name, content)
+    try:
+        wait_for_format(book_id, fmt, timeout=180)
+        return
+    except RuntimeError:
+        stray = [row[0] for row in library_sql(f"select id from books where id > {int(newest)}")]
+        if not stray:
+            raise
+    log(f"this CWA imported the {fmt} as new book(s) {stray}: removing them, adding the format with calibredb")
+    docker("exec", "-u", "abc", CONTAINER, "calibredb", "remove", "--permanent",
+           "--library-path", "/calibre-library", ",".join(map(str, stray)))
+    local = os.path.join(BOOKS_DIR, ".format-" + name)
+    with open(local, "wb") as fh:
+        fh.write(content)
+    try:
+        docker("cp", local, f"{CONTAINER}:/tmp/{name}")
+    finally:
+        os.remove(local)
+    docker("exec", CONTAINER, "chown", "abc:abc", f"/tmp/{name}")
+    docker("exec", "-u", "abc", CONTAINER, "calibredb", "add_format", "--library-path", "/calibre-library",
+           str(book_id), f"/tmp/{name}")
+    wait_for_format(book_id, fmt, timeout=60)
+
+
 def ingest_copy(path: str) -> None:
     name = os.path.basename(path)
     docker("cp", path, f"{CONTAINER}:/cwa-book-ingest/{name}.part")
@@ -553,24 +582,21 @@ def main() -> None:
     pid = key_to_id["pride"]
     if "TXT" not in formats_of(pid):
         log("add TXT format to Pride and Prejudice")
-        upload_format(admin, pid, "pg1342.txt", open(os.path.join(BOOKS_DIR, "pg1342.txt"), "rb").read())
-        wait_for_format(pid, "TXT")
+        add_format(admin, pid, "pg1342.txt", open(os.path.join(BOOKS_DIR, "pg1342.txt"), "rb").read(), "TXT")
     fid = key_to_id["frankenstein"]
     if "PDF" not in formats_of(fid):
         log("add PDF format to Frankenstein")
-        upload_format(admin, fid, "frankenstein.pdf", gen.make_pdf(
+        add_format(admin, fid, "frankenstein.pdf", gen.make_pdf(
             "Frankenstein; or, The Modern Prometheus", "Mary Wollstonecraft Shelley",
             ["Letter 1", "To Mrs. Saville, England.",
              "You will rejoice to hear that no disaster has accompanied the commencement",
-             "of an enterprise which you have regarded with such evil forebodings."]))
-        wait_for_format(fid, "PDF")
+             "of an enterprise which you have regarded with such evil forebodings."]), "PDF")
     gid = key_to_id["gettysburg"]
     gfmts = formats_of(gid)
     if "PDF" not in gfmts:
         log("add PDF format to Gettysburg Address")
-        upload_format(admin, gid, "gettysburg-address.pdf",
-                      gen.make_pdf(GETTYSBURG_TITLE, "Abraham Lincoln", gen.GETTYSBURG))
-        wait_for_format(gid, "PDF")
+        add_format(admin, gid, "gettysburg-address.pdf",
+                   gen.make_pdf(GETTYSBURG_TITLE, "Abraham Lincoln", gen.GETTYSBURG), "PDF")
         gfmts = formats_of(gid)
     for fmt in sorted(gfmts - {"PDF"}):
         log(f"delete {fmt} from Gettysburg Address (PDF-only book)")

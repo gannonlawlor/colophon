@@ -82,10 +82,13 @@ public enum AddressProbe {
             return result(nil, .notCWA("redirected to \(location)"))
         }
         switch response.statusCode {
-        case 200...299:
+        case 200...299, 503:
+            // 503 with CWA's status JSON is a "degraded" CWA, still CWA (3.1.4 always says so; see
+            // ResponseClassifier). Any other 503 is not.
             if let raw = try? HealthParser().parse(response.body), let version = ServerVersion(raw) {
                 return result(version, nil)
             }
+            if response.statusCode == 503 { return result(nil, .notCWA("HTTP 503")) }
             return result(nil, .notCWA("no CWA status at \(configuration.pathPrefix.isEmpty ? "/" : configuration.pathPrefix)/health"))
         case 401, 403, 407:
             return result(nil, .gatewayRefused(status: response.statusCode))

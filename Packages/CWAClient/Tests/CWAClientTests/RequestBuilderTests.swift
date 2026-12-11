@@ -138,6 +138,17 @@ struct ResponseClassifierTests {
         ResponseClassifier.classify(response, for: request, configuration: config)
     }
 
+    /// `/health` with CWA's status JSON and 503 ("degraded") is an answer; any other 503 is a failure.
+    @Test func aDegradedHealthAnswerIsNotAFailure() {
+        let degraded = HTTPResponse.json(Data(#"{"status":"degraded","version":"CWA/V3.1.4"}"#.utf8), status: 503)
+        #expect(classify(degraded, HTTPRequest(path: "/health", auth: .none, expects: .json)) == .success)
+        #expect(classify(degraded, HTTPRequest(path: "/ajax/listbooks")) == .failure(.server(status: 503, message: nil)))
+        let proxy = HTTPResponse.html("<title>503</title>", status: 503)
+        guard case .failure(.server(status: 503, _)) = classify(proxy, HTTPRequest(path: "/health", auth: .none, expects: .json)) else {
+            Issue.record("a proxy's 503 page is a failure"); return
+        }
+    }
+
     @Test func loginRedirectMeansLoggedOut() {
         let json = HTTPRequest(path: "/ajax/listbooks")
         #expect(classify(.redirect(to: "/cwa/login?next=%2Fajax%2Flistbooks"), json) == .loggedOut)

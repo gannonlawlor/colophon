@@ -70,8 +70,10 @@ enum ContractEnvironment {
         request.timeoutInterval = 3
         let box = ResultBox()
         let semaphore = DispatchSemaphore(value: 0)
-        URLSession(configuration: .ephemeral).dataTask(with: request) { _, response, _ in
-            box.ok = (response as? HTTPURLResponse)?.statusCode == 200
+        URLSession(configuration: .ephemeral).dataTask(with: request) { data, response, _ in
+            // 503 with CWA's status JSON is a "degraded" CWA: 3.1.4 always answers so (docs/COMPATIBILITY.md).
+            let status = (response as? HTTPURLResponse)?.statusCode
+            box.ok = status == 200 || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
             semaphore.signal()
         }.resume()
         _ = semaphore.wait(timeout: .now() + 5)
