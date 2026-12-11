@@ -70,12 +70,13 @@ step() {
 in_dir() { (cd "$1" && shift && "$@"); }
 # swift_in <dir> <command…>: a swift test step that also fails when a suite that needs the server
 # skipped (an unreachable server, or a /health the suites do not recognise, reads as "skipped").
+# SKIP_ALSO names one more skip reason that fails the step (the TLS step: its fixture must run).
 swift_in() {
   out="$CACHE_DIR/swift-step.log"
   (cd "$1" && shift && "$@") >"$out" 2>&1
   swift_status=$?
   cat "$out"
-  if grep -qF -e 'skipped: "set CWA_CONTRACT_* (' -e 'skipped: "set CWA_CONTRACT_* with' -e 'skipped: "scripts/test-contract.sh starts' "$out"; then
+  if grep -qF -e 'skipped: "set CWA_CONTRACT_* (' -e 'skipped: "set CWA_CONTRACT_* with' -e "skipped: \"${SKIP_ALSO:-set CWA_CONTRACT_* (}" "$out"; then
     echo "Suites that need the server were skipped: is it up and does /health answer as CWA?" >&2
     return 1
   fi
@@ -133,7 +134,9 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   curl -fsSk -m 2 "https://127.0.0.1:18086/_tls/fingerprint" >/dev/null 2>&1 && break
   sleep 1
 done
+SKIP_ALSO="scripts/test-contract.sh starts"
 step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
+SKIP_ALSO=""
 kill "$TLS_PID" 2>/dev/null || true
 TLS_PID=""
 # Kobo device sync (Phase 7): adding a book to the editor's Kobo shelf offers it at the next sync.

@@ -115,7 +115,14 @@ final class SignInMethodTests: XCTestCase {
         app.buttons["connection.connect"].tap()
         signInAtGateway(app, password: gatewayPassword)
         let web = app.webViews.firstMatch
+        // Wait for CWA's own form before typing. Right after Continue the gateway's page is still
+        // on screen: typing then lands in its "Account" field, which goes away with the page, and
+        // CWA receives an empty username (seen on 2026-12-10: `Login failed for user ""` in the
+        // server log, after the test had tapped the gateway's field and typed "editor").
+        XCTAssertTrue(web.staticTexts["Test Gateway"].waitForNonExistence(timeout: 30), "the gateway's page goes away")
+        XCTAssertTrue(web.buttons["Login"].waitForExistence(timeout: 30), "CWA's sign-in form")
         type(account.username, into: web.textFields.firstMatch, "CWA username field")
+        XCTAssertEqual(web.textFields.firstMatch.value as? String, account.username, "the username is in CWA's field")
         typeInNextField(account.password, fallback: web.secureTextFields.firstMatch, "CWA password field", app: app)
         submitWebForm(web.buttons["Login"], app: app)
 

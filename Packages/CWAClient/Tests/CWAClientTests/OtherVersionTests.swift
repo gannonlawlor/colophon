@@ -51,6 +51,21 @@ struct OtherVersionTests {
         #expect(try await !client314(bookPage: "book_detail_editor.html").serverInfo().permissions.canEdit)
     }
 
+    /// 4.0.0's book page carries no `data-uuid` (it arrived with the 4.0.3 redesign), so the
+    /// book-page fallback of a browser sign-in finds no details there; its layout already has
+    /// the edit flag, and the version is a 4.x one that connects read-only.
+    @Test func cwa400BookPageHasNoUUIDButTheLayoutHasTheEditFlag() throws {
+        #expect(try BookPageParser.details(try Fixtures.text("book_detail_editor.html", version: "4.0.0"), bookID: 2) == nil)
+        let me = try HTMLPageParser().parse(try Fixtures.text("me_editor.html", version: "4.0.0"))
+        #expect(me.layoutRoles.canEdit == true)
+        let health = try #require(JSONSerialization.jsonObject(
+            with: Data(try Fixtures.text("health.json", version: "4.0.0").utf8)) as? [String: Any])
+        let body = try #require(health["body"] as? [String: Any])
+        let raw = try #require(body["version"] as? String)
+        let version = try #require(ServerVersion(raw))
+        #expect(version.major == 4 && version.compatibility == .untested)
+    }
+
     /// 4.x layouts carry the flag; the 4.x book page has no Edit button with that id, and the
     /// flag decides.
     @Test func cwa408KeepsReadingTheLayoutFlag() throws {
