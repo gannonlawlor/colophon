@@ -72,15 +72,13 @@ struct AppModelTests {
         #expect(transport.cookieClears >= 2)
     }
 
-    /// Sign-out removes the certificates trusted for the profile's addresses (and only those),
-    /// from the App Group store the share extension and background uploads read.
-    @Test func signOutForgetsTheProfilesCertificatePins() async throws {
-        let defaults = freshDefaults()
+    /// Signs in to http://cwa.test with a persisted pin store in `defaults`.
+    private func signedIn(trust: CertificateTrustStore, whileSigningIn: () -> Void = {}) async throws -> AppModel {
         var dependencies = self.dependencies
-        let trust = CertificateTrustStore.persisted(in: defaults)
         dependencies.trust = trust
         let app = AppModel(dependencies: dependencies)
         await app.start(resetFirst: false)
+        whileSigningIn()
         let connection = ConnectionViewModel()
         connection.serverURL = "http://cwa.test"
         connection.username = "editor"
@@ -89,15 +87,76 @@ struct AppModelTests {
         await connection.validate(using: app)
         connection.continueToLibrary(using: app)
         try await waitFor { app.route == .main && !app.isSyncing }
+        return app
+    }
+
+    /// Sign-out removes every trusted certificate (without a profile no pin is kept), from the
+    /// App Group store the share extension and background uploads read.
+    @Test func signOutForgetsTheCertificatePins() async throws {
+        let defaults = freshDefaults()
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        let app = try await signedIn(trust: trust)
         // As if the user had trusted a certificate for this address and for another server.
         trust.trust(CertificateInfo(host: "cwa.test", port: 80, sha256: "AA", subject: "cwa"))
         trust.trust(CertificateInfo(host: "elsewhere.test", port: 443, sha256: "BB", subject: "other"))
 
         await app.signOut()
-        #expect(trust.pin(host: "cwa.test", port: 80) == nil)
-        #expect(trust.pin(host: "elsewhere.test", port: 443) != nil, "pins of other addresses are not the profile's")
-        let shared = CertificateTrustStore.persisted(in: defaults)
-        #expect(shared.allPins.map(\.certificate.key) == ["elsewhere.test:443"], "removed from the shared store too")
+        #expect(trust.allPins.isEmpty)
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.isEmpty, "removed from the shared store too")
+    }
+
+    /// A sign-in keeps only the pins of the profile's addresses: a certificate trusted for an
+    /// address that was tried and given up does not stay on the device.
+    @Test func signingInForgetsPinsOfAddressesGivenUp() async throws {
+        let defaults = freshDefaults()
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        _ = try await signedIn(trust: trust) {
+            // The user trusted a certificate for a mistyped address, then for the right one.
+            trust.trust(CertificateInfo(host: "typo.test", port: 443, sha256: "CC", subject: "typo"))
+            trust.trust(CertificateInfo(host: "cwa.test", port: 80, sha256: "AA", subject: "cwa"))
+        }
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["cwa.test:80"])
+    }
+
+    /// Launching without a profile forgets pins left by a sign-in that was abandoned.
+    @Test func launchWithoutAProfileForgetsAbandonedPins() async throws {
+        let defaults = freshDefaults()
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        trust.trust(CertificateInfo(host: "abandoned.test", port: 443, sha256: "DD", subject: "abandoned"))
+        var dependencies = self.dependencies
+        dependencies.trust = trust
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        #expect(app.route == .signedOut)
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.isEmpty)
+    }
+
+    /// Removing an address in Settings removes its pin; the remaining addresses keep theirs (a
+    /// changed certificate is still refused for them).
+    @Test func removingAnAddressForgetsItsPin() async throws {
+        let defaults = freshDefaults()
+        let trust = CertificateTrustStore.persisted(in: defaults)
+        let app = try await signedIn(trust: trust)
+        let primary = try #require(app.session?.account.primary)
+        let lan = ServerAddress(url: "https://lan.test:8443", label: "Home")
+        trust.trust(CertificateInfo(host: "cwa.test", port: 80, sha256: "AA", subject: "cwa"))
+        trust.trust(CertificateInfo(host: "lan.test", port: 8443, sha256: "EE", subject: "lan"))
+        await app.updateAddresses([primary, lan])
+        #expect(trust.allPins.map(\.certificate.key) == ["cwa.test:80", "lan.test:8443"], "both addresses keep their pins")
+
+        await app.updateAddresses([primary])
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["cwa.test:80"])
+    }
+
+    /// Settings → Offline → Clear Caches also forgets the provider cover previews.
+    @Test func clearCachesForgetsProviderPreviews() async {
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+        let url = URL(string: "https://covers.provider.test/1.jpg")!
+        app.providerImages.approve(url)
+        #expect(app.providerImages.allows(url))
+        app.clearCoverCaches()
+        #expect(!app.providerImages.allows(url))
     }
 
     @Test func relaunchWithSyncedLibraryOpensMain() async throws {

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Synchronization
 import Testing
 @testable import CWAClient
 
@@ -94,6 +95,31 @@ struct CertificateTrustTests {
         // Gone from the shared defaults too (the share extension and background uploads read them).
         let reloaded = CertificateTrustStore.persisted(in: defaults)
         #expect(reloaded.allPins.map(\.certificate.key) == ["other.example.test:443"])
+    }
+
+    @Test func forgettingAllButTheProfilesAddressesKeepsTheirTrust() throws {
+        let defaults = try #require(UserDefaults(suiteName: "colophon.tests.\(UUID().uuidString)"))
+        let store = CertificateTrustStore.persisted(in: defaults)
+        store.trust(CertificateInfo(host: "books.example.test", port: 443, sha256: "AA", subject: "books"))
+        store.trust(CertificateInfo(host: "given-up.example.test", port: 443, sha256: "BB", subject: "given up"))
+        store.forgetAll(except: [URL(string: "https://Books.example.test/cwa")!])
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.map(\.certificate.key) == ["books.example.test:443"])
+        guard case .changed = store.decide(try trust(), host: "books.example.test", port: 443) else {
+            Issue.record("a changed certificate must still be refused for a kept address")
+            return
+        }
+        store.forgetAll()
+        #expect(CertificateTrustStore.persisted(in: defaults).allPins.isEmpty)
+    }
+
+    @Test func forgettingNothingWritesNothing() {
+        let writes = Mutex(0)
+        let store = CertificateTrustStore(pins: [CertificatePin(certificate: CertificateInfo(host: "a.test", port: 443, sha256: "AA", subject: "a"),
+                                                                trustedAt: Date())],
+                                          persist: { _ in writes.withLock { $0 += 1 } })
+        store.forgetAll(except: [URL(string: "https://a.test")!])
+        #expect(writes.withLock { $0 } == 0)
+        #expect(store.allPins.count == 1)
     }
 
     @Test func addressKeysUseTheSchemesPort() {

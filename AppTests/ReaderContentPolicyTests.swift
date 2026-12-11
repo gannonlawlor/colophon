@@ -1,5 +1,5 @@
 import Foundation
-import ReadiumShared
+@preconcurrency import ReadiumShared
 import Testing
 @testable import Colophon
 
@@ -56,7 +56,7 @@ struct ReaderContentPolicyTests {
         #expect(opened.map(\.absoluteString) == ["https://example.com/a", "http://example.com/b", "mailto:a@example.com"])
     }
 
-    @Test func theReaderGetsNoNetwork() async {
+    @Test nonisolated func theReaderGetsNoNetwork() async {
         let result = await NoNetworkHTTPClient().stream(request: HTTPRequest(url: HTTPURL(string: "https://example.com/book.epub")!)) { _, _ in .success(()) }
         guard case .failure = result else {
             Issue.record("a request succeeded")

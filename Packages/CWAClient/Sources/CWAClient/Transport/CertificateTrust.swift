@@ -133,6 +133,22 @@ public final class CertificateTrustStore: @unchecked Sendable {
         persist(all)
     }
 
+    /// Forgets every pin and remembered refusal except those of `addresses`, in one write (none
+    /// when nothing changes). Used when a profile is stored (pins trusted for addresses tried and
+    /// given up during sign-in go) and at launch without a profile (`addresses` empty: a sign-in
+    /// that was abandoned leaves nothing behind). Kept pins are untouched, so a changed
+    /// certificate is still refused for them.
+    public func forgetAll(except addresses: [URL] = []) {
+        let keep = Set(addresses.compactMap(Self.key(for:)))
+        let all: [CertificatePin]? = lock.withLock {
+            let before = pins.count
+            pins = pins.filter { keep.contains($0.key) }
+            refusals = refusals.filter { keep.contains($0.key) }
+            return pins.count == before ? nil : Array(pins.values)
+        }
+        if let all { persist(all) }
+    }
+
     /// The `host:port` key for an address, `nil` without a host.
     public static func key(for url: URL) -> String? {
         guard let host = url.host(), !host.isEmpty else { return nil }
