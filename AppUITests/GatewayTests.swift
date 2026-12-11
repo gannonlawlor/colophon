@@ -417,6 +417,14 @@ final class GatewayTests: XCTestCase {
         }
         XCTAssertTrue(button.exists, "CWA's OpenID Connect button")
         button.tap()
+        // CWA's own form is still on screen until the provider's page loads: wait for it.
+        let status = app.element("browser.status")
+        let onProvider = Date().addingTimeInterval(45)
+        while Date() < onProvider, !(status.exists && status.label.contains("first (a gateway")) {
+            if trust.exists, trust.isHittable { trust.tap() }
+            usleep(500_000)
+        }
+        XCTAssertTrue(status.label.contains("first (a gateway"), "on the identity provider's page: \(status.label)")
     }
 
     /// Signs in on a gateway's page in the sign-in sheet, trusting its sign-in host's certificate
