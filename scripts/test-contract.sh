@@ -8,6 +8,7 @@
 # CWA_VERSION=<image tag> runs the suite against that version's matrix server instead
 # (test-server/matrix.sh up/seed <tag> first; docs/COMPATIBILITY.md). The tag of the everyday
 # server (cwa.env) or an empty value means the everyday server.
+# CONTRACT_TLS_PORT=<port> moves the TLS stand-in off 18086 (two contract runs at once).
 # CONTRACT_KEEP_GOING=1 runs every step even after a failure and prints a summary (exit 1 if any failed).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,13 +47,14 @@ export CWA_CONTRACT_ADMIN_PASSWORD="${CWA_ADMIN_PASSWORD:-}"
 # Every switch a step makes on the server is undone on exit, whatever the outcome.
 restore_header_login() { (cd "$ROOT" && mise exec -- python test-server/header_login.py restore) || true; }
 restore_locale() { (cd "$ROOT" && mise exec -- python test-server/account_locale.py restore) || true; }
+TLS_PORT="${CONTRACT_TLS_PORT:-18086}"
 TLS_PID=""
 FAILED=""
 cleanup() {
   restore_locale
   restore_header_login
   [ -n "$TLS_PID" ] && kill "$TLS_PID" 2>/dev/null || true
-  pkill -f "test-server/tls_fixture.py --port 18086" 2>/dev/null || true
+  pkill -f "test-server/tls_fixture.py --port $TLS_PORT " 2>/dev/null || true
 }
 trap cleanup EXIT
 # step <name> <command…>: runs one step; stops the run on failure unless CONTRACT_KEEP_GOING=1.
@@ -127,15 +129,15 @@ header_suite() {
 }
 step "Header-only sign-in" header_suite "$@"
 # Trust on first use (Phase 7, B4): a self-signed HTTPS stand-in in front of the test server.
-(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port 18086 --upstream "$CWA_URL" \
+(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port $TLS_PORT --upstream "$CWA_URL" \
   >"$CACHE_DIR/tls-fixture.log" 2>&1) &
 TLS_PID=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  curl -fsSk -m 2 "https://127.0.0.1:18086/_tls/fingerprint" >/dev/null 2>&1 && break
+  curl -fsSk -m 2 "https://127.0.0.1:$TLS_PORT/_tls/fingerprint" >/dev/null 2>&1 && break
   sleep 1
 done
 SKIP_ALSO="scripts/test-contract.sh starts"
-step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:18086" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
+step "Certificate trust (TLS stand-in)" swift_in "$ROOT/Packages/CWAClient" env CWA_CONTRACT_TLS_URL="https://127.0.0.1:$TLS_PORT" swift test --no-parallel --filter CWACertificateTrustContractTests "$@"
 SKIP_ALSO=""
 kill "$TLS_PID" 2>/dev/null || true
 TLS_PID=""

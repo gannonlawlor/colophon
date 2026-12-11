@@ -1,0 +1,347 @@
+import XCTest
+
+/// Release plan 1.9: the connection life cycle through real sign-in gateways in front of CWA
+/// (`test-server/gateways/`), run by `scripts/test-gateways.sh`, which starts nothing itself: it
+/// reads the addresses of the fixtures that are up and skips the others.
+///
+/// Each test drives the whole life cycle the way a user would:
+/// Test Address (certificate, detection and suggestion) → first sign-in → first sync → reading a
+/// book (a download through the gateway) → an edit (CSRF through the proxy) → an upload (the
+/// background session must carry the gateway's cookies or headers) → Kobo position requests →
+/// the gateway's session ending → CWA's session ending → a second address without the gateway →
+/// sign-out.
+final class GatewayTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private var environment: [String: String] { ProcessInfo.processInfo.environment }
+
+    // MARK: - Fixtures
+
+    /// One gateway setup from the environment (`COLOPHON_UITEST_GW_<NAME>_…`).
+    struct Gateway {
+        /// The fixture's name for the control endpoint (`authelia`, `authentik`, …).
+        let fixture: String
+        let url: String
+        let user: String
+        let password: String
+        /// The words the gateway's own sign-in page shows (to know it is on screen).
+        let pageMarker: String
+    }
+
+    private func gateway(_ key: String, fixture: String, marker: String) -> Gateway? {
+        guard let url = environment["COLOPHON_UITEST_GW_\(key)_URL"], !url.isEmpty,
+              let user = environment["COLOPHON_UITEST_GW_\(fixture.uppercased())_USER"],
+              let password = environment["COLOPHON_UITEST_GW_\(fixture.uppercased())_PASSWORD"]
+        else { return nil }
+        return Gateway(fixture: fixture, url: url, user: user, password: password, pageMarker: marker)
+    }
+
+    // MARK: - Tests
+
+    /// Authelia (forward auth at Caddy, private CA): the gateway in front, then CWA's own form.
+    /// No Kobo bypass at this address, so Kobo position requests are stopped and the app says so.
+    @MainActor
+    func testAutheliaInFrontOfCWALogin() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("AUTHELIA_A", fixture: "authelia", marker: "Sign in") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the Authelia fixture up.")
+        }
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: true, koboPasses: false, product: "Authelia")
+    }
+
+    /// Authelia, single sign-on: the gateway passes Remote-User and CWA's reverse-proxy login
+    /// trusts it, so the web page signs in at the gateway only. `/kobo/` is let through.
+    @MainActor
+    func testAutheliaSingleSignOn() async throws {
+        guard let account = TestServerAccount.fromEnvironment,
+              let gateway = gateway("AUTHELIA_B", fixture: "authelia", marker: "Sign in") else {
+            throw XCTSkip("Run through scripts/test-gateways.sh with the Authelia fixture up.")
+        }
+        try await runLifeCycle(gateway, account: account, cwaFormFollows: false, koboPasses: true, product: "Authelia")
+    }
+
+    // MARK: - The life cycle
+
+    @MainActor
+    private func runLifeCycle(_ gateway: Gateway, account: TestServerAccount, cwaFormFollows: Bool,
+                              koboPasses: Bool, product: String?) async throws {
+        app = XCUIApplication()
+        app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
+        app.launchEnvironment["COLOPHON_UITEST_UPLOAD"] = "1"
+        app.launch()
+        // The first-run introduction can appear a moment after the connection form (and a fresh
+        // simulator is slow to start): wait for it explicitly.
+        let skip = app.buttons["intro.skip"]
+        if skip.waitForExistence(timeout: 20) { skip.tap() }
+
+        XCTContext.runActivity(named: "Test Address: certificate, then the gateway is detected") { _ in
+            type(gateway.url, into: app.textFields["connection.serverURL"], "server address")
+            app.buttons["connection.test"].tap()
+            let trust = app.buttons["address.trustCertificate"]
+            let suggestion = app.element("address.suggestion")
+            XCTAssertTrue(trust.waitForExistence(timeout: 30) || suggestion.exists, "a certificate question or a suggestion")
+            if trust.exists {
+                closeKeyboard()
+                for _ in 0..<4 where !trust.isHittable { app.swipeUp() }
+                trust.tap()
+            }
+            XCTAssertTrue(suggestion.waitForExistence(timeout: 30), "a sign-in method is suggested")
+            XCTAssertTrue(suggestion.label.contains("Web Page"), suggestion.label)
+            if let product { XCTAssertTrue(suggestion.label.contains(product), "names the gateway: \(suggestion.label)") }
+            XCTAssertTrue(app.staticTexts["Sent to a sign-in page"].exists, "the report line")
+            closeKeyboard()
+            let use = app.buttons["connection.useSuggestion"]
+            for _ in 0..<4 where !use.isHittable { app.swipeUp() }
+            use.tap()
+            XCTAssertTrue(app.secureTextFields["connection.password"].waitForNonExistence(timeout: 5), "no password field")
+        }
+
+        XCTContext.runActivity(named: "First sign-in in the web page") { _ in
+            let connect = app.buttons["connection.connect"]
+            for _ in 0..<4 where !connect.isHittable { app.swipeUp() }
+            connect.tap()
+            signInAtGateway(gateway)
+            if cwaFormFollows { signInOnCWAForm(account) }
+            let continueButton = app.buttons["connection.continue"]
+            _ = app.element("connection.version").waitForExistence(timeout: 60)
+            for _ in 0..<6 where !(continueButton.exists && continueButton.isHittable) { app.swipeUp() }
+            if !continueButton.waitForExistence(timeout: 5) {
+                let status = app.element("browser.status")
+                let error = app.staticTexts["connection.error"]
+                XCTFail("Web sign-in did not finish: \(status.exists ? status.label : "") \(error.exists ? error.label : "")")
+            }
+            continueButton.tap()
+            app.dismissSavePasswordPromptIfShown()
+        }
+
+        XCTContext.runActivity(named: "The first sync through the gateway") { _ in
+            XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library through the gateway")
+            app.dismissEarlierJobReport()
+            waitForSyncUpdated()
+        }
+
+        XCTContext.runActivity(named: "Reading downloads the book through the gateway; an edit passes CSRF") { _ in
+            openBook("Emma")
+            let remove = app.buttons["detail.removeDownload"]
+            if remove.waitForExistence(timeout: 3) { remove.tap() }
+            let read = app.buttons["detail.read"]
+            XCTAssertTrue(read.waitForExistence(timeout: 20), "Read button")
+            read.tap()
+            XCTAssertTrue(app.element("reader.content").waitForExistence(timeout: 90), "the book downloaded and opened")
+            let offer = app.buttons["reader.banner.action"]
+            if offer.waitForExistence(timeout: 4), offer.label == "Go There" { offer.tap() }
+            app.buttons["reader.close"].tap()
+            XCTAssertTrue(remove.waitForExistence(timeout: 15), "back on the book, downloaded")
+            remove.tap()
+
+            let toggle = app.buttons["detail.toggleRead"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+            waitUntil(toggle, "enabled == true", timeout: 30)
+            let before = toggle.label
+            let after = before == "Mark Read" ? "Mark Unread" : "Mark Read"
+            toggle.tap()
+            waitUntil(toggle, "label == %@", after, timeout: 30)
+            waitUntil(toggle, "enabled == true", timeout: 30)
+            toggle.tap()
+            waitUntil(toggle, "label == %@", before, timeout: 30)
+        }
+
+        XCTContext.runActivity(named: "Kobo position requests") { _ in
+            app.openSettingsRoot()
+            let status = app.element("settings.reading.koboStatus")
+            for _ in 0..<8 where !(status.exists && status.isHittable) { app.swipeUp() }
+            XCTAssertTrue(status.waitForExistence(timeout: 10), "Kobo status in Settings")
+            if koboPasses {
+                XCTAssertTrue(status.label.contains("Linked"), "Kobo requests pass the gateway: \(status.label)")
+            } else {
+                XCTAssertTrue(status.label.contains("stops Kobo requests"), "the app names the gateway: \(status.label)")
+            }
+        }
+
+        var uploaded = ""
+        XCTContext.runActivity(named: "Upload through the background session") { _ in
+            app.openLibraryRoot()
+            app.buttons["library.addBooks"].tap()
+            let testBook = app.buttons["upload.testBook"]
+            XCTAssertTrue(testBook.waitForExistence(timeout: 10), "Add Books")
+            testBook.tap()
+            let row = app.elements("upload.row").firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "upload row")
+            waitUntil(row, "label CONTAINS %@", "In your library as", timeout: 180)
+            if let start = row.label.range(of: "In your library as “"),
+               let end = row.label.range(of: "”", range: start.upperBound..<row.label.endIndex) {
+                uploaded = String(row.label[start.upperBound..<end.lowerBound])
+            }
+            app.buttons["upload.done"].tap()
+        }
+        if !uploaded.isEmpty, let admin = TestServerAdmin.fromEnvironment {
+            let deleted = try await admin.deleteBooks(titled: uploaded)
+            XCTAssertEqual(deleted, 1, "the uploaded book is removed again")
+        }
+
+        XCTContext.runActivity(named: "The gateway's session ends: only the gateway step again") { _ in
+            control("/expire/\(gateway.fixture)")
+            syncNowFromSettings()
+            XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
+            signInAtGateway(gateway)
+            XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
+            app.openLibraryRoot()
+            waitForSyncUpdated()
+        }
+
+        XCTContext.runActivity(named: "CWA's session ends while the gateway's lasts") { _ in
+            control("/cwa/end-sessions/\(account.username)")
+            syncNowFromSettings()
+            if cwaFormFollows {
+                XCTAssertTrue(app.navigationBars["Sign In Again"].waitForExistence(timeout: 60), "asked to sign in again")
+                signInOnCWAForm(account)
+                XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
+            }
+            // With single sign-on the gateway's header signs CWA in again by itself.
+            app.openLibraryRoot()
+            waitForSyncUpdated()
+        }
+
+        XCTContext.runActivity(named: "Sign out") { _ in
+            app.openSettingsRoot()
+            let signOut = app.buttons["settings.signOut"]
+            for _ in 0..<10 where !signOut.isHittable { app.swipeUp() }
+            signOut.tap()
+            let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Sign Out"))
+                .matching(NSPredicate(format: "identifier != %@", "settings.signOut")).firstMatch
+            if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+            XCTAssertTrue(app.textFields["connection.serverURL"].waitForExistence(timeout: 30), "back on the connection screen")
+        }
+    }
+
+    // MARK: - Steps
+
+    /// Signs in on a gateway's page in the sign-in sheet, trusting its sign-in host's certificate
+    /// first when the sheet asks (a private CA).
+    @MainActor
+    private func signInAtGateway(_ gateway: Gateway) {
+        let trust = app.buttons["browser.trustCertificate"]
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.waitForExistence(timeout: 30), "sign-in page")
+        let field = web.textFields.firstMatch
+        let deadline = Date().addingTimeInterval(45)
+        while Date() < deadline, !field.exists {
+            if trust.exists, trust.isHittable { trust.tap() }
+            usleep(500_000)
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the gateway's sign-in form: \(app.element("browser.status").label)")
+        type(gateway.user, into: field, "gateway user field")
+        typeInNextField(gateway.password, fallback: web.secureTextFields.firstMatch, "gateway password field")
+        let button = web.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(sign in|log in|login|continue)")).firstMatch
+        submitWebForm(button)
+        // Wait for the gateway's page to go (back on the server's host, or the sheet closed)
+        // before anything else is typed.
+        let status = app.element("browser.status")
+        let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false OR NOT (label CONTAINS %@)", "first (a gateway"),
+                                             object: status)
+        XCTAssertEqual(XCTWaiter().wait(for: [left], timeout: 45), .completed, "the gateway's page goes away: \(status.exists ? status.label : "")")
+    }
+
+    @MainActor
+    private func signInOnCWAForm(_ account: TestServerAccount) {
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.buttons["Login"].waitForExistence(timeout: 45), "CWA's sign-in form: \(app.element("browser.status").label)")
+        type(account.username, into: web.textFields.firstMatch, "CWA username field")
+        typeInNextField(account.password, fallback: web.secureTextFields.firstMatch, "CWA password field")
+        submitWebForm(web.buttons["Login"])
+    }
+
+    @MainActor
+    private func openBook(_ title: String) {
+        app.openLibraryRoot()
+        app.searchLibrary(title)
+        waitUntil(app.element("library.resultCount"), "label == %@", "1 book", timeout: 20)
+        app.elements("library.book").firstMatch.tap()
+        waitUntil(app.element("detail.title"), "label == %@", title, timeout: 20)
+    }
+
+    @MainActor
+    private func syncNowFromSettings() {
+        app.openSettingsRoot()
+        let syncNow = app.buttons["Sync Now"]
+        for _ in 0..<8 where !(syncNow.exists && syncNow.isHittable) { app.swipeUp() }
+        syncNow.tap()
+    }
+
+    @MainActor
+    private func waitForSyncUpdated() {
+        waitUntil(app.element("sync.status"), "label == %@", "Updated just now", timeout: 180)
+    }
+
+    /// Asks the fixtures' control endpoint (test-server/gateways/control.py) for an action.
+    private func control(_ path: String) {
+        guard let base = environment["COLOPHON_UITEST_GW_CONTROL"], let url = URL(string: base + path) else {
+            XCTFail("no control endpoint")
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 180
+        let done = expectation(description: path)
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 204, String(decoding: data ?? Data(), as: UTF8.self))
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 200)
+    }
+
+    // MARK: - Typing into web pages (as SignInMethodTests)
+
+    @MainActor
+    private func closeKeyboard() {
+        let returnKey = app.keyboards.buttons["Return"]
+        if returnKey.exists { returnKey.tap() }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+    }
+
+    @MainActor
+    private func type(_ text: String, into field: XCUIElement, _ name: String) {
+        XCTAssertTrue(field.waitForExistence(timeout: 30), name)
+        for _ in 0..<3 {
+            field.tap()
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)],
+                                timeout: 2) == .completed { break }
+        }
+        field.typeText(text)
+    }
+
+    @MainActor
+    private func typeInNextField(_ text: String, fallback field: XCUIElement, _ name: String) {
+        let next = app.buttons["Next"]
+        if next.exists, next.isEnabled {
+            next.tap()
+            app.typeText(text)
+        } else {
+            type(text, into: field, name)
+        }
+    }
+
+    @MainActor
+    private func submitWebForm(_ button: XCUIElement) {
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            let done = app.buttons["Done"].firstMatch
+            if done.exists, done.isHittable { done.tap() }
+            if !keyboard.waitForNonExistence(timeout: 5) {
+                app.typeText("\n")
+                return
+            }
+        }
+        if button.waitForExistence(timeout: 10) {
+            button.tap()
+        } else {
+            // No button found by its words: submit with Return in the password field.
+            app.webViews.firstMatch.secureTextFields.firstMatch.tap()
+            app.typeText("\n")
+        }
+    }
+}

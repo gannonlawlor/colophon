@@ -10,6 +10,10 @@
 #                                         (KEEP=1 keeps the server; MATRIX_REMOVE_IMAGES=1 also deletes the image)
 #   test-server/matrix.sh list            the matrix containers and volumes on this machine
 #
+# MATRIX_INSTANCE=<name> runs a second server of the same tag next to the usual one (its own container,
+# volumes, cache and label com.jackabee.colophon.instance=<name>); MATRIX_PORT=<port> overrides the port.
+# The gateway fixtures (test-server/gateways/) use both so they never meet another run's server.
+#
 # Each version gets its own container (`colophon-cwa-matrix-<tag>`), its own named volumes
 # (`colophon-cwa-matrix-<tag>-config|library|ingest`), its own loopback port (test-server/matrix-versions.txt,
 # 18099 for a tag not listed there) and its own cache directory for sessions and login attempts
@@ -25,7 +29,7 @@ IMAGE_REPO="${CWA_IMAGE%%:*}"
 VERSIONS_FILE="$here/matrix-versions.txt"
 LABEL=com.jackabee.colophon
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [[ $# -ge 1 ]] || usage
 cmd="$1"; shift
@@ -42,9 +46,13 @@ names() {
   local tag="$1" s
   [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Not an image tag: $tag" >&2; exit 2; }
   s="$(slug "$tag")"
+  if [[ -n "${MATRIX_INSTANCE:-}" ]]; then
+    [[ "$MATRIX_INSTANCE" =~ ^[a-z0-9-]+$ ]] || { echo "Not an instance name: $MATRIX_INSTANCE" >&2; exit 2; }
+    s="$s-$MATRIX_INSTANCE"
+  fi
   CONTAINER="colophon-cwa-matrix-$s"
   VOLUMES=("$CONTAINER-config" "$CONTAINER-library" "$CONTAINER-ingest")
-  PORT="$(port_for "$tag")"
+  PORT="${MATRIX_PORT:-$(port_for "$tag")}"
   URL="http://127.0.0.1:$PORT"
   CACHE_DIR="$root/.cache/matrix/$s"
   if [[ "$CONTAINER" == "$CWA_CONTAINER" || "$PORT" == "$CWA_HOST_PORT" ]]; then
@@ -82,7 +90,7 @@ up() {
     for v in "${VOLUMES[@]}"; do docker volume create --label "$LABEL=cwa-matrix" "$v" >/dev/null; done
     docker create \
       --name "$CONTAINER" \
-      --label "$LABEL=cwa-matrix" --label "$LABEL.version=$1" \
+      --label "$LABEL=cwa-matrix" --label "$LABEL.version=$1" --label "$LABEL.instance=${MATRIX_INSTANCE:-}" \
       -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC -e NETWORK_SHARE_MODE=false \
       -p "127.0.0.1:${PORT}:8083" \
       -v "${VOLUMES[0]}:/config" -v "${VOLUMES[1]}:/calibre-library" -v "${VOLUMES[2]}:/cwa-book-ingest" \
@@ -150,7 +158,7 @@ remove() {
 check() {
   local tag="$1" status log
   names "$tag"
-  log="$root/.cache/matrix/$(slug "$tag")-check.log"
+  log="$root/.cache/matrix/$(basename "$CACHE_DIR")-check.log"
   mkdir -p "$root/.cache/matrix"
   set +e
   (
