@@ -177,6 +177,14 @@ public enum KoboStateParser {
 
 /// The Kobo sync token: the `<token>` in a Kobo's `api_endpoint=https://host/kobo/<token>`.
 public enum KoboToken {
+    /// Whether opening the "Create/View" token page leaves the library alone. CWA up to 4.0.6
+    /// (and every 3.x) converts every book that has an EPUB and no KEPUB to KEPUB whenever the
+    /// page is rendered (upstream `cps/kobo_auth.py`; removed in 4.0.7). Seen on 4.0.6 in the
+    /// version matrix: a second file on books, and a server busy for minutes.
+    public static func tokenPageIsReadOnly(on version: ServerVersion) -> Bool {
+        version >= ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7)
+    }
+
     /// A token on its own, or the token inside a pasted `api_endpoint` line or URL. `nil` when
     /// the text holds none. CWA's tokens are 32 hex characters.
     public static func parse(_ text: String) -> String? {
