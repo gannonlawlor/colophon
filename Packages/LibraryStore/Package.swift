@@ -42,5 +42,12 @@ let package = Package(
             dependencies: ["LibrarySync", "LibraryStore", .product(name: "CWAClient", package: "CWAClient")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Opt-in: large-library sync measurements against a disposable server (make bench-sync,
+        // docs/PERFORMANCE.md). Skipped unless CWA_BENCH_URL is set.
+        .testTarget(
+            name: "LibrarySyncBenchmarks",
+            dependencies: ["LibrarySync", "LibraryStore", .product(name: "CWAClient", package: "CWAClient")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )
