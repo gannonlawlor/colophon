@@ -112,6 +112,17 @@ final class ConnectionCoordinator {
         Task { await trigger(.pathChanged) }
     }
 
+    /// A reverse proxy at the active address answered for the server (502/503/504): the server
+    /// behind it does not answer there, so another address may be better (seen with oauth2-proxy
+    /// stopped behind Caddy). At most one round per 15 seconds, however many requests fail.
+    func activeAddressAnsweredWithProxyError(now: Date = Date()) {
+        guard hasAlternatives, let active = endpoint?.activeAddressID else { return }
+        if let last = lastProxyErrorRound, now.timeIntervalSince(last) < 15 { return }
+        lastProxyErrorRound = now
+        Task { await trigger(.requestFailed(address: active)) }
+    }
+    private var lastProxyErrorRound: Date?
+
     /// For the reachability probe: runs a round and says whether the active address answers.
     /// `nil` means usable; otherwise the active address's problem as a URL error.
     func probeForReachability() async -> URLError? {

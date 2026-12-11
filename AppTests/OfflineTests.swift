@@ -103,6 +103,27 @@ struct ReachabilityTransportTests {
         #expect(inner.requests == ["GET /health"])
     }
 
+    /// A reverse proxy's 502/503/504 for a request (not the probe) is reported as a proxy error,
+    /// which starts a failover round when the profile has other addresses.
+    @Test func aProxyErrorIsReported() async throws {
+        struct Answer: HTTPTransport {
+            let status: Int
+            func send(_ request: URLRequest) async throws -> HTTPResponse {
+                HTTPResponse(statusCode: status, url: request.url!)
+            }
+            func clearCookies() async {}
+        }
+        for (status, expected) in [(502, 1), (503, 1), (504, 1), (500, 0), (200, 0)] {
+            let reporter = ReachabilityReporter()
+            let count = Counter()
+            reporter.setProxyErrorHandler { count.add() }
+            let transport = ReachabilityTransport(inner: Answer(status: status), reporter: reporter)
+            _ = try await transport.send(URLRequest(url: URL(string: "https://books.test/ajax/listbooks")!))
+            _ = try await transport.send(URLRequest(url: URL(string: "https://books.test/health")!))
+            #expect(count.value == expected, "HTTP \(status)")
+        }
+    }
+
     @Test func coordinatorProbesBacksOffAndRecovers() async throws {
         let reporter = ReachabilityReporter()
         let reachability = ServerReachability(reporter: reporter)
@@ -309,4 +330,11 @@ struct OfflineLaunchTests {
         await waitUntil { started.count == 1 }
         #expect(center.held.isEmpty)
     }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }

@@ -231,6 +231,9 @@ final class AppModel {
         }
         connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
         connection.onSignInNeeded = { [weak self] address in self?.askForWebSignIn(at: address) }
+        dependencies.reachabilityReporter.setProxyErrorHandler { [weak connection] in
+            Task { @MainActor in connection?.activeAddressAnsweredWithProxyError() }
+        }
     }
 
     /// The server answered again after being unavailable: catch up and continue paused work.

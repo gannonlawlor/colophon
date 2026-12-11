@@ -12,6 +12,7 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
     private var _down: Set<String> = []
     private var _otherLibrary: Set<String> = []
     private var _signedOut: Set<String> = []
+    private var _proxyError: Set<String> = []
     private var _hosts: [String] = []
 
     var down: Set<String> {
@@ -28,6 +29,11 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         get { lock.withLock { _signedOut } }
         set { lock.withLock { _signedOut = newValue } }
     }
+    /// Hosts where a reverse proxy answers 502 for everything (the server behind it is down).
+    var proxyError: Set<String> {
+        get { lock.withLock { _proxyError } }
+        set { lock.withLock { _proxyError = newValue } }
+    }
     /// Hosts of the requests that went out (not the probes).
     var requestHosts: [String] { lock.withLock { _hosts } }
 
@@ -35,6 +41,9 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         let host = request.url?.host() ?? ""
         if down.contains(host) { throw URLError(.cannotConnectToHost) }
         if request.url?.path != "/health" { lock.withLock { _hosts.append(host) } }
+        if proxyError.contains(host), let url = request.url {
+            return HTTPResponse(statusCode: 502, headers: ["Content-Type": "text/html"], body: Data("<h1>502 Bad Gateway</h1>".utf8), url: url)
+        }
         if signedOut.contains(host), request.url?.path != "/health", let url = request.url {
             return HTTPResponse(statusCode: 302, headers: ["Location": "/login?next=\(url.path)"], url: url)
         }
@@ -125,6 +134,38 @@ struct AddressAppTests {
         #expect(coordinator.activeAddress == lan)
         #expect(coordinator.signInAddress == nil)
         #expect(endpoint.configuration.baseURL.host() == "lan.test")
+    }
+
+    /// The gateway behind a reverse proxy stops (the proxy answers 502): a request's proxy error
+    /// starts a round, and the next checked address is used. Rounds are at most one per 15 s.
+    @Test func aProxyErrorAtTheActiveAddressSwitchesToTheNextOne() async throws {
+        let coordinator = coordinator()
+        let account = StoredAccount(addresses: [primary, lan], username: "editor", password: "secret",
+                                    verifiedAddressIDs: [primary.id, lan.id])
+        let endpoint = try coordinator.makeEndpoint(for: account)
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == primary)
+
+        transport.proxyError = ["primary.test"]
+        let now = Date()
+        coordinator.activeAddressAnsweredWithProxyError(now: now)
+        try await waitUntil { coordinator.activeAddress == lan }
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+        #expect(coordinator.statuses[primary.id] == .unusable(.notCWA("HTTP 502")))
+
+        // Within 15 s nothing more starts (many failing requests, one round).
+        transport.proxyError = []
+        coordinator.activeAddressAnsweredWithProxyError(now: now.addingTimeInterval(5))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(coordinator.activeAddress == lan)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { Issue.record("timed out"); return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     /// A password profile signs in by itself at another address: no web sign-in is asked for.
