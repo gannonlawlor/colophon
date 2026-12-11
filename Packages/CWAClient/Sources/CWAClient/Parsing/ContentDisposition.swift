@@ -28,11 +28,26 @@ enum ContentDisposition {
         return (extended ?? plain).flatMap(sanitised)
     }
 
-    /// Only the last path component, without control characters; `nil` when nothing is left.
+    /// Only the last path component, without control characters, and short enough for the file
+    /// system; `nil` when nothing is left.
     static func sanitised(_ name: String) -> String? {
         let last = name.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? ""
         let cleaned = String(last.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.map(Character.init))
             .trimmingCharacters(in: .whitespaces)
-        return cleaned.isEmpty || cleaned == "." || cleaned == ".." ? nil : cleaned
+        return cleaned.isEmpty || cleaned == "." || cleaned == ".." ? nil : capped(cleaned)
+    }
+
+    /// APFS allows 255 bytes of UTF-8 per file name: a 120-character Chinese title is 360. Cuts the
+    /// name before its extension, at a whole character, to at most `maxBytes`.
+    static func capped(_ name: String, maxBytes: Int = 200) -> String {
+        guard name.utf8.count > maxBytes else { return name }
+        let dot = name.lastIndex(of: ".")
+        let ext = dot.map { String(name[$0...]) } ?? ""
+        let keepsExtension = !ext.isEmpty && ext.utf8.count <= 16
+        var base = keepsExtension ? String(name[..<dot!]) : name
+        let budget = maxBytes - (keepsExtension ? ext.utf8.count : 0)
+        while base.utf8.count > budget { base.removeLast() }
+        base = base.trimmingCharacters(in: .whitespaces)
+        return base + (keepsExtension ? ext : "")
     }
 }

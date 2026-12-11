@@ -86,6 +86,6 @@ extension CWAClient {
         let base = ContentDisposition.sanitised(
             title.replacingOccurrences(of: ":", with: " -").replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
         ) ?? "Book"
-        return "\(String(base.prefix(120))).\(format.lowercased())"
+        return ContentDisposition.capped("\(String(base.prefix(120))).\(format.lowercased())")
     }
 }
