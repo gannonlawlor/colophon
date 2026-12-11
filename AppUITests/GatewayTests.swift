@@ -209,7 +209,8 @@ final class GatewayTests: XCTestCase {
                 use.tap()
             } else {
                 // CWA answers: no gateway to detect. The OIDC button is on CWA's own page.
-                XCTAssertTrue(app.element("connection.version").waitForExistence(timeout: 30), "CWA answers")
+                let reached = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "4.0.8")).firstMatch
+                XCTAssertTrue(reached.waitForExistence(timeout: 30), "CWA answers (its version in the report)")
                 closeKeyboard()
                 for _ in 0..<4 where !app.segmentedControls["connection.method"].isHittable { app.swipeDown() }
                 app.segmentedControls["connection.method"].buttons["Web Page"].tap()
