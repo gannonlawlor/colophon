@@ -11,10 +11,27 @@ public enum KoboSyncError: Error, Sendable, Equatable {
     /// A sign-in gateway in front of the server stopped the request (`/kobo/` is not let through
     /// without the gateway's sign-in). Its sign-in host, for the message.
     case blockedByGateway(String)
+    /// The token page would change the library: CWA before 4.0.7 (and 3.x) queues an EPUB → KEPUB
+    /// conversion of every book without a KEPUB whenever the "Create/View" page is opened
+    /// (`kobo_auth.py`, docs/COMPATIBILITY.md). The token must be pasted instead.
+    case tokenPageChangesLibrary(ServerVersion)
 
-    /// What to tell the user (the other cases have their own wording in the app).
+    /// What to tell the user when a gateway stops Kobo requests.
     public static func gatewayMessage(_ host: String) -> String {
         "A sign-in gateway in front of the server (\(host)) stops Kobo requests, so reading positions stay on this device. Let paths starting with /kobo/ through the gateway without its sign-in: a Kobo e-reader needs the same, and the token in the path still protects them."
+    }
+}
+
+extension KoboSyncError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .invalidToken: "The server refused the Kobo token."
+        case .syncDisabled: "Kobo sync is off on the server."
+        case .bookNotFound: "The server does not know this book."
+        case .blockedByGateway(let host): Self.gatewayMessage(host)
+        case .tokenPageChangesLibrary(let version):
+            "On CWA \(version) the server converts every book in the library for Kobo when its token page is opened, so Colophon does not open it. Paste the token from the web interface (Profile → Kobo Sync Token) in Settings → Reading."
+        }
     }
 }
 
@@ -33,8 +50,14 @@ public enum KoboSyncError: Error, Sendable, Equatable {
 extension CWAClient {
     /// The user's Kobo sync token from the profile page's "Create/View" link (session auth).
     /// CWA creates a token only when the user has none, and returns the existing one otherwise.
-    /// Throws `KoboSyncError.syncDisabled` when the server's Kobo sync is off.
+    /// Throws `KoboSyncError.syncDisabled` when the server's Kobo sync is off, and
+    /// `tokenPageChangesLibrary` (before any page is read) on a version whose token page converts
+    /// the whole library (`KoboToken.tokenPageIsReadOnly`).
     public func koboAuthToken() async throws -> String {
+        let version = try await serverVersion()
+        guard KoboToken.tokenPageIsReadOnly(on: version) else {
+            throw KoboSyncError.tokenPageChangesLibrary(version)
+        }
         let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
         guard let path = KoboToken.tokenPagePath(inProfilePage: me.bodyText) else {
             throw KoboSyncError.syncDisabled

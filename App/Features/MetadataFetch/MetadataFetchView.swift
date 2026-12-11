@@ -19,6 +19,7 @@ struct MetadataFetchView: View {
     let service: MetadataFetchService
     let vocabulary: LibraryVocabulary
     let canEdit: Bool
+    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @FocusState private var queryFocused: Bool
     @State private var showsDetails = false
@@ -54,7 +55,7 @@ struct MetadataFetchView: View {
             .navigationDestination(for: MetadataProposal.self) { proposal in
                 ProposalComparisonView(
                     model: ProposalComparisonModel(subject: model.subject, proposal: proposal, service: service,
-                                                   vocabulary: vocabulary, canEdit: canEdit),
+                                                   images: app.providerImages, vocabulary: vocabulary, canEdit: canEdit),
                     context: context,
                     onFinished: { dismiss() }
                 )
@@ -279,6 +280,7 @@ private struct ProviderChip: View {
 /// One result: cover, title, authors, year and publisher, provider.
 struct ProposalRowView: View {
     let proposal: MetadataProposal
+    @Environment(ProviderImageGate.self) private var images: ProviderImageGate?
     @ScaledMetric(relativeTo: .body) private var thumbWidth: CGFloat = 44
 
     var body: some View {
@@ -312,35 +314,16 @@ struct ProposalRowView: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+        .providerPreviewAction(proposal.coverURL, gate: images)
     }
 }
 
-/// A provider's cover from its public URL, or a plain placeholder.
+/// A provider's cover (through `ProviderImageGate`), or a plain placeholder.
 struct RemoteCoverThumbnail: View {
     let url: String?
     let width: CGFloat
 
     var body: some View {
-        Group {
-            if let url = url.flatMap(URL.init(string:)) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        placeholder
-                    }
-                }
-            } else {
-                placeholder
-            }
-        }
-        .frame(width: width, height: width * 1.5)
-        .clipShape(.rect(cornerRadius: 4))
-        .accessibilityHidden(true)
-    }
-
-    private var placeholder: some View {
-        RoundedRectangle(cornerRadius: 4).fill(.quaternary)
-            .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
+        ProviderCoverImage(address: url, width: width) { PlainCoverPlaceholder() }
     }
 }

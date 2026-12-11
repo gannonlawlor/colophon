@@ -6,13 +6,20 @@ import os
 import UniformTypeIdentifiers
 
 /// Puts the library's books in Spotlight (title, authors, series, tags), so a search on the
-/// device finds them; opening a result opens the book. Archived books are left out. The index
-/// is rebuilt only when the library changed (a fingerprint of ids and modification times), in
-/// batches, off the main actor; sign-out deletes it.
+/// device finds them; opening a result opens the book. Archived books are left out. Nothing is
+/// sent when the library is unchanged (a fingerprint of ids and modification times). Otherwise
+/// only the books that changed are indexed again and the books that went are deleted, using a
+/// digest per book kept in a file (`digestsURL`); without that file (the first run, or after
+/// sign-out) the index is rebuilt. Runs in batches, off the main actor; sign-out deletes it.
+///
+/// Incremental since the large-library measurements (docs/PERFORMANCE.md): a whole rebuild after
+/// every change sent every book of a 20,000-book library to Spotlight again after each sync that
+/// touched one book.
 struct SpotlightIndexer: Sendable {
     static let domain = "com.jackabee.colophon.books"
     private static let fingerprintKey = "spotlight.fingerprint"
     private static let logger = Logger(subsystem: "com.jackabee.colophon", category: "Spotlight")
+    static let batchSize = 500
 
     /// What one book contributes.
     struct Entry: Sendable, Equatable {
@@ -29,38 +36,109 @@ struct SpotlightIndexer: Sendable {
     var index: @Sendable ([CSSearchableItem]) async throws -> Void = { items in
         try await CSSearchableIndex.default().indexSearchableItems(items)
     }
+    var delete: @Sendable ([String]) async throws -> Void = { identifiers in
+        try await CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: identifiers)
+    }
     var deleteAll: @Sendable () async throws -> Void = {
         try await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [SpotlightIndexer.domain])
     }
     var isAvailable: @Sendable () -> Bool = { CSSearchableIndex.isIndexingAvailable() }
+    /// Where the per-book digests of the indexed set are kept; `nil` rebuilds on every change.
+    var digestsURL: URL? = SpotlightIndexer.defaultDigestsURL
 
     static let live = SpotlightIndexer()
 
-    /// Rebuilds the index when the books differ from the last indexed set.
-    func update(store: LibraryStore, defaults: UserDefaults) async {
-        guard isAvailable() else { return }
+    static var defaultDigestsURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Colophon/spotlight-digests.json")
+    }
+
+    /// What `update` sent, for tests and the log.
+    struct UpdateResult: Equatable {
+        var rebuilt = false
+        var indexed = 0
+        var deleted = 0
+    }
+
+    /// Brings the index in step with the books: nothing when unchanged, the changed books
+    /// otherwise, everything when no digests are known.
+    @discardableResult
+    func update(store: LibraryStore, defaults: UserDefaults) async -> UpdateResult? {
+        guard isAvailable() else { return nil }
         do {
             let entries = try Self.entries(store)
             let fingerprint = Self.fingerprint(entries)
-            guard defaults.string(forKey: Self.fingerprintKey) != fingerprint else { return }
-            try await deleteAll()
-            for start in stride(from: 0, to: entries.count, by: 500) {
-                let batch = entries[start..<min(start + 500, entries.count)]
-                try await index(batch.map(Self.item))
+            guard defaults.string(forKey: Self.fingerprintKey) != fingerprint else { return UpdateResult() }
+            let digests = Dictionary(entries.map { ($0.id, Self.digest($0)) }, uniquingKeysWith: { first, _ in first })
+            var result = UpdateResult()
+            let previous = loadDigests()
+            if let previous {
+                let changed = entries.filter { previous[$0.id] != digests[$0.id] }
+                let gone = previous.keys.filter { digests[$0] == nil }.map(Self.identifier(for:))
+                for start in stride(from: 0, to: gone.count, by: Self.batchSize) {
+                    try await delete(Array(gone[start..<min(start + Self.batchSize, gone.count)]))
+                }
+                for start in stride(from: 0, to: changed.count, by: Self.batchSize) {
+                    try await index(changed[start..<min(start + Self.batchSize, changed.count)].map(Self.item))
+                }
+                result.indexed = changed.count
+                result.deleted = gone.count
+            } else {
+                try await deleteAll()
+                for start in stride(from: 0, to: entries.count, by: Self.batchSize) {
+                    try await index(entries[start..<min(start + Self.batchSize, entries.count)].map(Self.item))
+                }
+                result.rebuilt = true
+                result.indexed = entries.count
             }
+            saveDigests(digests)
             defaults.set(fingerprint, forKey: Self.fingerprintKey)
-            Self.logger.notice("Spotlight: indexed \(entries.count) books")
+            Self.logger.notice("Spotlight: \(result.rebuilt ? "rebuilt" : "updated", privacy: .public) with \(result.indexed) books, \(result.deleted) removed")
+            return result
         } catch {
+            // The digests no longer describe the index: the next update rebuilds it.
+            removeDigests()
             Self.logger.error("Spotlight update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
+            return nil
         }
     }
 
     func removeAll(defaults: UserDefaults) async {
         defaults.removeObject(forKey: Self.fingerprintKey)
+        removeDigests()
         guard isAvailable() else { return }
         do { try await deleteAll() } catch {
             Self.logger.error("Spotlight delete failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
+    }
+
+    /// One book's digest: everything `item` shows (a change means the item must be sent again).
+    static func digest(_ entry: Entry) -> UInt64 {
+        var hasher = Hasher.stable()
+        hasher.combine("\(entry.title)|\(entry.authors)|\(entry.series ?? "")|\(entry.seriesIndex ?? -1)|\(entry.tags.joined(separator: ","))|\(entry.dateAdded.timeIntervalSince1970)|\(entry.lastModified?.timeIntervalSince1970 ?? 0)")
+        return hasher.value
+    }
+
+    private func loadDigests() -> [Int: UInt64]? {
+        guard let digestsURL, let data = try? Data(contentsOf: digestsURL),
+              let stored = try? JSONDecoder().decode([String: UInt64].self, from: data) else { return nil }
+        return Dictionary(stored.compactMap { key, value in Int(key).map { ($0, value) } }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func saveDigests(_ digests: [Int: UInt64]) {
+        guard let digestsURL else { return }
+        let stored = Dictionary(digests.map { (String($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+        do {
+            try FileManager.default.createDirectory(at: digestsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(stored).write(to: digestsURL, options: .atomic)
+        } catch {
+            removeDigests()
+        }
+    }
+
+    private func removeDigests() {
+        guard let digestsURL else { return }
+        try? FileManager.default.removeItem(at: digestsURL)
     }
 
     static func entries(_ store: LibraryStore) throws -> [Entry] {

@@ -62,6 +62,7 @@ enum DiagnosticsExporter {
         snapshot.prefersKEPUB = app.reading.prefersKEPUB
         snapshot.offlineCovers = app.offlineCovers.keepCovers
         snapshot.offlineCoversOnCellular = app.offlineCovers.allowCellular
+        snapshot.providerCoverPreviews = app.providerImages.loadsAutomatically
         snapshot.recentlyAddedTab = app.navigator.showsRecentlyAddedTab
         snapshot.shelvesTab = app.navigator.showsShelvesTab
 

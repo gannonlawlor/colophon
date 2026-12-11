@@ -336,6 +336,10 @@ struct DiagnosticsExportTests {
         #expect(report.server.compatibility == "tested")
         #expect(report.server.signInMethod == "password")
         #expect(report.features.koboTokenStored)
+        #expect(!report.features.providerCoverPreviews, "cover previews from providers are off by default")
+        #expect(text.contains("\"providerCoverPreviews\":false") || text.contains("\"providerCoverPreviews\" : false"))
+        snapshot.providerCoverPreviews = true
+        #expect(DiagnosticsReportBuilder.build(snapshot).features.providerCoverPreviews)
         #expect(report.library.books == 4)
         #expect(report.uploads.failed == 1 && report.uploads.finished == 1)
         #expect(report.bulkJobs.first?.action == "addToShelf")

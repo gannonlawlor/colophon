@@ -88,7 +88,8 @@ final class ReaderModel {
         self.center = center
         self.defaults = defaults
         self.preferences = ReaderPreferences.load(from: defaults)
-        let http = DefaultHTTPClient()
+        // Downloaded files only: Readium gets no way to the network.
+        let http = NoNetworkHTTPClient()
         let retriever = AssetRetriever(httpClient: http)
         self.assetRetriever = retriever
         self.publicationOpener = PublicationOpener(parser: DefaultPublicationParser(
@@ -118,7 +119,8 @@ final class ReaderModel {
             state = .failed("The book file could not be opened. \(error.localizedDescription)")
             return
         case .success(let asset):
-            switch await publicationOpener.open(asset: asset, allowUserInteraction: false) {
+            switch await publicationOpener.open(asset: asset, allowUserInteraction: false,
+                                                onCreatePublication: ReaderContentPolicy.transform) {
             case .failure(let error):
                 state = .failed("This book could not be opened. \(error.localizedDescription)")
                 return
@@ -483,6 +485,11 @@ final class NavigatorDelegateProxy: NSObject, EPUBNavigatorDelegate, PDFNavigato
     }
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
+
+    /// A link the reader tapped: opened outside the reader (never inside the book's web view).
+    func navigator(_ navigator: Navigator, presentExternalURL url: URL) {
+        ReaderContentPolicy.open(url)
+    }
 
     func navigator(_ navigator: Navigator, didFailToLoadResourceAt href: RelativeURL, withError error: ReadError) {
         Logger(subsystem: "com.jackabee.colophon", category: "Reader")

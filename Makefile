@@ -1,5 +1,5 @@
 # Thin wrappers around scripts/. See README.md.
-.PHONY: generate build test test-optimized test-contract test-matrix test-ui test-all
+.PHONY: generate build test test-optimized test-contract test-matrix test-ui test-all bench-sync
 
 generate:
 	scripts/generate.sh
@@ -25,6 +25,10 @@ test-matrix:
 
 test-ui:
 	scripts/test-ui.sh
+
+# Large-library sync benchmark on a disposable server (docs/PERFORMANCE.md). BENCH_BOOKS=50000, KEEP=1.
+bench-sync:
+	BENCH_BOOKS="$(BENCH_BOOKS)" scripts/bench-sync.sh
 
 test-all: test test-optimized test-contract test-ui
 

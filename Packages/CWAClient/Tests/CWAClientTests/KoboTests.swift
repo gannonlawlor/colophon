@@ -139,6 +139,7 @@ struct KoboTests {
         let page = try Fixtures.text("kobo/token_page_remote.html")
         let (client, transport) = try makeClient { request in
             switch request.url!.path {
+            case "/health": .json(Data(#"{"status": "ok", "version": "CWA/v4.0.8"}"#.utf8), url: request.url!)
             case "/me": .html(me, url: request.url!)
             case "/kobo_auth/generate_auth_token/3": .html(page, url: request.url!)
             default: .html("<title>404</title>", status: 404, url: request.url!)
@@ -149,7 +150,30 @@ struct KoboTests {
     }
 
     @Test func noCreateViewLinkMeansSyncIsOff() async throws {
-        let (client, _) = try makeClient { request in .html("<html><body><a id=\"top_user\" href=\"/me\">me</a></body></html>", url: request.url!) }
+        let (client, _) = try makeClient { request in
+            request.url!.path == "/health"
+                ? .json(Data(#"{"status": "ok", "version": "CWA/v4.0.7"}"#.utf8), url: request.url!)
+                : .html("<html><body><a id=\"top_user\" href=\"/me\">me</a></body></html>", url: request.url!)
+        }
         await #expect(throws: KoboSyncError.syncDisabled) { _ = try await client.koboAuthToken() }
+    }
+
+    /// CWA up to 4.0.6 converts every book to KEPUB when the token page is rendered
+    /// (docs/COMPATIBILITY.md): the client reads the version first and never opens the page there.
+    @Test func theTokenPageIsNotOpenedWhereItConvertsTheLibrary() async throws {
+        for version in ["CWA/v4.0.6", "CWA/v4.0.0", "CWA/v3.1.4"] {
+            let (client, transport) = try makeClient { request in
+                request.url!.path == "/health"
+                    ? .json(Data(#"{"status": "ok", "version": "\#(version)"}"#.utf8), url: request.url!)
+                    : .html("<title>unexpected</title>", status: 500, url: request.url!)
+            }
+            await #expect(throws: KoboSyncError.tokenPageChangesLibrary(ServerVersion(version)!)) { _ = try await client.koboAuthToken() }
+            #expect(transport.requests.map { $0.url!.path } == ["/health"], "\(version): only the version was read")
+        }
+        #expect(KoboToken.tokenPageIsReadOnly(on: ServerVersion("CWA/v4.0.7")!))
+        #expect(KoboToken.tokenPageIsReadOnly(on: ServerVersion("CWA/v4.1.0")!))
+        #expect(!KoboToken.tokenPageIsReadOnly(on: ServerVersion("CWA/v4.0.6")!))
+        let message = KoboSyncError.tokenPageChangesLibrary(ServerVersion("CWA/v4.0.6")!).localizedDescription
+        #expect(message.contains("4.0.6") && message.contains("Paste the token"))
     }
 }

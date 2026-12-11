@@ -8,7 +8,6 @@
 # CWA_VERSION=<image tag> runs the suite against that version's matrix server instead
 # (test-server/matrix.sh up/seed <tag> first; docs/COMPATIBILITY.md). The tag of the everyday
 # server (cwa.env) or an empty value means the everyday server.
-# CONTRACT_TLS_PORT=<port> moves the TLS stand-in off 18086 (two contract runs at once).
 # CONTRACT_KEEP_GOING=1 runs every step even after a failure and prints a summary (exit 1 if any failed).
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,9 +46,10 @@ export CWA_CONTRACT_ADMIN_PASSWORD="${CWA_ADMIN_PASSWORD:-}"
 # Every switch a step makes on the server is undone on exit, whatever the outcome.
 restore_header_login() { (cd "$ROOT" && mise exec -- python test-server/header_login.py restore) || true; }
 restore_locale() { (cd "$ROOT" && mise exec -- python test-server/account_locale.py restore) || true; }
-TLS_PORT="${CONTRACT_TLS_PORT:-18086}"
 TLS_PID=""
 FAILED=""
+# The TLS stand-in's port; another run on this machine can use a different one (CONTRACT_TLS_PORT).
+TLS_PORT="${CONTRACT_TLS_PORT:-18086}"
 cleanup() {
   restore_locale
   restore_header_login
@@ -129,7 +129,7 @@ header_suite() {
 }
 step "Header-only sign-in" header_suite "$@"
 # Trust on first use (Phase 7, B4): a self-signed HTTPS stand-in in front of the test server.
-(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port $TLS_PORT --upstream "$CWA_URL" \
+(cd "$ROOT" && exec mise exec -- python test-server/tls_fixture.py --port "$TLS_PORT" --upstream "$CWA_URL" \
   >"$CACHE_DIR/tls-fixture.log" 2>&1) &
 TLS_PID=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do

@@ -37,6 +37,8 @@ final class ProposalComparisonModel {
         var pixelSize: CGSize?
         var message: String?
         var isLoading = true
+        /// Provider previews are off and this image is not cached: the view offers "Load Preview".
+        var awaitsPermission = false
     }
 
     let subject: MetadataSearchSubject
@@ -52,6 +54,7 @@ final class ProposalComparisonModel {
     private(set) var unexpectedChanges: [MetadataDiscrepancy] = []
 
     private let service: MetadataFetchService
+    private let images: ProviderImageGate
     private let vocabulary: LibraryVocabulary
     @ObservationIgnored private var renderedDescriptions: [String: AttributedString] = [:]
 
@@ -66,10 +69,11 @@ final class ProposalComparisonModel {
     private let canEdit: Bool
 
     init(subject: MetadataSearchSubject, proposal: MetadataProposal, service: MetadataFetchService,
-         vocabulary: LibraryVocabulary, canEdit: Bool) {
+         images: ProviderImageGate, vocabulary: LibraryVocabulary, canEdit: Bool) {
         self.subject = subject
         self.proposal = proposal
         self.service = service
+        self.images = images
         self.vocabulary = vocabulary
         self.canEdit = canEdit
     }
@@ -97,12 +101,35 @@ final class ProposalComparisonModel {
         let service = self.service
         let bookID = subject.bookID
         let none = CoverPreview(message: "No cover", isLoading: false)
-        let proposedURL = proposal.coverURL.flatMap(URL.init(string:))
         async let current: CoverPreview = hasCover ? Self.preview { try await service.currentCover(bookID) } : none
-        async let proposed: CoverPreview = proposedURL != nil ? Self.preview { try await service.remoteImage(proposedURL!) } : none
-        let (a, b) = await (current, proposed)
-        currentCover = a
-        proposedCover = b
+        currentCover = await current
+        await loadProposedCover()
+    }
+
+    /// The proposed cover through the provider-image gate: from the cache, or from the
+    /// provider's host only when previews are on or the user asked for it.
+    private func loadProposedCover() async {
+        guard let url = ProviderImageFetcher.address(proposal.coverURL) else {
+            proposedCover = CoverPreview(message: "No cover", isLoading: false)
+            return
+        }
+        proposedCover = CoverPreview()
+        do {
+            let image = try await images.image(for: url)
+            let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+            proposedCover = CoverPreview(image: image, pixelSize: size, isLoading: false)
+        } catch ProviderImageFetcher.Refusal.notAllowed {
+            proposedCover = CoverPreview(message: "Preview not loaded", isLoading: false, awaitsPermission: true)
+        } catch {
+            proposedCover = CoverPreview(message: "Could not load the image", isLoading: false)
+        }
+    }
+
+    /// "Load Preview": the user asked for this one image from the provider's host.
+    func loadProposedPreview() async {
+        guard let url = ProviderImageFetcher.address(proposal.coverURL) else { return }
+        images.approve(url)
+        await loadProposedCover()
     }
 
     nonisolated private static func preview(_ load: @Sendable () async throws -> Data) async -> CoverPreview {

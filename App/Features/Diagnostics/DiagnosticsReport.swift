@@ -45,6 +45,8 @@ struct DiagnosticsSnapshot: Sendable {
     var prefersKEPUB = false
     var offlineCovers = false
     var offlineCoversOnCellular = false
+    /// Settings → Privacy → "Load Cover Previews from Providers" (a flag; no address).
+    var providerCoverPreviews = false
     var recentlyAddedTab = false
     var shelvesTab = false
 
@@ -157,6 +159,7 @@ struct DiagnosticsReport: Encodable, Sendable {
         var prefersKEPUB: Bool
         var offlineCovers: Bool
         var offlineCoversOnCellular: Bool
+        var providerCoverPreviews: Bool
         var recentlyAddedTab: Bool
         var shelvesTab: Bool
     }
@@ -336,6 +339,7 @@ enum DiagnosticsReportBuilder {
             prefersKEPUB: snapshot.prefersKEPUB,
             offlineCovers: snapshot.offlineCovers,
             offlineCoversOnCellular: snapshot.offlineCoversOnCellular,
+            providerCoverPreviews: snapshot.providerCoverPreviews,
             recentlyAddedTab: snapshot.recentlyAddedTab,
             shelvesTab: snapshot.shelvesTab
         )

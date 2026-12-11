@@ -6,6 +6,9 @@ set -eu
 . "$(dirname "$0")/common.sh"
 echo "== Log privacy (scripts/check-log-privacy.py) =="
 python3 -I "$ROOT/scripts/check-log-privacy.py"
+echo "== Network call sites (scripts/check-network-call-sites.py) =="
+python3 -I "$ROOT/scripts/check-network-call-sites.py" --self-test
+python3 -I "$ROOT/scripts/check-network-call-sites.py"
 echo "== CWAClient (swift test) =="
 (cd Packages/CWAClient && swift test)
 echo "== LibraryStore + LibrarySync (swift test) =="

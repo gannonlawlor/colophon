@@ -15,6 +15,14 @@ struct CWAKoboContractTests {
         let client = try await ContractContext.shared.client()
         defer { Task { await ContractContext.shared.saveCookies() } }
 
+        // Before 4.0.7 the token page converts the whole library (docs/COMPATIBILITY.md): the
+        // client refuses to open it, and there is no token to test the state routes with.
+        guard KoboToken.tokenPageIsReadOnly(on: ContractEnvironment.expectedVersion) else {
+            await #expect(throws: KoboSyncError.tokenPageChangesLibrary(ContractEnvironment.expectedVersion)) {
+                _ = try await client.koboAuthToken()
+            }
+            return
+        }
         let token = try await client.koboAuthToken()
         #expect(token.count == 32)
         #expect(try await client.koboAuthToken() == token, "Create/View returns the existing token, never a new one")

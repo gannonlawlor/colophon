@@ -125,8 +125,8 @@ struct AdminView: View {
 
     private var jobsSection: some View {
         Section {
-            JobRow(title: "Library conversion", status: model.convertStatus)
-            JobRow(title: "EPUB fixer", status: model.fixerStatus)
+            JobRow(title: "Library conversion", status: model.convertStatus, failed: model.convertStatusFailed)
+            JobRow(title: "EPUB fixer", status: model.fixerStatus, failed: model.fixerStatusFailed)
         } header: {
             Text("Background Jobs")
         } footer: {
@@ -164,18 +164,25 @@ struct AdminView: View {
 private struct JobRow: View {
     let title: String
     let status: BackgroundJobStatus?
+    var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent(title) {
                 if let status {
                     Text(status.isRunning ? "\(status.current) of \(status.total)" : (status.status.isEmpty ? "Idle" : status.status))
+                } else if failed {
+                    Text("Not Reported")
                 } else {
                     Text("Unknown")
                 }
             }
             if let status, status.isRunning {
                 ProgressView(value: Double(status.current), total: Double(max(status.total, 1)))
+            }
+            if status == nil, failed {
+                Text("The server did not report this job’s status. The rest of this screen is unaffected.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
     }

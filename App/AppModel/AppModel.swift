@@ -70,6 +70,8 @@ final class AppModel {
     let reachability: ServerReachability
     /// "Keep Covers Offline".
     let offlineCovers: OfflineCovers
+    /// The only way images from metadata providers' hosts are loaded (Settings → Privacy).
+    let providerImages: ProviderImageGate
     /// Which of the profile's addresses is used (failover between them).
     let connection: ConnectionCoordinator
     /// The in-app reader: downloaded books, positions, and position sync with the Kobo.
@@ -197,6 +199,7 @@ final class AppModel {
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
         self.reachability = ServerReachability(reporter: dependencies.reachabilityReporter)
+        self.providerImages = ProviderImageGate(fetcher: dependencies.providerImages, defaults: dependencies.preferences)
         self.offlineCovers = OfflineCovers(store: OfflineCoverStore(root: dependencies.offlineCoverRoot),
                                            defaults: dependencies.preferences, pipeline: dependencies.coverPipeline)
         self.connection = ConnectionCoordinator(
@@ -257,14 +260,20 @@ final class AppModel {
         #endif
         bulk.loadJournal()
         let account: StoredAccount?
+        var accountUnreadable = false
         do {
             account = try dependencies.accountStore.load()
         } catch {
+            accountUnreadable = true
             logger.error("Could not read the stored account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
             startupMessage = "The saved sign-in could not be read. Please sign in again."
             account = nil
         }
         guard let account, let session = makeSession(for: account) else {
+            if account == nil, !accountUnreadable {
+                // No profile: certificates trusted during a sign-in that was given up go too.
+                dependencies.trust?.forgetAll()
+            }
             route = .signedOut
             return
         }
@@ -373,12 +382,25 @@ final class AppModel {
         }
     }
 
+    /// Pins are kept only for the stored profile's addresses: one removed in Settings, or one
+    /// tried and given up during sign-in, loses its pin (connecting to it again asks again).
+    private func forgetCertificatePins(except account: StoredAccount) {
+        dependencies.trust?.forgetAll(except: account.addresses.compactMap { URL(string: $0.url) })
+    }
+
+    /// Settings → Offline → Clear Caches: the server's cover caches and the provider cover previews.
+    func clearCoverCaches() {
+        offlineCovers.clearCaches()
+        providerImages.removeAll()
+    }
+
     /// The addresses were edited (Settings): keep them and choose again.
     func updateAddresses(_ addresses: [ServerAddress]) async {
         guard var account = session?.account, !addresses.isEmpty else { return }
         account.addresses = addresses
         account.verifiedAddressIDs.formIntersection(Set(addresses.map(\.id)))
         keepAccount(account)
+        forgetCertificatePins(except: account)
         await connection.evaluate()
     }
 
@@ -393,6 +415,7 @@ final class AppModel {
     /// logged in on the shared transport, so the new session reuses those cookies.
     func completeConnection(account: StoredAccount, serverInfo: ServerInfo) throws {
         try dependencies.accountStore.save(account)
+        forgetCertificatePins(except: account)
         guard let session = makeSession(for: account) else { return }
         adopt(session)
         self.serverInfo = serverInfo
@@ -718,6 +741,11 @@ final class AppModel {
     }
 
     private func eraseLocalState() async {
+        // The trusted certificates go with the profile (after the logout above, which may still
+        // need them): without a profile no pin is kept, so no host name stays behind and signing
+        // in again shows the certificate and asks again. Shared through the App Group, so the
+        // share extension and background uploads stop trusting them too.
+        dependencies.trust?.forgetAll()
         do { try dependencies.accountStore.delete() } catch {
             logger.error("Could not delete the stored account: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
@@ -726,6 +754,7 @@ final class AppModel {
         }
         await dependencies.transport.clearCookies()
         dependencies.coverPipeline.cache.removeAll()
+        providerImages.removeAll()
         offlineCovers.store.removeAll()
         offlineCovers.turnOff()
         reading.files.removeAll()

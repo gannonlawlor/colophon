@@ -61,6 +61,20 @@ def sync(base: str, token: str) -> list[tuple[str, str]]:
     raise RuntimeError("sync never finished")
 
 
+def token_page_converts_library(base: str) -> bool:
+    with urllib.request.urlopen(f"{base}/health", timeout=10) as r:
+        version = json.loads(r.read()).get("version", "")
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
+    return not m or tuple(map(int, m.groups())) < (4, 0, 7)
+
+
+def create_token(uid: int) -> None:
+    code = ("import sqlite3,sys,secrets;c=sqlite3.connect('/config/app.db');"
+            "c.execute(\"insert into remote_auth_token(auth_token,user_id,verified,expiration,token_type) "
+            "values (?,?,0,'9999-12-31 23:59:59.999999',1)\",(secrets.token_hex(16),int(sys.argv[1])));c.commit()")
+    subprocess.run(["docker", "exec", "-u", "abc", CONTAINER, "python3", "-c", code, str(uid)], check=True)
+
+
 def main() -> int:
     env = load_env()
     base = env["CWA_URL"].rstrip("/")
@@ -71,7 +85,12 @@ def main() -> int:
     editor.ensure_login()
     uid = app_sql(f"select id from user where name='{env['CWA_EDITOR_USER']}'")[0][0]
     if not app_sql(f"select 1 from remote_auth_token where user_id={uid} and token_type=1"):
-        editor.get(f"/kobo_auth/generate_auth_token/{uid}", csrf=None)
+        if token_page_converts_library(base):
+            # CWA up to 4.0.6 converts every book to KEPUB when the token page is rendered
+            # (docs/COMPATIBILITY.md); store a token the way the page would, without rendering it.
+            create_token(uid)
+        else:
+            editor.get(f"/kobo_auth/generate_auth_token/{uid}", csrf=None)
     token = app_sql(f"select auth_token from remote_auth_token where user_id={uid} and token_type=1")[0][0]
 
     html = editor.get("/", csrf=None).text

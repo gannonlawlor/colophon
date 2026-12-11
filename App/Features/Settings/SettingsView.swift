@@ -92,6 +92,7 @@ struct SettingsView: View {
                 }
                 ReadingSettingsSection()
                 OfflineSettingsSection()
+                PrivacySettingsSection()
                 AppIconSettingsSection()
                 Section("Sync") {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity))
