@@ -11,6 +11,7 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var _down: Set<String> = []
     private var _otherLibrary: Set<String> = []
+    private var _signedOut: Set<String> = []
     private var _hosts: [String] = []
 
     var down: Set<String> {
@@ -21,6 +22,12 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         get { lock.withLock { _otherLibrary } }
         set { lock.withLock { _otherLibrary = newValue } }
     }
+    /// Hosts where the app has no session (a web sign-in made at another host): every request but
+    /// `/health` is sent to CWA's login page.
+    var signedOut: Set<String> {
+        get { lock.withLock { _signedOut } }
+        set { lock.withLock { _signedOut = newValue } }
+    }
     /// Hosts of the requests that went out (not the probes).
     var requestHosts: [String] { lock.withLock { _hosts } }
 
@@ -28,6 +35,9 @@ final class MultiHostTransport: HTTPTransport, @unchecked Sendable {
         let host = request.url?.host() ?? ""
         if down.contains(host) { throw URLError(.cannotConnectToHost) }
         if request.url?.path != "/health" { lock.withLock { _hosts.append(host) } }
+        if signedOut.contains(host), request.url?.path != "/health", let url = request.url {
+            return HTTPResponse(statusCode: 302, headers: ["Location": "/login?next=\(url.path)"], url: url)
+        }
         var response = try await inner.send(request)
         if otherLibrary.contains(host), request.url?.path == "/ajax/listbooks" {
             response.body = Data(String(decoding: response.body, as: UTF8.self)
@@ -85,6 +95,49 @@ struct AddressAppTests {
     }
 
     // MARK: Failover
+
+    /// Release plan 1.9, seen with Authelia: a web-page profile signed in through a gateway
+    /// address; that address stops answering and the direct address answers, but the web
+    /// session's cookies belong to the gateway's host. The app asks for a sign-in at the direct
+    /// address instead of reporting the server unreachable, and uses it only after the
+    /// same-library check passes with the new session.
+    @Test func aWebSignInProfileIsAskedToSignInAtAnAddressWithoutItsSession() async throws {
+        transport.down = ["primary.test"]
+        transport.signedOut = ["lan.test"]
+        transport.inner.signInByWebPage() // the session made at the gateway address
+        let coordinator = coordinator()
+        var asked: [ServerAddress] = []
+        coordinator.onSignInNeeded = { asked.append($0) }
+        var account = StoredAccount(addresses: [primary, lan], username: "editor", password: "")
+        account.signIn = .browser
+        let endpoint = try coordinator.makeEndpoint(for: account)
+
+        await coordinator.evaluate()
+        #expect(asked == [lan], "a sign-in at the direct address is asked for")
+        #expect(coordinator.signInAddress == lan)
+        #expect(coordinator.statuses[lan.id] == .needsSignIn)
+        #expect(AddressRow.note(for: coordinator.statuses[lan.id]) == "Answers, but needs its own sign-in")
+        #expect(endpoint.configuration.baseURL.host() == "primary.test", "not used before the check")
+
+        // The user signed in there: the check passes and the address is used.
+        transport.signedOut = []
+        await coordinator.evaluate()
+        #expect(coordinator.activeAddress == lan)
+        #expect(coordinator.signInAddress == nil)
+        #expect(endpoint.configuration.baseURL.host() == "lan.test")
+    }
+
+    /// A password profile signs in by itself at another address: no web sign-in is asked for.
+    @Test func aPasswordProfileIsNeverAskedForAWebSignIn() async throws {
+        transport.down = ["primary.test"]
+        let coordinator = coordinator()
+        var asked: [ServerAddress] = []
+        coordinator.onSignInNeeded = { asked.append($0) }
+        _ = try coordinator.makeEndpoint(for: StoredAccount(addresses: [primary, lan], username: "editor", password: "secret"))
+        await coordinator.evaluate()
+        #expect(asked.isEmpty)
+        #expect(coordinator.activeAddress == lan)
+    }
 
     @Test func whenTheFirstAddressIsDownTheNextVerifiedOneIsUsedWithItsHeaders() async throws {
         transport.down = ["primary.test"]

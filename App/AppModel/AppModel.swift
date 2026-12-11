@@ -230,6 +230,7 @@ final class AppModel {
             return Dictionary(map.prefix(200).map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
         }
         connection.onAccountChanged = { [weak self] account in self?.keepAccount(account) }
+        connection.onSignInNeeded = { [weak self] address in self?.askForWebSignIn(at: address) }
     }
 
     /// The server answered again after being unavailable: catch up and continue paused work.
@@ -607,9 +608,21 @@ final class AppModel {
         needsWebSignIn = true
     }
 
-    /// The configuration the sign-in sheet opens (the address in use).
+    /// The configuration the sign-in sheet opens: the address in use, or another address that
+    /// answers while it does not and needs its own sign-in (a web session belongs to one host).
     var webSignInConfiguration: ServerConfiguration? {
-        session?.client.configuration
+        if let address = connection.signInAddress, let configuration = try? address.configuration() {
+            return configuration
+        }
+        return session?.client.configuration
+    }
+
+    /// The address in use does not answer, another one does but has no session: ask the user to
+    /// sign in there. It is checked to lead to the same library before it is used.
+    private func askForWebSignIn(at address: ServerAddress) {
+        guard session?.account.signIn == .browser, !needsWebSignIn else { return }
+        webSignInMessage = "\(connection.activeAddress?.displayName ?? "The address in use") doesn’t answer. \(address.displayName) does, but a web sign-in belongs to one address: sign in on the page below to use it."
+        needsWebSignIn = true
     }
 
     /// Keeps the cookies of a renewed web sign-in and syncs. Refuses another account's session.
@@ -622,15 +635,24 @@ final class AppModel {
             return
         }
         await session.client.session.adoptCookies(result.cookies)
-        account.browserCookies = result.cookies.map(StoredCookie.init)
+        // Cookies of the profile's other addresses (another host) stay for the next relaunch.
+        let renewed = result.cookies.map(StoredCookie.init)
+        account.browserCookies = account.browserCookies.filter { old in
+            !renewed.contains { $0.name == old.name && $0.domain == old.domain && $0.path == old.path }
+        } + renewed
+        let signedInAt = connection.signInAddress
         if !result.trustedSignInHosts.isEmpty,
-           let id = session.client.session.endpoint.activeAddressID ?? account.addresses.first?.id,
+           let id = signedInAt?.id ?? session.client.session.endpoint.activeAddressID ?? account.addresses.first?.id,
            let index = account.addresses.firstIndex(where: { $0.id == id }) {
             account.addresses[index].rememberSignInHosts(result.trustedSignInHosts)
         }
         keepAccount(account)
         webSignInMessage = nil
         needsWebSignIn = false
+        if signedInAt != nil {
+            // Another address: check it leads to this library, then use it.
+            await connection.evaluate()
+        }
         if !isSyncing { startQuickSync() }
     }
 

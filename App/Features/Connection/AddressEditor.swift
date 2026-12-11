@@ -301,6 +301,7 @@ struct AddressRow: View {
             }
         case .differentLibrary?: "Leads to a different library: not used"
         case .unchecked(let reason)?: "Not checked yet: \(reason)"
+        case .needsSignIn?: "Answers, but needs its own sign-in"
         case .unknown?, nil: nil
         }
     }

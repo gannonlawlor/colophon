@@ -141,7 +141,39 @@ struct GatewayTests {
         let down = AddressProbeResult(answered: false, version: nil, problem: .noAnswer("timed out"), latency: 4)
         var machine = AddressFailover(order: [first, other], active: first, verified: [first])
         _ = machine.handle(.evaluate)
-        #expect(machine.handle(.probed([first: down, other: gateway])) == [.noneUsable])
+        #expect(machine.handle(.probed([first: down, other: gateway])) == [.noneUsable, .signInNeeded(other)],
+                "not used unchecked: a sign-in there is asked for instead")
+        #expect(machine.status(of: other) != .usable(latency: 0.2))
+    }
+
+    /// A web-page sign-in's session belongs to one host: the gateway address is down, the direct
+    /// address answers but refuses the check (no session there). The machine asks for a sign-in
+    /// there, never uses it unchecked, and uses it once the check passes after the sign-in.
+    @Test func anAddressWithoutASessionAsksForASignInThenIsChecked() {
+        let gatewayAddress = UUID(), direct = UUID()
+        let down = AddressProbeResult(answered: false, version: nil, problem: .noAnswer("refused"), latency: 0.1)
+        let cwa = AddressProbeResult(answered: true, version: .tested, problem: nil, latency: 0.05)
+        var machine = AddressFailover(order: [gatewayAddress, direct], active: gatewayAddress, verified: [gatewayAddress])
+        _ = machine.handle(.evaluate)
+        #expect(machine.handle(.probed([gatewayAddress: down, direct: cwa])) == [.verify(direct)])
+        #expect(machine.handle(.needsSignIn(direct)) == [.noneUsable, .signInNeeded(direct)])
+        #expect(machine.status(of: direct) == .needsSignIn)
+        #expect(machine.active == gatewayAddress, "nothing switches before the check")
+
+        // After the sign-in, the next round checks it again and uses it.
+        _ = machine.handle(.evaluate)
+        #expect(machine.handle(.probed([gatewayAddress: down, direct: cwa])) == [.verify(direct)])
+        #expect(machine.handle(.verified(direct, .same)) == [.activate(direct)])
+    }
+
+    /// A signed-out address is only offered for sign-in while no checked address answers.
+    @Test func noSignInIsAskedForWhileACheckedAddressAnswers() {
+        let first = UUID(), other = UUID()
+        let cwa = AddressProbeResult(answered: true, version: .tested, problem: nil, latency: 0.05)
+        let gateway = AddressProbeResult(answered: true, version: nil, problem: .redirectedElsewhere(host: "auth.example.test"), latency: 0.2)
+        var machine = AddressFailover(order: [other, first], active: first, verified: [first])
+        _ = machine.handle(.evaluate)
+        #expect(machine.handle(.probed([first: cwa, other: gateway])) == [])
     }
 
     // MARK: HTTP Basic at a proxy

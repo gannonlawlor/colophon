@@ -468,6 +468,8 @@ enum DiagnosticsReportBuilder {
             return redactor.redact("leads to another library: \(reason)")
         case .unchecked(let reason):
             return redactor.redact("could not be checked: \(reason)")
+        case .needsSignIn:
+            return .constant("answers; needs its own sign-in")
         }
     }
 

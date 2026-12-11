@@ -165,7 +165,11 @@ final class GatewayTests: XCTestCase {
         var uploaded = ""
         XCTContext.runActivity(named: "Upload through the background session") { _ in
             app.openLibraryRoot()
-            app.buttons["library.addBooks"].tap()
+            // The search for the book read above keeps the toolbar hidden: end it first.
+            let addBooks = app.buttons["library.addBooks"]
+            if !addBooks.waitForExistence(timeout: 5) { app.searchLibrary("") }
+            XCTAssertTrue(addBooks.waitForExistence(timeout: 10), "Add Books in the library's toolbar")
+            addBooks.tap()
             let testBook = app.buttons["upload.testBook"]
             XCTAssertTrue(testBook.waitForExistence(timeout: 10), "Add Books")
             testBook.tap()
@@ -204,6 +208,30 @@ final class GatewayTests: XCTestCase {
             // With single sign-on the gateway's header signs CWA in again by itself.
             app.openLibraryRoot()
             waitForSyncUpdated()
+        }
+
+        XCTContext.runActivity(named: "A second address without the gateway takes over") { _ in
+            // The CWA behind the gateway, directly on loopback (as a home address would be).
+            addSecondAddress(account.url, label: "Direct")
+            control("/proxy/\(gateway.fixture)/stop")
+            syncNowFromSettings()
+            // The web session's cookies belong to the gateway's host, so the direct address needs
+            // its own CWA sign-in (never a password post by the app: the sheet shows CWA's form).
+            if app.navigationBars["Sign In Again"].waitForExistence(timeout: 60) {
+                signInOnCWAForm(account)
+                XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes")
+                syncNowFromSettings()
+            }
+            let status = app.element("settings.syncStatus")
+            XCTAssertTrue(waitForLabel(status, containing: "Up to date", timeout: 90), "sync through the direct address: \(status.label)")
+            openAddresses()
+            XCTAssertTrue(waitForLabel(app.element("address.row.1"), containing: "In use"), "the direct address is in use")
+
+            control("/proxy/\(gateway.fixture)/start")
+            app.element("address.row.1").swipeLeft()
+            app.buttons["Delete"].tap()
+            XCTAssertTrue(app.element("address.row.1").waitForNonExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
         XCTContext.runActivity(named: "Sign out") { _ in
@@ -275,6 +303,38 @@ final class GatewayTests: XCTestCase {
     @MainActor
     private func waitForSyncUpdated() {
         waitUntil(app.element("sync.status"), "label == %@", "Updated just now", timeout: 180)
+    }
+
+    @MainActor
+    private func openAddresses() {
+        app.openSettingsRoot()
+        let row = app.element("settings.addresses")
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeDown() }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "address row in Settings")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Server Addresses"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func addSecondAddress(_ url: String, label: String) {
+        openAddresses()
+        app.buttons["addresses.add"].tap()
+        let field = app.textFields["address.url"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(url)
+        let labelField = app.textFields["address.label"]
+        labelField.tap()
+        labelField.typeText(label)
+        app.buttons["address.done"].tap()
+        XCTAssertTrue(app.element("address.row.1").waitForExistence(timeout: 5), "the second address is listed")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    @MainActor
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 30) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", text), object: element)],
+                         timeout: timeout) == .completed
     }
 
     /// Asks the fixtures' control endpoint (test-server/gateways/control.py) for an action.
