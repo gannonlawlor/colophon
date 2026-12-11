@@ -1066,6 +1066,16 @@ Settings → Diagnostics (below Sign-In): **Export Diagnostics…** shows the wh
 - **Unverified:** an absence observed on a real server; the value routes on a server without toggle routes.
 - **Lesson:** runs from the main checkout must not use a simulator an agent's UI suite is using.
 
+### Both batches on `main`: full verification (2026-12-10, late)
+
+Run from the main checkout with nothing else using the simulator or the test server (commit `9cb3db6` plus the live-verification merge).
+
+- `make test` and `make test-optimized`: pass. App 288, CWAClient 230 (+39 contract, skipped there), LibrarySync 120 (+3 contract), LibraryStore 77, UploadKit 5.
+- `make test-contract`: passes. 39 in English, 39 with the editor in German, the self-check suite, UploadKit/admin 3.
+- `make test-ui` (iPhone 18 Pro, 50 minutes): 32 tests, 30 passed, 1 skipped (the iPad tour), **1 failed**: `SignInMethodTests.testWebSignInThroughAnSSOGatewayAndSigningInAgain` ("Web sign-in did not finish": the sheet was still on the sign-in page after Login was tapped on CWA's form). Run again alone through `scripts/test-ui.sh`, it passed (66 s). This is the same symptom as the unexplained single failure on 2026-12-10 (see "Found while testing" under the Shelfmark removal); the cause is still not known. `ScanWishlistTests` passed but took 813 s, far longer than before; not looked into.
+- `IPadTourTests` was not run on `main` after the last merges (it passed in the live-verification worktree).
+- Library snapshot before and after everything: 0 differences.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
