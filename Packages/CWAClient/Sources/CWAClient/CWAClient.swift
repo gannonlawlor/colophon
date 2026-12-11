@@ -106,6 +106,10 @@ public struct CWAClient: Sendable {
             let roles = try HTMLPageParser().parse(book.bodyText).bookPageRoles
             permissions.canDelete = roles.canDelete
             permissions.canDownload = roles.canDownload
+            // CWA 3.x layouts have no `canEditBooks` flag; its book page shows the Edit button for
+            // the edit role (docs/COMPATIBILITY.md). Without either marker the account reads as
+            // unable to edit (the safe side).
+            if layout.canEdit == nil, roles.hasEditButton { permissions.canEdit = true }
         }
         return ServerInfo(version: version, permissions: permissions, eReaderAddresses: mePage.eReaderAddresses)
     }
@@ -228,7 +232,24 @@ public struct CWAClient: Sendable {
     // MARK: - Private
 
     private func shelfIndex(path: String, kind: RemoteShelf.Kind) async throws -> [RemoteShelf] {
-        let response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
+        let response: HTTPResponse
+        if kind == .magic {
+            // A server without Magic Shelves (CWA before 4.0) answers the index with the catch-all
+            // route's redirect to the trailing-slash path: the absence the capability probe also
+            // reads (API_NOTES §14.1). This sync can run before the first probe, so it reads it too.
+            response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .any))
+            if response.isRedirect {
+                guard Self.outcome(ofRead: response, path: path, expecting: .xml) == .absent else {
+                    throw CWAError.unsupportedServer("unexpected redirect to \(response.header("location") ?? "?")")
+                }
+                return []
+            }
+        } else {
+            response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
+        }
+        if kind == .magic, ResponseClassifier.looksLikeLoginPage(response) {
+            throw CWAError.unauthorized(.invalidCredentials)
+        }
         let feed = try OPDSParser().parse(response.body)
         // Every entry of a shelf index is a shelf. One that cannot be read must not be dropped:
         // the sync replaces the local shelves with this list.

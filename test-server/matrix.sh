@@ -7,6 +7,7 @@
 #   test-server/matrix.sh down <tag>      stop it (volumes kept)
 #   test-server/matrix.sh remove <tag>    stop it and delete its container, its three volumes and its cache
 #   test-server/matrix.sh check <tag>     up + seed + the contract suite (keep going) + remove; the one-command release check
+#                                         (KEEP=1 keeps the server; MATRIX_REMOVE_IMAGES=1 also deletes the image)
 #   test-server/matrix.sh list            the matrix containers and volumes on this machine
 #
 # Each version gets its own container (`colophon-cwa-matrix-<tag>`), its own named volumes
@@ -160,7 +161,13 @@ check() {
   ) 2>&1 | tee "$log"
   status=${PIPESTATUS[0]}
   set -e
-  [[ "${KEEP:-0}" == 1 ]] || remove "$tag"
+  if [[ "${KEEP:-0}" != 1 ]]; then
+    remove "$tag"
+    # MATRIX_REMOVE_IMAGES=1 also deletes the image (2.3–2.8 GB each in colima), never the everyday server's.
+    if [[ "${MATRIX_REMOVE_IMAGES:-0}" == 1 && "$IMAGE_REPO:$tag" != "$CWA_IMAGE" ]]; then
+      docker image rm "$IMAGE_REPO:$tag" >/dev/null && echo "Removed image $IMAGE_REPO:$tag"
+    fi
+  fi
   echo "Log: $log"
   return "$status"
 }
