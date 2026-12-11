@@ -26,3 +26,4 @@ App/Features/Connectivity/ConnectionCoordinator.swift | account.addresses.firstI
 App/AppModel/AppModel.swift | info.version.description | Parsed CWA version numbers ("4.0.8"), not the raw server string.
 App/AppModel/AppDependencies.swift | clock.now - start | A duration.
 Packages/CWAClient/Sources/CWAClient/CWASession.swift | kind.rawValue | Sign-in method enum (password, headers, browser, …).
+App/Features/SystemIntegration/SpotlightIndexer.swift | result.rebuilt ? "rebuilt" : "updated" | One of two fixed words chosen by the app.
