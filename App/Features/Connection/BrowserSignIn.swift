@@ -30,6 +30,10 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
         case checking
         case signedIn(String)
         case failed(String)
+        /// A page of the sign-in (the server's, or a gateway's sign-in host) presents a certificate
+        /// the device does not trust and that was never trusted for its address: the user can
+        /// compare the fingerprint and trust it here, as in Test Address (B4).
+        case untrustedCertificate(CertificateInfo)
     }
 
     let configuration: ServerConfiguration
@@ -159,9 +163,34 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
     }
 
     private func loadFailed(_ error: any Error) {
-        if (error as NSError).code == NSURLErrorCancelled { return }
+        let nsError = error as NSError
+        if nsError.code == NSURLErrorCancelled { return }
         if case .signedIn = state { return }
+        // A gateway's sign-in host has its own certificate: with a private CA or a self-signed
+        // setup it is as untrusted as the server's was (seen with Caddy's internal CA in front of
+        // Authelia), and only the server's address was trusted in Test Address.
+        if let url = (nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL)
+            ?? (nsError.userInfo[NSURLErrorFailingURLStringErrorKey] as? String).flatMap(URL.init(string:)),
+           let host = url.host(), let trust {
+            let port = url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443)
+            switch trust.lastRefusal(host: host, port: port) {
+            case .unknown(let info)? where !info.sha256.isEmpty:
+                state = .untrustedCertificate(info)
+                return
+            case .changed(_, let presented)?:
+                state = .failed("The certificate of \(presented.host) has changed since you trusted it. Colophon does not continue: this can mean someone is intercepting the connection. Check the server, then decide in Settings → Server Addresses.")
+                return
+            default:
+                break
+            }
+        }
         state = .failed("The page could not be loaded: \(error.localizedDescription)")
+    }
+
+    /// Trusts the certificate the sign-in stopped at (its fingerprint was shown) and loads again.
+    func trustCertificateAndContinue(_ info: CertificateInfo) {
+        trust?.trust(info)
+        start()
     }
 
     private func pageFinished() {
@@ -271,11 +300,19 @@ struct BrowserSignInSheet: View {
                     Label("Signed in as \(name)", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 case .failed(let message):
                     Label(message, systemImage: "xmark.octagon").foregroundStyle(.red)
+                case .untrustedCertificate(let info):
+                    Label("\(info.host) presents a certificate this device does not trust (self-signed, or from a private authority)\(info.subject.isEmpty ? "" : ": “\(info.subject)”"). Compare its SHA-256 fingerprint with the server’s own before trusting it:\n\(info.sha256)",
+                          systemImage: "lock.trianglebadge.exclamationmark")
                 }
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("browser.status")
+            if case .untrustedCertificate(let info) = model.state {
+                Button("Trust This Certificate") { model.trustCertificateAndContinue(info) }
+                    .font(.footnote.bold())
+                    .accessibilityIdentifier("browser.trustCertificate")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)

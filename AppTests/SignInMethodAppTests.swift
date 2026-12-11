@@ -225,6 +225,30 @@ struct SignInMethodAppTests {
         #expect(plain.suggestion == nil)
     }
 
+    /// Release plan 1.9, against real gateways: the gateway is named, a proxy's own password is
+    /// recognised and filled in as a header, and a Kobo request stopped at the gateway says so.
+    @Test func realGatewaysAreNamedAndAProxyPasswordIsSuggested() {
+        let authelia = AddressDiagnosis.report(address: "https://books.example.test",
+                                               probe: probe(.redirectedElsewhere(host: "auth.example.test", product: "Authelia")),
+                                               rootProbe: nil, signIn: nil)
+        #expect(authelia.suggestion?.method == .browser)
+        #expect(authelia.suggestion?.reason.contains("Authelia") == true)
+        #expect(authelia.lines.contains { $0.title == "Sent to a sign-in page" && ($0.detail ?? "").contains("auth.example.test") })
+
+        let basic = AddressDiagnosis.report(address: "https://books.example.test", probe: probe(.proxyPassword(realm: "Books")),
+                                            rootProbe: nil, signIn: nil)
+        #expect(basic.suggestion?.method == .password)
+        #expect(basic.suggestion?.reason.contains("Add Proxy Password") == true)
+        #expect(basic.lines.contains { $0.title == "The proxy asks for a password" && ($0.detail ?? "").contains("Books") })
+        #expect(!basic.isUsable)
+
+        let header = HeaderRowsSection.proxyPasswordHeader(user: "reader", password: "s3cret:x")
+        #expect(header.name == "Authorization")
+        #expect(header.value == "Basic " + Data("reader:s3cret:x".utf8).base64EncodedString())
+
+        #expect(KoboSyncError.gatewayMessage("auth.example.test").contains("/kobo/"))
+    }
+
     @Test func aHeaderOnlyProfileIsCheckedOnTheAccountPage() async throws {
         final class HeaderGate: HTTPTransport, @unchecked Sendable {
             func send(_ request: URLRequest) async throws -> HTTPResponse {

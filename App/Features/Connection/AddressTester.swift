@@ -90,10 +90,12 @@ enum AddressDiagnosis {
     /// password form, or OAuth buttons next to it.
     static func suggestion(probe: AddressProbeResult, signIn: SignInOutcome?, loginPage: LoginPageInfo?) -> AddressTestReport.Suggestion? {
         switch probe.problem {
-        case .redirectedElsewhere(let target)?:
-            return .init(method: .browser, reason: "This address sends visitors to \(target) to sign in first. Sign in there with the web page; Colophon keeps the session.")
+        case .redirectedElsewhere(let target, let product)?:
+            return .init(method: .browser, reason: "A sign-in gateway\(product.map { " (\($0))" } ?? "") sends visitors to \(target) to sign in first. Sign in there with the web page; Colophon keeps the session, not your password. If CWA’s own sign-in page follows, sign in there too.")
         case .gatewayRefused?:
-            return .init(method: .headers, reason: "A gateway in front of the server refuses requests without credentials. If it signs users in with a header (for CWA’s reverse-proxy login), use Headers Only; otherwise try the web page.")
+            return .init(method: .headers, reason: "A gateway in front of the server refuses requests without credentials. If it signs you in to CWA with a header (CWA’s reverse-proxy login), use Headers Only with the headers it expects. If it only checks a token (a service token) and CWA still asks for its password, keep Password and add the token’s headers to this address.")
+        case .proxyPassword?:
+            return .init(method: .password, reason: "The proxy in front of the server asks for its own password (HTTP Basic). Keep Password for CWA’s sign-in, and add the proxy’s user name and password to this address with Add Proxy Password under Custom Headers.")
         default:
             break
         }
@@ -203,13 +205,17 @@ enum AddressDiagnosis {
 
         // 2. Is it CWA at this path?
         switch probe.problem {
-        case .redirectedElsewhere(let target)?:
+        case .redirectedElsewhere(let target, let product)?:
             lines.append(.init(kind: .failure, title: "Sent to a sign-in page",
-                               detail: "Something in front of the server sends visitors to \(target) to sign in (single sign-on). Sign in with the web page, or use headers that let the app through."))
+                               detail: "A sign-in gateway\(product.map { " (\($0))" } ?? "") in front of the server sends visitors to \(target) to sign in (single sign-on). Sign in with the web page, or use headers that let the app through."))
             return AddressTestReport(lines: lines)
         case .gatewayRefused(let status)?:
             lines.append(.init(kind: .failure, title: "A gateway refused the app (HTTP \(status))",
                                detail: "A proxy in front of the server wants credentials first. Add the headers it expects to this address, or sign in with the web page."))
+            return AddressTestReport(lines: lines)
+        case .proxyPassword(let realm)?:
+            lines.append(.init(kind: .failure, title: "The proxy asks for a password",
+                               detail: "A reverse proxy in front of the server asks for its own user name and password (HTTP Basic\(realm.map { ", “\($0)”" } ?? "")) before CWA. Add them to this address with Add Proxy Password under Custom Headers; CWA’s own sign-in stays as it is."))
             return AddressTestReport(lines: lines)
         case .notCWA?:
             if let rootProbe, rootProbe.isUsable, let prefix = configuration?.pathPrefix, !prefix.isEmpty {

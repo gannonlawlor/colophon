@@ -354,6 +354,8 @@ final class ReadingCenter {
             await tokenRefused()
         } catch KoboSyncError.syncDisabled {
             koboLink = .serverDisabled
+        } catch KoboSyncError.blockedByGateway(let host) {
+            koboLink = .failed(KoboSyncError.gatewayMessage(host))
         } catch {
             logger.notice("Kobo state not read: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
@@ -412,6 +414,8 @@ final class ReadingCenter {
             return true
         } catch KoboSyncError.invalidToken {
             await tokenRefused()
+        } catch KoboSyncError.blockedByGateway(let host) {
+            koboLink = .failed(KoboSyncError.gatewayMessage(host))
         } catch {
             logger.notice("Position not sent: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
         }
