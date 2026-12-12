@@ -3,7 +3,9 @@ import LibraryStore
 import SwiftUI
 import UIKit
 
-/// The full-screen reader: the Readium navigator with Colophon's controls over it.
+/// The full-screen reader: the Readium navigator with Colophon's controls floating over the
+/// page's margins, laid out as in Apple Books: close and title at the top, a scrubber and one
+/// menu (contents, themes, Kobo sync) at the bottom. A tap on the page shows or hides them.
 struct ReaderScreen: View {
     let book: ReaderBook
     @Environment(AppModel.self) private var app
@@ -124,40 +126,54 @@ private struct ReaderContent: View {
         .animation(.easeInOut(duration: 0.2), value: model.banner)
     }
 
+    /// The close button and the book's title, floating over the top margin of the page (the
+    /// navigator keeps its text clear of it: `ReaderChromeMetrics`).
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Button { close() } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
+                    .frame(width: ReaderChromeMetrics.button, height: ReaderChromeMetrics.button)
+                    .glassEffect(.regular.interactive(), in: .circle)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Close Book")
             .accessibilityIdentifier("reader.close")
-            VStack(spacing: 1) {
-                Text(model.book.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                if !model.book.authors.isEmpty {
-                    Text(model.book.authors)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+            Text(model.book.title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("reader.title")
+            // Keeps the title centred; bookmarks will go here.
+            Color.clear
+                .frame(width: ReaderChromeMetrics.button, height: ReaderChromeMetrics.button)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+    }
+
+    /// Contents, the appearance settings and the Kobo sync, behind one button.
+    private var menuButton: some View {
+        Menu {
+            Button {
+                showsContents = true
+            } label: {
+                Label("Contents", systemImage: "list.bullet")
+                Text(percentText)
             }
-            .frame(maxWidth: .infinity)
-            Button { showsContents = true } label: {
-                Image(systemName: "list.bullet").frame(width: 40, height: 44)
-            }
-            .accessibilityLabel("Contents")
             .accessibilityIdentifier("reader.contents")
             if !model.isPDF {
-                Button { showsAppearance = true } label: {
-                    Image(systemName: "textformat.size").frame(width: 40, height: 44)
+                Button {
+                    showsAppearance = true
+                } label: {
+                    Label("Themes & Settings", systemImage: "textformat.size")
                 }
-                .accessibilityLabel("Appearance")
                 .accessibilityIdentifier("reader.appearance")
             }
-            Menu {
+            Section(syncCaption) {
                 if app.reading.syncsWithKobo {
                     Button {
                         Task { await model.checkKobo(manual: true) }
@@ -166,17 +182,17 @@ private struct ReaderContent: View {
                     }
                     .accessibilityIdentifier("reader.syncKobo")
                 }
-                Section(syncCaption) {}
-            } label: {
-                Image(systemName: model.isCheckingKobo ? "arrow.triangle.2.circlepath" : "ellipsis.circle")
-                    .symbolEffect(.rotate, isActive: model.isCheckingKobo)
-                    .frame(width: 40, height: 44)
             }
-            .accessibilityLabel("More")
-            .accessibilityIdentifier("reader.more")
+        } label: {
+            Image(systemName: model.isCheckingKobo ? "arrow.triangle.2.circlepath" : "ellipsis")
+                .font(.body.weight(.semibold))
+                .symbolEffect(.rotate, isActive: model.isCheckingKobo)
+                .frame(width: ReaderChromeMetrics.button, height: ReaderChromeMetrics.button)
+                .glassEffect(.regular.interactive(), in: .circle)
         }
-        .padding(.horizontal, 8)
-        .background(.bar)
+        .buttonStyle(.plain)
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("reader.more")
     }
 
     private var syncCaption: String {
@@ -198,34 +214,39 @@ private struct ReaderContent: View {
         }
     }
 
+    /// A thin scrubber with the chapter and percentage under it, and the menu at the trailing
+    /// edge, floating over the bottom margin of the page.
     private var bottomBar: some View {
-        VStack(spacing: 6) {
-            HStack {
-                Text(model.chapterTitle ?? " ")
-                    .lineLimit(1)
-                Spacer()
-                Text(percentText)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("reader.percent")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            Slider(
-                value: Binding(get: { scrub ?? model.totalProgression }, set: { scrub = $0 }),
-                in: 0...1
-            ) { editing in
-                if !editing, let value = scrub {
+        ZStack(alignment: .bottomTrailing) {
+            VStack(spacing: 4) {
+                ReaderScrubber(value: scrub ?? model.totalProgression, valueText: percentText) { value in
+                    scrub = value
+                } onCommit: { value in
                     model.go(toProgression: value)
                     scrub = nil
                 }
+                HStack(spacing: 4) {
+                    if let chapter = model.chapterTitle, !chapter.isEmpty {
+                        Text(chapter)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text("·").accessibilityHidden(true)
+                    }
+                    Text(percentText)
+                        .monospacedDigit()
+                        .layoutPriority(1)
+                        .accessibilityIdentifier("reader.percent")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
-            .accessibilityLabel("Position in Book")
-            .accessibilityValue(percentText)
-            .accessibilityIdentifier("reader.slider")
+            .frame(maxWidth: 260)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, ReaderChromeMetrics.button + 28)
+            menuButton
+                .padding(.trailing, 16)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(.bar)
+        .padding(.bottom, 4)
     }
 
     private var percentText: String {
@@ -239,6 +260,65 @@ private struct ReaderContent: View {
             await model.flush(awaitPush: false)
             app.reading.presented = nil
         }
+    }
+}
+
+/// Sizes of the reader's floating controls, and the room the page leaves for them.
+enum ReaderChromeMetrics {
+    static let button: CGFloat = 44
+
+    /// The margins of the page: the safe area plus the height of the controls, so the close
+    /// button and title above the text and the scrubber below it never cover a line. Less in
+    /// landscape, where height is short.
+    static func contentInset(safeArea: UIEdgeInsets, compactHeight: Bool) -> UIEdgeInsets {
+        let top: CGFloat = compactHeight ? 40 : 54
+        let bottom: CGFloat = compactHeight ? 44 : 58
+        return UIEdgeInsets(top: max(safeArea.top, 16) + top, left: safeArea.left,
+                            bottom: max(safeArea.bottom, 12) + bottom, right: safeArea.right)
+    }
+}
+
+/// The position in the book as a thin bar: drag (or tap) along it to move. `onScrub` follows
+/// the finger; `onCommit` is where it let go.
+private struct ReaderScrubber: View {
+    let value: Double
+    let valueText: String
+    let onScrub: (Double) -> Void
+    let onCommit: (Double) -> Void
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(geometry.size.width, 1)
+            let fraction = min(max(value, 0), 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.primary.opacity(0.16))
+                Capsule().fill(.primary.opacity(0.55))
+                    .frame(width: max(dragging ? 10 : 6, width * fraction))
+            }
+            .frame(height: dragging ? 10 : 6)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        dragging = true
+                        onScrub(min(max(drag.location.x / width, 0), 1))
+                    }
+                    .onEnded { drag in
+                        dragging = false
+                        onCommit(min(max(drag.location.x / width, 0), 1))
+                    }
+            )
+            .animation(.easeOut(duration: 0.15), value: dragging)
+        }
+        .frame(height: 28)
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { value }, set: { onCommit($0) }), in: 0...1, step: 0.05)
+                .accessibilityLabel("Position in Book")
+                .accessibilityValue(valueText)
+        }
+        .accessibilityIdentifier("reader.slider")
     }
 }
 
@@ -436,7 +516,7 @@ private struct ReaderAppearanceSheet: View {
                     Button("Reset to Book’s Style") { model.preferences = ReaderPreferences(appearance: model.preferences.appearance) }
                 }
             }
-            .navigationTitle("Appearance")
+            .navigationTitle("Themes & Settings")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

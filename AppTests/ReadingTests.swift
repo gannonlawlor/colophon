@@ -2,6 +2,7 @@ import CWAClient
 import Foundation
 import LibraryStore
 import Testing
+import UIKit
 @testable import Colophon
 
 @Suite("Kobo position decisions")
@@ -399,5 +400,24 @@ struct StoredBoolTests {
         #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == true)
         defaults.set("NO", forKey: ReadingCenter.preferKEPUBKey)
         #expect(defaults.storedBool(forKey: ReadingCenter.preferKEPUBKey) == false)
+    }
+}
+
+@Suite("Reader chrome")
+struct ReaderChromeTests {
+    @Test func pageMarginsClearTheFloatingControls() {
+        let phone = ReaderChromeMetrics.contentInset(safeArea: UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0), compactHeight: false)
+        #expect(phone.top >= 62 + ReaderChromeMetrics.button, "the close button and title sit above the first line")
+        #expect(phone.bottom >= 34 + ReaderChromeMetrics.button, "the scrubber and menu sit below the last line")
+        #expect(phone.left == 0 && phone.right == 0)
+    }
+
+    @Test func landscapeKeepsSideSafeAreasAndUsesLessHeight() {
+        let safeArea = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+        let landscape = ReaderChromeMetrics.contentInset(safeArea: safeArea, compactHeight: true)
+        let portrait = ReaderChromeMetrics.contentInset(safeArea: safeArea, compactHeight: false)
+        #expect(landscape.left == 62 && landscape.right == 62, "clear of the sensor housing")
+        #expect(landscape.top < portrait.top && landscape.bottom < portrait.bottom)
+        #expect(landscape.top >= 16 + 40, "no safe area at the top: still below the controls")
     }
 }

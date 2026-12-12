@@ -500,6 +500,18 @@ final class NavigatorDelegateProxy: NSObject, EPUBNavigatorDelegate, PDFNavigato
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
 
+    /// EPUB pages keep clear of the reader's floating controls. PDFs keep Readium's own
+    /// layout (the page fitted to the screen; the controls pass over it).
+    func navigatorContentInset(_ navigator: VisualNavigator) -> UIEdgeInsets? {
+        // Fixed-layout books (comics, picture books) are fitted to the screen like PDFs.
+        guard navigator is EPUBNavigatorViewController, navigator.publication.metadata.layout != .fixed else { return nil }
+        let view = navigator.view
+        return ReaderChromeMetrics.contentInset(
+            safeArea: view?.window?.safeAreaInsets ?? .zero,
+            compactHeight: view?.traitCollection.verticalSizeClass == .compact
+        )
+    }
+
     /// A link the reader tapped: opened outside the reader (never inside the book's web view).
     func navigator(_ navigator: Navigator, presentExternalURL url: URL) {
         ReaderContentPolicy.open(url)

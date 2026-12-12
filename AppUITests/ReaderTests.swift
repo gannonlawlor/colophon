@@ -74,6 +74,29 @@ final class ReaderTests: XCTestCase {
             XCTAssertTrue(debug.label.contains("push=false"), "the Kobo's own position is not sent back: \(debug.label)")
         }
 
+        XCTContext.runActivity(named: "The controls: close and title above, the position and one menu below") { _ in
+            let close = app.buttons["reader.close"]
+            let more = app.buttons["reader.more"]
+            XCTAssertTrue(close.exists && more.waitForExistence(timeout: 5), "close and menu buttons")
+            XCTAssertEqual(app.element("reader.title").label, "Emma")
+            XCTAssertTrue(app.element("reader.slider").exists, "position bar")
+            XCTAssertTrue(app.element("reader.percent").exists, "chapter and percent")
+            let window = app.windows.firstMatch.frame
+            XCTAssertLessThan(close.frame.midX, window.midX, "close is at the leading edge")
+            XCTAssertLessThan(close.frame.midY, window.height * 0.2, "close is at the top")
+            XCTAssertGreaterThan(more.frame.midX, window.midX, "the menu is at the trailing edge")
+            XCTAssertGreaterThan(more.frame.midY, window.height * 0.8, "the menu is at the bottom")
+            more.tap()
+            let contents = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", "reader.contents", "Contents")).firstMatch
+            XCTAssertTrue(contents.waitForExistence(timeout: 5), "Contents in the menu")
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "reader.appearance", "Themes & Settings")).firstMatch.exists,
+                          "Themes & Settings in the menu")
+            contents.tap()
+            XCTAssertTrue(app.elements("reader.toc.entry").firstMatch.waitForExistence(timeout: 10), "the table of contents")
+            app.navigationBars["Contents"].buttons["Done"].tap()
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "back in the book")
+        }
+
         XCTContext.runActivity(named: "Turning pages moves the position; closing sends it") { _ in
             let content = app.element("reader.content")
             for _ in 0..<3 {
@@ -121,12 +144,13 @@ final class ReaderTests: XCTestCase {
             XCTAssertFalse(app.element("detail.downloaded").exists)
         }
 
-        XCTContext.runActivity(named: "The Library's Continue Reading shelf opens Emma again") { _ in
+        XCTContext.runActivity(named: "Home's Continue Reading row opens Emma again") { _ in
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.searchLibrary("")
-            let shelf = app.element("library.continueReading")
-            XCTAssertTrue(shelf.waitForExistence(timeout: 10), "Continue Reading shelf")
-            let emmaCard = app.buttons.matching(identifier: "library.continueReading.book")
+            app.openTabRoot("Home")
+            let shelf = app.element("home.continueReading")
+            XCTAssertTrue(shelf.waitForExistence(timeout: 10), "Continue Reading row")
+            let emmaCard = app.buttons.matching(identifier: "home.continueReading.book")
                 .matching(NSPredicate(format: "label CONTAINS %@", "Emma")).firstMatch
             XCTAssertTrue(emmaCard.waitForExistence(timeout: 5), "Emma on the shelf")
             emmaCard.tap()
