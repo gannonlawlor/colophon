@@ -1,0 +1,78 @@
+import Foundation
+import Testing
+@testable import LibraryStore
+
+@Suite("store: the Home screen's sections")
+struct HomeOverviewTests {
+    let store: LibraryStore
+
+    init() throws {
+        store = try Sample.store()
+    }
+
+    @Test func newestBooksWithoutArchivedOnes() throws {
+        let overview = try store.homeOverview()
+        #expect(overview.totalBooks == 8, "archived books count towards the total")
+        #expect(overview.recentlyAdded.map(\.id) == [32, 21, 12, 6, 10, 3, 2], "newest first; Moby Dick is archived")
+        var limits = HomeOverviewLimits()
+        limits.recentlyAdded = 2
+        #expect(try store.homeOverview(limits: limits).recentlyAdded.map(\.id) == [32, 21])
+    }
+
+    @Test func seriesByTheirNewestBookShownByTheirFirst() throws {
+        let series = try store.homeOverview().series
+        #expect(series.map(\.series.name) == ["Wells Scientific Romances", "Sherlock Holmes"])
+        #expect(series.map(\.bookCount) == [1, 2])
+        #expect(series.map(\.firstBook.id) == [32, 6], "A Study in Scarlet is book 1, although added after book 5")
+    }
+
+    @Test func mostUsedTagsWithUnreadBooksFirst() throws {
+        var limits = HomeOverviewLimits()
+        limits.tags = 2
+        let tags = try store.homeOverview(limits: limits).tags
+        #expect(tags.map(\.tag.name) == ["Love stories", "Mystery"], "by book count, then name")
+        #expect(tags.map(\.bookCount) == [2, 2])
+        #expect(tags.map { $0.books.map(\.id) } == [[3, 2], [10, 6]], "unread before read")
+        limits.tags = 3
+        #expect(try store.homeOverview(limits: limits).tags.map(\.tag.name).last == "England -- Fiction")
+    }
+
+    @Test func aTagsPickIsStableForASeedAndCoversTheTag() throws {
+        let store = try LibraryStore.inMemory()
+        let books = (1...60).map { id in
+            BookInput(id: id, uuid: "u\(id)", title: "Book \(id)", titleSort: "Book \(id)", authors: ["A"], authorSort: "A",
+                      tags: ["Fiction"], languages: ["English"], dateAdded: Sample.day(id))
+        }
+        try store.upsertBooks(books, generation: try store.beginGeneration())
+        let first = try #require(try store.homeOverview(seed: 1).tags.first)
+        #expect(first.bookCount == 60 && first.books.count == 12)
+        #expect(try store.homeOverview(seed: 1).tags.first?.books == first.books, "same seed, same pick")
+        #expect(try store.homeOverview(seed: 2).tags.first?.books != first.books, "another day, another pick")
+        #expect(first.books.map(\.id) != Array(1...12), "not simply the first ids")
+    }
+
+    @Test func archivedBooksAreLeftOutOfSeriesAndTags() throws {
+        var hound = try #require(Sample.books.first { $0.id == 10 })
+        hound.isArchived = true
+        var study = try #require(Sample.books.first { $0.id == 6 })
+        study.isArchived = true
+        try store.upsertBooks([hound, study])
+        let overview = try store.homeOverview()
+        #expect(overview.series.map(\.series.name) == ["Wells Scientific Romances"], "a series with only archived books is gone")
+        #expect(!overview.tags.contains { $0.tag.name == "Mystery" })
+    }
+
+    @Test func anEmptyLibraryHasNothing() throws {
+        #expect(try LibraryStore.inMemory().homeOverview() == .empty)
+    }
+
+    @Test func observationYieldsAgainAfterAChange() async throws {
+        var iterator = store.observeHomeOverview().makeAsyncIterator()
+        let first = try #require(try await iterator.next())
+        #expect(first.recentlyAdded.first?.id == 32)
+        try store.upsertBooks([BookInput(id: 40, uuid: "u40", title: "New", titleSort: "New", authors: ["A"], authorSort: "A",
+                                         languages: ["English"], dateAdded: Sample.day(9))])
+        let second = try #require(try await iterator.next())
+        #expect(second.recentlyAdded.first?.id == 40)
+    }
+}
