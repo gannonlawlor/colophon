@@ -11,7 +11,7 @@
 | 6 Shelfmark | **removed 2026-12-10** | Built and working on 2026-12-09, then taken out of the app at the owner's request (too slow to be useful). See [Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10). The Phase 6 section below is history. |
 | R Reader | R0–R2 done 2026-12-10 | Offline Readium reader (KEPUB/EPUB/PDF) with two-way Kobo position sync. See [Phases R1–R2](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10). R3 (search, highlights, bookmarks) not started. |
 
-**Current state (2026-12-11): all phases done; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) built; the iPhone tabs are Home, Library, Search, Settings.** Start here: [Home, Library, Search and Settings tabs](#home-library-search-and-settings-tabs-one-menu-reader-controls-2026-12-11), [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-11): all phases done; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) built; the iPhone tabs are Home, Library, Search, Settings; latest TestFlight build 0.1 (9).** Start here: [Home, Library, Search and Settings tabs](#home-library-search-and-settings-tabs-one-menu-reader-controls-2026-12-11), [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -1226,11 +1226,37 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - The server-unavailable banner was a top safe-area inset. On iOS 27.2 that blurs the screen's large title away (it was already so on Settings before this change; the Library hid it behind its search field). The banner is now stacked above the content (`.serverStatusBanner()` is a modifier), and the titles show. A first version of that fix wrapped the view in a closure and crashed Settings in the Swift runtime (copying the form's value); the UI tests caught it before any commit.
 - Home's "day" for the tag rows first came from `Calendar.ordinality(of: .day, in: .era)`, which changes at midnight in Greenwich, not here; a unit test caught it. It now uses the local year and day of the year.
 
+**Verified** (iPhone 18 Pro simulator, iOS 27.2, local test server CWA 4.0.8)
+
+- `make build` succeeds. `make test` and `make test-optimized` pass: 843 tests each (app 337, CWAClient 277, LibraryStore 92, LibrarySync 132, UploadKit 5), with the log-privacy and network call-site checks.
+- The Home read (`LibraryStore.homeOverview`, one transaction for every section): 3.7 ms at 5,000 books, 12 ms at 20,000 (`HomeOverviewTests.staysFastInALargeLibrary`, row in `docs/PERFORMANCE.md`).
+- `make test-ui`, 47 tests, run twice in full:
+  - First run: 36 passed, 7 skipped, 4 failed. One was the app (Home's screen identifier replaced the banner's, so `OfflineLaunchTests` could not find the banner; fixed in `HomeView`); three were the tests (Search still showing a pushed book, the share sheet's Close mistaken for the search field's, a tab tap lost to a late Save Password prompt). All four passed afterwards.
+  - Second run, on the final app code (commit `4ba137c`): 38 passed, 7 skipped, 2 failed. `SettingsNavigationTests` asked whether a Settings row was hittable while the list had it clipped under the banner, which XCUITest reports as a failure (helper fixed to look at the frame first); `SignInSmokeTests` met the app's own sign-in limit after the two sign-in tests before it ("Too many sign-in attempts"). Both passed when rerun together afterwards.
+  - The 7 skipped: six `GatewayTests` (they need `scripts/test-gateways.sh`; not run for this change) and `IPadTourTests`, which then passed on its own on the iPad Pro 13-inch (M5) simulator.
+  - No single run of the whole suite was green; every test has passed on the final app code.
+- By eye in the simulator: Home (synthetic library and the test server, with Continue Reading), the Library title and "…" menu, selection, Search before and after a query with Sort, Filters and Select, the Settings title with the banner showing, the titles collapsing on scroll with the banner pinned, and the reader's controls on an EPUB (cover page and a text page; the text clears the controls; a tap in the middle hides them).
+
+**Not verified**
+
+- Anything on a device. In particular: how the reader's position bar and round buttons feel with a thumb, and Home's rows against the tab swipe (a sideways row blocks the swipe; between rows it works).
+- The reader's new controls in landscape, in the dark themes and over a PDF by eye (the PDF reader test passes).
+- `GatewayTests`; they do not touch these screens beyond the sign-in they already covered.
+- Known and older than this change: XCUITest waits 60 s for the app to idle after a long press on a library row ("App animations complete notification not received", six times in a run, also in runs from before this change). The tests pass; the cause is not found.
+
+**TestFlight 0.1 (9)**
+
+- Archived from commit `4ba137c` (Release, `CURRENT_PROJECT_VERSION=9`) and uploaded at the owner's request while the second UI run was still going; App Store Connect answered "Upload succeeded" (processing). The next build must be 10 or higher.
+- Checked in the archive before upload: build 9 on the app and both extensions; no OpenDyslexic font files; privacy manifests present for the app, ShareUpload and Widgets; no `FrameGapMonitor` symbols.
+- The app code in it is the code the second UI run tested; the two fixes after it are in the tests only.
+- New since 0.1 (8): everything in this section. None of it has been tried on a device yet.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
 
 - Earlier phases: the camera scanner on a device; App Intents from Siri/Shortcuts; Spotlight results in the system UI; the widget on a device; drag and drop with a real pointer; CWA's admin pages signed in inside Safari; duplicate resolution (never executed, by design); CSRF expiry, the daily login limit, real e-mail delivery and conversion (CWA).
+- Home, Library, Search and Settings tabs and the reader's new controls (2026-12-11): nothing on a device; see that section's "Not verified".
 - Phase 7:
   - A real Kobo device (the sync endpoint was called with the editor's token instead). Also for reading-position sync (R2).
   - Address failover on real networks (Wi-Fi ↔ cellular, Tailscale on/off): simulated with a port nothing listens on and two loopback names.

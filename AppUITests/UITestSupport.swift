@@ -298,9 +298,15 @@ extension XCUIApplication {
         openSettingsRoot(file: file, line: line)
         let row = element(identifier)
         let tabBarTop = tabBars.firstMatch.exists ? tabBars.firstMatch.frame.minY : windows.firstMatch.frame.maxY
-        let navBarBottom = navigationBars["Settings"].exists ? navigationBars["Settings"].frame.maxY : 0
+        let banner = element("offline.banner")
+        // The frame first: asking whether a row is hittable while the list has it clipped above
+        // its top edge (under the server banner) is a test failure, not a "no".
         func isClear() -> Bool {
-            row.exists && row.isHittable && row.frame.minY > navBarBottom + 4 && row.frame.maxY < tabBarTop - 8
+            guard row.exists else { return false }
+            let bar = navigationBars["Settings"]
+            let top = max(bar.exists ? bar.frame.maxY : 0, banner.exists ? banner.frame.maxY : 0)
+            let frame = row.frame
+            return frame.minY > top + 4 && frame.maxY < tabBarTop - 8 && row.isHittable
         }
         for _ in 0..<6 where !isClear() { swipeUp() }
         for _ in 0..<6 where !isClear() { swipeDown() }
