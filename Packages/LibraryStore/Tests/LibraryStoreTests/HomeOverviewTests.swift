@@ -66,6 +66,34 @@ struct HomeOverviewTests {
         #expect(try LibraryStore.inMemory().homeOverview() == .empty)
     }
 
+    @Test func favoritesSectionUsesPrivateFavoritesShelfAndExcludesArchived() throws {
+        // Public and magic shelves named Favorites are ignored.
+        try store.replaceShelves([
+            ShelfInput(serverID: 1, kind: .regular, name: "Favorites", isPublic: true, bookIDs: [2]),
+            ShelfInput(serverID: 2, kind: .magic, name: "Favorites", isPublic: false, bookIDs: nil),
+        ])
+        #expect(try store.favoritesShelf() == nil)
+        #expect(try store.homeOverview().favorites.isEmpty)
+
+        // Private "Favourites" (British spelling) is recognized; archived book 20 (Moby Dick) is excluded from Home.
+        try store.replaceShelves([
+            ShelfInput(serverID: 1, kind: .regular, name: "Favorites", isPublic: true, bookIDs: [2]),
+            ShelfInput(serverID: 3, kind: .regular, name: "Favourites", isPublic: false, bookIDs: [10, 20, 2]),
+        ])
+        let overview = try store.homeOverview()
+        #expect(overview.favoritesShelf?.serverID == 3)
+        #expect(overview.favorites.map(\.id) == [10, 2])
+        #expect(try store.favoriteBookIDs() == [10, 20, 2])
+
+        // If both private "Favorites" and "Favourites" exist, "Favorites" wins.
+        try store.replaceShelves([
+            ShelfInput(serverID: 3, kind: .regular, name: "Favourites", isPublic: false, bookIDs: [10]),
+            ShelfInput(serverID: 4, kind: .regular, name: "Favorites", isPublic: false, bookIDs: [32]),
+        ])
+        #expect(try store.favoritesShelf()?.serverID == 4)
+        #expect(try store.homeOverview().favorites.map(\.id) == [32])
+    }
+
     @Test func observationYieldsAgainAfterAChange() async throws {
         var iterator = store.observeHomeOverview().makeAsyncIterator()
         let first = try #require(try await iterator.next())

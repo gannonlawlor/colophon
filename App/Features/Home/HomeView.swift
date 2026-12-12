@@ -33,6 +33,9 @@ struct HomeView: View {
                     .padding(.horizontal, HomeMetrics.margin)
                     .padding(.bottom, -12)
                 ContinueReadingSection(coverWidth: coverWidth)
+                if let favoritesShelf = overview.value.favoritesShelf, !overview.value.favorites.isEmpty {
+                    favorites(favoritesShelf)
+                }
                 if !overview.value.recentlyAdded.isEmpty {
                     recentlyAdded
                 }
@@ -73,6 +76,23 @@ struct HomeView: View {
         .task(id: visits?.lastVisit) {
             guard let since = visits?.lastVisit else { return }
             await newBooks.follow(app.store.observeBookCount(addedAfter: since))
+        }
+    }
+
+    private func favorites(_ shelf: ShelfSummary) -> some View {
+        HomeSection {
+            NavigationLink(value: BrowseRoute.shelf(shelf)) {
+                HomeSectionTitle(title: "Favorites")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Favorites, \(shelf.bookCount) \(shelf.bookCount == 1 ? "book" : "books")")
+            .accessibilityHint("Shows every favorited book")
+            .accessibilityIdentifier("home.favorites")
+        } content: {
+            ForEach(overview.value.favorites) { book in
+                HomeBookLink(book: book, width: coverWidth)
+                    .accessibilityIdentifier("home.favorites.book")
+            }
         }
     }
 
@@ -314,6 +334,9 @@ private struct HomeShelfCard: View {
             Group {
                 if shelf.kind == .magic {
                     Text(shelf.icon ?? "✨")
+                } else if FavoritesShelf.isMatch(shelf) {
+                    Image(systemName: "heart.fill")
+                        .foregroundStyle(.pink)
                 } else {
                     Image(systemName: shelf.isPublic ? "person.2.fill" : "square.stack.fill")
                         .foregroundStyle(.tint)
@@ -376,6 +399,14 @@ struct ContinueReadingSection: View {
                     .contextMenu {
                         NavigationLink(value: BrowseRoute.book(book.id)) {
                             Label("Show Details", systemImage: "info.circle")
+                        }
+                        if app.writeBlockReason == nil, let actions = app.actions {
+                            let favorited = actions.isFavorite(book.id)
+                            Button {
+                                actions.setFavorite(!favorited, bookID: book.id, title: book.title)
+                            } label: {
+                                Label(favorited ? "Remove from Favorites" : "Favorite", systemImage: favorited ? "heart.slash" : "heart")
+                            }
                         }
                     }
                 }

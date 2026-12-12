@@ -222,7 +222,7 @@ private struct SidebarShelfRow: View {
     private var acceptsDrops: Bool { app.mayModify(shelf) && app.writeBlockReason == nil && app.actions != nil }
 
     var body: some View {
-        Label(shelf.name, systemImage: shelf.isPublic ? "person.2" : "square.stack")
+        Label(shelf.name, systemImage: FavoritesShelf.isMatch(shelf) ? "heart.fill" : (shelf.isPublic ? "person.2" : "square.stack"))
             .badge(shelf.bookCount)
             .accessibilityIdentifier("sidebar.shelf")
             .listRowBackground(targeted ? Color.accentColor.opacity(0.25) : nil)

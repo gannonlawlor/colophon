@@ -130,6 +130,20 @@ public struct ShelfEditor: Sendable {
         try await remote.shelfFormOptions()
     }
 
+    /// Returns the user's private Favorites shelf, creating it on the server when it does not
+    /// exist yet. Checks the server's shelf list once before creating in case another device
+    /// created it since the last sync.
+    public func ensureFavoritesShelf() async throws -> ShelfSummary {
+        if let existing = try store.favoritesShelf() { return existing }
+        _ = try await refreshShelves()
+        if let existing = try store.favoritesShelf() { return existing }
+        _ = try await create(name: FavoritesShelf.defaultName, isPublic: false, koboSync: nil)
+        guard let created = try store.favoritesShelf() else {
+            throw CWAError.rejected("The server did not create the \(FavoritesShelf.defaultName) shelf.")
+        }
+        return created
+    }
+
     /// Creates a shelf and returns its server id. Verified by re-reading the shelf list.
     public func create(name: String, isPublic: Bool, koboSync: Bool?) async throws -> Int {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)

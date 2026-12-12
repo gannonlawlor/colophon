@@ -1,12 +1,16 @@
 import Foundation
 import GRDB
 
-/// What the Home screen shows besides reading progress: the newest books, the series that last
-/// gained a book, and the most used tags with a few books each. Archived books are left out
-/// everywhere, as in the library's default view.
+/// What the Home screen shows besides reading progress: favorited books, the newest books, the
+/// series that last gained a book, and the most used tags with a few books each. Archived books
+/// are left out everywhere, as in the library's default view.
 public struct HomeOverview: Sendable, Hashable {
     /// Stored books, archived included (0: the library is empty).
     public var totalBooks: Int
+    /// The user's private Favorites shelf (`nil` when none exists).
+    public var favoritesShelf: ShelfSummary?
+    /// Non-archived books on `favoritesShelf`, in shelf order.
+    public var favorites: [BookListItem]
     /// Newest first.
     public var recentlyAdded: [BookListItem]
     /// Most recently extended first.
@@ -14,8 +18,11 @@ public struct HomeOverview: Sendable, Hashable {
     /// Most used first.
     public var tags: [HomeTagShelf]
 
-    public init(totalBooks: Int = 0, recentlyAdded: [BookListItem] = [], series: [HomeSeries] = [], tags: [HomeTagShelf] = []) {
+    public init(totalBooks: Int = 0, favoritesShelf: ShelfSummary? = nil, favorites: [BookListItem] = [],
+                recentlyAdded: [BookListItem] = [], series: [HomeSeries] = [], tags: [HomeTagShelf] = []) {
         self.totalBooks = totalBooks
+        self.favoritesShelf = favoritesShelf
+        self.favorites = favorites
         self.recentlyAdded = recentlyAdded
         self.series = series
         self.tags = tags
@@ -57,6 +64,7 @@ public struct HomeTagShelf: Sendable, Hashable, Identifiable {
 
 /// How much of each section `homeOverview` loads.
 public struct HomeOverviewLimits: Sendable, Hashable {
+    public var favorites = 20
     public var recentlyAdded = 20
     public var series = 12
     public var tags = 3
@@ -84,6 +92,16 @@ extension LibraryStore {
         var overview = HomeOverview(totalBooks: try totalBookCount(db))
         guard overview.totalBooks > 0 else { return overview }
         let from = "FROM book LEFT JOIN series ON series.id = book.seriesId"
+
+        if let favoritesShelf = try favoritesShelf(db) {
+            overview.favoritesShelf = favoritesShelf
+            overview.favorites = try Row.fetchAll(db, sql: """
+                SELECT \(BookListItem.columns)
+                FROM shelfBook JOIN book ON book.id = shelfBook.bookId LEFT JOIN series ON series.id = book.seriesId
+                WHERE shelfBook.shelfId = ? AND book.isArchived = 0
+                ORDER BY shelfBook.position, book.id LIMIT ?
+                """, arguments: [favoritesShelf.id, limits.favorites]).map(BookListItem.init(row:))
+        }
 
         overview.recentlyAdded = try Row.fetchAll(db, sql: """
             SELECT \(BookListItem.columns) \(from)

@@ -1257,6 +1257,14 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): `make test` passes (846 tests across app and packages, including 3 new `BookGridMetricsTests`); offline UI test `TabBarTests.testInteractiveTabSwipe` passes with an assertion that Home's book card width matches the Library grid's card width.
 - **Not verified**: on a physical device or iPad simulator by eye; server-backed UI tests were not rerun for this layout-only change.
 
+### Favorites synced via a private "Favorites" shelf (2026-12-12)
+
+- CWA v4.0.8 has no built-in favorite/like boolean flag; at the owner's choice, Favorites sync via a private regular shelf on CWA (matching an existing private "Favorites" or "Favourites" shelf case-insensitively, or creating a private "Favorites" shelf on the first favorite without triggering CWA's EPUB metadata rewrites).
+- **Store & Sync**: `FavoritesShelf`, `LibraryStore.favoritesShelf()`, `favoriteBookIDs()`, `observeFavoriteBookIDs()`, `HomeOverview.favorites` / `favoritesShelf` (non-archived books in shelf order), and `ShelfEditor.ensureFavoritesShelf()` (checks the server before creating to avoid duplicates across devices).
+- **Actions & UI**: optimistic `LibraryActions.setFavorite` with rollback, Undo toast, and coalesced shelf creation; a **Favorites** horizontal section on Home (above Recently Added, opening the full Favorites shelf); Favorite / Favorited button and status badge on Book Detail; Favorite / Remove from Favorites in book context menus and accessibility actions; heart icons for the Favorites shelf across Home, Shelves, the shelf picker, Book Detail, and the iPad sidebar.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): `make build` and `make test` pass (851 tests across app and packages, including 5 new tests in `HomeOverviewTests`, `ShelfEditorTests`, and `LibraryActionsTests`).
+- **Not verified**: against the live local test server or a physical device (UI tests and contract tests were not run for this change).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

@@ -5,18 +5,20 @@ import LibrarySync
 import Observation
 import os
 
-/// The server calls behind read/archive and shelf membership. `live` wires the verified
+/// The server calls behind read/archive, favorites and shelf membership. `live` wires the verified
 /// pipeline in LibrarySync; tests pass closures.
 struct LibraryActionPerformer: Sendable {
     var setFlag: @Sendable (_ flag: BookFlag, _ value: Bool, _ bookID: Int, _ titleHints: [String]) async throws -> FlagChange
     var addToShelf: @Sendable (_ bookID: Int, _ shelf: ShelfSummary) async throws -> Void
     var removeFromShelf: @Sendable (_ bookID: Int, _ shelf: ShelfSummary) async throws -> Void
+    var ensureFavoritesShelf: @Sendable () async throws -> ShelfSummary
 
     static func live(editor: BookEditor, shelves: ShelfEditor) -> LibraryActionPerformer {
         LibraryActionPerformer(
             setFlag: { flag, value, bookID, hints in try await editor.set(flag, to: value, bookID: bookID, titleHints: hints) },
             addToShelf: { bookID, shelf in try await shelves.add(bookID: bookID, toShelf: shelf) },
-            removeFromShelf: { bookID, shelf in try await shelves.remove(bookID: bookID, fromShelf: shelf) }
+            removeFromShelf: { bookID, shelf in try await shelves.remove(bookID: bookID, fromShelf: shelf) },
+            ensureFavoritesShelf: { try await shelves.ensureFavoritesShelf() }
         )
     }
 }
@@ -50,12 +52,29 @@ final class LibraryActions {
     private let toastDuration: Duration
     private var undo: (() -> Void)?
     private var dismissTask: Task<Void, Never>?
+    private var storedFavoriteBookIDs: Set<Int>
+    private var optimisticFavorites: [Int: Bool] = [:]
+    @ObservationIgnored private var favoritesShelfTask: Task<ShelfSummary, any Error>?
+    @ObservationIgnored private var favoritesObservation: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "LibraryActions")
 
     init(store: LibraryStore, performer: LibraryActionPerformer, toastDuration: Duration = .seconds(6)) {
         self.store = store
         self.performer = performer
         self.toastDuration = toastDuration
+        self.storedFavoriteBookIDs = (try? store.favoriteBookIDs()) ?? []
+        self.favoritesObservation = Task { [weak self] in
+            do {
+                for try await ids in store.observeFavoriteBookIDs() {
+                    guard let self else { break }
+                    self.storedFavoriteBookIDs = ids
+                }
+            } catch {}
+        }
+    }
+
+    isolated deinit {
+        favoritesObservation?.cancel()
     }
 
     // MARK: - Read and archived
@@ -118,6 +137,83 @@ final class LibraryActions {
         case (.archived, true): "Couldn’t archive “\(title)”."
         case (.archived, false): "Couldn’t unarchive “\(title)”."
         }
+    }
+
+    // MARK: - Favorites
+
+    /// Whether `bookID` is currently on the user's private Favorites shelf (reflecting optimistic
+    /// changes immediately).
+    func isFavorite(_ bookID: Int) -> Bool {
+        optimisticFavorites[bookID] ?? storedFavoriteBookIDs.contains(bookID)
+    }
+
+    func isFavoriteBusy(_ bookID: Int) -> Bool {
+        inFlight.contains("favorite-\(bookID)")
+    }
+
+    /// Adds or removes a book from the user's private Favorites shelf, creating the shelf on
+    /// the server on the first favorite when it does not exist yet.
+    @discardableResult
+    func setFavorite(_ value: Bool, bookID: Int, title: String, offerUndo: Bool = true) -> Task<Void, Never>? {
+        let key = "favorite-\(bookID)"
+        guard !inFlight.contains(key) else { return nil }
+        inFlight.insert(key)
+        let existingShelf = try? store.favoritesShelf()
+        let wasOnShelf = existingShelf.flatMap { try? store.shelfServerIDs(containing: bookID).contains($0.serverID) } ?? false
+        optimisticFavorites[bookID] = value
+        if let existingShelf {
+            do {
+                if value { try store.addBook(bookID, toShelf: existingShelf.serverID) }
+                else { try store.removeBook(bookID, fromShelf: existingShelf.serverID) }
+            } catch {
+                logger.error("Optimistic favorite update failed: \(LogSafe.error(error), privacy: .public) (\(error.localizedDescription, privacy: .private))")
+            }
+        }
+        let performer = self.performer
+        return Task { [weak self] in
+            guard let self else { return }
+            var targetShelf = existingShelf
+            do {
+                if value {
+                    let shelf = try await self.resolveFavoritesShelf()
+                    if targetShelf == nil {
+                        targetShelf = shelf
+                        try? self.store.addBook(bookID, toShelf: shelf.serverID)
+                    }
+                    try await performer.addToShelf(bookID, shelf)
+                } else if let shelf = existingShelf ?? (try? self.store.favoritesShelf()) {
+                    targetShelf = shelf
+                    try await performer.removeFromShelf(bookID, shelf)
+                }
+                self.storedFavoriteBookIDs = (try? self.store.favoriteBookIDs()) ?? self.storedFavoriteBookIDs
+                self.optimisticFavorites.removeValue(forKey: bookID)
+                self.finish(key)
+                let message = value ? "Added “\(title)” to Favorites." : "Removed “\(title)” from Favorites."
+                self.show(message, undo: offerUndo ? { [weak self] in
+                    self?.setFavorite(!value, bookID: bookID, title: title, offerUndo: false)
+                } : nil)
+            } catch {
+                if let shelf = targetShelf {
+                    if wasOnShelf { try? self.store.addBook(bookID, toShelf: shelf.serverID) }
+                    else { try? self.store.removeBook(bookID, fromShelf: shelf.serverID) }
+                }
+                self.storedFavoriteBookIDs = (try? self.store.favoriteBookIDs()) ?? self.storedFavoriteBookIDs
+                self.optimisticFavorites.removeValue(forKey: bookID)
+                self.finish(key)
+                let action = value ? "Couldn’t add “\(title)” to Favorites." : "Couldn’t remove “\(title)” from Favorites."
+                self.showError("\(action) \(Self.shelfMessage(for: error))")
+            }
+        }
+    }
+
+    private func resolveFavoritesShelf() async throws -> ShelfSummary {
+        if let existing = try? store.favoritesShelf() { return existing }
+        if let pending = favoritesShelfTask { return try await pending.value }
+        let performer = self.performer
+        let task = Task { try await performer.ensureFavoritesShelf() }
+        favoritesShelfTask = task
+        defer { favoritesShelfTask = nil }
+        return try await task.value
     }
 
     // MARK: - Shelves

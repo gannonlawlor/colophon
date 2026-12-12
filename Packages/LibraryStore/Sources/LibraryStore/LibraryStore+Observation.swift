@@ -40,6 +40,11 @@ extension LibraryStore {
         observe(Self.shelves)
     }
 
+    /// Book ids on the user's private Favorites shelf.
+    public func observeFavoriteBookIDs() -> AsyncThrowingStream<Set<Int>, any Error> {
+        observe(Self.favoriteBookIDs)
+    }
+
     /// Generic observation; wraps GRDB's `AsyncValueObservation` so callers need not import GRDB.
     func observe<T: Sendable>(_ fetch: @escaping @Sendable (Database) throws -> T) -> AsyncThrowingStream<T, any Error> {
         let observation = ValueObservation.tracking(fetch)

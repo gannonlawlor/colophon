@@ -136,6 +136,11 @@ private struct ShelfRow: View {
                 Text(shelf.icon ?? "✨")
                     .frame(width: 28)
                     .accessibilityHidden(true)
+            } else if FavoritesShelf.isMatch(shelf) {
+                Image(systemName: "heart.fill")
+                    .foregroundStyle(.pink)
+                    .frame(width: 28)
+                    .accessibilityHidden(true)
             } else {
                 Image(systemName: shelf.isPublic ? "person.2" : "square.stack")
                     .foregroundStyle(.tint)

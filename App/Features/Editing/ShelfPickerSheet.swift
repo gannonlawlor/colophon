@@ -29,8 +29,8 @@ struct ShelfPickerSheet: View {
                                 Label {
                                     Text(shelf.name).foregroundStyle(Color.primary)
                                 } icon: {
-                                    Image(systemName: shelf.isPublic ? "person.2" : "square.stack")
-                                        .foregroundStyle(Color.secondary)
+                                    Image(systemName: FavoritesShelf.isMatch(shelf) ? "heart.fill" : (shelf.isPublic ? "person.2" : "square.stack"))
+                                        .foregroundStyle(FavoritesShelf.isMatch(shelf) ? Color.pink : Color.secondary)
                                 }
                                 Spacer()
                                 if busy {

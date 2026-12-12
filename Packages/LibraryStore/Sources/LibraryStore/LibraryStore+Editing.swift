@@ -1,6 +1,24 @@
 import Foundation
 import GRDB
 
+/// Identifies the user's private Favorites shelf on the server (matches both "Favorites" and
+/// "Favourites", case-insensitively, and ignores public or magic shelves).
+public enum FavoritesShelf {
+    /// Name used when Colophon creates the shelf on the server.
+    public static let defaultName = "Favorites"
+
+    /// True when `name` matches "Favorites" or "Favourites" (case-insensitive, trimmed).
+    public static func isNameMatch(_ name: String) -> Bool {
+        let lower = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower == "favorites" || lower == "favourites"
+    }
+
+    /// True when `shelf` is a private regular shelf matching the favorites name.
+    public static func isMatch(_ shelf: ShelfSummary) -> Bool {
+        shelf.kind == .regular && !shelf.isPublic && isNameMatch(shelf.name)
+    }
+}
+
 /// A book's per-user state flags.
 public struct BookState: Sendable, Hashable {
     public var isRead: Bool
@@ -99,5 +117,33 @@ extension LibraryStore {
                 WHERE shelf.kind = 'regular' AND shelf.serverId = ? ORDER BY shelfBook.position
                 """, arguments: [serverID])
         }
+    }
+
+    // MARK: - Favorites
+
+    /// The user's private Favorites shelf (`nil` until one exists).
+    public func favoritesShelf() throws -> ShelfSummary? {
+        try writer.read(Self.favoritesShelf)
+    }
+
+    /// Book ids on the user's private Favorites shelf (empty when no shelf exists).
+    public func favoriteBookIDs() throws -> Set<Int> {
+        try writer.read(Self.favoriteBookIDs)
+    }
+
+    static func favoritesShelf(_ db: Database) throws -> ShelfSummary? {
+        try Row.fetchOne(db, sql: """
+            SELECT shelf.*, (SELECT COUNT(*) FROM shelfBook WHERE shelfBook.shelfId = shelf.id) AS bookCount
+            FROM shelf
+            WHERE shelf.kind = 'regular' AND shelf.isPublic = 0
+              AND LOWER(TRIM(shelf.name)) IN ('favorites', 'favourites')
+            ORDER BY CASE WHEN LOWER(TRIM(shelf.name)) = 'favorites' THEN 0 ELSE 1 END, shelf.position
+            LIMIT 1
+            """).flatMap(shelfSummary)
+    }
+
+    static func favoriteBookIDs(_ db: Database) throws -> Set<Int> {
+        guard let shelf = try favoritesShelf(db) else { return [] }
+        return Set(try Int.fetchAll(db, sql: "SELECT bookId FROM shelfBook WHERE shelfId = ?", arguments: [shelf.id]))
     }
 }

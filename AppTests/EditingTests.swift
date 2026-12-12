@@ -292,6 +292,7 @@ struct LibraryActionsTests {
         let lock = NSLock()
         var flags: [(BookFlag, Bool, Int)] = []
         var shelves: [String] = []
+        var ensureFavoritesCount = 0
         var failNext: (any Error)?
 
         func take() -> (any Error)? {
@@ -299,9 +300,11 @@ struct LibraryActionsTests {
         }
     }
 
-    func setUp() throws -> (LibraryStore, LibraryActions, Calls) {
+    func setUp(withFavoritesShelf: Bool = true) throws -> (LibraryStore, LibraryActions, Calls) {
         let store = try Library.store()
-        try store.replaceShelves([ShelfInput(serverID: 9, kind: .regular, name: "Favourites", isPublic: false, bookIDs: [1])])
+        if withFavoritesShelf {
+            try store.replaceShelves([ShelfInput(serverID: 9, kind: .regular, name: "Favourites", isPublic: false, bookIDs: [1])])
+        }
         let calls = Calls()
         let performer = LibraryActionPerformer(
             setFlag: { flag, value, bookID, _ in
@@ -316,6 +319,13 @@ struct LibraryActionsTests {
             removeFromShelf: { bookID, shelf in
                 if let error = calls.take() { throw error }
                 calls.lock.withLock { calls.shelves.append("remove \(bookID) \(shelf.serverID)") }
+            },
+            ensureFavoritesShelf: {
+                if let error = calls.take() { throw error }
+                calls.lock.withLock { calls.ensureFavoritesCount += 1 }
+                if let existing = try store.favoritesShelf() { return existing }
+                try store.replaceShelves([ShelfInput(serverID: 42, kind: .regular, name: FavoritesShelf.defaultName, isPublic: false, bookIDs: [])])
+                return try store.favoritesShelf()!
             }
         )
         return (store, LibraryActions(store: store, performer: performer, toastDuration: .seconds(60)), calls)
@@ -371,5 +381,41 @@ struct LibraryActionsTests {
         #expect(second == nil)
         await first?.value
         #expect(calls.flags.count == 1)
+    }
+
+    @Test func optimisticFavoriteWithUndo() async throws {
+        let (store, actions, calls) = try setUp()
+        #expect(actions.isFavorite(1) == true)
+        #expect(actions.isFavorite(2) == false)
+
+        let add = actions.setFavorite(true, bookID: 2, title: "Pride and Prejudice")
+        #expect(actions.isFavorite(2) == true, "shown at once")
+        #expect(try store.shelfBookIDs(shelf: 9) == [1, 2])
+        await add?.value
+        #expect(calls.shelves == ["add 2 9"])
+        #expect(actions.toast?.message == "Added “Pride and Prejudice” to Favorites.")
+        #expect(actions.toast?.canUndo == true)
+
+        actions.performUndo()
+        await waitUntil { calls.lock.withLock { calls.shelves.count } == 2 }
+        #expect(calls.shelves == ["add 2 9", "remove 2 9"])
+        #expect(actions.isFavorite(2) == false)
+        #expect(try store.shelfBookIDs(shelf: 9) == [1])
+    }
+
+    @Test func firstFavoriteCreatesShelfAndRollsBackOnFailure() async throws {
+        let (store, actions, calls) = try setUp(withFavoritesShelf: false)
+        #expect(actions.isFavorite(2) == false)
+
+        calls.failNext = CWAError.forbidden
+        await actions.setFavorite(true, bookID: 2, title: "Pride and Prejudice")?.value
+        #expect(actions.isFavorite(2) == false, "rolled back when shelf creation failed")
+        #expect(actions.toast?.isError == true)
+
+        await actions.setFavorite(true, bookID: 2, title: "Pride and Prejudice")?.value
+        #expect(calls.ensureFavoritesCount == 1)
+        #expect(calls.shelves == ["add 2 42"])
+        #expect(actions.isFavorite(2) == true)
+        #expect(try store.shelfBookIDs(shelf: 42) == [2])
     }
 }

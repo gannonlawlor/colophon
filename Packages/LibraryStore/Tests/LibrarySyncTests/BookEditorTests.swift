@@ -524,6 +524,27 @@ struct ShelfEditorTests {
         await #expect(throws: CWAError.forbidden) { try await shelves.delete(try shelf(1)) }
         #expect(try store.shelves().count == 1)
     }
+
+    @Test func ensureFavoritesShelfCreatesPrivateShelfAndReusesExisting() async throws {
+        let created = try await shelves.ensureFavoritesShelf()
+        #expect(created.name == FavoritesShelf.defaultName)
+        #expect(created.isPublic == false)
+        #expect(created.kind == .regular)
+
+        let countBefore = try store.shelves().count
+        let reused = try await shelves.ensureFavoritesShelf()
+        #expect(reused.serverID == created.serverID)
+        #expect(try store.shelves().count == countBefore)
+    }
+
+    @Test func ensureFavoritesShelfAdoptsServerShelfBeforeCreating() async throws {
+        // Simulate a private "Favourites" shelf created on another device (on server, not yet in local store).
+        _ = try await server.createShelf(ShelfSettings(name: "Favourites", isPublic: false, koboSync: nil))
+        let countOnServerBefore = try await server.fetchShelves().count
+        let adopted = try await shelves.ensureFavoritesShelf()
+        #expect(adopted.name == "Favourites")
+        #expect(try await server.fetchShelves().count == countOnServerBefore, "did not create a duplicate")
+    }
 }
 
 @Suite("store write-through")

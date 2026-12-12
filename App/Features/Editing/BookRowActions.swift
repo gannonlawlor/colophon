@@ -88,6 +88,10 @@ private struct BookRowActionsModifier: ViewModifier {
             }
             .accessibilityActions {
                 if let item, let writable {
+                    let favorited = writable.isFavorite(item.id)
+                    Button(favorited ? "Remove from Favorites" : "Favorite") {
+                        writable.setFavorite(!favorited, bookID: item.id, title: item.title)
+                    }
                     Button(item.isRead ? "Mark as Unread" : "Mark as Read") {
                         writable.setRead(!item.isRead, bookID: item.id, title: item.title)
                     }
@@ -120,6 +124,10 @@ private struct BookCellActionsModifier: ViewModifier {
             }
             .accessibilityActions {
                 if blocked == nil, let item, let actions {
+                    let favorited = actions.isFavorite(item.id)
+                    Button(favorited ? "Remove from Favorites" : "Favorite") {
+                        actions.setFavorite(!favorited, bookID: item.id, title: item.title)
+                    }
                     Button(item.isRead ? "Mark as Unread" : "Mark as Read") {
                         actions.setRead(!item.isRead, bookID: item.id, title: item.title)
                     }
@@ -153,6 +161,13 @@ private struct BookActionsMenu: View {
         if let blocked {
             Text(blocked)
         } else {
+            let favorited = actions.isFavorite(item.id)
+            Button {
+                actions.setFavorite(!favorited, bookID: item.id, title: item.title)
+            } label: {
+                Label(favorited ? "Remove from Favorites" : "Favorite", systemImage: favorited ? "heart.slash" : "heart")
+            }
+            .accessibilityIdentifier("row.toggleFavorite")
             Button {
                 actions.setRead(!item.isRead, bookID: item.id, title: item.title)
             } label: {

@@ -158,7 +158,7 @@ private struct BookDetailContent: View {
                 ForEach(detail.shelves) { shelf in
                     NavigationLink(value: BrowseRoute.shelf(shelf)) {
                         HStack {
-                            Label(shelf.name, systemImage: shelf.isPublic ? "person.2" : "square.stack")
+                            Label(shelf.name, systemImage: FavoritesShelf.isMatch(shelf) ? "heart.fill" : (shelf.isPublic ? "person.2" : "square.stack"))
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
                         }
@@ -250,7 +250,12 @@ struct DetailCardTitle: View {
 private struct BookDetailHeader: View {
     let detail: BookDetail
     let onCoverTap: () -> Void
+    @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var isFavorite: Bool {
+        app.actions?.isFavorite(detail.id) ?? detail.shelves.contains(where: FavoritesShelf.isMatch)
+    }
 
     var body: some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
@@ -298,8 +303,11 @@ private struct BookDetailHeader: View {
                 if let rating = detail.item.rating, rating > 0 {
                     RatingView(rating: rating)
                 }
-                if detail.item.isRead || detail.item.isArchived {
+                if isFavorite || detail.item.isRead || detail.item.isArchived {
                     HStack(spacing: 10) {
+                        if isFavorite {
+                            Label("Favorite", systemImage: "heart.fill").foregroundStyle(.pink)
+                        }
                         if detail.item.isRead {
                             Label("Read", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         }
@@ -388,6 +396,15 @@ private struct BookActionBar: View {
                 }
                 if let actions = app.actions {
                     let item = detail.item
+                    let favorited = actions.isFavorite(item.id)
+                    Button {
+                        actions.setFavorite(!favorited, bookID: item.id, title: item.title)
+                    } label: {
+                        Label(favorited ? "Favorited" : "Favorite", systemImage: favorited ? "heart.fill" : "heart")
+                    }
+                    .tint(favorited ? .pink : nil)
+                    .disabled(writesBlocked || actions.isFavoriteBusy(item.id))
+                    .accessibilityIdentifier("detail.toggleFavorite")
                     Button {
                         actions.setRead(!item.isRead, bookID: item.id, title: item.title)
                     } label: {
