@@ -631,3 +631,24 @@ struct MagicShelfModelTests {
         #expect(!message.isEmpty)
     }
 }
+
+@Suite("book grid metrics")
+struct BookGridMetricsTests {
+    @Test func phoneWidthsUseThreeColumns() {
+        #expect(BookGridMetrics.columnCount(containerWidth: 375, minimumCellWidth: 104) == 3)
+        #expect(BookGridMetrics.cellWidth(containerWidth: 375, minimumCellWidth: 104) == 105)
+
+        #expect(BookGridMetrics.columnCount(containerWidth: 402, minimumCellWidth: 104) == 3)
+        #expect(BookGridMetrics.cellWidth(containerWidth: 402, minimumCellWidth: 104) == 114)
+    }
+
+    @Test func beforeFirstLayoutFallsBackToMinimumWidth() {
+        #expect(BookGridMetrics.columnCount(containerWidth: 0, minimumCellWidth: 104) == 0)
+        #expect(BookGridMetrics.cellWidth(containerWidth: 0, minimumCellWidth: 104) == 104)
+    }
+
+    @Test func largerDynamicTypeReducesColumnCount() {
+        #expect(BookGridMetrics.columnCount(containerWidth: 402, minimumCellWidth: 140) == 2)
+        #expect(BookGridMetrics.cellWidth(containerWidth: 402, minimumCellWidth: 140) == 178)
+    }
+}

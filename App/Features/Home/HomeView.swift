@@ -13,6 +13,12 @@ struct HomeView: View {
     @State private var newBooks = LiveQuery(0)
     /// Changes once a day: the day's pick of each tag's books.
     @State private var day = HomeView.dayNumber(Date())
+    @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = BookGridMetrics.minimumCellWidth
+    @State private var containerWidth: CGFloat = 0
+
+    private var coverWidth: CGFloat {
+        BookGridMetrics.cellWidth(containerWidth: containerWidth, minimumCellWidth: minimumCellWidth)
+    }
 
     /// A number for the local day (it changes at midnight here, not in Greenwich).
     static func dayNumber(_ date: Date, calendar: Calendar = .current) -> Int {
@@ -26,7 +32,7 @@ struct HomeView: View {
                 SyncStatusLine()
                     .padding(.horizontal, HomeMetrics.margin)
                     .padding(.bottom, -12)
-                ContinueReadingSection()
+                ContinueReadingSection(coverWidth: coverWidth)
                 if !overview.value.recentlyAdded.isEmpty {
                     recentlyAdded
                 }
@@ -44,6 +50,7 @@ struct HomeView: View {
             .padding(.top, 4)
             .padding(.bottom, 24)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
         .overlay {
             if overview.hasReceived, overview.value.totalBooks == 0 {
                 ContentUnavailableView {
@@ -82,7 +89,7 @@ struct HomeView: View {
             .accessibilityIdentifier("home.recentlyAdded")
         } content: {
             ForEach(overview.value.recentlyAdded) { book in
-                HomeBookLink(book: book)
+                HomeBookLink(book: book, width: coverWidth)
                     .accessibilityIdentifier("home.recent.book")
             }
         }
@@ -95,7 +102,7 @@ struct HomeView: View {
         } content: {
             ForEach(overview.value.series) { item in
                 NavigationLink(value: BrowseRoute.collection(.value(.series, item.series))) {
-                    HomeSeriesCard(item: item)
+                    HomeSeriesCard(item: item, width: coverWidth)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home.series")
@@ -114,7 +121,7 @@ struct HomeView: View {
             .accessibilityIdentifier("home.tag")
         } content: {
             ForEach(shelf.books) { book in
-                HomeBookLink(book: book)
+                HomeBookLink(book: book, width: coverWidth)
                     .accessibilityIdentifier("home.tag.book")
             }
         }
@@ -155,8 +162,8 @@ struct HomeView: View {
 }
 
 enum HomeMetrics {
-    static let margin: CGFloat = 16
-    static let spacing: CGFloat = 14
+    static let margin = BookGridMetrics.padding
+    static let spacing = BookGridMetrics.spacing
 }
 
 /// A titled row that scrolls sideways.
@@ -215,11 +222,11 @@ private struct HomeSectionTitle: View {
 /// A book in a Home row: opens its detail; the usual actions are in its context menu.
 private struct HomeBookLink: View {
     let book: BookListItem
-    @ScaledMetric(relativeTo: .body) private var coverWidth: CGFloat = 124
+    let width: CGFloat
 
     var body: some View {
         NavigationLink(value: BrowseRoute.book(book.id)) {
-            HomeBookCard(book: book, width: min(coverWidth, 180))
+            HomeBookCard(book: book, width: width)
         }
         .buttonStyle(.plain)
         .hoverEffect(.lift)
@@ -267,10 +274,9 @@ private struct HomeBookCard: View {
 /// A series, shown by its first book's cover with the number of books on it.
 private struct HomeSeriesCard: View {
     let item: HomeSeries
-    @ScaledMetric(relativeTo: .body) private var coverWidth: CGFloat = 124
+    let width: CGFloat
 
     var body: some View {
-        let width = min(coverWidth, 180)
         VStack(alignment: .leading, spacing: 4) {
             BookCoverView(book: item.firstBook, width: width)
                 .overlay(alignment: .topTrailing) {
@@ -345,8 +351,8 @@ private struct HomeShelfCard: View {
 /// Books being read, most recently opened first. A tap opens the reader (downloading the book
 /// first when it is not on this device); the context menu leads to the book's details.
 struct ContinueReadingSection: View {
+    let coverWidth: CGFloat
     @Environment(AppModel.self) private var app
-    @ScaledMetric(relativeTo: .body) private var coverWidth: CGFloat = 138
 
     var body: some View {
         let reading = app.reading
@@ -360,7 +366,7 @@ struct ContinueReadingSection: View {
                     Button {
                         reading.read(bookID: book.id)
                     } label: {
-                        ContinueReadingCard(book: book, width: min(coverWidth, 200),
+                        ContinueReadingCard(book: book, width: coverWidth,
                                             percent: ReadingProgressBar.percent(bookID: book.id, in: reading.overview),
                                             activity: reading.activities[book.id])
                     }

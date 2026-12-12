@@ -36,6 +36,7 @@ final class TabBarTests: XCTestCase {
         // A row of books scrolls sideways and the tab stays.
         let firstBook = app.elements("home.recent.book").firstMatch
         XCTAssertTrue(firstBook.waitForExistence(timeout: 10))
+        let homeCoverWidth = firstBook.frame.width
         firstBook.swipeLeft()
         XCTAssertTrue(tabs["Home"].isSelected, "a swipe on a row scrolls the row")
         XCTAssertTrue(title.exists, "still on Home")
@@ -56,6 +57,11 @@ final class TabBarTests: XCTestCase {
         drag(from: 0.85, to: 0.20, y: homeY)
         XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 10), "slid to the Library")
         XCTAssertTrue(tabs["Library"].isSelected)
+        app.setLibraryLayout("grid")
+        let libraryBook = app.elements("library.book").firstMatch
+        XCTAssertTrue(libraryBook.waitForExistence(timeout: 10))
+        XCTAssertEqual(homeCoverWidth, libraryBook.frame.width, accuracy: 1.0,
+                       "Home and Library grid covers have the same width")
 
         drag(from: 0.85, to: 0.15)
         XCTAssertTrue(app.element("search.prompt").waitForExistence(timeout: 10), "slid to Search")

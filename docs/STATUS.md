@@ -1251,6 +1251,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - The app code in it is the code the second UI run tested; the two fixes after it are in the tests only.
 - New since 0.1 (8): everything in this section. None of it has been tried on a device yet.
 
+### Home and Library grid cover size (2026-12-12)
+
+- Extracted `BookGridMetrics` (`App/Features/Books/BookCollectionView.swift`) and shared its width calculation with `HomeView` (`ContinueReadingSection`, `HomeBookLink`, `HomeSeriesCard`) so Home's book and series covers match the Library grid's cover dimensions at every window width and Dynamic Type size. Library list rows keep their compact thumbnails.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): `make test` passes (846 tests across app and packages, including 3 new `BookGridMetricsTests`); offline UI test `TabBarTests.testInteractiveTabSwipe` passes with an assertion that Home's book card width matches the Library grid's card width.
+- **Not verified**: on a physical device or iPad simulator by eye; server-backed UI tests were not rerun for this layout-only change.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

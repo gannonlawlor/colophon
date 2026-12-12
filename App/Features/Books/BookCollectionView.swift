@@ -60,6 +60,26 @@ extension View {
     }
 }
 
+/// Shared cover-card sizing for the Library grid and Home's horizontal rows, so book covers
+/// render at the same size on both screens at every window width and Dynamic Type setting.
+enum BookGridMetrics {
+    static let padding: CGFloat = 16
+    static let spacing: CGFloat = 14
+    static let minimumCellWidth: CGFloat = 104
+
+    static func columnCount(containerWidth: CGFloat, minimumCellWidth: CGFloat) -> Int {
+        guard containerWidth > 0 else { return 0 }
+        let usable = containerWidth - padding * 2 + spacing
+        return max(1, Int(usable / (minimumCellWidth + spacing)))
+    }
+
+    static func cellWidth(containerWidth: CGFloat, minimumCellWidth: CGFloat) -> CGFloat {
+        let columns = columnCount(containerWidth: containerWidth, minimumCellWidth: minimumCellWidth)
+        guard columns > 0 else { return max(minimumCellWidth, 1) }
+        return max((containerWidth - padding * 2 - spacing * CGFloat(columns - 1)) / CGFloat(columns), 1)
+    }
+}
+
 /// The reusable grid/list of a `BookCollectionModel`. Every cell links to the book's detail.
 ///
 /// Rows load lazily through `BookCollectionModel.willShow`; cells keep their final size while
@@ -77,12 +97,10 @@ struct BookCollectionView<Header: View>: View {
     var selection: BookSelection?
     @ViewBuilder var header: () -> Header
 
-    @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = 104
+    @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = BookGridMetrics.minimumCellWidth
     @State private var containerWidth: CGFloat = 0
 
     private static var topID: String { "collection.top" }
-    private let spacing: CGFloat = 14
-    private let padding: CGFloat = 16
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -111,23 +129,23 @@ struct BookCollectionView<Header: View>: View {
     }
 
     private var grid: some View {
-        let columns = columnCount
-        let cellWidth = columns > 0 ? (containerWidth - padding * 2 - spacing * CGFloat(columns - 1)) / CGFloat(columns) : 0
+        let columns = BookGridMetrics.columnCount(containerWidth: containerWidth, minimumCellWidth: minimumCellWidth)
+        let cellWidth = BookGridMetrics.cellWidth(containerWidth: containerWidth, minimumCellWidth: minimumCellWidth)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header()
                     .id(Self.topID)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: max(columns, 1)),
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: BookGridMetrics.spacing, alignment: .top), count: max(columns, 1)),
                           alignment: .leading, spacing: 18) {
                     ForEach(collection.ids, id: \.self) { id in
                         if let selection, selection.isActive {
                             SelectableCell(id: id, selection: selection, order: collection.ids, overlay: true) {
-                                BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
+                                BookGridCell(item: collection.item(for: id), width: cellWidth)
                             }
                             .onAppear { collection.willShow(id) }
                         } else {
                             NavigationLink(value: BrowseRoute.book(id)) {
-                                BookGridCell(item: collection.item(for: id), width: max(cellWidth, 1))
+                                BookGridCell(item: collection.item(for: id), width: cellWidth)
                             }
                             .buttonStyle(.plain)
                             .hoverEffect(.lift)
@@ -139,18 +157,12 @@ struct BookCollectionView<Header: View>: View {
                     }
                 }
             }
-            .padding(.horizontal, padding)
+            .padding(.horizontal, BookGridMetrics.padding)
             .padding(.bottom, 24)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
         .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
         .accessibilityIdentifier("library.grid")
-    }
-
-    private var columnCount: Int {
-        guard containerWidth > 0 else { return 0 }
-        let usable = containerWidth - padding * 2 + spacing
-        return max(1, Int(usable / (minimumCellWidth + spacing)))
     }
 }
 
