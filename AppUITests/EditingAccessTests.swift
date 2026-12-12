@@ -45,7 +45,9 @@ final class EditingAccessTests: XCTestCase {
             XCTAssertTrue(reason.label.contains("hasn’t been tested with CWA 4.0.8"), reason.label)
             XCTAssertTrue(reason.label.contains("Settings"), "says where to turn editing on: \(reason.label)")
             XCTAssertFalse(app.buttons["detail.toggleRead"].isEnabled, "Mark Read is off")
-            XCTAssertFalse(app.buttons["detail.edit"].isEnabled, "Edit is off")
+            app.openBookMenu()
+            XCTAssertFalse(app.bookMenuItem("detail.edit", title: "Edit Metadata…").isEnabled, "Edit is off")
+            app.dismissLibraryMenu()
         }
 
         XCTContext.runActivity(named: "Settings → Server & Editing explains and turns editing on") { _ in
@@ -80,7 +82,9 @@ final class EditingAccessTests: XCTestCase {
         XCTContext.runActivity(named: "Writes work: mark read and unread again") { _ in
             openBook()
             XCTAssertFalse(app.element("detail.writeBlocked").exists, "no reason shown")
-            XCTAssertTrue(app.buttons["detail.edit"].isEnabled, "Edit is on")
+            app.openBookMenu()
+            XCTAssertTrue(app.bookMenuItem("detail.edit", title: "Edit Metadata…").isEnabled, "Edit is on")
+            app.dismissLibraryMenu()
             let toggle = app.buttons["detail.toggleRead"]
             waitUntil(toggle, "enabled == true")
             XCTAssertEqual(toggle.label, "Mark Read", "starts unread")

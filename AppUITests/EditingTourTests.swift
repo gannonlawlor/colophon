@@ -38,7 +38,7 @@ final class EditingTourTests: XCTestCase {
 
         XCTContext.runActivity(named: "Edit the title and add a tag with autocomplete") { _ in
             openBook(book)
-            app.element("detail.edit").tap()
+            app.chooseInBookMenu("detail.edit", title: "Edit Metadata…")
             let title = app.textFields["editor.title"]
             XCTAssertTrue(title.waitForExistence(timeout: 20), "editor loaded")
             replaceText(in: title, with: editedTitle)
@@ -69,7 +69,7 @@ final class EditingTourTests: XCTestCase {
 
         XCTContext.runActivity(named: "Restore the title and tag") { _ in
             firstBook.tap()
-            app.element("detail.edit").tap()
+            app.chooseInBookMenu("detail.edit", title: "Edit Metadata…")
             let title = app.textFields["editor.title"]
             XCTAssertTrue(title.waitForExistence(timeout: 20), "editor loaded")
             replaceText(in: title, with: book)
@@ -127,7 +127,7 @@ final class EditingTourTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Replace the cover with the test image") { _ in
-            app.element("detail.replaceCover").tap()
+            app.chooseInBookMenu("detail.replaceCover", title: "Replace Cover…")
             let testImage = app.buttons["cover.testImage"]
             XCTAssertTrue(testImage.waitForExistence(timeout: 10), "test image source (COLOPHON_UITEST_COVER)")
             testImage.tap()

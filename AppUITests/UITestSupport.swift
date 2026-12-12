@@ -176,6 +176,29 @@ extension XCUIApplication {
         item.tap()
     }
 
+    /// Opens the "…" menu on the book detail screen.
+    @MainActor
+    func openBookMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let more = buttons["detail.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the book detail … menu", file: file, line: line)
+        more.tap()
+    }
+
+    /// An item of the open book detail "…" menu, by identifier or title.
+    @MainActor
+    func bookMenuItem(_ identifier: String, title: String) -> XCUIElement {
+        libraryMenuItem(identifier, title: title)
+    }
+
+    /// Chooses an item in the book detail "…" menu.
+    @MainActor
+    func chooseInBookMenu(_ identifier: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
+        openBookMenu(file: file, line: line)
+        let item = bookMenuItem(identifier, title: title)
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(title) in the book detail … menu", file: file, line: line)
+        item.tap()
+    }
+
     /// Switches the showing collection to `layout` ("list" or "grid") through the "…" menu.
     @MainActor
     func setLibraryLayout(_ layout: String, file: StaticString = #filePath, line: UInt = #line) {

@@ -47,7 +47,7 @@ final class CustomColumnEditTests: XCTestCase {
 
     @MainActor
     private func edit(timesRead: String, finished: String) {
-        app.element("detail.edit").tap()
+        app.chooseInBookMenu("detail.edit", title: "Edit Metadata…")
         XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 20), "editor loaded")
         let count = app.textFields["editor.column.2"]
         scrollEditor(to: count)

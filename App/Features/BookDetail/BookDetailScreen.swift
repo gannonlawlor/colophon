@@ -32,6 +32,7 @@ private struct BookDetailContent: View {
     let model: BookDetailViewModel
     @Environment(AppModel.self) private var app
     @State private var showsFullCover = false
+    @State private var addingFormat = false
     @State private var presenter = EditingPresenter()
 
     var body: some View {
@@ -47,6 +48,13 @@ private struct BookDetailContent: View {
         }
         .navigationTitle(model.detail?.item.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let detail = model.detail {
+                ToolbarItem(placement: .topBarTrailing) {
+                    bookMenu(detail)
+                }
+            }
+        }
         .task { await model.follow() }
         .task { await model.refresh() }
     }
@@ -88,15 +96,102 @@ private struct BookDetailContent: View {
             FullScreenCover(detail: detail)
         }
         .editingSheets(presenter, currentCover: detail.item)
+        .fileImporter(isPresented: $addingFormat, allowedContentTypes: BookFileTypes.all) { result in
+            if case .success(let url) = result {
+                app.uploads.add([url], target: .addFormat(bookID: detail.item.id))
+            }
+        }
+    }
+
+    /// Secondary book actions in a single native toolbar menu, matching the Library's "…" menu.
+    @ViewBuilder
+    private func bookMenu(_ detail: BookDetail) -> some View {
+        let writesBlocked = app.writeBlockReason != nil
+        let item = detail.item
+        let hasActions = app.actions != nil
+        let canEdit = app.mayEditBooks && app.editor != nil
+        let canUpload = app.serverInfo?.permissions.canUpload == true
+        if hasActions || canEdit || canUpload {
+            Menu {
+                if let actions = app.actions {
+                    Section {
+                        Button {
+                            actions.sendBookID = item.id
+                        } label: {
+                            Label("Send To…", systemImage: "paperplane")
+                        }
+                        .disabled(writesBlocked)
+                        .accessibilityIdentifier("detail.send")
+
+                        Button {
+                            actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
+                        } label: {
+                            Label(item.isArchived ? "Unarchive" : "Archive",
+                                  systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
+                        }
+                        .disabled(writesBlocked || actions.isBusy(.archived, bookID: item.id))
+                        .accessibilityIdentifier("detail.toggleArchived")
+                    }
+                }
+                if canEdit {
+                    Section("Edit Book") {
+                        Button {
+                            presenter.openEditor(editingBook(detail), app: app)
+                        } label: {
+                            Label("Edit Metadata…", systemImage: "pencil")
+                        }
+                        .disabled(writesBlocked)
+                        .accessibilityIdentifier("detail.edit")
+
+                        Button {
+                            presenter.openCoverEditor(editingBook(detail), app: app)
+                        } label: {
+                            Label("Replace Cover…", systemImage: "photo")
+                        }
+                        .disabled(writesBlocked)
+                        .accessibilityIdentifier("detail.replaceCover")
+
+                        if app.metadataFetch != nil {
+                            Button {
+                                presenter.openFetch(editingBook(detail), app: app)
+                            } label: {
+                                Label("Fetch Metadata…", systemImage: "sparkle.magnifyingglass")
+                            }
+                            .disabled(writesBlocked)
+                            .accessibilityIdentifier("detail.fetchMetadata")
+                        }
+
+                        if app.autoTag != nil {
+                            Button {
+                                presenter.openAutoTag(detail, app: app)
+                            } label: {
+                                Label("Auto-Tag…", systemImage: "sparkles")
+                            }
+                            .accessibilityIdentifier("detail.autoTag")
+                        }
+                    }
+                }
+                if canUpload {
+                    Section {
+                        Button {
+                            addingFormat = true
+                        } label: {
+                            Label("Add Format…", systemImage: "doc.badge.plus")
+                        }
+                        .disabled(writesBlocked)
+                        .accessibilityIdentifier("detail.addFormat")
+                    }
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis")
+            }
+            .accessibilityIdentifier("detail.more")
+        }
     }
 
     @ViewBuilder private func mainColumn(_ detail: BookDetail) -> some View {
         BookDetailHeader(detail: detail, onCoverTap: { showsFullCover = true })
-        BookActionBar(model: model, detail: detail,
-                      onEdit: { presenter.openEditor(editingBook(detail), app: app) },
-                      onReplaceCover: { presenter.openCoverEditor(editingBook(detail), app: app) },
-                      onFetchMetadata: { presenter.openFetch(editingBook(detail), app: app) },
-                      onAutoTag: { presenter.openAutoTag(detail, app: app) })
+        BookActionBar(model: model, detail: detail)
         if case .failed(let message) = model.refreshState {
             Label(message, systemImage: "wifi.exclamationmark")
                 .font(.footnote)
@@ -343,16 +438,14 @@ struct RatingView: View {
     }
 }
 
-/// The action area: edit, cover, read, archive, shelves, send and download. Buttons wrap onto more rows at large text sizes.
+/// The primary action area: prominent Read/Continue button and a tidy equal-width row of native
+/// `.bordered` quick actions (Favorite, Read, Shelves, Download). Editing, sending, archiving and
+/// format upload live in the navigation bar's "…" menu.
 private struct BookActionBar: View {
     let model: BookDetailViewModel
     let detail: BookDetail
-    let onEdit: () -> Void
-    let onReplaceCover: () -> Void
-    let onFetchMetadata: () -> Void
-    let onAutoTag: () -> Void
     @Environment(AppModel.self) private var app
-    @State private var addingFormat = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func formatUploadText(_ upload: UploadItem) -> String {
         switch upload.state {
@@ -365,95 +458,13 @@ private struct BookActionBar: View {
 
     var body: some View {
         let writesBlocked = app.writeBlockReason != nil
-        VStack(alignment: .leading, spacing: 8) {
+        let showsDownload = app.serverInfo?.permissions.canDownload != false && !model.downloadFormats.isEmpty
+        VStack(alignment: .leading, spacing: 10) {
             ReadControl(detail: detail)
-            FlowLayout(spacing: 10) {
-                if app.mayEditBooks, app.editor != nil {
-                    Button(action: onEdit) {
-                        Label("Edit", systemImage: "pencil")
-                    }
-                    .disabled(writesBlocked)
-                    .accessibilityIdentifier("detail.edit")
-                    Button(action: onReplaceCover) {
-                        Label("Cover", systemImage: "photo")
-                    }
-                    .disabled(writesBlocked)
-                    .accessibilityLabel("Replace Cover")
-                    .accessibilityIdentifier("detail.replaceCover")
-                    if app.metadataFetch != nil {
-                        Button(action: onFetchMetadata) {
-                            Label("Fetch Metadata", systemImage: "sparkle.magnifyingglass")
-                        }
-                        .disabled(writesBlocked)
-                        .accessibilityIdentifier("detail.fetchMetadata")
-                    }
-                    if app.autoTag != nil {
-                        Button(action: onAutoTag) {
-                            Label("Auto-Tag", systemImage: "sparkles")
-                        }
-                        .accessibilityIdentifier("detail.autoTag")
-                    }
-                }
-                if let actions = app.actions {
-                    let item = detail.item
-                    let favorited = actions.isFavorite(item.id)
-                    Button {
-                        actions.setFavorite(!favorited, bookID: item.id, title: item.title)
-                    } label: {
-                        Label(favorited ? "Favorited" : "Favorite", systemImage: favorited ? "heart.fill" : "heart")
-                    }
-                    .tint(favorited ? .pink : nil)
-                    .disabled(writesBlocked || actions.isFavoriteBusy(item.id))
-                    .accessibilityIdentifier("detail.toggleFavorite")
-                    Button {
-                        actions.setRead(!item.isRead, bookID: item.id, title: item.title)
-                    } label: {
-                        Label(item.isRead ? "Mark Unread" : "Mark Read", systemImage: item.isRead ? "circle" : "checkmark.circle")
-                    }
-                    .disabled(writesBlocked || actions.isBusy(.read, bookID: item.id))
-                    .accessibilityIdentifier("detail.toggleRead")
-                    Button {
-                        actions.setArchived(!item.isArchived, bookID: item.id, title: item.title)
-                    } label: {
-                        Label(item.isArchived ? "Unarchive" : "Archive", systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox")
-                    }
-                    .disabled(writesBlocked || actions.isBusy(.archived, bookID: item.id))
-                    .accessibilityIdentifier("detail.toggleArchived")
-                    Button {
-                        actions.shelfPickerBookID = item.id
-                    } label: {
-                        Label("Shelves", systemImage: "square.stack")
-                    }
-                    .disabled(writesBlocked)
-                    .accessibilityIdentifier("detail.shelves")
-                    Button {
-                        actions.sendBookID = item.id
-                    } label: {
-                        Label("Send", systemImage: "paperplane")
-                    }
-                    .disabled(writesBlocked)
-                    .accessibilityLabel("Send To")
-                    .accessibilityIdentifier("detail.send")
-                }
-                if app.serverInfo?.permissions.canDownload != false, !model.downloadFormats.isEmpty {
-                    downloadControl
-                        .disabled(app.reachability.writeBlockReason != nil) // a read: only the server's reachability matters
-                }
-                if app.serverInfo?.permissions.canUpload == true {
-                    Button {
-                        addingFormat = true
-                    } label: {
-                        Label("Add Format", systemImage: "doc.badge.plus")
-                    }
-                    .disabled(writesBlocked)
-                    .accessibilityIdentifier("detail.addFormat")
-                }
-            }
-            .buttonStyle(.bordered)
-            .fileImporter(isPresented: $addingFormat, allowedContentTypes: BookFileTypes.all) { result in
-                if case .success(let url) = result {
-                    app.uploads.add([url], target: .addFormat(bookID: detail.item.id))
-                }
+            if app.actions != nil || showsDownload {
+                quickActionsRow(writesBlocked: writesBlocked, showsDownload: showsDownload)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.roundedRectangle(radius: 14))
             }
             if let reason = app.writeBlockReason {
                 Label(reason, systemImage: app.writeBlockSymbol)
@@ -511,16 +522,69 @@ private struct BookActionBar: View {
     }
 
     @ViewBuilder
+    private func quickActionsRow(writesBlocked: Bool, showsDownload: Bool) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                quickActionButtons(writesBlocked: writesBlocked, showsDownload: showsDownload)
+            }
+        } else {
+            HStack(spacing: 8) {
+                quickActionButtons(writesBlocked: writesBlocked, showsDownload: showsDownload)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func quickActionButtons(writesBlocked: Bool, showsDownload: Bool) -> some View {
+        if let actions = app.actions {
+            let item = detail.item
+            let favorited = actions.isFavorite(item.id)
+            Button {
+                actions.setFavorite(!favorited, bookID: item.id, title: item.title)
+            } label: {
+                DetailQuickButtonLabel(title: favorited ? "Favorited" : "Favorite",
+                                       systemImage: favorited ? "heart.fill" : "heart")
+            }
+            .tint(favorited ? .pink : nil)
+            .disabled(writesBlocked || actions.isFavoriteBusy(item.id))
+            .accessibilityLabel(favorited ? "Remove from Favorites" : "Favorite")
+            .accessibilityIdentifier("detail.toggleFavorite")
+
+            Button {
+                actions.setRead(!item.isRead, bookID: item.id, title: item.title)
+            } label: {
+                DetailQuickButtonLabel(title: item.isRead ? "Read" : "Mark Read",
+                                       systemImage: item.isRead ? "checkmark.circle.fill" : "checkmark.circle")
+            }
+            .tint(item.isRead ? .green : nil)
+            .disabled(writesBlocked || actions.isBusy(.read, bookID: item.id))
+            .accessibilityLabel(item.isRead ? "Mark Unread" : "Mark Read")
+            .accessibilityIdentifier("detail.toggleRead")
+
+            Button {
+                actions.shelfPickerBookID = item.id
+            } label: {
+                DetailQuickButtonLabel(title: "Shelves", systemImage: "square.stack")
+            }
+            .disabled(writesBlocked)
+            .accessibilityIdentifier("detail.shelves")
+        }
+        if showsDownload {
+            downloadControl
+                .disabled(app.reachability.writeBlockReason != nil || model.isDownloading) // a read: only reachability matters
+        }
+    }
+
+    @ViewBuilder
     private var downloadControl: some View {
         let formats = model.downloadFormats
         if formats.count == 1, let only = formats.first {
             Button {
                 model.startDownload(format: only.format)
             } label: {
-                Label("Download \(only.format)", systemImage: "arrow.down.circle")
+                DetailQuickButtonLabel(title: "Download", systemImage: "arrow.down.circle")
             }
-            .buttonStyle(.bordered)
-            .disabled(model.isDownloading)
+            .accessibilityLabel("Download \(only.format)")
             .accessibilityIdentifier("detail.download")
         } else {
             Menu {
@@ -536,12 +600,31 @@ private struct BookActionBar: View {
                     }
                 }
             } label: {
-                Label("Download", systemImage: "arrow.down.circle")
+                DetailQuickButtonLabel(title: "Download", systemImage: "arrow.down.circle")
             }
-            .buttonStyle(.bordered)
-            .disabled(model.isDownloading)
+            .accessibilityLabel("Download")
             .accessibilityIdentifier("detail.download")
         }
+    }
+}
+
+/// Icon-over-caption label for the equal-width `.bordered` quick actions on Book Detail.
+private struct DetailQuickButtonLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .frame(height: 20)
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -568,6 +651,7 @@ private struct ReadControl: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .disabled(isDownloading(activity) || (downloaded == nil && !canDownload))
                 .accessibilityIdentifier("detail.read")

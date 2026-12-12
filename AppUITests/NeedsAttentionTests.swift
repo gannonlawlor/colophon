@@ -59,9 +59,7 @@ final class NeedsAttentionTests: XCTestCase {
 
         XCTContext.runActivity(named: "Auto-Tag button on Book Detail") { _ in
             app.elements("library.book").firstMatch.tap()
-            let autoTag = app.element("detail.autoTag")
-            XCTAssertTrue(autoTag.waitForExistence(timeout: 10), "Auto-Tag button on book detail")
-            autoTag.tap()
+            app.chooseInBookMenu("detail.autoTag", title: "Auto-Tag…")
 
             let chip = app.element("autotag.chip.Classic Adventure")
             XCTAssertTrue(chip.waitForExistence(timeout: 10), "suggested tag chip")
@@ -230,7 +228,7 @@ final class NeedsAttentionTests: XCTestCase {
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             app.elements("library.book").firstMatch.tap()
             waitUntil(app.element("detail.publisher"), "label CONTAINS %@", testPublisher, timeout: 20)
-            app.element("detail.edit").tap()
+            app.chooseInBookMenu("detail.edit", title: "Edit Metadata…")
             XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 20), "editor loaded")
             let field = app.textFields["editor.publisher"]
             var attempts = 0

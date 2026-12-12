@@ -1265,6 +1265,16 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): `make build` and `make test` pass (851 tests across app and packages, including 5 new tests in `HomeOverviewTests`, `ShelfEditorTests`, and `LibraryActionsTests`).
 - **Not verified**: against the live local test server or a physical device (UI tests and contract tests were not run for this change).
 
+### Book Detail actions cleanup (2026-12-12)
+
+- Replaced the multi-row `FlowLayout` of 11 bordered pills on `BookDetailScreen` (`App/Features/BookDetail/BookDetailScreen.swift`) with a native SwiftUI layout matching the Library tab:
+  - Full-width `.borderedProminent` capsule `Read` / `Continue` CTA (`ReadControl`).
+  - One equal-width row of native `.bordered` quick actions (`Favorite`, `Read`, `Shelves`, and `Download` when downloadable formats are available; collapses to 3 equal buttons without Download and wraps to 2×2 at Accessibility Dynamic Type sizes).
+  - A native `.topBarTrailing` `Menu` (`detail.more`, `ellipsis`) holding `Send To…`, `Archive` / `Unarchive`, `Edit Book` (`Edit Metadata…`, `Replace Cover…`, `Fetch Metadata…`, `Auto-Tag…`), and `Add Format…`.
+- Updated `AppUITests` (`UITestSupport` helpers `openBookMenu` / `chooseInBookMenu`, plus `EditingTourTests`, `FetchMetadataTests`, `CustomColumnEditTests`, `NeedsAttentionTests`, `EditingAccessTests`, and `OfflineLaunchTests`).
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): `make test` passes (851 tests across app and packages); offline UI test `NeedsAttentionTests.testAutoTagBookDetailAndBatchNeedsAttention` passes (confirming `ColophonUITests` compiles and the `detail.more` menu opens and triggers `Auto-Tag…`).
+- **Not verified**: server-backed UI tests (`EditingTourTests`, `FetchMetadataTests`, `CustomColumnEditTests`, `EditingAccessTests`, `OfflineLaunchTests`, `BrowsingTourTests`) or physical device / iPad layout by eye.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

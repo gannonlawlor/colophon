@@ -77,8 +77,10 @@ final class OfflineLaunchTests: XCTestCase {
             XCTAssertEqual(title.label, "The Hound of the Baskervilles")
             XCTAssertTrue(app.element("detail.description").exists, "description from the device")
             XCTAssertTrue(app.element("detail.writeBlocked").exists, "the reason writes are off")
-            XCTAssertFalse(app.buttons["detail.edit"].isEnabled, "Edit is disabled")
             XCTAssertFalse(app.buttons["detail.toggleRead"].isEnabled, "Mark Read is disabled")
+            app.openBookMenu()
+            XCTAssertFalse(app.bookMenuItem("detail.edit", title: "Edit Metadata…").isEnabled, "Edit is disabled")
+            app.dismissLibraryMenu()
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.searchLibrary("")
         }

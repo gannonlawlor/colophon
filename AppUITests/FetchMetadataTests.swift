@@ -44,9 +44,7 @@ final class FetchMetadataTests: XCTestCase {
             app.searchLibrary(book)
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             app.elements("library.book").firstMatch.tap()
-            let fetch = app.buttons["detail.fetchMetadata"]
-            XCTAssertTrue(fetch.waitForExistence(timeout: 10), "Fetch Metadata on the detail screen")
-            fetch.tap()
+            app.chooseInBookMenu("detail.fetchMetadata", title: "Fetch Metadata…")
             let query = app.textFields["fetch.query"]
             XCTAssertTrue(query.waitForExistence(timeout: 10))
             XCTAssertEqual(query.value as? String, "The war of the worlds H. G. Wells", "title and first author")
@@ -113,7 +111,7 @@ final class FetchMetadataTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Restore through the editor") { _ in
-            app.element("detail.edit").tap()
+            app.chooseInBookMenu("detail.edit", title: "Edit Metadata…")
             XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 20), "editor loaded")
             let field = app.textFields["editor.publisher"]
             var attempts = 0
