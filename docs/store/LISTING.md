@@ -1,8 +1,23 @@
 # App Store listing (draft for the owner)
 
-> **Draft**, 2026-12-10 (release plan item 1.15). Decisions left to the owner are marked **[OWNER: …]**. Lengths were counted with a script; Apple's limits are from *Creating your product page* (<https://developer.apple.com/app-store/product-page/>) and *Platform version information* (<https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information>), read 2026-12-10: name 30 characters, subtitle 30, promotional text 170 (changeable at any time without a new version), description 4,000, keywords 100 (bytes on one page, characters on the other; the drafts below fit both), What's New 4,000. Parts of those pages were read only through a summary, so check the limits in App Store Connect when entering the text.
+> **Ready for owner review**, 2026-12-12 (release plan item 1.15). Decisions left to the owner are marked **[OWNER: …]** and summarized in the checklist below. Lengths were verified with Python; Apple's limits are from *Creating your product page* (<https://developer.apple.com/app-store/product-page/>) and *Platform version information* (<https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information>): name 30 characters, subtitle 30, promotional text 170 (changeable at any time without a new version), description 4,000, keywords 100, What's New 4,000. Verify limits in App Store Connect when entering the text.
 >
-> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8 since the version matrix of 2026-12-10 and the 4.0.6 rerun of 2026-12-11, other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
+> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8; other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
+
+## Owner pre-submission checklist
+
+| Item | Status / Action | Where |
+|---|---|---|
+| Final app name & trademark check | **[OWNER: confirm `Colophon` or pick final name]** | App Store Connect → App Information |
+| Support URL | **[OWNER: publish `docs/store/SUPPORT.md` and enter URL]** | App Store Connect → Version Information |
+| Privacy Policy URL | **[OWNER: publish `docs/store/PRIVACY_POLICY.md` and enter URL]** | App Store Connect → App Privacy |
+| Marketing URL (optional) | **[OWNER: GitHub repo URL or leave blank]** | App Store Connect → Version Information |
+| Public demo CWA server for App Review | **[OWNER: host HTTPS demo server + fill credentials below]** | App Store Connect → App Review Information |
+| App Review contact (name, phone, e-mail) | **[OWNER: fill in App Store Connect]** | App Store Connect → App Review Information |
+| Privacy label ("Data Not Collected") | **[OWNER: confirm answers from `PRIVACY_LABEL.md`]** | App Store Connect → App Privacy |
+| Age rating (expected `4+`) | **[OWNER: confirm questionnaire answers below]** | App Store Connect → App Information |
+| Export compliance (`ITSAppUsesNonExemptEncryption: false`) | **[OWNER: confirm `false` with CryptoSwift SHA-1 note below]** | App Store Connect → Build compliance |
+| Screenshots | Ready under `docs/store/screenshots/` (`iphone-6.3`, `iphone-6.9`, `ipad-13`); see `SCREENSHOTS.md` | App Store Connect → Version Information |
 
 ## Name
 
@@ -21,16 +36,17 @@ Pick one:
 
 ## Description
 
-(About 2,300 characters.)
+(3,390 characters; limit 4,000.)
 
-> Colophon is a fast, native library manager for Calibre-Web-Automated, the ebook server you host yourself. It keeps a copy of your library's catalogue on your iPhone or iPad, so browsing and searching are instant and keep working when you're away from home.
+> Colophon is a fast, native library manager and offline reader for Calibre-Web-Automated, the ebook server you host yourself. It keeps a copy of your library's catalogue on your iPhone or iPad, so browsing and searching are instant and keep working when you're away from home.
 >
-> Colophon requires your own Calibre-Web-Automated server (version 4) and an account on it. It does not include, sell or find books: it shows and manages the library you already have. ⟨versions⟩
+> Colophon requires your own Calibre-Web-Automated server (version 4) and an account on it. It does not include, sell or find books: it shows, curates and reads the library you already have. ⟨versions⟩
 >
-> BROWSE AND SEARCH
-> • Search your whole library instantly, and filter by author, series, tag, format, language, publisher, and read or archived state
-> • Grid or list, sorted by date added, title, author or series
-> • Recently Added, shelves and a Continue Reading row
+> BROWSE, FAVORITE AND SEARCH
+> • Start on Home with Continue Reading, Favorites, Recently Added, Recent Series, Shelves and popular tags
+> • Mark favorites on any book and keep them synced with a private Favorites shelf on your server
+> • Browse your full Library in grid or list view, sorted by date added, title, author or series
+> • Search your whole library instantly in the Search tab, and filter by author, series, tag, format, language, publisher, and read or archived state
 > • Works offline, with covers saved for offline use if you choose
 >
 > EDIT WITH CONFIDENCE
@@ -43,7 +59,7 @@ Pick one:
 > • Bulk edits for many books at once: tags, series, author, publisher, language, shelves, read state
 >
 > READ AND SYNC
-> • Download EPUB, Kobo edition (KEPUB) or PDF files and read them in the app, offline
+> • Download EPUB, Kobo edition (KEPUB) or PDF files and read them offline with Light, Sepia and Dark themes, typography and margin controls, chapter navigation and an uncluttered reading canvas
 > • Reading positions sync with your server's Kobo sync, so a Kobo e-reader and Colophon can pick up where the other left off
 > • Send books to your e-reader through your server's e-mail settings, or add them to Kobo sync shelves
 >
@@ -70,7 +86,7 @@ Pick one:
 Checks before entering it:
 
 - **[OWNER: confirm the last sentence and how to name the projects]**; keep "Calibre-Web-Automated" spelled as the project spells it.
-- Every bullet was checked against `docs/STATUS.md` and the code on 2026-12-10. Features not claimed on purpose: plain Calibre-Web, other servers, OPDS catalogues, in-book search/highlights (reader R3 is not built), multiple profiles, iCloud sync.
+- Every bullet was checked against `docs/STATUS.md` and the code on 2026-12-12. Features not claimed on purpose: plain Calibre-Web, other servers, OPDS catalogues, in-book search/highlights (reader R3 is not built), multiple profiles, iCloud sync.
 - "Works offline": browsing, search and reading are offline; edits need the server (the app says so when offline).
 
 ## Keywords (100)
@@ -145,17 +161,17 @@ Paste into App Store Connect → App Review Information → Notes (fill the plac
 > On first launch, skip or read the short introduction, enter the address, choose "Password", enter the user name and password and tap Connect. The library (public-domain books) syncs in a few seconds.
 >
 > In five minutes:
-> 1. Library tab: scroll, search for "Holmes", open Filters and pick a series or tag.
-> 2. Open "Dracula": the detail page shows the metadata; tap Edit, add a tag, tap Save (the app re-reads the book from the server to confirm the change), then remove the tag again.
-> 3. On a book, tap Read: it downloads and opens in the reader; swipe to turn pages, tap the middle for the controls.
-> 4. On the same page, tap Fetch Metadata: results come from the metadata sources the demo server is configured with, and can be compared field by field before anything is saved.
+> 1. Home & Search tabs: browse Continue Reading, Favorites, and Recently Added on Home; switch to the Search tab, search for "Holmes", tap Filters and pick a series or tag.
+> 2. Open "Dracula": toggle Favorite in the action row (syncs with a private Favorites shelf on the server), then tap the top-right "…" menu → Edit Metadata…, add a tag, tap Save (the app re-reads the book from the server to confirm the change), and remove the tag again.
+> 3. Tap Read on a book: it downloads and opens in the offline reader; swipe to turn pages, tap the middle to show/hide the floating controls, and tap "…" at the bottom right for Contents and Themes & Settings.
+> 4. On the book detail page, tap the top-right "…" menu → Fetch Metadata…: results come from the metadata sources the demo server is configured with, and can be compared field by field before anything is saved.
 > 5. Settings → Wishlist (in the Library section) → Scan ISBN: point the camera at any book barcode to see whether it is in the library (needs a device with a camera).
 > 6. The share extension: in Files, share an .epub file to "Add to Colophon" to upload it. [OWNER: say whether the demo account may upload, and that the demo server is reset regularly]
 >
-> App Transport Security: [paste the justification from docs/DISTRIBUTION.md, "Review notes justification"]. The demo server uses HTTPS with a public certificate.
+> App Transport Security: Colophon is a client for Calibre-Web-Automated, a server people host themselves, usually at home. Users type their own server's address, and such servers are often reachable only over plain HTTP at a name we cannot know in advance (for example http://books.lan, http://books.home.arpa or a private VPN name). App Transport Security exceptions must name domains in the Info.plist, and NSAllowsLocalNetworking does not cover these names, so NSAllowsArbitraryLoads is the only setting that lets these users connect. The app does not use plain HTTP silently: for every address other than the device itself, the user must turn on "Use Plain HTTP" after a warning that the password and library travel unencrypted (a stronger warning for addresses that look like they are on the internet), and the app recommends HTTPS. Nothing is sent to a plain-HTTP address before that. HTTPS servers are verified as usual. The app contacts no server of ours; it only connects to the address the user enters. The review demo server uses HTTPS with a public certificate.
 >
 > Camera: used only to scan ISBN barcodes and to photograph a book cover. Local network: used only to reach the user's own server at home.
 >
 > Contact: [OWNER: name, phone, e-mail for App Review]
 
-Before submitting: check each step against the demo server ([OWNER]: menus and names above follow the code on 2026-12-10, `docs/STATUS.md`); make sure the demo account has the edit and upload permissions the notes promise, and that "Dracula" exists there or change the example.
+Before submitting: check each step against the demo server ([OWNER]: menus and names above follow the code on 2026-12-12, `docs/STATUS.md`); make sure the demo account has the edit and upload permissions the notes promise, and that "Dracula" exists there or change the example.

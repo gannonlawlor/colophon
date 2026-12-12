@@ -1281,6 +1281,16 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Checked in the archive before upload: build 10 on the app and both extensions (`ShareUpload`, `Widgets`); 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings; new `detail.more` / `home.favorites` identifiers present.
 - New since 0.1 (9): Home & Library grid shared cover size (`dedec02`), Favorites synced via private "Favorites" shelf with Home section (`91c7823`), and the native SwiftUI Book Detail action row + `•••` toolbar menu cleanup (`a052d6c`). None of these changes have been tried on a physical device yet.
 
+### App Store release kit, screenshots & GitHub README (2026-12-12)
+
+- Captured 17 App Store screenshots from the public-domain test library on the disposable local CWA test server (`http://127.0.0.1:18083`) with vintage/clean public-domain covers, proper titles/metadata, `9:41` status bars, zero server URLs/credentials on screen, and stripped alpha channels (`hasAlpha: no`, 24-bit RGB PNG):
+  - `docs/store/screenshots/iphone-6.3/` (`1206×2622`, 7 shots on iPhone 18 Pro)
+  - `docs/store/screenshots/iphone-6.9/` (`1320×2868`, 6 shots on iPhone 18 Pro Max)
+  - `docs/store/screenshots/ipad-13/` (`2064×2752`, 4 shots on iPad Pro 13-inch M5)
+- Generated web-sized README screenshots in `docs/images/` (8 PNGs, 2.6 MB total) and revamped `README.md` with iPhone + iPad galleries, accurate current features (offline Readium reader + Kobo sync, Home & Favorites, Apple Intelligence Auto-Tag, redesigned Book Detail), CWA compatibility table, and links to `docs/store/`.
+- Updated `docs/store/LISTING.md` (with Owner Pre-Submission Checklist, verified character limits, updated description/Favorites/Book Detail/Search/reader copy, and inline ATS justification + updated App Review Notes), `docs/store/SCREENSHOTS.md`, `docs/store/SUPPORT.md` (updated Settings paths + Favorites FAQ), and `docs/store/PRIVACY_POLICY.md` (updated Settings paths).
+- Restored the disposable local test server cleanly to its canonical 36-book seeded state and stopped `colophon-cwa-test`.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

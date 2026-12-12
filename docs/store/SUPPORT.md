@@ -1,6 +1,6 @@
 # Support page (draft for the owner)
 
-> **Draft**, 2026-12-10 (release plan item 1.11). Publish at the support URL given in App Store Connect. Placeholders: **[OWNER: …]**. Sentences marked ⟨versions⟩ follow the current code (`ServerSupport`) and must be updated when the version test matrix (release plan item 1.1) sets the supported range. Menu names follow the code on 2026-12-11.
+> **Draft**, 2026-12-12 (release plan item 1.11). Publish at the support URL given in App Store Connect. Placeholders: **[OWNER: …]**. Sentences marked ⟨versions⟩ follow the current code (`ServerSupport`: tested with CWA 4.0.6, 4.0.7 and 4.0.8). Menu names follow the code on 2026-12-12.
 
 ---
 
@@ -14,7 +14,7 @@ A [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automate
 
 ### What address do I type?
 
-The address you use for CWA's web page in a browser, for example `https://books.example.com` or `http://192.168.1.20:8083`. Include the port if your browser needs one (CWA's default is 8083), and the path if CWA runs below one (for example `https://example.com/calibre`). Tap **Which Address?** on the sign-in screen for help, and **Test Address** to check it before signing in. You can add more addresses for the same server later (Settings → Server Addresses), for example one at home and one for when you're away; Colophon uses the first one that answers.
+The address you use for CWA's web page in a browser, for example `https://books.example.com` or `http://192.168.1.20:8083`. Include the port if your browser needs one (CWA's default is 8083), and the path if CWA runs below one (for example `https://example.com/calibre`). Tap **Which Address?** on the sign-in screen for help, and **Test Address** to check it before signing in. You can add more addresses for the same server later (**Settings → Server**), for example one at home and one for when you're away; Colophon uses the first one that answers.
 
 If your server is on your home network, iOS asks whether Colophon may find devices on your local network. Allow it; if you said Don't Allow, turn it on in Settings → Privacy & Security → Local Network → Colophon. Test Address tells you when this is the problem.
 
@@ -52,7 +52,7 @@ Many servers put a sign-in gateway or a password-protected reverse proxy in fron
 **What to let through the gateway.** Colophon sends these requests to the same address; a gateway must pass them with the session or headers above:
 
 - everything under the address (pages, `/ajax/…`, covers, `/download/…`, `/upload`, `/opds/…`), including `OPTIONS` requests (Colophon uses them to learn which features the server has) and uploads in the background;
-- **`/kobo/…` without the gateway's sign-in.** Reading positions and a Kobo e-reader both use these routes, and neither can sign in at a web page; the token in the path still protects them. In Authelia add a rule `resources: ['^/kobo/']` with `policy: bypass`; in authentik add `^/kobo/` to the provider's *Unauthenticated Paths*; in Cloudflare Access add a bypass or "public path" for `/kobo/*`; for oauth2-proxy use `--skip-auth-route=^/kobo/`. If a gateway stops them, Settings → Reading says "A sign-in gateway in front of the server … stops Kobo requests" and positions stay on the device.
+- **`/kobo/…` without the gateway's sign-in.** Reading positions and a Kobo e-reader both use these routes, and neither can sign in at a web page; the token in the path still protects them. In Authelia add a rule `resources: ['^/kobo/']` with `policy: bypass`; in authentik add `^/kobo/` to the provider's *Unauthenticated Paths*; in Cloudflare Access add a bypass or "public path" for `/kobo/*`; for oauth2-proxy use `--skip-auth-route=^/kobo/`. If a gateway stops them, **Settings → Kobo Sync** says "A sign-in gateway in front of the server … stops Kobo requests" and positions stay on the device.
 
 **Single sign-on safety.** With Allow Reverse Proxy Authentication on, anyone who can reach CWA without the gateway can claim to be any user by sending that header. Make CWA reachable only through the gateway, and make the gateway remove the header from incoming requests (Caddy: `request_header -Remote-User` inside the same `route` as `forward_auth`; nginx: `proxy_set_header Remote-User $user;` from the auth answer). A second address in Colophon that skips the gateway (for example `http://192.168.1.20:8083` at home) then needs its own sign-in, and with single sign-on it should not exist at all.
 
@@ -74,8 +74,8 @@ Two side effects matter for Colophon. Turning OAuth login on makes CWA mark its 
 
 There are three possible reasons; Colophon says which on the button you tap:
 
-1. **Your account lacks the permission.** Editing, uploading, deleting and admin tasks follow your CWA account's roles. Ask the server's administrator, or see Settings → Account → Permissions → What You Can Do.
-2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a CWA 4.x version other than 4.0.6, 4.0.7 and 4.0.8, Colophon starts read-only, because some edits rely on exactly how that version behaves. Go to **Settings → Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
+1. **Your account lacks the permission.** Editing, uploading, deleting and admin tasks follow your CWA account's roles. Ask the server's administrator, or see **Settings → Server & Editing → Permissions**.
+2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a CWA 4.x version other than 4.0.6, 4.0.7 and 4.0.8, Colophon starts read-only, because some edits rely on exactly how that version behaves. Go to **Settings → Server & Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
 3. **You're offline or the server can't be reached.** Browsing works; changes wait until the server is back.
 
 ### What does the editing check change?
@@ -99,9 +99,13 @@ The covers in Fetch Metadata and ISBN results are on the provider's own website 
 
 The reader shows only what is inside the book file. If a book refers to pictures, fonts or pages on the web, Colophon doesn't load them, and scripts in books don't run, so the website can't learn what you're reading. A web link you tap in a book opens in Safari.
 
+### How do Favorites work?
+
+Tap **Favorite** on any book's detail page (or long-press a book in Home, Library, or Search) to favorite it. Colophon syncs favorites using a private **Favorites** shelf on your CWA server (creating one automatically the first time you favorite a book, or reusing an existing `Favorites` / `Favourites` shelf). Your favorited books appear in the **Favorites** row on the **Home** tab and stay in sync across your devices and CWA's web interface.
+
 ### Kobo position sync and the Kobo edition
 
-- **Sync Position with Kobo** (Settings → Reading) shares your reading position with your server's Kobo sync, so a Kobo e-reader synced with the same CWA account and Colophon pick up where the other left off. Your server needs Kobo sync turned on. Colophon reads your Kobo token from the server; if it can't, paste it under Settings → Reading (the token or the whole `api_endpoint` line). Positions are stored on your server.
+- **Sync Position with Kobo** (**Settings → Kobo Sync**) shares your reading position with your server's Kobo sync, so a Kobo e-reader synced with the same CWA account and Colophon pick up where the other left off. Your server needs Kobo sync turned on. Colophon reads your Kobo token from the server; if it can't, paste it under **Settings → Kobo Sync** (the token or the whole `api_endpoint` line). Positions are stored on your server.
 - **Download Kobo Edition** (off by default) downloads books as KEPUB, the format Kobo devices use, so both land on the same sentence. The first time, CWA converts the book and **adds a KEPUB file to it in your library**. Without it, Colophon reads the EPUB and shares positions as percentages.
 
 ### Where is my data, and how do I remove it?
@@ -109,7 +113,7 @@ The reader shows only what is inside the book file. If a book refers to pictures
 Colophon has no server of its own and collects nothing (see the privacy policy: **[OWNER: privacy policy URL]**). On your device it keeps your sign-in in the Keychain, a copy of your library's catalogue and covers, books you downloaded, your wishlist and settings.
 
 - **Sign Out** (bottom of Settings) removes the sign-in, the certificates you trusted, the catalogue, covers and cover previews, downloads, pending uploads and the Spotlight and widget entries. It keeps the wishlist and your settings.
-- **Clear Caches** (Settings → Offline) removes downloaded covers, offline covers and cover previews from providers.
+- **Clear Caches** (**Settings → Offline & Storage**) removes downloaded covers, offline covers and cover previews from providers.
 - **Deleting the app** removes everything. (If you install it again, it removes any sign-in an earlier installation left in the Keychain.)
 - Changes you made and books you uploaded are on your server, and stay there.
 

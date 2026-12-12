@@ -2,16 +2,78 @@
 
 # Colophon
 
-**A native iOS & iPadOS library manager for Calibre-Web-Automated**
+**A fast, native iOS & iPadOS library manager and offline reader for Calibre-Web-Automated**
 
-*Browse, curate metadata, organize shelves, upload books, and send to your e-reader — fast, offline-first, and built for managing your collection (not reading).*
+*Browse, search, curate metadata, organize shelves, favorite books, upload files, and read offline with Kobo position sync — private, offline-first, and built for your own self-hosted library.*
 
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2026%2B%20%7C%20iPadOS%2026%2B-0A84FF?style=flat-square&logo=apple&logoColor=white)](https://developer.apple.com)
-[![CWA](https://img.shields.io/badge/Calibre--Web--Automated-v4.0.8-2E7D32?style=flat-square)](docs/API_NOTES.md)
+[![CWA](https://img.shields.io/badge/Calibre--Web--Automated-4.0.6%20–%204.0.8-2E7D32?style=flat-square)](docs/COMPATIBILITY.md)
+[![Privacy](https://img.shields.io/badge/Privacy-Data%20Not%20Collected-5E5CE6?style=flat-square)](docs/store/PRIVACY_POLICY.md)
 
-[Features](#features) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Commands](#commands) · [Debug & Simulator Tools](#debug--simulator-tools) · [Documentation](#documentation)
+[Screenshots](#screenshots) · [Features](#features) · [Server Compatibility](#server-compatibility) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Commands](#commands) · [Documentation](#documentation)
 
+</div>
+
+---
+
+> [!NOTE]
+> Colophon requires your own [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) (CWA) 4.x server and an account on it. It does not include, sell, or discover books — it connects only to the server you run.
+
+## Screenshots
+
+*All screenshots show public-domain classics hosted on a local CWA test server.*
+
+### iPhone
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-home.png" alt="Home screen with Continue Reading, Favorites, and Recently Added" width="240" /><br />
+      <sub><b>Home</b> — Continue Reading, Favorites &amp; Recently Added</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-library.png" alt="Library grid showing classic public-domain covers" width="240" /><br />
+      <sub><b>Library</b> — Offline-first grid &amp; list with overflow menu</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-book-detail.png" alt="Book detail screen for Pride and Prejudice" width="240" /><br />
+      <sub><b>Book Detail</b> — Native controls, Favorites &amp; quick actions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-reader.png" alt="Offline EPUB reader in Sepia theme" width="240" /><br />
+      <sub><b>Offline Reader</b> — Sepia/Light/Dark themes &amp; Kobo sync</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-search.png" alt="Instant local Search tab showing Sherlock Holmes results" width="240" /><br />
+      <sub><b>Search</b> — Instant local FTS5 search &amp; composable filters</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/iphone-book-detail-dark.png" alt="Book detail screen in Dark Mode" width="240" /><br />
+      <sub><b>Dark Mode</b> — Series strip, tags &amp; rich metadata</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+### iPad
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/ipad-home.png" alt="iPad Home view with NavigationSplitView sidebar" width="380" /><br />
+      <sub><b>iPad Sidebar &amp; Home</b> — Persistent shelves, smart shelves &amp; quick sections</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/ipad-book-detail.png" alt="iPad Book Detail view in split view" width="380" /><br />
+      <sub><b>iPad Split View</b> — Full series strip, details, formats &amp; identifiers</sub>
+    </td>
+  </tr>
+</table>
 </div>
 
 ---
@@ -20,11 +82,26 @@
 
 | Area | Highlights |
 |---|---|
-| **Local-First Browsing** | Syncs your CWA library into a local SQLite + FTS5 index (GRDB) for instant prefix search, composable facet filters (author, series, tag, format, language, publisher, read/archived), grid/list layouts, windowed paging tested at 5,000+ books, and offline browsing with optional thumbnail caching. |
-| **Verified Metadata Editing** | Single-field writes first with a protected full-form pipeline (`FullFormProtector`) that guards comma tags, half-star ratings, and author sorts. Includes local autocomplete with near-duplicate warnings, custom columns, 2:3 cover replacement (Photos, camera, paste, or URL), and optimistic read/archive/shelf actions with Undo. |
-| **Curation & Maintenance** | Multi-provider **Fetch Metadata** with side-by-side field comparison; **Needs Attention** SQL rules queue with one-by-one fixing and per-rule dismissals; **Bulk Edit** jobs with range selection, bounded concurrency, and crash-resilient journaling; read-only duplicate preview in the Admin panel. |
-| **Uploads, Wishlist & Send To** | Background uploads from the app or the **Share Extension** (*Add to Colophon*); **Send To** e-reader (email, Kobo sync shelves, or system share sheet) with history and email task tracking; **ISBN Barcode Scanner** and persistent **Wishlist** that auto-matches new acquisitions. |
-| **Native iOS & iPadOS** | Adaptive iPad `NavigationSplitView` sidebar with keyboard shortcuts and drag-to-shelf; **Recently Added** Home Screen widget, Spotlight search indexing, App Intents / Shortcuts, VoiceOver & Dynamic Type support, and `colophon://` deep links. |
+| **Home, Favorites & Browsing** | Clean four-tab layout (**Home**, **Library**, **Search**, **Settings**). Start on **Home** with Continue Reading, **Favorites** (synced via a private `Favorites` shelf on CWA), Recently Added, Recent Series, Shelves, and popular tags. Syncs your catalogue into a local SQLite + FTS5 index (GRDB) for instant prefix search, composable filters (author, series, tag, format, language, publisher, read/archived), grid/list layouts, windowed paging tested at 5,000+ books, and optional offline cover caching. |
+| **Offline Reader & Kobo Sync** | Download EPUB, Kobo edition (KEPUB), or PDF files and read offline with Readium. Includes Light, Sepia, and Dark themes, typography and margin controls, chapter navigation, floating Apple Books–style controls, zero-network book sandboxing (books cannot phone home or run remote scripts), and reading-position sync with CWA's Kobo sync. |
+| **Verified Metadata Editing** | Single-field writes first with a protected full-form pipeline (`FullFormProtector`) that guards comma tags, half-star ratings, and author sorts — every save is verified against the server. Supports custom columns, local autocomplete with near-duplicate warnings, 2:3 cover replacement (Photos, camera, clipboard, or URL), and optimistic read/favorite/archive/shelf actions with Undo. |
+| **Curation & Apple Intelligence** | Multi-provider **Fetch Metadata** with side-by-side field comparison; on-device **Auto-Tag** powered by Apple Intelligence (`FoundationModels`, on supported devices); **Needs Attention** triage queue with one-by-one fixing; **Bulk Edit** jobs with range selection and crash-resilient journaling; Server Administration panel for admin accounts. |
+| **Uploads, Wishlist & Send To** | Background uploads from Files or the **Add to Colophon** Share Extension; **Send To** e-reader (email, Kobo sync shelves, or system share sheet) with history; **ISBN Barcode Scanner** and persistent **Wishlist** that auto-matches new acquisitions. |
+| **Your Server, Your Way** | Sign in with **Password**, **Web Page** (Authelia, authentik, oauth2-proxy, Cloudflare Access, CWA OIDC), or **Headers Only**. Configure multiple addresses per server (e.g. home LAN + remote HTTPS) with automatic failover, trust-on-first-use certificate pinning for self-signed / private CA certs, and explicit per-address plain-HTTP opt-in. |
+| **Native iOS & iPadOS** | Adaptive iPad `NavigationSplitView` sidebar with keyboard shortcuts and drag-to-shelf; **Recently Added** Home Screen widget, Spotlight search indexing, App Intents / Shortcuts, Dynamic Type, VoiceOver, Dark Mode, and `colophon://` deep links. |
+| **Private by Design** | No developer server, no accounts with us, no analytics, no ads, and no tracking. Metadata provider cover previews are off by default; strict automated CI checks enforce private logging and auditable network call sites. |
+
+---
+
+## Server Compatibility
+
+| Server | Status | Notes |
+|---|---|---|
+| **CWA 4.0.6, 4.0.7, 4.0.8** | Fully tested | Full browsing, reading, editing, shelves, uploads, Kobo sync, and admin support out of the box. |
+| **Other CWA 4.x** | Read-only until opted in | Connects read-only by default; **Settings → Server & Editing → Turn On Editing…** runs a quick, reversible write self-check to enable editing for that version. |
+| **CWA 3.x / plain Calibre-Web** | Not supported | Refused cleanly with an explanation during connection. |
+
+See [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) for the full version matrix, library-shape tests, and reverse-proxy / SSO gateway verification table.
 
 ---
 
@@ -34,17 +111,18 @@ Colophon is structured around clean local Swift packages with strict Swift 6 con
 
 ```text
 colophon/
-├── App/                        SwiftUI app target (iPhone + iPad, @Observable ViewModels)
+├── App/                        SwiftUI app target (iPhone + iPad, @Observable ViewModels, Readium reader)
 ├── ShareUpload/                Share extension ("Add to Colophon") using UploadKit
 ├── Widgets/                    WidgetKit extension (Recently Added widget via App Group snapshot)
 ├── Shared/                     Types shared between the app and widget extension
 ├── Packages/
-│   ├── CWAClient/              HTTP transport, session/CSRF/rate-limit guard, routes, HTML/OPDS parsers
+│   ├── CWAClient/              HTTP transport, session/CSRF/rate-limit guard, routes, HTML/OPDS/Kobo parsers
 │   ├── LibraryStore/           GRDB SQLite/FTS5 schema, queries, observation + LibrarySync (SyncEngine, BookEditor)
 │   └── UploadKit/              App Group upload inbox & background URLSession multipart uploader
 ├── Fixtures/                   Recorded CWA v4.0.8 test fixtures
 ├── AppTests/ & AppUITests/     Swift Testing unit suite & XCUITest end-to-end suite
-└── test-server/                Disposable local CWA container scripts & seeders
+├── docs/store/                 App Store listing, screenshots, privacy policy, privacy label & support docs
+└── test-server/                Disposable local CWA container scripts, seeders & gateway fixtures
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data-flow diagram, sync design, and extension guides.
@@ -67,7 +145,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full data-flow diagra
 mise install          # Install pinned XcodeGen and Python versions
 make generate         # Generate Colophon.xcodeproj
 make build            # Build (Debug) for the iOS Simulator
-make test             # Run all offline unit tests + Store isolation check
+make test             # Run all offline unit tests + privacy/isolation checks
 ```
 
 To target a different simulator, override `SIMULATOR` or `DESTINATION`:
@@ -84,25 +162,26 @@ SIMULATOR="iPhone 17e" make test
 |---|---|
 | `make generate` | Runs `xcodegen generate` to create `Colophon.xcodeproj`. |
 | `make build` | Builds the app for the simulator (`SIMULATOR="iPhone 18 Pro"` by default). |
-| `make test` | Runs `swift test` in `CWAClient` and `LibraryStore`, then runs the `Colophon` scheme on the simulator (app unit tests + package tests on iOS). Completely offline. |
-| `make test-optimized` | Runs the `Colophon` scheme's unit tests compiled with optimisation (`-O`), as Release and TestFlight builds are. Catches faults that only optimised builds have; run it before `make testflight`. Completely offline. |
-| `make test-contract` | Runs `CWAClient` and `UploadKit` contract tests against the live local test server (opt-in; reads `.env.test`; restores all mutations; reuses saved sessions). Also: CWA's reverse-proxy header login switched on for a check and restored (`test-server/header_login.py`), and trust on first use against a self-signed HTTPS stand-in (`test-server/tls_fixture.py`, started and stopped by the script). |
-| `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, admin panel, scan → wishlist, uploads, the four tabs and swiping between them, a 5,000-book synthetic scroll measurement, the sign-in smoke test, the web sign-in through a loopback SSO gateway stand-in (`test-server/gateway_fixture.py`, started and stopped by the script) and header-only sign-in (CWA's header login switched on for the run and restored). |
+| `make test` | Runs `swift test` in `CWAClient` and `LibraryStore`, runs the `Colophon` scheme on the simulator, and executes log-privacy / network-call-site / store-isolation checks. Completely offline. |
+| `make test-optimized` | Runs the unit tests compiled with optimisation (`-O`), matching Release and TestFlight builds. Run before `make testflight`. Completely offline. |
+| `make test-contract` | Runs `CWAClient` and `UploadKit` contract tests against the live local test server (opt-in; reads `.env.test`; restores all mutations; includes header-login and self-signed TLS checks). |
+| `make test-ui` | Runs XCUITests against the local test server: browsing/editing tours, offline launch, custom columns, reader, admin panel, scan → wishlist, uploads, four tabs & swipe gating, 5,000-book synthetic scroll measurement, and SSO gateway / header-only sign-in. |
 | `make test-all` | Runs `test`, `test-optimized`, `test-contract`, and `test-ui`. |
+| `make testflight BUILD=<n>` | Archives a Release build, verifies privacy manifests and font stripping, and uploads to TestFlight. |
 
 ### Live Test Server & iPad UI Tour
 
 > [!CAUTION]
 > **Never point contract or UI tests at a real server.** Always use the disposable local test container bound to `127.0.0.1`.
 
-Contract and UI tests require the local test server to be running (see [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md)). Without `.env.test` or a reachable server, they are automatically skipped.
+Contract and UI tests require the local test server (see [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md)). Without `.env.test` or a reachable server, they are automatically skipped.
 
 ```sh
 devctl start colophon-cwa-test
 ```
 
 > [!TIP]
-> `make test-ui` consumes **four logins per run** (sign-in smoke test; admin panel signs in as admin, then editor; the web sign-in through the gateway stand-in). Because CWA rate-limits logins to 3/minute, wait a minute between consecutive UI test runs.
+> `make test-ui` consumes **four logins per run**. Because CWA rate-limits logins to 3/minute per username, wait a minute between consecutive UI test runs.
 
 To run the iPad tour specifically:
 
@@ -116,10 +195,10 @@ SIMULATOR="iPad Pro 13-inch (M5)" scripts/test-ui.sh -only-testing:ColophonUITes
 
 ### Deep Links
 
-Test navigation directly on a booted simulator (also supports `shelf/<id>`, `needs-attention`, `wishlist`, and more — see [`docs/STATUS.md`](docs/STATUS.md) Phase 5):
+Test navigation directly on a booted simulator (also supports `home`, `shelf/<id>`, `needs-attention`, `wishlist`, and more — see [`docs/STATUS.md`](docs/STATUS.md)):
 
 ```sh
-xcrun simctl openurl booted colophon://book/32
+xcrun simctl openurl booted colophon://book/2
 ```
 
 ### 5,000-Book Synthetic Stress Mode
@@ -136,9 +215,14 @@ Launch a `Debug` build with the following argument to browse 5,000 deterministic
 
 | Document | Contents |
 |---|---|
-| [`docs/STATUS.md`](docs/STATUS.md) | Current state, phase history, open questions, known issues, and first-run checklists |
-| [`docs/PLAN.md`](docs/PLAN.md) | Original build plan, product scope, and core design decisions |
+| [`docs/STATUS.md`](docs/STATUS.md) | Current state, phase history, TestFlight build log, and verification checklists |
+| [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | CWA version matrix (4.0.6–4.0.8, 4.0.0, 3.1.4), library shapes, and SSO gateway tests |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Targets, packages, data flow, key types, sync design, and extension how-tos |
 | [`docs/API_NOTES.md`](docs/API_NOTES.md) | Verified Calibre-Web-Automated v4.0.8 route behavior and server quirks |
-| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Building, App Transport Security and the App Store submission checklist |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | Release builds, App Transport Security, privacy manifests, and submission checklist |
 | [`docs/TEST_SERVER.md`](docs/TEST_SERVER.md) | Disposable local CWA test server setup |
+| [`docs/store/LISTING.md`](docs/store/LISTING.md) | App Store listing copy, keywords, age rating, export compliance, and App Review notes |
+| [`docs/store/SCREENSHOTS.md`](docs/store/SCREENSHOTS.md) | App Store screenshot sets, verified dimensions, and suggested captions |
+| [`docs/store/PRIVACY_POLICY.md`](docs/store/PRIVACY_POLICY.md) | Privacy policy and code-backed data-flow appendix |
+| [`docs/store/PRIVACY_LABEL.md`](docs/store/PRIVACY_LABEL.md) | App Store privacy nutrition label answers (`Data Not Collected`) |
+| [`docs/store/SUPPORT.md`](docs/store/SUPPORT.md) | User support & FAQ page (addresses, SSO gateways, Kobo sync, Favorites, diagnostics) |

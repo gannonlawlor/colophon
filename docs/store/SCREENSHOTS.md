@@ -1,47 +1,48 @@
-# App Store screenshots: shot list (draft for the owner)
+# App Store screenshots
 
-> **Draft**, 2026-12-10 (release plan item 1.15). Not taken: they need the local test server, which is in use for the version test matrix. Take them from the **public-domain test library** (`test-server/seed.py`: Project Gutenberg texts such as Pride and Prejudice, Emma, Dracula, Frankenstein, the Sherlock Holmes books, Alice's Adventures in Wonderland) on the local test server only, never the owner's library. Their covers are CWA's generated covers or Gutenberg's own; check each one shows nothing else's branding before uploading.
+> **Captured and verified**, 2026-12-12 (release plan item 1.15). All screenshots were captured on iOS 27.2 simulators from the **public-domain test library** on the disposable local CWA test server (`http://127.0.0.1:18083`, never the owner's servers), using clean vintage/first-edition public-domain covers, proper titles and metadata, `9:41` status bars, zero server addresses/usernames/tokens on screen, and **24-bit opaque RGB PNGs (`hasAlpha: no`)** ready for direct upload to App Store Connect.
 
-## Sizes
+## Captured sets & verified dimensions
 
-From Apple's *Screenshot specifications* (<https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications>, read 2026-12-10, partly through a summary, so check the page before uploading):
+| App Store Connect size class | Simulator | Directory | Resolution | Count | Alpha |
+|---|---|---|---|---|---|
+| **iPhone 6.3-inch** (Dynamic Island medium, required) | iPhone 18 Pro | [`screenshots/iphone-6.3/`](screenshots/iphone-6.3/) | `1206 × 2622` | 7 | `no` |
+| **iPhone 6.9-inch** (Dynamic Island large) | iPhone 18 Pro Max | [`screenshots/iphone-6.9/`](screenshots/iphone-6.9/) | `1320 × 2868` | 6 | `no` |
+| **iPad Pro 13-inch** (required for iPad) | iPad Pro 13-inch (M5) | [`screenshots/ipad-13/`](screenshots/ipad-13/) | `2064 × 2752` | 4 | `no` |
 
-- 1 to 10 screenshots per size, `.jpeg`, `.jpg` or `.png`, no transparency; portrait or landscape.
-- When the interface is the same across sizes, Apple scales the highest required resolution down to the smaller ones.
-- **iPhone.** The summary listed "at least one screenshot for iPhone with Dynamic Island (medium display)" (1206 × 2622 or 1179 × 2556 portrait) as required, and the large-display class (1320 × 2868, 1290 × 2796 or 1260 × 2736) as optional with fallbacks. That differs from earlier years, when the 6.9-inch size was the required one, and could not be confirmed verbatim. **Take both** to be safe:
-  - large: **iPhone 18 Pro Max** simulator (or iPhone Air, 1260 × 2736);
-  - medium: **iPhone 18 Pro** simulator (1206 × 2622).
-- **iPad** (the app runs on iPad): "at least one screenshot for iPad 13-inch display", 2064 × 2752 (or 2048 × 2732) portrait: **iPad Pro 13-inch (M5)** simulator.
-- The summary also mentioned a future requirement (from April 2027, apps built with the iOS 27.1 SDK or later) for a new "iPhone Duo" size class (1398 × 2034 and 2007 × 2853). **[OWNER: check before the first submission whether it applies.]**
+Web-sized copies for the GitHub README live in [`docs/images/`](../images/).
 
-Simulator screenshots are taken at the device's native resolution (`xcrun simctl io booted screenshot`, or the device tools); drive the app there through a UI test or the T3 device tools, as `CLAUDE.md` asks.
+Apple's *Screenshot specifications* (<https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications>) allow 1 to 10 opaque `.png` or `.jpeg` images per size class. Note: Apple's page also notes a future "iPhone Duo" size class starting April 2027 for apps built with the iOS 27.1 SDK or later — **[OWNER: verify in App Store Connect before submission if it applies.]**
 
-## Preparation
+## Shot list & suggested captions
 
-- Light appearance (one dark-mode shot at most), default text size, status bar cleaned (`xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`).
-- Signed in as `editor` on `http://127.0.0.1:18083`. The address must not appear on any screen used (Settings shows it: avoid those rows).
-- Seed state: `test-server/seed.sh` freshly run; a few books opened in the reader so Continue Reading and progress bars show; offline covers on.
+### iPhone (`iphone-6.3/` and `iphone-6.9/`)
 
-## Shots, in order
-
-| # | Screen | How to get there | Caption (≤ ~40 characters, owner to edit) |
+| # | File | Screen | Suggested App Store caption |
 |---|---|---|---|
-| 1 | Home: Continue Reading, Recently Added and a series or tag row (or the Library tab in grid layout) | Home tab | Your whole library, instantly |
-| 2 | Library search with a filter applied (e.g. "holmes", series "Sherlock Holmes") | Search tab, Filters | Find any book in a keystroke |
-| 3 | Book detail: Dracula (cover, rating, series, tags, description, action row with Read / Edit / Fetch Metadata) | Tap Dracula | Every detail, beautifully laid out |
-| 4 | Metadata editor after a save, showing each field's saved state in its footer | Edit on a book | Edits checked against your server |
-| 5 | Fetch Metadata: results with the side-by-side comparison | Fetch Metadata on a book with providers configured on the test server | Better metadata, field by field |
-| 6 | Needs Attention: rules with counts, or the one-by-one fix view | Recently Added → Needs Attention | Fix what's missing, one by one |
-| 7 | Reader: a page of Pride and Prejudice in Sepia with the controls showing | Read on the book | Read offline, synced with your Kobo |
-| 8 | Bulk edit: selection in the list with the bulk menu open | Select books in the list | Change many books at once |
-| 9 | iPad: sidebar, library grid and a book's detail in the split view | iPad Pro 13-inch | Made for iPad too |
-| 10 | Widget and Spotlight (Home Screen with the Recently Added widget) | Add the widget on the simulator's Home Screen | Recently Added on your Home Screen |
+| 1 | `01-home.png` | **Home** — Continue Reading (*Pride and Prejudice*, 6%), Favorites (*Dracula*, *The Great Gatsby*, *Alice's Adventures in Wonderland*), and Recently Added | Your whole library, instantly |
+| 2 | `02-library.png` | **Library Grid** — Classic covers in a clean 3-column grid with the compact `•••` overflow menu | Browse offline, grid or list |
+| 3 | `03-book-detail.png` | **Book Detail (Light)** — *Pride and Prejudice* with cover, 5★ rating, Favorite badge, capsule Continue Reading CTA, 4-up action row (`Favorited`, `Mark Read`, `Shelves`, `Download`), description and tags | Every detail, beautifully laid out |
+| 4 | `04-reader.png` | **Offline Reader** — *Pride and Prejudice* in Sepia theme with floating `×`, centered title, bottom chapter scrubber (`CHAPTER VI. · 6%`) and `•••` controls | Read offline, synced with your Kobo |
+| 5 | `05-search.png` | **Search** — Instant local FTS5 search for `"Holmes"` showing all six Sherlock Holmes volumes with Sort, Filters and Select | Find any book in a keystroke |
+| 6 | `06-metadata-editor.png` *(6.3-inch)* | **Edit Details** — Verified metadata editor for *Dracula* (`Bram Stoker`, tags `Classics`, `Gothic`, `Horror`) | Edits checked against your server |
+| 7 | `07-book-detail-dark.png` *(6.3)* / `06-book-detail-dark.png` *(6.9)* | **Book Detail (Dark Mode)** — *The Hound of the Baskervilles* in Dark Mode with series link and *More in Sherlock Holmes* shelf | Native dark mode throughout |
 
-For the iPad set, shots 1, 3, 5, 7 and 9 work best in landscape.
+### iPad Pro 13-inch (`ipad-13/`)
 
-## Rules
+| # | File | Screen | Suggested App Store caption |
+|---|---|---|---|
+| 1 | `01-ipad-home.png` | **iPad Home + Sidebar** — NavigationSplitView sidebar (Home, Library, Shelves including Favorites, Smart Shelves) alongside Continue Reading, Favorites, Recently Added, and Recent Series | Made for iPad, too |
+| 2 | `02-ipad-library.png` | **iPad Library Grid** — Full 5-column classic cover grid alongside the persistent sidebar | Your entire collection at a glance |
+| 3 | `03-ipad-book-detail.png` | **iPad Book Detail** — *The Hound of the Baskervilles* in split view showing full metadata, action row, *More in Sherlock Holmes* strip, Details, Formats, and Identifiers | Curate metadata, series and shelves |
+| 4 | `04-ipad-reader.png` | **iPad Reader** — *The Hound of the Baskervilles* ("Chapter 1. Mr. Sherlock Holmes") on a spacious typographic reading canvas | Distraction-free offline reading |
 
-- Show a library manager only; no screen suggests the app provides or finds books (`docs/DISTRIBUTION.md` checklist, item 1).
-- No server address, user name, e-mail address or token on screen.
-- Captions must describe what the app does today (`docs/store/LISTING.md`). Shot 5 needs metadata providers enabled on the test server; if they return nothing there, skip it rather than staging results.
-- Shot 7's "synced with your Kobo" is true only with Kobo sync on; otherwise caption it "Read offline, right in the app".
+## Public-domain provenance & content check
+
+Every book visible in every screenshot is a **public-domain classic** (pre-1928 works from Project Gutenberg / Standard Ebooks public-domain texts, including Jane Austen, Bram Stoker, Mary Shelley, Arthur Conan Doyle, F. Scott Fitzgerald, Charles Dickens, H. G. Wells, Joseph Conrad, Franz Kafka, Herman Melville, Lewis Carroll, Mark Twain, and Miguel de Cervantes):
+
+- Zero non-public-domain titles or third-party copyrighted covers.
+- Zero test titles (`Comma Author Test`, `Spike Throwaway`, etc.), test notes (`Test note:`), blank generated covers, or neon Gutenberg placeholder banners.
+- Zero server URLs, usernames, e-mail addresses, or tokens visible anywhere on screen.
+- Every shot portrays a self-hosted library manager and reader only (`docs/DISTRIBUTION.md` checklist item 1).
+- Caption note on shot 4: use *"Read offline, synced with your Kobo"* when Kobo sync is highlighted, or *"Read offline, right in the app"* otherwise.

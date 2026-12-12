@@ -1,6 +1,6 @@
 # Privacy policy (draft for the owner)
 
-> **Draft.** Written 2026-12-10 from the code at the commit that added it (release plan item 1.11); updated 2026-12-11 for the privacy review's three follow-ups (provider cover previews off by default, certificates removed at sign-out, the reader kept off the network). Every statement is backed by the appendix, which names the files. Before publishing: fill the placeholders marked **[OWNER: …]**, publish the text at a public URL and enter that URL in App Store Connect. Re-check the appendix whenever a feature that stores or sends data changes. This is not legal advice; if the app is offered in regions with specific requirements (for example the EU/UK GDPR or California), have the wording checked.
+> **Draft.** Written 2026-12-10 from the code at the commit that added it (release plan item 1.11); updated 2026-12-11 for the privacy review's three follow-ups (provider cover previews off by default, certificates removed at sign-out, the reader kept off the network), and 2026-12-12 for current Settings menu paths. Every statement is backed by the appendix, which names the files. Before publishing: fill the placeholders marked **[OWNER: …]**, publish the text at a public URL and enter that URL in App Store Connect. Re-check the appendix whenever a feature that stores or sends data changes. This is not legal advice; if the app is offered in regions with specific requirements (for example the EU/UK GDPR or California), have the wording checked.
 
 ---
 
@@ -46,12 +46,12 @@ None, unless you send it yourself. If you choose **Settings → Diagnostics → 
 ### Your choices and how to delete your data
 
 - **Sign out** (the Sign Out button at the bottom of Settings) removes from the device: the sign-in (Keychain item, including the Kobo token and cookies), the certificates you trusted, the library catalogue, cached and offline covers and cover previews, downloaded books and reading positions, pending uploads, the recent-sends list, the bulk-edit history, the Spotlight entries and the widget's contents. It keeps your wishlist and your app settings. If you sign in again to a server with its own certificate, the app shows the certificate and asks again.
-- **Removing a server address** (Settings → Server Addresses) removes the certificate you trusted for it. A certificate you trusted during a sign-in you did not complete is removed the next time the app starts (or when you sign in to a different address).
-- **Clear Caches** (Settings → Offline) removes cached covers, offline covers and cover previews from providers.
+- **Removing a server address** (Settings → Server) removes the certificate you trusted for it. A certificate you trusted during a sign-in you did not complete is removed the next time the app starts (or when you sign in to a different address).
+- **Clear Caches** (Settings → Offline & Storage) removes cached covers, offline covers and cover previews from providers.
 - **Load Cover Previews from Providers** (Settings → Privacy) is off unless you turn it on.
 - **Delete the app** to remove everything else, including the wishlist and the stored crash reports. If the app is installed again, it removes any sign-in an earlier installation left in the Keychain before doing anything else.
 - **On your server**, the data belongs to the server: changes you made in the app, uploaded books, the reading positions sent through Kobo sync and the server's own logs are managed there by whoever runs it.
-- You can turn off reading-position sync and the Kobo edition download in Settings → Reading, and remove downloaded books at any time.
+- You can turn off reading-position sync and the Kobo edition download in Settings → Kobo Sync, and remove downloaded books at any time.
 
 ### Children
 
@@ -94,7 +94,7 @@ Checked in the code on 2026-12-10; the provider-preview, certificate and reader 
 | Log messages | iOS unified log (system-managed retention) | No (system) | Every `Logger(subsystem: "com.jackabee.colophon", …)`; public values restricted by `scripts/check-log-privacy.py` |
 | MetricKit crash/hang reports (exception messages and arguments removed before writing) | `Application Support/Colophon/Diagnostics`, excluded from backup, newest 10 within 2 MB | No; Settings → Diagnostics → Delete Reports | `App/Features/Diagnostics/CrashReportStore.swift`, `DiagnosticReports.swift` |
 | Web sign-in sheet's website data | `WKWebsiteDataStore.nonPersistent()`: nothing written; the cookies it obtains are copied into the account | n/a | `App/Features/Connection/BrowserSignIn.swift` |
-| Provider cover previews and typed cover URLs | `ProviderImageGate`'s own Nuke disk cache `com.jackabee.colophon.providerCovers` (Caches, up to 50 MB) and memory cache; its ephemeral `URLSession` has no URL cache, cookies or credentials | Yes (`providerImages.removeAll()`); also Settings → Offline → Clear Caches (`AppModel.clearCoverCaches`) | `App/Features/ProviderImages/ProviderImageGate.swift` |
+| Provider cover previews and typed cover URLs | `ProviderImageGate`'s own Nuke disk cache `com.jackabee.colophon.providerCovers` (Caches, up to 50 MB) and memory cache; its ephemeral `URLSession` has no URL cache, cookies or credentials | Yes (`providerImages.removeAll()`); also Settings → Offline & Storage → Clear Caches (`AppModel.clearCoverCaches`) | `App/Features/ProviderImages/ProviderImageGate.swift` |
 | "Load Cover Previews from Providers" | App's user defaults `privacy.loadProviderCoverPreviews` (absent = off) | Kept (a setting) | `ProviderImageGate.defaultsKey`, `App/Features/Settings/PrivacySettingsSection.swift` |
 
 ### Sent off the device
