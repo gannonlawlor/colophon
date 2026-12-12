@@ -12,7 +12,7 @@ final class SettingsNavigationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        app.waitForHome(timeout: 30)
 
         XCTContext.runActivity(named: "Kobo Sync sub-screen exposes position-sync mode options") { _ in
             app.openSettingsSection("settings.kobo", title: "Kobo Sync")

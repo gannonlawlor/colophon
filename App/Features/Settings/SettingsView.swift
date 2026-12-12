@@ -107,16 +107,7 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.offlineStorage")
-                    if app.navigator.usesTabs {
-                        NavigationLink {
-                            AppearanceSettingsView()
-                        } label: {
-                            Label("Appearance", systemImage: "paintbrush")
-                        }
-                        .accessibilityIdentifier("settings.appearance")
-                    } else {
-                        AppIconNavigationRow()
-                    }
+                    AppIconNavigationRow()
                     NavigationLink {
                         PrivacySettingsView()
                     } label: {
@@ -185,43 +176,5 @@ struct SettingsView: View {
             }
         }
         .inNavigationStack(embedsStack)
-    }
-}
-
-/// Settings → Appearance: app icon and (on iPhone) optional tabs.
-struct AppearanceSettingsView: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        Form {
-            AppIconSettingsSection()
-            if app.navigator.usesTabs {
-                TabBarSettingsSection()
-            }
-        }
-        .navigationTitle("Appearance")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Which optional tabs the iPhone tab bar shows. Library and Settings are always there.
-struct TabBarSettingsSection: View {
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { app.navigator.showsRecentlyAddedTab }, set: { app.setTab(.recentlyAdded, shown: $0) })) {
-                Label("Recently Added", systemImage: "clock")
-            }
-            .accessibilityIdentifier("settings.tabs.recentlyAdded")
-            Toggle(isOn: Binding(get: { app.navigator.showsShelvesTab }, set: { app.setTab(.shelves, shown: $0) })) {
-                Label("Shelves", systemImage: "square.stack")
-            }
-            .accessibilityIdentifier("settings.tabs.shelves")
-        } header: {
-            Text("Tab Bar")
-        } footer: {
-            Text("Without a tab, Recently Added and Shelves are in the Library's Filters. Swipe sideways on a tab's first screen to move between tabs.")
-        }
     }
 }

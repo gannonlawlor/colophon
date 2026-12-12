@@ -103,7 +103,7 @@ final class SendToTests: XCTestCase {
 
         XCTContext.runActivity(named: "The whole library: too many to share, e-reader still refused") { _ in
             waitUntil(app.element("library.resultCount"), "label ENDSWITH %@", "books")
-            app.buttons["library.select"].tap()
+            app.beginSelection()
             let selectAll = app.buttons["bulk.selectAll"]
             XCTAssertTrue(selectAll.waitForExistence(timeout: 5), "selection bar")
             selectAll.tap()

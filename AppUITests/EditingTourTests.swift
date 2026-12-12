@@ -29,20 +29,11 @@ final class EditingTourTests: XCTestCase {
         app.launch()
 
         XCTContext.runActivity(named: "Sign in and sync") { _ in
-            let count = app.element("library.resultCount")
-            let first = XCTWaiter().wait(for: [
-                XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
-            ], timeout: 15)
-            if first != .completed, app.showsSignedOutScreen {
-                app.signIn(account)
-            }
-            XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")
-            waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            app.waitForHome(account)
             app.dismissEarlierJobReport()
-            if app.element("library.grid").exists {
-                app.element("library.layoutToggle").tap()
-            }
-            XCTAssertTrue(app.element("library.list").waitForExistence(timeout: 10), "list layout")
+            let count = app.showLibrary(timeout: 120)
+            waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            app.setLibraryLayout("list")
         }
 
         XCTContext.runActivity(named: "Edit the title and add a tag with autocomplete") { _ in
@@ -244,24 +235,9 @@ final class EditingTourTests: XCTestCase {
         waitUntil(toast, "label == %@", message, timeout: timeout)
     }
 
-    /// Replaces the library search text; an empty string clears it and ends the search.
+    /// Searches on the Search tab; an empty string ends the search and shows the Library.
     @MainActor
     private func search(_ text: String) {
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "search field")
-        field.tap()
-        let clear = field.buttons["Clear text"]
-        if clear.exists {
-            clear.tap()
-        } else if let current = field.value as? String, !current.isEmpty, current != field.placeholderValue {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
-        }
-        if text.isEmpty {
-            let close = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
-            if close.exists { close.tap() }
-            XCTAssertTrue(app.element("library.layoutToggle").waitForExistence(timeout: 10), "search ended")
-        } else {
-            field.typeText(text)
-        }
+        app.searchLibrary(text)
     }
 }

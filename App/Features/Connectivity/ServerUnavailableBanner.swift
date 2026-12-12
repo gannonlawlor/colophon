@@ -78,8 +78,18 @@ struct ServerUnavailableBanner: View {
 extension View {
     /// Pins the server-unavailable banner below the navigation bar of a tab's screen. It sits
     /// inside the navigation stack (not over the tab view) so an active search field, which
-    /// replaces the navigation bar, is never covered.
+    /// replaces the navigation bar, is never covered. It is stacked above the content, not a
+    /// top safe-area inset: under an inset, iOS 27 blurs the screen's large title away.
     func serverStatusBanner() -> some View {
-        safeAreaInset(edge: .top, spacing: 0) { ServerUnavailableBanner() }
+        modifier(ServerStatusBanner())
+    }
+}
+
+private struct ServerStatusBanner: ViewModifier {
+    func body(content: Content) -> some View {
+        VStack(spacing: 0) {
+            ServerUnavailableBanner()
+            content
+        }
     }
 }

@@ -102,6 +102,12 @@ final class LibraryViewModel {
         filters.clearAll()
     }
 
+    /// Takes the layout saved by another collection screen (it is one preference for all).
+    func adoptSavedLayout() {
+        let saved = preferences.layout
+        if layout != saved { layout = saved }
+    }
+
     /// Clears the search and filters (the "no results" state's button).
     func resetSearchAndFilters() {
         searchText = ""

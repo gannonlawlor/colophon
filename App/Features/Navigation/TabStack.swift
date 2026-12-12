@@ -2,8 +2,8 @@ import LibraryStore
 import SwiftUI
 import UIKit
 
-/// A tab's navigation stack on iPhone. What the navigator asks of the tab (a place from the
-/// Filters sheet, a link, the widget; a book on top) goes through the same path as the links
+/// A tab's navigation stack on iPhone. What the navigator asks of the tab (a place from a
+/// Home section, a link, the widget; a book on top) goes through the same path as the links
 /// inside it: a place pushed any other way ends up above what is opened from it.
 struct TabStack<Root: View>: View {
     let tab: AppNavigator.Tab
@@ -19,8 +19,6 @@ struct TabStack<Root: View>: View {
             root().browseDestinations()
         }
         .onChange(of: app.navigator.requestID, initial: true) { follow(app.navigator) }
-        // A place that gets its own tab leaves the stack it was pushed on.
-        .onChange(of: app.navigator.visibleTabs) { path = NavigationPath() }
     }
 
     private func follow(_ navigator: AppNavigator) {
@@ -46,16 +44,14 @@ struct TabStack<Root: View>: View {
     /// not shown here.
     private func routes(for destination: AppNavigator.Destination) -> [BrowseRoute]? {
         switch (tab, destination) {
-        case (.library, .library), (.recentlyAdded, .recentlyAdded), (.shelves, .shelves):
+        case (.home, .home), (.library, .library), (.search, .search):
             return []
-        case (.library, .recentlyAdded):
+        case (.home, .recentlyAdded):
             return [.recentlyAdded]
-        case (.library, .shelves):
+        case (.home, .shelves):
             return [.shelves]
-        case (.library, .shelf(let id)):
+        case (.home, .shelf(let id)):
             return [shelf(id).map(BrowseRoute.shelf) ?? .shelves]
-        case (.shelves, .shelf(let id)):
-            return shelf(id).map { [.shelf($0)] } ?? []
         default:
             return nil
         }
@@ -67,9 +63,13 @@ struct TabStack<Root: View>: View {
 }
 
 extension View {
-    /// A sideways swipe on a tab's first screen interactively slides in the next or previous tab.
-    func tabSwipe(_ onSwipe: @escaping (Int) -> Void) -> some View {
-        background { TabSwipeInstaller(onSwipe: onSwipe).frame(width: 0, height: 0).accessibilityHidden(true) }
+    /// A sideways swipe on a tab's first screen interactively slides in the next or previous
+    /// tab. `canSwipe` says whether there is a tab to move to in that direction (`+1`, `-1`):
+    /// where there is none the screen only gives a little.
+    func tabSwipe(canSwipe: @escaping (Int) -> Bool, _ onSwipe: @escaping (Int) -> Void) -> some View {
+        background {
+            TabSwipeInstaller(canSwipe: canSwipe, onSwipe: onSwipe).frame(width: 0, height: 0).accessibilityHidden(true)
+        }
     }
 }
 
@@ -145,6 +145,7 @@ enum TabSwipePhysics {
 /// back swipe of a pushed screen, sideways scrolling, switches and sliders) and directly drives
 /// the adjacent tab's view 1:1 with the finger underneath the floating tab bar.
 private struct TabSwipeInstaller: UIViewRepresentable {
+    let canSwipe: (Int) -> Bool
     let onSwipe: (Int) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -157,6 +158,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
     }
 
     func updateUIView(_ view: AnchorView, context: Context) {
+        context.coordinator.canSwipe = canSwipe
         context.coordinator.onSwipe = onSwipe
     }
 
@@ -179,6 +181,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var canSwipe: ((Int) -> Bool)?
         var onSwipe: ((Int) -> Void)?
         private var recognizer: UIPanGestureRecognizer?
         /// SwiftUI's gesture recognisers under the touch (they carry button presses).
@@ -341,6 +344,8 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             if drag?.target?.offset == offset { return }
             clearStagedTarget()
 
+            // No tab to move to that way (the first or last one): the screen rubber-bands.
+            guard canSwipe?(offset) ?? true else { return }
             guard let targetVC = TabSwipePhysics.adjacentTabController(in: tabs, offset: offset),
                   targetVC !== drag?.currentController
             else { return }
@@ -538,6 +543,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard !isAnimating else { return false }
+            if let canSwipe, !canSwipe(1), !canSwipe(-1) { return false }
             guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
             let speed = pan.velocity(in: view)
             guard abs(speed.x) > abs(speed.y) * 1.4 else { return false }

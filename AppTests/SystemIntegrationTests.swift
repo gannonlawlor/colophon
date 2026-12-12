@@ -30,6 +30,8 @@ struct SystemIntegrationTests {
         ("colophon://wishlist", .place(.wishlist)),
         ("colophon://recently-added", .place(.recentlyAdded)),
         ("colophon://library", .place(.library)),
+        ("colophon://home", .place(.home)),
+        ("colophon://search", .place(.search)),
     ])
     func linksParseAndRoundTrip(text: String, expected: DeepLink) throws {
         let link = try #require(DeepLink(URL(string: text)!))

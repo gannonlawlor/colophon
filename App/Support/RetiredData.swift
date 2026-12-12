@@ -13,6 +13,10 @@ enum RetiredData {
         "shelfmark.importWatch", "shelfmark.importGiveUpMinutes",
     ]
 
+    /// Recently Added and Shelves could be switched on as tabs until 2026-12-11, when the Home
+    /// tab took both in.
+    static let optionalTabPreferenceKeys = ["tabs.recentlyAdded", "tabs.shelves"]
+
     static func remove(defaults: UserDefaults) {
         SecItemDelete([
             kSecClass as String: kSecClassGenericPassword,
@@ -23,6 +27,6 @@ enum RetiredData {
     }
 
     static func removePreferences(from defaults: UserDefaults) {
-        for key in shelfmarkPreferenceKeys { defaults.removeObject(forKey: key) }
+        for key in shelfmarkPreferenceKeys + optionalTabPreferenceKeys { defaults.removeObject(forKey: key) }
     }
 }

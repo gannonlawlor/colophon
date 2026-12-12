@@ -9,51 +9,53 @@ import Testing
 @MainActor
 struct NavigatorTests {
     @Test func destinationsMapToIPhoneTabs() {
-        let navigator = AppNavigator()
-        for destination: AppNavigator.Destination in [.library, .recentlyAdded, .shelves, .shelf(4)] {
-            #expect(navigator.tab(for: destination) == .library, "\(destination) is on the Library tab on iPhone")
+        #expect(AppNavigator().destination == .home, "the app opens on Home")
+        for destination: AppNavigator.Destination in [.home, .recentlyAdded, .shelves, .shelf(4)] {
+            #expect(AppNavigator.tab(for: destination) == .home, "\(destination) is reached from Home on iPhone")
         }
+        #expect(AppNavigator.tab(for: .library) == .library)
+        #expect(AppNavigator.tab(for: .search) == .search)
         for destination: AppNavigator.Destination in [.attention, .wishlist, .uploads, .admin, .settings] {
-            #expect(navigator.tab(for: destination) == .settings, "\(destination) lives under Settings on iPhone")
+            #expect(AppNavigator.tab(for: destination) == .settings, "\(destination) lives under Settings on iPhone")
         }
-    }
-
-    @Test func recentlyAddedAndShelvesHaveTabsWhenSwitchedOn() {
-        let navigator = AppNavigator()
-        #expect(navigator.visibleTabs == [.library, .settings], "off by default")
-        navigator.showsRecentlyAddedTab = true
-        #expect(navigator.visibleTabs == [.library, .recentlyAdded, .settings])
-        #expect(navigator.tab(for: .recentlyAdded) == .recentlyAdded)
-        #expect(navigator.tab(for: .shelves) == .library, "Shelves has no tab yet: still on the Library")
-        navigator.showsShelvesTab = true
-        #expect(navigator.visibleTabs == [.library, .recentlyAdded, .shelves, .settings])
-        #expect(navigator.tab(for: .shelves) == .shelves)
-        #expect(navigator.tab(for: .shelf(4)) == .shelves, "a shelf opens on the Shelves tab")
-        navigator.tab = .shelves
-        #expect(navigator.destination == .shelves)
-        navigator.open(.shelf(4))
-        navigator.tab = .shelves
-        #expect(navigator.destination == .shelf(4), "same tab: unchanged")
-        navigator.showsShelvesTab = false
-        #expect(navigator.tab == .library, "switched off while showing: the shelf is on the Library tab")
+        #expect(AppNavigator.Tab.allCases == [.home, .library, .search, .settings], "tab bar order")
     }
 
     @Test func swipingMovesToTheTabBesideAndStopsAtTheEnds() {
         let navigator = AppNavigator()
-        #expect(!navigator.selectAdjacentTab(-1), "Library is the first tab")
+        #expect(!navigator.canSelectAdjacentTab(-1) && navigator.canSelectAdjacentTab(1))
+        #expect(!navigator.selectAdjacentTab(-1), "Home is the first tab")
         #expect(navigator.selectAdjacentTab(1))
-        #expect(navigator.tab == .settings, "optional tabs off: Settings is next to the Library")
+        #expect(navigator.tab == .library && navigator.destination == .library)
         #expect(navigator.tabRequestID == navigator.requestID, "like choosing it in the tab bar")
+        #expect(navigator.selectAdjacentTab(1))
+        #expect(navigator.tab == .search)
+        #expect(navigator.selectAdjacentTab(1))
+        #expect(navigator.tab == .settings)
+        #expect(!navigator.canSelectAdjacentTab(1))
         #expect(!navigator.selectAdjacentTab(1), "Settings is the last tab")
-        navigator.showsRecentlyAddedTab = true
-        navigator.showsShelvesTab = true
-        #expect(navigator.selectAdjacentTab(-1))
-        #expect(navigator.tab == .shelves)
-        #expect(navigator.selectAdjacentTab(-1))
-        #expect(navigator.tab == .recentlyAdded && navigator.destination == .recentlyAdded)
         navigator.open(.wishlist)
         #expect(navigator.selectAdjacentTab(-1))
-        #expect(navigator.tab == .shelves, "from a place under Settings: the tab before Settings")
+        #expect(navigator.tab == .search, "from a place under Settings: the tab before Settings")
+        navigator.open(.shelf(4))
+        #expect(navigator.selectAdjacentTab(1))
+        #expect(navigator.tab == .library, "from a shelf pushed on Home: the tab after Home")
+    }
+
+    @Test func searchTakesTheKeyboardWhenAskedForNotWhenSwipedTo() {
+        let navigator = AppNavigator()
+        navigator.tab = .library
+        #expect(navigator.selectAdjacentTab(1))
+        #expect(navigator.tab == .search && navigator.searchActivations == 0, "swiped past: no keyboard")
+        navigator.tab = .settings
+        navigator.tab = .search
+        #expect(navigator.searchActivations == 1, "its tab bar button")
+        navigator.tab = .search
+        #expect(navigator.searchActivations == 1, "already there: unchanged")
+        navigator.open(.search)
+        #expect(navigator.searchActivations == 2, "a link or keyboard command")
+        navigator.open(.search, book: 3)
+        #expect(navigator.searchActivations == 2, "a book opening over Search does not raise the keyboard")
     }
 
     @Test func interactiveTabSwipePhysics() {
@@ -111,7 +113,7 @@ struct NavigatorTests {
     @Test func choosingATabShowsItsRoot() {
         let navigator = AppNavigator()
         navigator.open(.shelf(3))
-        navigator.tab = .library
+        navigator.tab = .home
         #expect(navigator.destination == .shelf(3), "same tab: unchanged")
         navigator.tab = .settings
         #expect(navigator.destination == .settings)
@@ -137,7 +139,10 @@ struct NavigatorTests {
     @Test func aBookOpensOverAUsefulPlace() {
         let navigator = AppNavigator()
         navigator.openBook(5)
-        #expect(navigator.destination == .library && navigator.pendingBook == 5)
+        #expect(navigator.destination == .home && navigator.pendingBook == 5, "over Home, where the app opens")
+        navigator.open(.search)
+        navigator.openBook(2)
+        #expect(navigator.destination == .search && navigator.pendingBook == 2)
         navigator.open(.recentlyAdded)
         navigator.openBook(4)
         #expect(navigator.destination == .recentlyAdded && navigator.pendingBook == 4, "over Recently Added, on whichever tab shows it")
@@ -167,6 +172,27 @@ struct NavigatorTests {
         #expect(defaults.object(forKey: "shelfmark.showsFindBookTab") == nil)
         #expect(defaults.object(forKey: "shelfmark.importWatch") == nil)
         #expect(defaults.string(forKey: "browsing.layout") == "list", "other preferences stay")
+    }
+
+    @Test func retiredOptionalTabPreferencesAreRemoved() throws {
+        let suite = "retired-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "tabs.recentlyAdded")
+        defaults.set(true, forKey: "tabs.shelves")
+        RetiredData.removePreferences(from: defaults)
+        #expect(defaults.object(forKey: "tabs.recentlyAdded") == nil)
+        #expect(defaults.object(forKey: "tabs.shelves") == nil)
+    }
+
+    @Test func homeDayNumberChangesAtLocalMidnight() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Chicago"))
+        let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 6)))
+        let evening = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 23)))
+        let next = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 0, minute: 1)))
+        #expect(HomeView.dayNumber(morning, calendar: calendar) == HomeView.dayNumber(evening, calendar: calendar))
+        #expect(HomeView.dayNumber(next, calendar: calendar) == HomeView.dayNumber(morning, calendar: calendar) + 1)
     }
 
     @Test func dragItemRoundTrips() throws {

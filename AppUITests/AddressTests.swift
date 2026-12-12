@@ -43,7 +43,7 @@ final class AddressTests: XCTestCase {
         app.launch()
 
         // 1. Migration: no connection screen; the stored account opens the library.
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library without signing in")
+        app.waitForHome()
         XCTAssertFalse(app.textFields["connection.serverURL"].exists)
         app.dismissEarlierJobReport()
 

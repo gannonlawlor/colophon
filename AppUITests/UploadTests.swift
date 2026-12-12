@@ -23,7 +23,7 @@ final class UploadTests: XCTestCase {
         app.openLibraryList(account)
 
         XCTContext.runActivity(named: "Upload a generated book") { _ in
-            app.buttons["library.addBooks"].tap()
+            app.chooseInLibraryMenu("library.addBooks", title: "Add Books…")
             let testBook = app.buttons["upload.testBook"]
             XCTAssertTrue(testBook.waitForExistence(timeout: 10), "Add Books")
             testBook.tap()

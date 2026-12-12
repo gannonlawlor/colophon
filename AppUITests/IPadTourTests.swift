@@ -32,6 +32,9 @@ final class IPadTourTests: XCTestCase {
 
         XCTContext.runActivity(named: "Sidebar places") { _ in
             XCTAssertTrue(app.element("sidebar.library").waitForExistence(timeout: 10), "sidebar")
+            app.element("sidebar.home").tap()
+            XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 10), "Home is a sidebar place")
+            XCTAssertTrue(app.buttons["home.recentlyAdded"].waitForExistence(timeout: 10), "its Recently Added row")
             app.element("sidebar.recentlyAdded").tap()
             XCTAssertTrue(app.navigationBars["Recently Added"].waitForExistence(timeout: 10))
             app.element("sidebar.attention").tap()

@@ -26,11 +26,12 @@ final class LargeLibraryScrollTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ColophonSyntheticBooks", "\(Self.books)", "-ColophonFrameGapMonitor", "YES"]
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "synthetic library")
+        app.waitForHome(timeout: 120)
+        app.showLibrary(timeout: 120)
         let gaps = app.buttons["debug.frameGaps"]
         XCTAssertTrue(gaps.waitForExistence(timeout: 10), "the frame gap overlay")
         for layout in ["library.grid", "library.list"] {
-            if !app.element(layout).exists { app.element("library.layoutToggle").tap() }
+            app.setLibraryLayout(String(layout.dropFirst("library.".count)))
             let collection = app.element(layout)
             XCTAssertTrue(collection.waitForExistence(timeout: 10), layout)
             collection.swipeUp(velocity: .fast)   // first cells and covers, not counted
@@ -64,11 +65,9 @@ final class LargeLibraryScrollTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ColophonSyntheticBooks", "\(Self.books)"]
         app.launch()
-        let count = app.element("library.resultCount")
-        XCTAssertTrue(count.waitForExistence(timeout: 60), "synthetic library")
-        if !app.element(layout).exists {
-            app.element("library.layoutToggle").tap()
-        }
+        app.waitForHome(timeout: 60)
+        app.showLibrary(timeout: 60)
+        app.setLibraryLayout(String(layout.dropFirst("library.".count)))
         let collection = app.element(layout)
         XCTAssertTrue(collection.waitForExistence(timeout: 10))
 

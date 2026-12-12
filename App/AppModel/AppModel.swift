@@ -175,28 +175,11 @@ final class AppModel {
         }
     }
 
-    /// Gives Recently Added or Shelves a tab of its own, or takes it away (Settings → Tab Bar).
-    func setTab(_ tab: AppNavigator.Tab, shown: Bool) {
-        switch tab {
-        case .recentlyAdded:
-            preferences.showsRecentlyAddedTab = shown
-            navigator.showsRecentlyAddedTab = shown
-        case .shelves:
-            preferences.showsShelvesTab = shown
-            navigator.showsShelvesTab = shown
-        case .library, .settings:
-            break
-        }
-    }
-
     private var syncTask: Task<Void, Never>?
     private let logger = Logger(subsystem: "com.jackabee.colophon", category: "AppModel")
 
     init(dependencies: AppDependencies) {
         self.dependencies = dependencies
-        let browsing = BrowsingPreferences(defaults: dependencies.preferences)
-        navigator.showsRecentlyAddedTab = browsing.showsRecentlyAddedTab
-        navigator.showsShelvesTab = browsing.showsShelvesTab
         self.attention = AttentionSettings(defaults: dependencies.preferences)
         self.send = SendCenter(historyURL: dependencies.sendHistoryURL)
         self.uploads = UploadCenter(inbox: dependencies.uploadInbox)
@@ -864,7 +847,7 @@ final class AppModel {
         BrowsingPreferences(defaults: dependencies.preferences).resetForSignOut()
         dependencies.preferences.removeObject(forKey: DismissedDuplicates.key)
         await clearSystemIntegration()
-        navigator.open(.library)
+        navigator.open(.home)
     }
 
     // MARK: - Messages

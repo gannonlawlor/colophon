@@ -47,8 +47,7 @@ final class BulkEditTests: XCTestCase {
             XCTContext.runActivity(named: prefix + " on every book") { _ in
                 let selectAll = app.buttons["bulk.selectAll"]
                 waitUntil(app.element("library.resultCount"), "label ENDSWITH %@", "books")
-                app.buttons["library.select"].tap()
-                if !selectAll.waitForExistence(timeout: 5) { app.buttons["library.select"].tap() }
+                app.beginSelection()
                 XCTAssertTrue(selectAll.waitForExistence(timeout: 5), "selection bar")
                 selectAll.tap()
                 let count = app.element("bulk.count")

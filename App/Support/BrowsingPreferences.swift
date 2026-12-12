@@ -7,7 +7,7 @@ enum BookLayout: String, CaseIterable, Sendable {
 }
 
 /// Per-device browsing preferences in `UserDefaults`: the library's layout and sort, and when
-/// the Recently Added tab was last visited.
+/// Recently Added was last visited.
 struct BrowsingPreferences {
     let defaults: UserDefaults
 
@@ -17,8 +17,6 @@ struct BrowsingPreferences {
         static let ascending = "browsing.ascending"
         static let recentVisit = "browsing.recentlyAdded.lastVisit"
         static let recentAttentionExpanded = "browsing.recentlyAdded.attentionExpanded"
-        static let recentlyAddedTab = "tabs.recentlyAdded"
-        static let shelvesTab = "tabs.shelves"
     }
 
     var layout: BookLayout {
@@ -47,17 +45,6 @@ struct BrowsingPreferences {
     var isRecentlyAddedAttentionExpanded: Bool {
         get { defaults.bool(forKey: Key.recentAttentionExpanded) }
         nonmutating set { defaults.set(newValue, forKey: Key.recentAttentionExpanded) }
-    }
-
-    /// Whether Recently Added and Shelves have a tab on iPhone (off: under the Library's Filters).
-    var showsRecentlyAddedTab: Bool {
-        get { defaults.bool(forKey: Key.recentlyAddedTab) }
-        nonmutating set { defaults.set(newValue, forKey: Key.recentlyAddedTab) }
-    }
-
-    var showsShelvesTab: Bool {
-        get { defaults.bool(forKey: Key.shelvesTab) }
-        nonmutating set { defaults.set(newValue, forKey: Key.shelvesTab) }
     }
 
     /// The visit marker belongs to the library that was signed out of; layout and sort stay.

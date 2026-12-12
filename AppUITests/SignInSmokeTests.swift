@@ -20,8 +20,9 @@ final class SignInSmokeTests: XCTestCase {
         app.launch()
         app.signIn(account)
 
-        let count = app.staticTexts["library.resultCount"]
-        XCTAssertTrue(count.waitForExistence(timeout: 120), "library screen after the first sync")
+        app.waitForHome()
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected, "the app opens on Home")
+        let count = app.showLibrary(timeout: 120)
         let positive = NSPredicate(format: "label MATCHES %@", "^[1-9][0-9,]* books?$")
         let shown = expectation(for: positive, evaluatedWith: count)
         wait(for: [shown], timeout: 60)

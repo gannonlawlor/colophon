@@ -34,7 +34,7 @@ final class ProviderCoverPreviewTests: XCTestCase {
         app.launchArguments += ["-ColophonSyntheticBooks", "30", "-ColophonColorScheme", scheme]
         app.launchEnvironment["COLOPHON_UITEST_METADATA"] = stubResults
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        app.waitForHome(timeout: 30)
         app.tabBars.buttons["Settings"].tap()
 
         XCTContext.runActivity(named: "An ISBN result shows a placeholder and asks nothing of the host") { _ in

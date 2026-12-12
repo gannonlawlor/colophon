@@ -47,8 +47,6 @@ struct DiagnosticsSnapshot: Sendable {
     var offlineCoversOnCellular = false
     /// Settings → Privacy → "Load Cover Previews from Providers" (a flag; no address).
     var providerCoverPreviews = false
-    var recentlyAddedTab = false
-    var shelvesTab = false
 
     var uploads: [UploadItem] = []
     var bulkJobs: [BulkJobRecord] = []
@@ -160,8 +158,6 @@ struct DiagnosticsReport: Encodable, Sendable {
         var offlineCovers: Bool
         var offlineCoversOnCellular: Bool
         var providerCoverPreviews: Bool
-        var recentlyAddedTab: Bool
-        var shelvesTab: Bool
     }
 
     struct Uploads: Encodable, Sendable {
@@ -339,9 +335,7 @@ enum DiagnosticsReportBuilder {
             prefersKEPUB: snapshot.prefersKEPUB,
             offlineCovers: snapshot.offlineCovers,
             offlineCoversOnCellular: snapshot.offlineCoversOnCellular,
-            providerCoverPreviews: snapshot.providerCoverPreviews,
-            recentlyAddedTab: snapshot.recentlyAddedTab,
-            shelvesTab: snapshot.shelvesTab
+            providerCoverPreviews: snapshot.providerCoverPreviews
         )
 
         let crashReports = snapshot.crashReports.map { entry in

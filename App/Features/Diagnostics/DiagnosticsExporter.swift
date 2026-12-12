@@ -63,8 +63,6 @@ enum DiagnosticsExporter {
         snapshot.offlineCovers = app.offlineCovers.keepCovers
         snapshot.offlineCoversOnCellular = app.offlineCovers.allowCellular
         snapshot.providerCoverPreviews = app.providerImages.loadsAutomatically
-        snapshot.recentlyAddedTab = app.navigator.showsRecentlyAddedTab
-        snapshot.shelvesTab = app.navigator.showsShelvesTab
 
         snapshot.uploads = app.uploads.items
         snapshot.bulkJobs = ([app.bulk.active].compactMap { $0 } + app.bulk.unseen)

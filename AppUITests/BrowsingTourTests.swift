@@ -20,92 +20,92 @@ final class BrowsingTourTests: XCTestCase {
         app.launch()
 
         XCTContext.runActivity(named: "Sign in and sync") { _ in
-            let count = app.element("library.resultCount")
-            let first = XCTWaiter().wait(for: [
-                XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
-            ], timeout: 15)
-            if first != .completed, app.showsSignedOutScreen {
-                app.signIn(account)
-            }
-            XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync")
-            waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            app.waitForHome(account)
             app.dismissEarlierJobReport()
             XCTAssertTrue(app.element("sync.status").exists, "sync status line")
+            for tab in ["Home", "Library", "Search", "Settings"] {
+                XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) tab")
+            }
+            XCTAssertEqual(app.tabBars.buttons.count, 4, "four tabs")
+        }
+
+        XCTContext.runActivity(named: "Home leads into the library") { _ in
+            XCTAssertTrue(app.buttons["home.recentlyAdded"].waitForExistence(timeout: 30), "Recently Added row")
+            XCTAssertGreaterThan(app.elements("home.recent.book").count, 0, "recently added books")
+            XCTAssertTrue(app.elements("home.series").firstMatch.waitForExistence(timeout: 10), "recent series")
+            app.elements("home.recent.book").firstMatch.tap()
+            XCTAssertTrue(app.element("detail.title").waitForExistence(timeout: 10), "a book opens from Home")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["home.recentlyAdded"].waitForExistence(timeout: 10), "back on Home")
+        }
+
+        XCTContext.runActivity(named: "The Library tab shows every book") { _ in
+            let count = app.showLibrary(timeout: 120)
+            waitUntil(count, "label MATCHES %@", "^[1-9][0-9,]* books?$")
+            XCTAssertFalse(app.searchFields.firstMatch.exists, "search has its own tab")
+            XCTAssertEqual(app.navigationBars["Library"].buttons.count, 1, "one button in the top bar: the … menu")
         }
 
         XCTContext.runActivity(named: "Switch grid and list") { _ in
-            let toggle = app.element("library.layoutToggle")
-            if app.element("library.list").exists {
-                toggle.tap()
-            }
-            XCTAssertTrue(app.element("library.grid").waitForExistence(timeout: 10), "grid layout")
+            app.setLibraryLayout("grid")
             XCTAssertGreaterThan(app.elements("library.book").count, 0)
-            toggle.tap()
-            XCTAssertTrue(app.element("library.list").waitForExistence(timeout: 10), "list layout")
+            app.setLibraryLayout("list")
             XCTAssertFalse(app.element("library.grid").exists)
         }
 
-        XCTContext.runActivity(named: "Search for a known title") { _ in
-            search("Baskervilles")
-            waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
-            XCTAssertTrue(firstBook.label.hasPrefix("The Hound of the Baskervilles"), firstBook.label)
-            search("")
-            waitUntil(app.element("library.resultCount"), "NOT (label == %@)", "1 book")
-        }
-
         XCTContext.runActivity(named: "Apply an author filter") { _ in
-            app.element("library.filters").tap()
-            app.element("filter.facet.author").tap()
-            let field = app.searchFields.firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 10))
-            field.tap()
-            field.typeText("Austen")
-            let austen = app.elements("facet.value").matching(NSPredicate(format: "label BEGINSWITH %@", "Jane Austen")).firstMatch
-            XCTAssertTrue(austen.waitForExistence(timeout: 10), "Jane Austen in the author picker")
-            XCTAssertEqual(austen.label, "Jane Austen, 4 books", "picker shows the book count")
-            austen.tap()
-            waitUntil(austen, "selected == true")
-            let picker = app.navigationBars["Authors"]
-            let close = picker.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
-            if close.exists { close.tap() }
-            picker.buttons["Filters"].tap()
-            XCTAssertTrue(app.element("filter.done").waitForExistence(timeout: 10))
-            app.element("filter.done").tap()
+            app.openLibraryFilters()
+            chooseAuthor("Austen", expecting: "Jane Austen, 4 books")
             XCTAssertTrue(app.element("filter.chip").waitForExistence(timeout: 10), "filter chip")
             XCTAssertEqual(app.element("filter.chip").label, "Remove filter Jane Austen")
             waitUntil(app.element("library.resultCount"), "label == %@", "4 books")
         }
 
         XCTContext.runActivity(named: "Change the sort and verify the order") { _ in
-            chooseSort("Title")
-            chooseSort("A to Z")
+            app.chooseLibrarySort("Title")
+            app.chooseLibrarySort("A to Z")
             let austen = ["Emma", "Persuasion", "Pride and Prejudice", "Sense and Sensibility"]
             waitForTitles(austen)
-            chooseSort("Z to A")
+            app.chooseLibrarySort("Z to A")
             waitForTitles(austen.reversed())
-        }
-
-        XCTContext.runActivity(named: "Search, filter and sort compose") { _ in
-            search("p")
-            waitUntil(app.element("library.resultCount"), "label == %@", "2 books")
-            waitForTitles(["Pride and Prejudice", "Persuasion"])
-            XCTAssertTrue(app.element("filter.chip").exists, "the filter stays while searching")
-            // The sort menu stays reachable while the search field is active.
-            chooseSort("A to Z")
-            waitForTitles(["Persuasion", "Pride and Prejudice"])
-            search("")
-            waitUntil(app.element("library.resultCount"), "label == %@", "4 books")
         }
 
         XCTContext.runActivity(named: "Remove the filter") { _ in
             app.element("filter.chip").tap()
             waitUntil(app.element("filter.chip"), "exists == false")
             waitUntil(app.element("library.resultCount"), "NOT (label == %@)", "4 books")
-            chooseSort("Date Added")
+            app.chooseLibrarySort("Date Added")
+        }
+
+        XCTContext.runActivity(named: "Search for a known title") { _ in
+            app.tabBars.buttons["Search"].tap()
+            XCTAssertTrue(app.element("search.prompt").waitForExistence(timeout: 10), "nothing listed before a search")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "its tab bar button starts typing")
+            app.searchLibrary("Baskervilles")
+            waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
+            XCTAssertTrue(firstBook.label.hasPrefix("The Hound of the Baskervilles"), firstBook.label)
+        }
+
+        XCTContext.runActivity(named: "Search, filter and sort compose") { _ in
+            app.searchLibrary("p")
+            waitUntil(app.element("library.resultCount"), "NOT (label == %@)", "1 book")
+            // Sort and Filters stay reachable while the search field is active.
+            app.openLibraryFilters()
+            chooseAuthor("Austen", expecting: "Jane Austen, 4 books")
+            waitUntil(app.element("library.resultCount"), "label == %@", "2 books")
+            XCTAssertTrue(app.element("library.list").exists, "Search uses the layout chosen in the Library")
+            app.chooseLibrarySort("Title")
+            app.chooseLibrarySort("Z to A")
+            waitForTitles(["Pride and Prejudice", "Persuasion"])
+            app.chooseLibrarySort("A to Z")
+            waitForTitles(["Persuasion", "Pride and Prejudice"])
+            app.element("filter.chip").tap()
+            waitUntil(app.element("filter.chip"), "exists == false")
+            app.chooseLibrarySort("Date Added")
         }
 
         XCTContext.runActivity(named: "Open a book and check its fields") { _ in
-            search("Hound")
+            app.searchLibrary("Hound")
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             firstBook.tap()
             let title = app.element("detail.title")
@@ -135,7 +135,6 @@ final class BrowsingTourTests: XCTestCase {
         }
 
         XCTContext.runActivity(named: "Open Recently Added") { _ in
-            XCTAssertTrue(app.tabBars.buttons["Library"].exists && app.tabBars.buttons["Settings"].exists, "tabs: Library and Settings")
             app.openRecentlyAdded()
             XCTAssertTrue(app.element("recent.list").waitForExistence(timeout: 10))
             XCTAssertTrue(app.element("recent.section").waitForExistence(timeout: 10), "day sections")
@@ -170,31 +169,27 @@ final class BrowsingTourTests: XCTestCase {
 
     private var firstBook: XCUIElement { app.elements("library.book").firstMatch }
 
-    /// Replaces the library search text; an empty string clears it and ends the search.
+    /// In the open filter sheet: picks an author by searching the picker, then closes the sheet.
     @MainActor
-    private func search(_ text: String) {
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "search field")
+    private func chooseAuthor(_ text: String, expecting label: String) {
+        app.element("filter.facet.author").tap()
+        XCTAssertTrue(app.navigationBars["Authors"].waitForExistence(timeout: 10), "author picker")
+        // The picker's field, not the Search tab's under the sheet: the last in the hierarchy.
+        let field = app.searchFields.allElementsBoundByIndex.last ?? app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
-        if let current = field.value as? String, !current.isEmpty, current != field.placeholderValue {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
-        }
-        if text.isEmpty {
-            // End the search: the navigation bar buttons come back.
-            let close = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
-            if close.exists { close.tap() }
-            XCTAssertTrue(app.element("library.layoutToggle").waitForExistence(timeout: 10), "search ended")
-        } else {
-            field.typeText(text)
-        }
-    }
-
-    @MainActor
-    private func chooseSort(_ option: String) {
-        app.element("library.sortMenu").tap()
-        let button = app.buttons[option].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "sort option \(option)")
-        button.tap()
+        field.typeText(text)
+        let author = app.elements("facet.value").matching(NSPredicate(format: "label BEGINSWITH %@", String(label.split(separator: ",")[0]))).firstMatch
+        XCTAssertTrue(author.waitForExistence(timeout: 10), "\(label) in the author picker")
+        XCTAssertEqual(author.label, label, "picker shows the book count")
+        author.tap()
+        waitUntil(author, "selected == true")
+        let picker = app.navigationBars["Authors"]
+        let close = picker.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
+        if close.exists { close.tap() }
+        picker.buttons["Filters"].tap()
+        XCTAssertTrue(app.element("filter.done").waitForExistence(timeout: 10))
+        app.element("filter.done").tap()
     }
 
     /// Waits until the leading book cells start with these titles, in this order.

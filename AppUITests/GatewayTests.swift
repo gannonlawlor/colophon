@@ -249,8 +249,9 @@ final class GatewayTests: XCTestCase {
     @MainActor
     private func exerciseLibrary(koboPasses: Bool) async throws {
         XCTContext.runActivity(named: "The first sync through the gateway") { _ in
-            XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library through the gateway")
+            app.waitForHome()
             app.dismissEarlierJobReport()
+            app.showLibrary(timeout: 120)
             waitForSyncUpdated()
         }
 
@@ -294,11 +295,7 @@ final class GatewayTests: XCTestCase {
         var uploaded = ""
         XCTContext.runActivity(named: "Upload through the background session") { _ in
             app.openLibraryRoot()
-            // The search for the book read above keeps the toolbar hidden: end it first.
-            let addBooks = app.buttons["library.addBooks"]
-            if !addBooks.waitForExistence(timeout: 5) { app.searchLibrary("") }
-            XCTAssertTrue(addBooks.waitForExistence(timeout: 10), "Add Books in the library's toolbar")
-            addBooks.tap()
+            app.chooseInLibraryMenu("library.addBooks", title: "Add Books…")
             let testBook = app.buttons["upload.testBook"]
             XCTAssertTrue(testBook.waitForExistence(timeout: 10), "Add Books")
             testBook.tap()

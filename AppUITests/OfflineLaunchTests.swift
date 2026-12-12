@@ -32,16 +32,23 @@ final class OfflineLaunchTests: XCTestCase {
             XCTAssertTrue(banner.waitForExistence(timeout: 30), "server-unavailable banner")
             XCTAssertTrue(app.buttons["offline.retry"].waitForExistence(timeout: 10), "Retry on the banner")
             XCTAssertFalse(app.textFields["connection.serverURL"].exists, "still signed in")
+            XCTAssertTrue(app.element("home.screen").exists, "Home from the device")
+            app.showLibrary()
+            XCTAssertTrue(app.element("offline.banner").exists, "the banner is on the Library too")
             waitUntil(app.element("library.resultCount"), "label == %@", total, "the whole library from the device")
-            XCTAssertFalse(app.buttons["library.addBooks"].isEnabled, "uploads are off")
+            app.openLibraryMenu()
+            let addBooks = app.libraryMenuItem("library.addBooks", title: "Add Books…")
+            XCTAssertTrue(addBooks.waitForExistence(timeout: 10), "Add Books in the … menu")
+            XCTAssertFalse(addBooks.isEnabled, "uploads are off")
+            app.dismissLibraryMenu()
         }
 
         XCTContext.runActivity(named: "Search and filter offline") { _ in
-            if app.element("library.grid").exists { app.element("library.layoutToggle").tap() }
+            app.setLibraryLayout("list")
             app.searchLibrary("Baskervilles")
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             app.searchLibrary("")
-            app.element("library.filters").tap()
+            app.openLibraryFilters()
             app.element("filter.facet.author").tap()
             let field = app.searchFields.firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 10))

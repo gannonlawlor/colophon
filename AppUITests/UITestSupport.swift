@@ -90,18 +90,45 @@ extension XCUIApplication {
         }
     }
 
+    /// Waits for the signed-in app, signing in first when it starts signed out. The app opens
+    /// on Home (the sidebar's Home on iPad).
+    @MainActor
+    func waitForHome(_ account: TestServerAccount? = nil, timeout: TimeInterval = 120,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        let home = element("home.screen")
+        if let account {
+            let first = XCTWaiter().wait(for: [
+                XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: home),
+            ], timeout: 15)
+            if first != .completed, showsSignedOutScreen {
+                signIn(account, file: file, line: line)
+            }
+        }
+        XCTAssertTrue(home.waitForExistence(timeout: timeout), "Home after launch", file: file, line: line)
+    }
+
+    /// Shows the whole library (the Library tab; the sidebar's Library on iPad) and waits for
+    /// its book count.
+    @MainActor
+    @discardableResult
+    func showLibrary(timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let tab = tabBars.buttons["Library"].firstMatch
+        let row = element("sidebar.library")
+        let shown = XCTWaiter().wait(for: [
+            XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in tab.exists || row.exists }, object: nil),
+        ], timeout: timeout)
+        XCTAssertEqual(shown, .completed, "Library tab or sidebar row", file: file, line: line)
+        if tab.exists { tab.tap() } else { row.tap() }
+        let count = element("library.resultCount")
+        XCTAssertTrue(count.waitForExistence(timeout: timeout), "library", file: file, line: line)
+        return count
+    }
+
     /// Waits for the library (signing in first when the app starts signed out) and switches it
     /// to the list layout.
     @MainActor
     func openLibraryList(_ account: TestServerAccount, file: StaticString = #filePath, line: UInt = #line) {
-        let count = element("library.resultCount")
-        let first = XCTWaiter().wait(for: [
-            XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: count),
-        ], timeout: 15)
-        if first != .completed, showsSignedOutScreen {
-            signIn(account, file: file, line: line)
-        }
-        XCTAssertTrue(count.waitForExistence(timeout: 120), "library after sync", file: file, line: line)
+        waitForHome(account, file: file, line: line)
         dismissEarlierJobReport(file: file, line: line)
         // Let the launch sync finish, so the local index matches the server (a book deleted
         // elsewhere, e.g. by an earlier upload test, is gone) before a test selects or counts.
@@ -109,60 +136,155 @@ extension XCUIApplication {
             XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Updated just now"), object: element("sync.status")),
         ], timeout: 120)
         XCTAssertEqual(synced, .completed, "launch sync finished", file: file, line: line)
-        if element("library.grid").exists {
-            element("library.layoutToggle").tap()
-        }
-        XCTAssertTrue(element("library.list").waitForExistence(timeout: 10), "list layout", file: file, line: line)
+        showLibrary(timeout: 120, file: file, line: line)
+        setLibraryLayout("list", file: file, line: line)
     }
 
-    /// The Library tab at its root: a second tap on the selected tab pops what is pushed there.
+    /// Opens the "…" menu of the library, the Search tab or a collection.
+    @MainActor
+    func openLibraryMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let more = buttons["library.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the … menu", file: file, line: line)
+        more.tap()
+    }
+
+    /// An item of the open "…" menu, by identifier or (menus do not always carry it) by title.
+    @MainActor
+    func libraryMenuItem(_ identifier: String, title: String) -> XCUIElement {
+        let byIdentifier = buttons[identifier].firstMatch
+        if byIdentifier.waitForExistence(timeout: 3) { return byIdentifier }
+        return buttons[title].firstMatch
+    }
+
+    /// Closes the open "…" menu without choosing anything.
+    @MainActor
+    func dismissLibraryMenu() {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.92)).tap()
+    }
+
+    /// Chooses an item in the "…" menu.
+    @MainActor
+    func chooseInLibraryMenu(_ identifier: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
+        openLibraryMenu(file: file, line: line)
+        let item = libraryMenuItem(identifier, title: title)
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(title) in the … menu", file: file, line: line)
+        item.tap()
+    }
+
+    /// Switches the showing collection to `layout` ("list" or "grid") through the "…" menu.
+    @MainActor
+    func setLibraryLayout(_ layout: String, file: StaticString = #filePath, line: UInt = #line) {
+        if !element("library.\(layout)").exists {
+            chooseInLibraryMenu("library.layout.\(layout)", title: layout == "list" ? "List" : "Grid", file: file, line: line)
+        }
+        XCTAssertTrue(element("library.\(layout)").waitForExistence(timeout: 10), "\(layout) layout", file: file, line: line)
+    }
+
+    /// Starts selecting books: Select in the "…" menu (beside Sort while a search is active).
+    @MainActor
+    func beginSelection(file: StaticString = #filePath, line: UInt = #line) {
+        let inline = buttons["library.select"].firstMatch
+        if inline.exists, inline.isHittable {
+            inline.tap()
+        } else {
+            chooseInLibraryMenu("library.select", title: "Select", file: file, line: line)
+        }
+        XCTAssertTrue(buttons["Select All"].firstMatch.waitForExistence(timeout: 10), "selection bar", file: file, line: line)
+    }
+
+    /// Opens the filter sheet: its button beside Sort while a search is active, otherwise
+    /// Filters… in the "…" menu.
+    @MainActor
+    func openLibraryFilters(file: StaticString = #filePath, line: UInt = #line) {
+        let inline = buttons["library.filters"].firstMatch
+        if inline.exists, inline.isHittable {
+            inline.tap()
+        } else {
+            chooseInLibraryMenu("library.filters", title: "Filters…", file: file, line: line)
+        }
+        XCTAssertTrue(element("filter.done").waitForExistence(timeout: 10), "filter sheet", file: file, line: line)
+    }
+
+    /// Chooses a sort or a direction by its title: in the Sort menu while a search is active,
+    /// otherwise in the "…" menu, where the directions are one level down (behind a row that
+    /// is titled with the current direction).
+    @MainActor
+    func chooseLibrarySort(_ option: String, file: StaticString = #filePath, line: UInt = #line) {
+        let sortMenu = element("library.sortMenu")
+        let isDirection = option.hasSuffix("First") || option.hasSuffix("to A") || option.hasSuffix("to Z")
+        if sortMenu.exists, sortMenu.isHittable {
+            sortMenu.tap()
+        } else {
+            openLibraryMenu(file: file, line: line)
+            if isDirection {
+                var order = buttons["library.sortOrder"].firstMatch
+                if !order.waitForExistence(timeout: 3) {
+                    let directions = ["Newest First", "Oldest First", "A to Z", "Z to A", "Series A to Z", "Series Z to A"]
+                    order = buttons.matching(NSPredicate(format: "label IN %@", directions)).firstMatch
+                }
+                XCTAssertTrue(order.waitForExistence(timeout: 10), "sort direction row", file: file, line: line)
+                if order.label == option {
+                    // Already this direction.
+                    dismissLibraryMenu()
+                    return
+                }
+                order.tap()
+            }
+        }
+        let button = buttons[option].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "sort option \(option)", file: file, line: line)
+        button.tap()
+    }
+
+    /// A tab at its root: a second tap on the selected tab pops what is pushed there.
+    @MainActor
+    func openTabRoot(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = tabBars.buttons[name].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "\(name) tab", file: file, line: line)
+        tab.tap()
+        if !navigationBars[name].waitForExistence(timeout: 3) { tab.tap() }
+        XCTAssertTrue(navigationBars[name].waitForExistence(timeout: 10), "\(name) root", file: file, line: line)
+    }
+
+    /// The Library tab at its root.
     @MainActor
     func openLibraryRoot(file: StaticString = #filePath, line: UInt = #line) {
-        let library = tabBars.buttons["Library"].firstMatch
-        XCTAssertTrue(library.waitForExistence(timeout: 10), "Library tab", file: file, line: line)
-        library.tap()
-        if !navigationBars["Library"].waitForExistence(timeout: 3) { library.tap() }
-        XCTAssertTrue(navigationBars["Library"].waitForExistence(timeout: 10), "Library root", file: file, line: line)
+        openTabRoot("Library", file: file, line: line)
     }
 
-    /// Recently Added and Shelves open from the Library's Filters, unless they are switched on
-    /// as tabs (off by default; `TabBarTests` switches them on and off again).
+    /// Recently Added and Shelves open from their sections on Home (their sidebar rows on iPad).
     @MainActor
-    private func openLibraryPlace(_ place: String, tab: String, file: StaticString, line: UInt) {
-        let ownTab = tabBars.buttons[tab].firstMatch
-        if ownTab.exists {
-            ownTab.tap()
+    private func openHomeSection(_ identifier: String, sidebar: String, file: StaticString, line: UInt) {
+        let row = element(sidebar)
+        if !tabBars.firstMatch.exists, row.exists {
+            row.tap()
             return
         }
-        openLibraryRoot(file: file, line: line)
-        let filters = buttons["library.filters"].firstMatch
-        XCTAssertTrue(filters.waitForExistence(timeout: 10), "Filters", file: file, line: line)
-        filters.tap()
-        let row = element("filter.place.\(place)")
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(place) under Filters", file: file, line: line)
-        row.tap()
+        openTabRoot("Home", file: file, line: line)
+        let header = buttons[identifier].firstMatch
+        let tabBarTop = tabBars.firstMatch.frame.minY
+        func isClear() -> Bool { header.exists && header.isHittable && header.frame.maxY < tabBarTop - 8 }
+        for _ in 0..<8 where !isClear() { element("home.screen").swipeUp(velocity: .slow) }
+        XCTAssertTrue(isClear(), "\(identifier) on Home", file: file, line: line)
+        header.tap()
     }
 
     @MainActor
     func openRecentlyAdded(file: StaticString = #filePath, line: UInt = #line) {
-        openLibraryPlace("recentlyAdded", tab: "Recently Added", file: file, line: line)
+        openHomeSection("home.recentlyAdded", sidebar: "sidebar.recentlyAdded", file: file, line: line)
         XCTAssertTrue(element("recent.list").waitForExistence(timeout: 10), "Recently Added", file: file, line: line)
     }
 
     @MainActor
     func openShelves(file: StaticString = #filePath, line: UInt = #line) {
-        openLibraryPlace("shelves", tab: "Shelves", file: file, line: line)
+        openHomeSection("home.shelves", sidebar: "sidebar.shelves", file: file, line: line)
         XCTAssertTrue(element("shelves.new").waitForExistence(timeout: 10), "Shelves", file: file, line: line)
     }
 
     /// The Settings tab at its root.
     @MainActor
     func openSettingsRoot(file: StaticString = #filePath, line: UInt = #line) {
-        let settings = tabBars.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "Settings tab", file: file, line: line)
-        settings.tap()
-        if !navigationBars["Settings"].waitForExistence(timeout: 3) { settings.tap() }
-        XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10), "Settings root", file: file, line: line)
+        openTabRoot("Settings", file: file, line: line)
     }
 
     /// Opens a sub-screen from the Settings tab root.
@@ -185,10 +307,20 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 10), "\(title) screen", file: file, line: line)
     }
 
-    /// Replaces the library search text; an empty string clears it and ends the search.
+    /// Searches the library: on the Search tab (in the Library's own field on iPad, which has
+    /// no tab bar). An empty string ends the search and goes back to the whole Library.
     @MainActor
     func searchLibrary(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let searchTab = tabBars.buttons["Search"].firstMatch
+        let usesTabs = searchTab.exists
         let field = searchFields.firstMatch
+        // A second tap on the selected tab pops what is pushed over the results.
+        if usesTabs, !text.isEmpty, !searchTab.isSelected || !field.exists { searchTab.tap() }
+        if text.isEmpty, usesTabs, !field.exists {
+            // Not searching (e.g. a book is open over the results): just go back to the Library.
+            openLibraryRoot(file: file, line: line)
+            return
+        }
         XCTAssertTrue(field.waitForExistence(timeout: 10), "search field", file: file, line: line)
         field.tap()
         let clear = field.buttons["Clear text"]
@@ -200,7 +332,8 @@ extension XCUIApplication {
         if text.isEmpty {
             let close = navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
             if close.exists { close.tap() }
-            XCTAssertTrue(element("library.layoutToggle").waitForExistence(timeout: 10), "search ended", file: file, line: line)
+            if usesTabs { openLibraryRoot(file: file, line: line) }
+            XCTAssertTrue(buttons["library.more"].firstMatch.waitForExistence(timeout: 10), "search ended", file: file, line: line)
         } else {
             field.typeText(text)
         }

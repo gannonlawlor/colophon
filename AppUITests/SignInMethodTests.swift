@@ -141,8 +141,9 @@ final class SignInMethodTests: XCTestCase {
         app.dismissSavePasswordPromptIfShown()
 
         // 3. The library syncs through the gateway.
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library through the gateway")
+        app.waitForHome()
         app.dismissEarlierJobReport()
+        app.showLibrary(timeout: 120)
         XCTAssertTrue(waitForLabel(app.element("sync.status"), matching: "==", "Updated just now", timeout: 180), "sync finished")
 
         // 4. The gateway ends its sessions: the next sync asks to sign in again.
@@ -206,8 +207,9 @@ final class SignInMethodTests: XCTestCase {
             XCTFail("Header sign-in did not finish: \(error.exists ? error.label : "no error shown")")
         }
         continueButton.tap()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library with the header alone")
+        app.waitForHome()
         app.dismissEarlierJobReport()
+        app.showLibrary(timeout: 120)
         XCTAssertTrue(waitForLabel(app.element("sync.status"), matching: "==", "Updated just now", timeout: 180), "sync finished")
     }
 }

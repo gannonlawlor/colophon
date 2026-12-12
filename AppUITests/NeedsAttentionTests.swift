@@ -17,7 +17,7 @@ final class NeedsAttentionTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        app.waitForHome(timeout: 30)
 
         app.openRecentlyAdded()
         let toggle = app.element("recent.attentionToggle")
@@ -54,7 +54,8 @@ final class NeedsAttentionTests: XCTestCase {
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launchEnvironment["COLOPHON_UITEST_AUTOTAGS"] = "Science Fiction,Classic Adventure"
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        app.waitForHome(timeout: 30)
+        app.showLibrary()
 
         XCTContext.runActivity(named: "Auto-Tag button on Book Detail") { _ in
             app.elements("library.book").firstMatch.tap()

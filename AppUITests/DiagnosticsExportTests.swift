@@ -12,7 +12,7 @@ final class DiagnosticsExportTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-ColophonSyntheticBooks", "30"]
         app.launch()
-        XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 30), "synthetic library")
+        app.waitForHome(timeout: 30)
         app.openSettingsSection("settings.diagnostics", title: "Diagnostics")
 
         let export = app.element("settings.exportDiagnostics")

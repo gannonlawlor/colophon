@@ -44,7 +44,7 @@ final class AdminPanelTests: XCTestCase {
             app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
             app.launch()
             app.signIn(admin)
-            XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library")
+            app.waitForHome()
             app.dismissEarlierJobReport()
             dismissLateSavePasswordPrompt()
             openSettings(app)
@@ -71,7 +71,7 @@ final class AdminPanelTests: XCTestCase {
             app.launchEnvironment["COLOPHON_UITEST_RESET"] = "1"
             app.launch()
             app.signIn(editor)
-            XCTAssertTrue(app.element("library.resultCount").waitForExistence(timeout: 120), "library")
+            app.waitForHome()
             app.dismissEarlierJobReport()
             dismissLateSavePasswordPrompt()
             openSettings(app)

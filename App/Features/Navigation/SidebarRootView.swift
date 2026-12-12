@@ -19,7 +19,7 @@ struct AdaptiveRootView: View {
     }
 }
 
-/// The iPad layout: a sidebar with Library, Recently Added, Needs Attention, Wishlist, Uploads,
+/// The iPad layout: a sidebar with Home, Library, Recently Added, Needs Attention, Wishlist, Uploads,
 /// the shelves inline (drop books on a shelf to add them) and Settings; the detail column shows
 /// the chosen place with its own navigation stack. Book files dropped anywhere are uploaded.
 struct SidebarRootView: View {
@@ -40,6 +40,7 @@ struct SidebarRootView: View {
                 set: { if let new = $0 { navigator.open(new) } }
             )) {
                 Section {
+                    row("Home", "house", .home, id: "sidebar.home")
                     row("Library", "books.vertical", .library, id: "sidebar.library")
                     row("Recently Added", "clock", .recentlyAdded, id: "sidebar.recentlyAdded", badge: newBooks.value)
                     row("Needs Attention", "wand.and.stars", .attention, id: "sidebar.attention")
@@ -148,8 +149,14 @@ struct SidebarRootView: View {
 
     @ViewBuilder private func detail(_ destination: AppNavigator.Destination) -> some View {
         switch destination {
+        case .home:
+            HomeView().browseDestinations().pendingBook()
         case .library:
             LibraryView(embedsStack: false)
+        case .search:
+            // Reached by a link, or kept from the tabs when the window widens: the sidebar
+            // has no row for it, because the Library there has its own search field.
+            SearchView(embedsStack: false)
         case .recentlyAdded:
             RecentlyAddedView().browseDestinations().pendingBook()
         case .attention:
@@ -184,6 +191,7 @@ private struct KeyboardShortcuts: View {
 
     var body: some View {
         ZStack {
+            go("Home", .home, "0")
             go("Library", .library, "1")
             go("Recently Added", .recentlyAdded, "2")
             go("Needs Attention", .attention, "3")

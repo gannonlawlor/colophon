@@ -5,8 +5,9 @@ import LibraryStore
 ///
 /// - `colophon://book/<calibre book id>`
 /// - `colophon://shelf/<server shelf id>` (a regular shelf; magic shelves: `colophon://shelf/magic/<id>`)
-/// - `colophon://library`, `colophon://recently-added`, `colophon://needs-attention`,
-///   `colophon://wishlist`, `colophon://shelves`, `colophon://uploads`, `colophon://settings`
+/// - `colophon://home`, `colophon://library`, `colophon://search`, `colophon://recently-added`,
+///   `colophon://needs-attention`, `colophon://wishlist`, `colophon://shelves`,
+///   `colophon://uploads`, `colophon://settings`
 ///
 /// Links only navigate; none changes anything.
 enum DeepLink: Equatable {
@@ -29,7 +30,9 @@ enum DeepLink: Equatable {
         case ("shelf", 2) where parts[0].lowercased() == "magic":
             guard let id = Int(parts[1]), id > 0 else { return nil }
             self = .shelf(serverID: id, magic: true)
+        case ("home", 0): self = .place(.home)
         case ("library", 0): self = .place(.library)
+        case ("search", 0): self = .place(.search)
         case ("recently-added", 0): self = .place(.recentlyAdded)
         case ("needs-attention", 0): self = .place(.attention)
         case ("wishlist", 0): self = .place(.wishlist)
@@ -51,7 +54,9 @@ enum DeepLink: Equatable {
 
     private static func host(for destination: AppNavigator.Destination) -> String {
         switch destination {
+        case .home: "home"
         case .library, .admin: "library"
+        case .search: "search"
         case .recentlyAdded: "recently-added"
         case .attention: "needs-attention"
         case .wishlist: "wishlist"

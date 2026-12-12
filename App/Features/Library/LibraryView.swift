@@ -24,8 +24,36 @@ struct LibraryView: View {
             makeModel: { app in
                 LibraryViewModel(store: app.store, preferences: app.preferences)
             },
-            showsSyncStatus: true,
-            showsPlaces: true
+            role: .library,
+            showsSyncStatus: true
+        )
+    }
+}
+
+/// The Search tab: the library's search on a screen of its own. Nothing is listed until there
+/// is something to look for (text, or a filter); results take the same layout, sort, filters
+/// and selection as every other collection.
+struct SearchView: View {
+    /// False inside the iPad sidebar, whose detail column provides the stack.
+    var embedsStack = true
+
+    var body: some View {
+        if embedsStack {
+            TabStack(tab: .search) { screen }
+        } else {
+            screen
+                .browseDestinations()
+                .pendingBook()
+        }
+    }
+
+    private var screen: some View {
+        CollectionScreen(
+            title: "Search",
+            makeModel: { app in
+                LibraryViewModel(store: app.store, preferences: app.preferences, persistsSort: false)
+            },
+            role: .search
         )
     }
 }
@@ -43,21 +71,29 @@ struct PresetCollectionScreen: View {
                     model.sort = .series
                 }
                 return model
-            },
-            showsSyncStatus: false
+            }
         )
     }
 }
 
-/// A searchable, sortable, filterable collection: the Library tab and every collection opened
-/// from it share this screen.
+/// What a collection screen is, which decides where its search lives and what its menu offers.
+enum CollectionRole {
+    /// The Library itself. With tabs its search is the Search tab; Add Books is in its menu.
+    case library
+    /// The Search tab: nothing is listed before a search, and choosing the tab starts one.
+    case search
+    /// A collection pushed from somewhere (a shelf, an author, a series, a tag): it keeps a
+    /// search field of its own, for searching within it.
+    case collection
+}
+
+/// A sortable, filterable collection: the Library tab, the Search tab and every collection
+/// opened from them share this screen. Its controls are in one menu in the navigation bar.
 struct CollectionScreen: View {
     let title: String
     let makeModel: @MainActor (AppModel) -> LibraryViewModel
+    var role = CollectionRole.collection
     var showsSyncStatus = false
-    /// The Library itself: on iPhone its Filters also lead to Recently Added and Shelves,
-    /// whichever has no tab of its own.
-    var showsPlaces = false
     /// Shown above the results (e.g. a magic shelf's note).
     var note: String?
     /// Extra controls above the results (e.g. the needs-attention fix button).
@@ -69,7 +105,7 @@ struct CollectionScreen: View {
     var body: some View {
         Group {
             if let model {
-                CollectionContent(model: model, title: title, showsSyncStatus: showsSyncStatus, showsPlaces: showsPlaces,
+                CollectionContent(model: model, title: title, role: role, showsSyncStatus: showsSyncStatus,
                                   note: note, accessory: accessory)
             } else {
                 Color.clear
@@ -85,8 +121,8 @@ struct CollectionScreen: View {
 private struct CollectionContent: View {
     @Bindable var model: LibraryViewModel
     let title: String
+    let role: CollectionRole
     let showsSyncStatus: Bool
-    let showsPlaces: Bool
     let note: String?
     let accessory: (() -> AnyView)?
 
@@ -98,10 +134,32 @@ private struct CollectionContent: View {
     @State private var searchPresented = false
     @State private var totalBooks = LiveQuery(-1)
 
+    /// With tabs the Library's search is the Search tab. The sidebar layout has none: there
+    /// the Library keeps its field.
+    private var showsSearchField: Bool {
+        role != .library || !app.navigator.usesTabs
+    }
+
+    /// The Search tab before a search: nothing to list yet.
+    private var awaitsSearch: Bool {
+        role == .search && model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !model.isSearching && model.filters.isEmpty
+    }
+
     var body: some View {
-        BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation,
-                           selection: model.selection) {
-            header
+        Group {
+            if awaitsSearch {
+                ContentUnavailableView("Search Your Library", systemImage: "magnifyingglass",
+                                       description: Text("Find books by title, author, series or tag."))
+                    .accessibilityIdentifier("search.prompt")
+            } else {
+                BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation,
+                                   selection: model.selection) {
+                    header
+                }
+                .overlay { emptyState }
+                .refreshable { await app.syncNow() }
+            }
         }
         .serverStatusBanner()
         .safeAreaInset(edge: .bottom) {
@@ -111,13 +169,13 @@ private struct CollectionContent: View {
         }
         .toolbar(model.selection.isActive ? .hidden : .automatic, for: .tabBar)
         .onChange(of: model.collection.ids) { _, ids in model.selection.retain(only: ids) }
-        .overlay { emptyState }
-        .searchable(text: $model.searchText, isPresented: $searchPresented,
-                    placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
+        .onChange(of: awaitsSearch) { _, idle in if idle { model.selection.end() } }
+        .modifier(CollectionSearch(isShown: showsSearchField, text: $model.searchText, isPresented: $searchPresented))
+        // Search chosen in the tab bar: straight to typing, unless a search is already there.
+        .onChange(of: app.navigator.searchActivations, initial: true) { _, count in
+            if role == .search, count > 0, model.searchText.isEmpty { searchPresented = true }
+        }
         .toolbar { toolbar }
-        .refreshable { await app.syncNow() }
         .sheet(isPresented: $showsAddBooks) {
             AddBooksSheet()
                 .presentationSizing(.form)
@@ -128,10 +186,11 @@ private struct CollectionContent: View {
             Text(uploadUnavailable ?? "")
         }
         .sheet(isPresented: $showsFilters) {
-            FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary,
-                        showsPlaces: showsPlaces && app.navigator.usesTabs && app.navigator.visibleTabs.count < AppNavigator.Tab.allCases.count)
+            FilterSheet(filters: $model.filters, store: app.store, resultSummary: model.resultSummary)
                 .presentationSizing(.form)
         }
+        // The layout is one preference for every collection: pick up a change made elsewhere.
+        .onAppear { model.adoptSavedLayout() }
         .task(id: model.collection.generation) { await model.collection.run() }
         .task { await totalBooks.follow(app.store.observeTotalBookCount()) }
     }
@@ -142,15 +201,25 @@ private struct CollectionContent: View {
             if showsSyncStatus {
                 SyncStatusLine()
             }
-            if showsPlaces, !searchPresented, model.filters.chips.isEmpty {
-                ContinueReadingShelf()
-            }
             if searchPresented {
                 // The navigation bar hides its buttons while the search field is active; keep
                 // sort and filters reachable so they compose with the search.
                 HStack(spacing: 12) {
-                    sortMenu
+                    Menu {
+                        sortPickers(compact: false)
+                    } label: {
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                    }
+                    .accessibilityIdentifier("library.sortMenu")
                     filterButton
+                    if !awaitsSearch, model.collection.count > 0, !model.selection.isActive {
+                        Button {
+                            model.selection.begin()
+                        } label: {
+                            Label("Select", systemImage: "checkmark.circle")
+                        }
+                        .accessibilityIdentifier("library.select")
+                    }
                 }
                 .labelStyle(.titleAndIcon)
                 .buttonStyle(.bordered)
@@ -205,72 +274,124 @@ private struct CollectionContent: View {
         }
     }
 
+    /// One button: selecting shows Done; otherwise the menu with everything else.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if model.collection.count > 0 {
-                Button(model.selection.isActive ? "Cancel" : "Select") {
-                    if model.selection.isActive { model.selection.end() } else { model.selection.begin() }
-                }
-                .accessibilityIdentifier("library.select")
+        ToolbarItem(placement: .topBarTrailing) {
+            if model.selection.isActive {
+                Button("Cancel") { model.selection.end() }
+                    .accessibilityIdentifier("library.selectCancel")
+            } else {
+                moreMenu
             }
-        }
-        ToolbarItem(placement: .topBarLeading) {
-            if !model.selection.isActive {
-                // Kept without the upload permission, so the reason can be found: it says why.
-                let unavailable = app.unavailableReason(.upload)
-                Button {
-                    if let unavailable { uploadUnavailable = unavailable } else { showsAddBooks = true }
-                } label: {
-                    Label("Add Books", systemImage: "plus")
-                }
-                .disabled(unavailable == nil && app.writeBlockReason != nil)
-                .accessibilityHint(unavailable == nil ? "" : "Uploading isn’t available to this account. Double-tap to hear why.")
-                .accessibilityIdentifier("library.addBooks")
-                .keyboardShortcut("o")
-            }
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button {
-                model.layout = model.layout == .grid ? .list : .grid
-            } label: {
-                Label(model.layout == .grid ? "Show as List" : "Show as Grid",
-                      systemImage: model.layout == .grid ? "list.bullet" : "square.grid.2x2")
-            }
-            .accessibilityIdentifier("library.layoutToggle")
-
-            sortMenu
-            filterButton
         }
     }
 
-    private var sortMenu: some View {
+    /// Select and Add Books, the layout, the sort and the filters, as in Apple Books.
+    private var moreMenu: some View {
         Menu {
+            Section {
+                if !awaitsSearch, model.collection.count > 0 {
+                    Button {
+                        model.selection.begin()
+                    } label: {
+                        Label("Select", systemImage: "checkmark.circle")
+                    }
+                    .accessibilityIdentifier("library.select")
+                }
+                if role == .library {
+                    // Kept without the upload permission, so the reason can be found: it says why.
+                    let unavailable = app.unavailableReason(.upload)
+                    Button {
+                        if let unavailable { uploadUnavailable = unavailable } else { showsAddBooks = true }
+                    } label: {
+                        Label("Add Books…", systemImage: "plus")
+                    }
+                    .disabled(unavailable == nil && app.writeBlockReason != nil)
+                    .accessibilityHint(unavailable == nil ? "" : "Uploading isn’t available to this account. Double-tap to hear why.")
+                    .accessibilityIdentifier("library.addBooks")
+                    .keyboardShortcut("o")
+                }
+                filterButton
+            }
+            Picker("Layout", selection: $model.layout) {
+                Label("Grid", systemImage: "square.grid.2x2").tag(BookLayout.grid)
+                    .accessibilityIdentifier("library.layout.grid")
+                Label("List", systemImage: "list.bullet").tag(BookLayout.list)
+                    .accessibilityIdentifier("library.layout.list")
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            sortPickers(compact: true)
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("library.more")
+        .accessibilityValue(model.filters.isEmpty ? "" : "\(model.filters.activeCount) filters active")
+    }
+
+    /// The sort and its direction. In the overflow menu the direction is one row that opens the
+    /// two choices, so the whole menu fits a phone without scrolling.
+    @ViewBuilder
+    private func sortPickers(compact: Bool) -> some View {
+        let order = Picker(selection: $model.ascending) {
+            Text(model.sort.directionTitle(ascending: model.sort.defaultAscending)).tag(model.sort.defaultAscending)
+            Text(model.sort.directionTitle(ascending: !model.sort.defaultAscending)).tag(!model.sort.defaultAscending)
+        } label: {
+            Text(compact ? model.sort.directionTitle(ascending: model.ascending) : "Order")
+        }
+        if compact {
+            // Toggles, not a picker: a picker's section loses the "Sort By" heading in a menu.
+            Section("Sort By") {
+                ForEach(BookSort.allCases, id: \.self) { sort in
+                    Toggle(sort.title, isOn: Binding(get: { model.sort == sort },
+                                                     set: { if $0 { model.sort = sort } }))
+                }
+                order.pickerStyle(.menu).accessibilityIdentifier("library.sortOrder")
+            }
+        } else {
             Picker("Sort By", selection: $model.sort) {
                 ForEach(BookSort.allCases, id: \.self) { sort in
                     Text(sort.title).tag(sort)
                 }
             }
-            Picker("Order", selection: $model.ascending) {
-                Text(model.sort.directionTitle(ascending: model.sort.defaultAscending)).tag(model.sort.defaultAscending)
-                Text(model.sort.directionTitle(ascending: !model.sort.defaultAscending)).tag(!model.sort.defaultAscending)
-            }
-        } label: {
-            Label("Sort", systemImage: "arrow.up.arrow.down")
+            .pickerStyle(.inline)
+            .labelsHidden()
+            order.pickerStyle(.inline).labelsHidden()
         }
-        .accessibilityIdentifier("library.sortMenu")
     }
 
     private var filterButton: some View {
         Button {
             showsFilters = true
         } label: {
-            Label("Filters", systemImage: model.filters.isEmpty
+            Label("Filters…", systemImage: model.filters.isEmpty
                   ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            if !model.filters.isEmpty {
+                Text("\(model.filters.activeCount) active")
+            }
         }
-        .badge(model.filters.activeCount)
         .accessibilityIdentifier("library.filters")
         .accessibilityValue(model.filters.isEmpty ? "None" : "\(model.filters.activeCount) active")
+    }
+}
+
+/// A collection's search field, under the navigation bar and always showing.
+private struct CollectionSearch: ViewModifier {
+    let isShown: Bool
+    @Binding var text: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content
+                .searchable(text: $text, isPresented: $isPresented,
+                            placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        } else {
+            content
+        }
     }
 }
 

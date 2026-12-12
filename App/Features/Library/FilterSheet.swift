@@ -2,13 +2,10 @@ import LibraryStore
 import SwiftUI
 
 /// Read state, archived state and the value facets. Edits apply live to the collection behind.
-/// On the Library itself (iPhone) it starts with the places that have no tab: Recently Added
-/// and Shelves, unless they are switched on as tabs in Settings.
 struct FilterSheet: View {
     @Binding var filters: FilterSelection
     let store: LibraryStore
     let resultSummary: String
-    var showsPlaces = false
     @Environment(\.dismiss) private var dismiss
     @State private var definitions = LiveQuery<[CustomColumnSchema]>([])
 
@@ -29,9 +26,6 @@ struct FilterSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if showsPlaces {
-                    LibraryPlacesSection()
-                }
                 Section("Read Status") {
                     Picker("Read Status", selection: $filters.read) {
                         Text("All").tag(ReadFilter?.none)
@@ -248,65 +242,5 @@ struct ColumnValuePickerView: View {
                 (try? store.customColumnValues(key: column.key, multiple: column.isMultiple)) ?? []
             }.value
         }
-    }
-}
-
-/// Recently Added (with the count of books added since the last visit) and Shelves, each only
-/// while it has no tab (Settings → Tab Bar). Choosing one closes the sheet and opens it on the
-/// Library tab.
-struct LibraryPlacesSection: View {
-    @Environment(AppModel.self) private var app
-    @Environment(RecentlyAddedVisits.self) private var visits: RecentlyAddedVisits?
-    @Environment(\.dismiss) private var dismiss
-    @State private var newBooks = LiveQuery(0)
-
-    var body: some View {
-        Section {
-            if !app.navigator.showsRecentlyAddedTab {
-                place("Recently Added", "clock", .recentlyAdded, id: "filter.place.recentlyAdded", count: newBooks.value)
-            }
-            if !app.navigator.showsShelvesTab {
-                place("Shelves", "square.stack", .shelves, id: "filter.place.shelves")
-            }
-        } header: {
-            Text("Browse")
-        }
-        // The badge counts books added since the last visit; restarts when a visit begins.
-        .task(id: visits?.lastVisit) {
-            guard let since = visits?.lastVisit else { return }
-            await newBooks.follow(app.store.observeBookCount(addedAfter: since))
-        }
-    }
-
-    private func place(_ title: String, _ image: String, _ destination: AppNavigator.Destination, id: String, count: Int = 0) -> some View {
-        Button {
-            dismiss()
-            app.navigator.open(destination)
-        } label: {
-            HStack {
-                Label {
-                    Text(title).foregroundStyle(Color.primary)
-                } icon: {
-                    Image(systemName: image)
-                }
-                Spacer()
-                if count > 0 {
-                    Text(count.formatted())
-                        .font(.footnote.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(.red, in: .capsule)
-                        .accessibilityIdentifier("\(id).badge")
-                }
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(.tertiaryLabel))
-            }
-            .contentShape(.rect)
-        }
-        .accessibilityLabel(count > 0 ? "\(title), \(count) new" : title)
-        .accessibilityIdentifier(id)
     }
 }
