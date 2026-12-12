@@ -11,7 +11,7 @@
 | 6 Shelfmark | **removed 2026-12-10** | Built and working on 2026-12-09, then taken out of the app at the owner's request (too slow to be useful). See [Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10). The Phase 6 section below is history. |
 | R Reader | R0–R2 done 2026-12-10 | Offline Readium reader (KEPUB/EPUB/PDF) with two-way Kobo position sync. See [Phases R1–R2](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10). R3 (search, highlights, bookmarks) not started. |
 
-**Current state (2026-12-10): all phases done; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) built.** Start here: [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
+**Current state (2026-12-11): all phases done; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) built; the iPhone tabs are Home, Library, Search, Settings.** Start here: [Home, Library, Search and Settings tabs](#home-library-search-and-settings-tabs-one-menu-reader-controls-2026-12-11), [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
 
 **Scraping approach: go.** The JSON routes cover reading the library and all writes. HTML is needed only for the CSRF token, the edit form (identifiers, custom column definitions), the account's roles and the sidebar shelf counts, and each of those has a stable `id`/`name` to anchor on. OPDS and `/ajax/book/<uuid>` (HTTP Basic) fill the fields listbooks lacks.
 
@@ -836,6 +836,8 @@ Tests on the final code (iPhone 18 Pro and iPad Pro 13-inch (M5), iOS 27.2, loca
 
 ## Shelfmark removed, optional tabs and swiping between tabs (2026-12-10)
 
+> The optional tabs described here were retired on 2026-12-11: see [Home, Library, Search and Settings tabs](#home-library-search-and-settings-tabs-one-menu-reader-controls-2026-12-11). Swiping between tabs stays.
+
 Asked for by the owner after TestFlight 0.1 (3): "I actually hate the shelfmark in the app. It's too slow to make any actual changes."
 
 **Shelfmark is gone from the app and the repository.** Do not bring it back unasked (`CLAUDE.md` says so too).
@@ -1189,6 +1191,40 @@ Stopped by the disk incident below; what was coherent is merged.
 - Archived from commit `da61439` (Release, `CURRENT_PROJECT_VERSION=8`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 9 or higher.
 - Checked in the archive before upload: no OpenDyslexic font files; no `FrameGapMonitor` symbols (debug only).
 - New since 0.1 (7): 4.0.6 tested, large-library sync (shelves, Spotlight and widget before the details pass; time estimate; spread refresh), library-shape fixes, the list layout scrolling fix, and the Settings sub-screens with Kobo position-sync options (`1ab43bf`, another session). None of it has been tried on a device yet.
+
+## Home, Library, Search and Settings tabs; one menu; reader controls (2026-12-11)
+
+Asked for by the owner with screenshots of Apple Books and an audiobook app: too many controls at the top of the first screen; search belongs at the bottom, in the tab bar, with its own screen; Add should not be in the top bar; Select, Add, the layout and the sort belong in one overflow menu as in Apple Books; a Home tab with Continue Reading, Recently Added and a few more sections; the whole collection on a Library tab; the reader closer to Apple Books. Tabs: Home, Library, Search, Settings.
+
+**What changed**
+
+- **Tabs** (iPhone and compact iPad windows): Home, Library, Search, Settings, always these four. The app opens on Home. Swiping sideways still moves between tabs, now across four.
+- **Home** (`App/Features/Home/HomeView.swift`), rows that scroll sideways:
+  - Continue Reading (books being read, with the percent on the cover; a tap opens the reader). Hidden when nothing is being read.
+  - Recently Added: the 20 newest; the title opens the full Recently Added screen (with its Needs Attention card). The count of books added since the last visit, which the optional tab used to carry as a badge, is a "N new" pill beside the title.
+  - Recent Series: the 12 series that most recently gained a book, each shown by its first book with the number of books; a tap opens the series.
+  - Shelves: a card per shelf; the title opens the shelf list (where shelves are created). Shown without shelves too, with one line of explanation, so that screen stays reachable.
+  - One row for each of the three most used tags, 12 books each, unread first, a different pick each day; the title opens the whole tag.
+  - Archived books are left out everywhere. Pull to refresh syncs. On iPad, Home is the first row of the sidebar (⌘0).
+- **Library**: the whole collection as before (grid or list, filter chips, sync line, count). Its top bar has one button, "…", with Select, Add Books…, Filters…, Grid / List, and Sort By (the four sorts, and the direction one level down so the menu fits a phone without scrolling). While selecting, the button is Cancel. Continue Reading moved to Home.
+- **Search**: its own tab. Tapping it puts the cursor in the field at once (swiping to it does not raise the keyboard). Nothing is listed before a search. Results use the layout chosen in the Library; Sort, Filters and Select sit above the results while the field is active (the system hides the top bar's buttons then). Closing the field clears the search. Filters set here are separate from the Library's.
+- **Reader**: a round close button at the top left and the book's title, small and grey, centred; at the bottom a thin position bar (drag or tap to move) with the chapter and percent under it, and one round "…" button for Contents, Themes & Settings and Sync Position with Kobo. No bars over the page: a reflowable EPUB's text is laid out clear of the controls (Readium's content inset), so they can stay visible as in Apple Books; a tap in the middle still hides and shows them. PDFs and fixed-layout books stay full-page.
+- **Retired**: the optional Recently Added and Shelves tabs, their switches (Settings → Appearance → Tab Bar; Appearance itself is gone and App Icon is a row in Preferences again) and the "Browse" section of the Filters sheet. Home leads to both places. The two stored switches are removed from the preferences at launch (`RetiredData.optionalTabPreferenceKeys`). The diagnostics export no longer lists them.
+- `colophon://home` and `colophon://search` are new links.
+
+**Decisions made without asking (say if you want any of them different)**
+
+1. Search is an ordinary tab, third in the bar. With Apple's search role (`Tab(role: .search)`) iOS 27.2 always draws it last, after Settings, whatever the declared order; you asked for Home, Library, Search, Settings. Its field is at the top of the Search screen, as iOS 27 places it for an inline tab.
+2. The optional tabs are gone rather than kept beside the new four (six tabs would not fit a phone).
+3. The reader has no bookmark button: bookmarks are not built (R3). The space at the top right is left empty for it. It shows "chapter · percent", not "13 of 687": the reader has no page numbers for reflowable books.
+4. "Remove Downloads" from the Apple Books menu is not in ours; downloads are managed in Settings → Offline Storage and on each book.
+5. The Shelves row sits above the tag rows on Home (your own collections before automatic ones).
+6. Search starts empty instead of listing the whole library, which the Library tab now does.
+
+**Two things found on the way**
+
+- The server-unavailable banner was a top safe-area inset. On iOS 27.2 that blurs the screen's large title away (it was already so on Settings before this change; the Library hid it behind its search field). The banner is now stacked above the content (`.serverStatusBanner()` is a modifier), and the titles show. A first version of that fix wrapped the view in a closure and crashed Settings in the Swift runtime (copying the form's value); the UI tests caught it before any commit.
+- Home's "day" for the tag rows first came from `Calendar.ordinality(of: .day, in: .era)`, which changes at midnight in Greenwich, not here; a unit test caught it. It now uses the local year and day of the year.
 
 ## Unverified (all phases)
 

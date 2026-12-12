@@ -71,7 +71,8 @@ final class SendToTests: XCTestCase {
         XCTContext.runActivity(named: "Share: downloads the EPUB and opens the share sheet") { _ in
             share.tap()
             let sheet = app.otherElements["ActivityListView"]
-            let close = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Close", "Close")).firstMatch
+            // The share sheet's own Close: the Search field under the sheets has one too.
+            let close = app.navigationBars["UIActivityContentView"].buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Close", "Close")).firstMatch
             let appeared = XCTWaiter().wait(for: [
                 XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: sheet),
             ], timeout: 30) == .completed || close.exists

@@ -118,8 +118,13 @@ extension XCUIApplication {
             XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in tab.exists || row.exists }, object: nil),
         ], timeout: timeout)
         XCTAssertEqual(shown, .completed, "Library tab or sidebar row", file: file, line: line)
-        if tab.exists { tab.tap() } else { row.tap() }
         let count = element("library.resultCount")
+        // A tap can be lost to the system's late "Save Password?" prompt after a sign-in.
+        for _ in 0..<3 where !count.exists {
+            if tab.exists { tab.tap() } else { row.tap() }
+            if count.waitForExistence(timeout: 8) { break }
+            dismissSavePasswordPromptIfShown()
+        }
         XCTAssertTrue(count.waitForExistence(timeout: timeout), "library", file: file, line: line)
         return count
     }
@@ -314,8 +319,11 @@ extension XCUIApplication {
         let searchTab = tabBars.buttons["Search"].firstMatch
         let usesTabs = searchTab.exists
         let field = searchFields.firstMatch
-        // A second tap on the selected tab pops what is pushed over the results.
-        if usesTabs, !text.isEmpty, !searchTab.isSelected || !field.exists { searchTab.tap() }
+        if usesTabs, !text.isEmpty {
+            if !searchTab.isSelected { searchTab.tap() }
+            // A second tap on the selected tab pops what is pushed over the results.
+            if !field.waitForExistence(timeout: 3) { searchTab.tap() }
+        }
         if text.isEmpty, usesTabs, !field.exists {
             // Not searching (e.g. a book is open over the results): just go back to the Library.
             openLibraryRoot(file: file, line: line)
@@ -335,7 +343,8 @@ extension XCUIApplication {
             if usesTabs { openLibraryRoot(file: file, line: line) }
             XCTAssertTrue(buttons["library.more"].firstMatch.waitForExistence(timeout: 10), "search ended", file: file, line: line)
         } else {
-            field.typeText(text)
+            // Return runs the search and puts the keyboard away; the field stays active.
+            field.typeText(text + "\n")
         }
     }
 

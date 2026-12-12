@@ -173,10 +173,9 @@ final class BrowsingTourTests: XCTestCase {
     @MainActor
     private func chooseAuthor(_ text: String, expecting label: String) {
         app.element("filter.facet.author").tap()
-        XCTAssertTrue(app.navigationBars["Authors"].waitForExistence(timeout: 10), "author picker")
-        // The picker's field, not the Search tab's under the sheet: the last in the hierarchy.
-        let field = app.searchFields.allElementsBoundByIndex.last ?? app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        // The picker's field, not the Search tab's under the sheet.
+        let field = app.searchFields["Search authors"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "author picker")
         field.tap()
         field.typeText(text)
         let author = app.elements("facet.value").matching(NSPredicate(format: "label BEGINSWITH %@", String(label.split(separator: ",")[0]))).firstMatch

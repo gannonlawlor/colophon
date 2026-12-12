@@ -54,10 +54,11 @@ struct HomeView: View {
                 .accessibilityIdentifier("home.empty")
             }
         }
+        // Before the banner: an identifier on the stack it makes would replace the banner's own.
+        .accessibilityIdentifier("home.screen")
+        .refreshable { await app.syncNow() }
         .serverStatusBanner()
         .navigationTitle("Home")
-        .refreshable { await app.syncNow() }
-        .accessibilityIdentifier("home.screen")
         .onAppear { day = Self.dayNumber(Date()) }
         .task(id: day) { await overview.follow(app.store.observeHomeOverview(seed: day)) }
         .task { await shelves.follow(app.store.observeShelves()) }

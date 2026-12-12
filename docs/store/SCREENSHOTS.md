@@ -21,14 +21,13 @@ Simulator screenshots are taken at the device's native resolution (`xcrun simctl
 - Light appearance (one dark-mode shot at most), default text size, status bar cleaned (`xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3`).
 - Signed in as `editor` on `http://127.0.0.1:18083`. The address must not appear on any screen used (Settings shows it: avoid those rows).
 - Seed state: `test-server/seed.sh` freshly run; a few books opened in the reader so Continue Reading and progress bars show; offline covers on.
-- Turn on the Recently Added and Shelves tabs (Settings → Tab Bar) for shots 1 and 5 only if the owner wants the four-tab bar shown; default is off.
 
 ## Shots, in order
 
 | # | Screen | How to get there | Caption (≤ ~40 characters, owner to edit) |
 |---|---|---|---|
-| 1 | Library, grid layout with covers and the Continue Reading row | Library tab, grid | Your whole library, instantly |
-| 2 | Library search with a filter applied (e.g. "holmes", series "Sherlock Holmes") | Search field, Filters | Find any book in a keystroke |
+| 1 | Home: Continue Reading, Recently Added and a series or tag row (or the Library tab in grid layout) | Home tab | Your whole library, instantly |
+| 2 | Library search with a filter applied (e.g. "holmes", series "Sherlock Holmes") | Search tab, Filters | Find any book in a keystroke |
 | 3 | Book detail: Dracula (cover, rating, series, tags, description, action row with Read / Edit / Fetch Metadata) | Tap Dracula | Every detail, beautifully laid out |
 | 4 | Metadata editor after a save, showing each field's saved state in its footer | Edit on a book | Edits checked against your server |
 | 5 | Fetch Metadata: results with the side-by-side comparison | Fetch Metadata on a book with providers configured on the test server | Better metadata, field by field |
