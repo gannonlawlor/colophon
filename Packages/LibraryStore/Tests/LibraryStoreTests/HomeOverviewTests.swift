@@ -75,4 +75,27 @@ struct HomeOverviewTests {
         let second = try #require(try await iterator.next())
         #expect(second.recentlyAdded.first?.id == 40)
     }
+
+    /// Home reads this on every library change. `COLOPHON_PERF_BOOKS` sets the size (5,000
+    /// by default, as the other store performance tests; docs/PERFORMANCE.md has 20,000).
+    @Test func staysFastInALargeLibrary() throws {
+        let count = Int(ProcessInfo.processInfo.environment["COLOPHON_PERF_BOOKS"] ?? "") ?? 5_000
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("colophon-home-\(UUID().uuidString)/library.sqlite")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let large = try LibraryStore(url: url)
+        try large.addSyntheticBooks(count: count)
+        _ = try large.homeOverview(seed: 1) // warm-up
+        let clock = ContinuousClock()
+        var best = Duration.seconds(1_000)
+        var overview = HomeOverview.empty
+        for seed in 2..<7 {
+            let start = clock.now
+            overview = try large.homeOverview(seed: seed)
+            best = min(best, clock.now - start)
+        }
+        let ms = Double(best.components.attoseconds) / 1e15 + Double(best.components.seconds) * 1_000
+        print("PERF home overview of \(count) books: \(String(format: "%.2f", ms)) ms")
+        #expect(overview.recentlyAdded.count == 20 && overview.tags.count == 3 && !overview.series.isEmpty)
+        #expect(ms < Double(count) / 5_000 * 60, "one read for every Home section")
+    }
 }

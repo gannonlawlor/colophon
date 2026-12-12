@@ -111,6 +111,7 @@ Optimised build (`SWIFT_OPTIMIZATION_LEVEL=-O`) on the simulator, 20,000 synthet
 | Spotlight: update after one book changed (incremental: 1 item) | 0.30 s |
 | Spotlight: the same change with a whole rebuild (as before incremental indexing) | 26.4 s |
 | Widget snapshot (six newest books) | 4 ms |
+| Home's sections in one store read (`homeOverview`: newest 20, recent series, top three tags with 12 books each), on the Mac (`swift test`, debug) | 12 ms (3.7 ms at 5,000) |
 | Scrolling the grid / the list (4 fast flings, 3 rounds) | completes; deceleration 2.43 s each, the animation's length |
 
 The simulator does not report hitch metrics, so scrolling smoothness has no number; it needs a
@@ -126,6 +127,8 @@ TEST_RUNNER_COLOPHON_PERF_BOOKS=20000 xcodebuild -project Colophon.xcodeproj -sc
   -destination "platform=iOS Simulator,name=<yours>" SWIFT_OPTIMIZATION_LEVEL=-O \
   -only-testing:ColophonUITests/LargeLibraryScrollTests test
 ```
+
+The Home read: `COLOPHON_PERF_BOOKS=20000 swift test --filter HomeOverviewTests/staysFastInALargeLibrary` in `Packages/LibraryStore` (2026-12-11).
 
 ## What the numbers confirmed, and what changed
 
