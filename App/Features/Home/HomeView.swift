@@ -29,9 +29,11 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                SyncStatusLine()
-                    .padding(.horizontal, HomeMetrics.margin)
-                    .padding(.bottom, -12)
+                if case .failed = app.syncActivity, app.reachability.availability == .available {
+                    SyncFailureLine()
+                        .padding(.horizontal, HomeMetrics.margin)
+                        .padding(.bottom, -12)
+                }
                 ContinueReadingSection(coverWidth: coverWidth)
                 if let favoritesShelf = overview.value.favoritesShelf, !overview.value.favorites.isEmpty {
                     favorites(favoritesShelf)

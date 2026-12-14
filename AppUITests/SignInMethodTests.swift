@@ -143,8 +143,8 @@ final class SignInMethodTests: XCTestCase {
         // 3. The library syncs through the gateway.
         app.waitForHome()
         app.dismissEarlierJobReport()
+        app.waitForSyncUpdated(timeout: 180)
         app.showLibrary(timeout: 120)
-        XCTAssertTrue(waitForLabel(app.element("sync.status"), matching: "==", "Updated just now", timeout: 180), "sync finished")
 
         // 4. The gateway ends its sessions: the next sync asks to sign in again.
         var request = URLRequest(url: URL(string: gateway + "/_gateway/expire")!)
@@ -164,8 +164,7 @@ final class SignInMethodTests: XCTestCase {
         // Only the gateway: CWA's session is still good and carried into the page.
         signInAtGateway(app, password: gatewayPassword)
         XCTAssertTrue(app.navigationBars["Sign In Again"].waitForNonExistence(timeout: 60), "the sheet closes once signed in")
-        app.tabBars.buttons["Library"].tap()
-        XCTAssertTrue(waitForLabel(app.element("sync.status"), matching: "==", "Updated just now", timeout: 180), "sync after signing in again")
+        app.waitForSyncUpdated(timeout: 180)
     }
 
     @MainActor
@@ -209,7 +208,7 @@ final class SignInMethodTests: XCTestCase {
         continueButton.tap()
         app.waitForHome()
         app.dismissEarlierJobReport()
+        app.waitForSyncUpdated(timeout: 180)
         app.showLibrary(timeout: 120)
-        XCTAssertTrue(waitForLabel(app.element("sync.status"), matching: "==", "Updated just now", timeout: 180), "sync finished")
     }
 }

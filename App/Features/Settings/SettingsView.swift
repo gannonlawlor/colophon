@@ -119,7 +119,7 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.privacy")
                 }
-                Section("Sync") {
+                Section {
                     LabeledContent("Status", value: SyncStatusText.describe(app.syncActivity, detailsPause: app.detailsPause))
                         .accessibilityIdentifier("settings.syncStatus")
                     if let lastFullSync {
@@ -127,6 +127,10 @@ struct SettingsView: View {
                     }
                     Button("Sync Now") { app.refresh() }
                         .disabled(app.isSyncing)
+                } header: {
+                    Text("Sync")
+                } footer: {
+                    SyncStatusLine()
                 }
                 Section("App") {
                     NavigationLink {

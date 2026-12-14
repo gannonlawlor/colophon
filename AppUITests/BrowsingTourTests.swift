@@ -22,7 +22,6 @@ final class BrowsingTourTests: XCTestCase {
         XCTContext.runActivity(named: "Sign in and sync") { _ in
             app.waitForHome(account)
             app.dismissEarlierJobReport()
-            XCTAssertTrue(app.element("sync.status").exists, "sync status line")
             for tab in ["Home", "Library", "Search", "Settings"] {
                 XCTAssertTrue(app.tabBars.buttons[tab].exists, "\(tab) tab")
             }

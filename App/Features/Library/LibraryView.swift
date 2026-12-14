@@ -199,8 +199,8 @@ private struct CollectionContent: View {
     @ViewBuilder
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if showsSyncStatus {
-                SyncStatusLine()
+            if showsSyncStatus, case .failed = app.syncActivity, app.reachability.availability == .available {
+                SyncFailureLine()
             }
             if searchPresented {
                 // The navigation bar hides its buttons while the search field is active; keep
@@ -435,7 +435,31 @@ struct FilterChipsBar: View {
     }
 }
 
-/// "Updated 5 minutes ago" / "Syncing…" / a failure with its reason and Retry.
+/// Shown on Home and Library only when a sync fails while the server is reachable, so idle and
+/// background sync updates never pop in or shift the layout when switching tabs.
+struct SyncFailureLine: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if case .failed(let message) = app.syncActivity, app.reachability.availability == .available {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text("Sync failed: \(message)")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button("Retry") { Task { await app.syncNow() } }
+                    .buttonStyle(.borderless)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityIdentifier("sync.retry")
+            }
+            .font(.footnote)
+            .accessibilityIdentifier("sync.error")
+        }
+    }
+}
+
+/// "Updated 5 minutes ago" / "Syncing…" / a failure with its reason and Retry (shown in Settings → Sync).
 struct SyncStatusLine: View {
     @Environment(AppModel.self) private var app
 

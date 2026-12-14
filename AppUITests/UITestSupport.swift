@@ -137,10 +137,7 @@ extension XCUIApplication {
         dismissEarlierJobReport(file: file, line: line)
         // Let the launch sync finish, so the local index matches the server (a book deleted
         // elsewhere, e.g. by an earlier upload test, is gone) before a test selects or counts.
-        let synced = XCTWaiter().wait(for: [
-            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Updated just now"), object: element("sync.status")),
-        ], timeout: 120)
-        XCTAssertEqual(synced, .completed, "launch sync finished", file: file, line: line)
+        waitForSyncUpdated(timeout: 120, file: file, line: line)
         showLibrary(timeout: 120, file: file, line: line)
         setLibraryLayout("list", file: file, line: line)
     }
@@ -309,10 +306,28 @@ extension XCUIApplication {
         XCTAssertTrue(element("shelves.new").waitForExistence(timeout: 10), "Shelves", file: file, line: line)
     }
 
-    /// The Settings tab at its root.
+    /// The Settings tab at its root (or the Settings sidebar row on iPad).
     @MainActor
     func openSettingsRoot(file: StaticString = #filePath, line: UInt = #line) {
-        openTabRoot("Settings", file: file, line: line)
+        let sidebar = element("sidebar.settings")
+        if !tabBars.firstMatch.exists, sidebar.exists {
+            sidebar.tap()
+            XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10), "Settings root", file: file, line: line)
+        } else {
+            openTabRoot("Settings", file: file, line: line)
+        }
+    }
+
+    /// Waits for the current sync to finish by reading the Sync section footer in Settings.
+    @MainActor
+    func waitForSyncUpdated(timeout: TimeInterval = 180, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsRoot(file: file, line: line)
+        let status = element("sync.status")
+        for _ in 0..<8 where !status.exists { swipeUp() }
+        let synced = XCTWaiter().wait(for: [
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Updated just now"), object: status),
+        ], timeout: timeout)
+        XCTAssertEqual(synced, .completed, "sync finished", file: file, line: line)
     }
 
     /// Opens a sub-screen from the Settings tab root.

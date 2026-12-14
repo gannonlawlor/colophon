@@ -251,8 +251,8 @@ final class GatewayTests: XCTestCase {
         XCTContext.runActivity(named: "The first sync through the gateway") { _ in
             app.waitForHome()
             app.dismissEarlierJobReport()
-            app.showLibrary(timeout: 120)
             waitForSyncUpdated()
+            app.showLibrary(timeout: 120)
         }
 
         XCTContext.runActivity(named: "Reading downloads the book through the gateway; an edit passes CSRF") { _ in
@@ -488,7 +488,7 @@ final class GatewayTests: XCTestCase {
 
     @MainActor
     private func waitForSyncUpdated() {
-        waitUntil(app.element("sync.status"), "label == %@", "Updated just now", timeout: 180)
+        app.waitForSyncUpdated(timeout: 180)
     }
 
     @MainActor

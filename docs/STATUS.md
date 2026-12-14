@@ -1297,6 +1297,13 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked all four tabs; `make test` passes.
 - **Not verified**: iPad sidebar layout by eye or physical device.
 
+### Sync status moved from Home and Library into Settings (2026-12-13)
+
+- Removed the `"Updated …"` / `"Syncing…"` `SyncStatusLine` from the top of `HomeView` and `LibraryView` so switching tabs and background syncs don't pop in or shift content vertically. Real sync failures (when the server is reachable) still show a compact `SyncFailureLine` with Retry.
+- Placed `SyncStatusLine` in the `Settings → Sync` section footer (`SettingsView.swift`) and updated UI tests (`UITestSupport`, `BrowsingTourTests`, `GatewayTests`, `SignInMethodTests`) to check `sync.status` in Settings via `waitForSyncUpdated()`.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked Home, Library, and Settings; `make test` passes and `ColophonUITests` compiles (`build-for-testing`).
+- **Not verified**: live server-backed UI test execution (`BrowsingTourTests`, `GatewayTests`, `SignInMethodTests`) or physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
