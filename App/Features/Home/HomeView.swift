@@ -69,6 +69,7 @@ struct HomeView: View {
         .refreshable { await app.syncNow() }
         .serverStatusBanner()
         .navigationTitle("Home")
+        .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
         .onAppear { day = Self.dayNumber(Date()) }
         .task(id: day) { await overview.follow(app.store.observeHomeOverview(seed: day)) }
         .task { await shelves.follow(app.store.observeShelves()) }

@@ -161,6 +161,7 @@ struct SettingsView: View {
             }
             .serverStatusBanner()
             .navigationTitle("Settings")
+            .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
             .browseDestinations()
             .pendingBook(.settings)
             .pushesPlaces(Self.pushedPlaces)

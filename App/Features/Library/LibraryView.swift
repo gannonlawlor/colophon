@@ -112,6 +112,7 @@ struct CollectionScreen: View {
             }
         }
         .navigationTitle(title)
+        .toolbarTitleDisplayMode(app.navigator.usesTabs && (role == .library || role == .search) ? .inlineLarge : .automatic)
         .onAppear {
             if model == nil { model = makeModel(app) }
         }

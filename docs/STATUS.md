@@ -1291,6 +1291,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Updated `docs/store/LISTING.md` (with Owner Pre-Submission Checklist, verified character limits, updated description/Favorites/Book Detail/Search/reader copy, and inline ATS justification + updated App Review Notes), `docs/store/SCREENSHOTS.md`, `docs/store/SUPPORT.md` (updated Settings paths + Favorites FAQ), and `docs/store/PRIVACY_POLICY.md` (updated Settings paths).
 - Restored the disposable local test server cleanly to its canonical 36-book seeded state and stopped `colophon-cwa-test`.
 
+### Inline large titles on iPhone root tabs (2026-12-13)
+
+- Switched the four iPhone root tabs (`Home`, `Library`, `Search`, `Settings`) to `.toolbarTitleDisplayMode(.inlineLarge)` when `app.navigator.usesTabs` is true (`HomeView`, `CollectionScreen` for `.library`/`.search`, `SettingsView`), eliminating the empty 44 pt upper navigation bar gap above `Home`/`Settings` and aligning `Library` inline with its trailing `•••` button. Pushed screens and iPad (`usesTabs == false`) retain `.automatic`.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked all four tabs; `make test` passes.
+- **Not verified**: iPad sidebar layout by eye or physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
