@@ -1329,6 +1329,13 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked Search and Library on fresh cold launch; `make test` passes.
 - **Not verified**: physical device.
 
+### Search browse sections & live auto-suggest (2026-12-14)
+
+- Added local SQLite `SearchBrowseOverview` (popular tags, top series, top authors across non-archived books) and `SearchSuggestions` (prefix/word-boundary/substring matching for authors, series, and tags, diacritic- and case-insensitive) in `Packages/LibraryStore/Sources/LibraryStore/LibraryStore+Search.swift`, plus `recentSearches` in `BrowsingPreferences` (deduplicated, capped at 6, cleared on sign-out).
+- Built `SearchBrowseView` (idle Search tab: Recent Searches, Tags pills, Series, Authors) and `SearchSuggestionsStrip` (live author/series/tag suggestion chips above matching books as you type, tapping opens the filtered collection) in `App/Features/Library/SearchDiscoveryView.swift`, wired into `CollectionContent` (`LibraryView.swift`). Also updated `TabBarTests.swift` to match the no-auto-keyboard Search tab.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked idle Search, live `"holmes"` suggestions, tapping a series suggestion into series-ordered results, and Recent Searches; `make test` (including new `SearchSuggestionsTests` at 5,000 books and `BrowsingTests` recent-search tests) passed; `ColophonUITests` compiled (`build-for-testing`).
+- **Not verified**: live server-backed `TabBarTests` / `BrowsingTourTests` run or physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

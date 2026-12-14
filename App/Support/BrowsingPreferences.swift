@@ -17,7 +17,10 @@ struct BrowsingPreferences {
         static let ascending = "browsing.ascending"
         static let recentVisit = "browsing.recentlyAdded.lastVisit"
         static let recentAttentionExpanded = "browsing.recentlyAdded.attentionExpanded"
+        static let recentSearches = "browsing.search.recent"
     }
+
+    static let maxRecentSearches = 6
 
     var layout: BookLayout {
         get { defaults.string(forKey: Key.layout).flatMap(BookLayout.init(rawValue:)) ?? .grid }
@@ -47,9 +50,37 @@ struct BrowsingPreferences {
         nonmutating set { defaults.set(newValue, forKey: Key.recentAttentionExpanded) }
     }
 
-    /// The visit marker belongs to the library that was signed out of; layout and sort stay.
+    /// Recent search queries, newest first (cleared on sign-out).
+    var recentSearches: [String] {
+        get { defaults.stringArray(forKey: Key.recentSearches) ?? [] }
+        nonmutating set { defaults.set(newValue, forKey: Key.recentSearches) }
+    }
+
+    /// Saves a non-empty search query at the front of `recentSearches`, deduplicating
+    /// case-insensitively and capping at `maxRecentSearches`.
+    func recordSearch(_ query: String) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var updated = recentSearches.filter { $0.localizedCaseInsensitiveCompare(trimmed) != .orderedSame }
+        updated.insert(trimmed, at: 0)
+        if updated.count > Self.maxRecentSearches {
+            updated.removeSubrange(Self.maxRecentSearches...)
+        }
+        recentSearches = updated
+    }
+
+    func removeRecentSearch(_ query: String) {
+        recentSearches = recentSearches.filter { $0 != query }
+    }
+
+    func clearRecentSearches() {
+        defaults.removeObject(forKey: Key.recentSearches)
+    }
+
+    /// The visit marker and recent searches belong to the library that was signed out of; layout and sort stay.
     func resetForSignOut() {
         defaults.removeObject(forKey: Key.recentVisit)
+        defaults.removeObject(forKey: Key.recentSearches)
     }
 }
 

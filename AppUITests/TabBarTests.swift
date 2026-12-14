@@ -89,9 +89,10 @@ final class TabBarTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10), "slid back to Home")
         XCTAssertTrue(tabs["Home"].isSelected)
 
-        // Its tab bar button is for typing: the field takes the keyboard at once.
+        // Tapping the Search tab opens it cleanly without auto-raising the keyboard.
         tabs["Search"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "Search tab: ready to type")
+        XCTAssertTrue(app.element("search.prompt").waitForExistence(timeout: 10), "Search tab opened")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "tapping Search does not pop the keyboard")
     }
 
     @MainActor

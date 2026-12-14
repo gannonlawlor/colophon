@@ -166,6 +166,10 @@ private struct CollectionContent: View {
     @State private var uploadUnavailable: String?
     @State private var searchPresented = false
     @State private var totalBooks = LiveQuery(-1)
+    @State private var searchBrowse = LiveQuery(SearchBrowseOverview.empty)
+    @State private var suggestions = SearchSuggestions.empty
+    @State private var recentSearches: [String] = []
+    @State private var selectedPreset: CollectionPreset?
 
     /// With tabs the Library's search is the Search tab. The sidebar layout has none: there
     /// the Library keeps its field.
@@ -182,9 +186,26 @@ private struct CollectionContent: View {
     var body: some View {
         Group {
             if awaitsSearch {
-                ContentUnavailableView("Search Your Library", systemImage: "magnifyingglass",
-                                       description: Text("Find books by title, author, series or tag."))
-                    .accessibilityIdentifier("search.prompt")
+                SearchBrowseView(
+                    overview: searchBrowse.value,
+                    recentSearches: recentSearches,
+                    onPickQuery: { query in
+                        model.searchText = query
+                        app.preferences.recordSearch(query)
+                        recentSearches = app.preferences.recentSearches
+                    },
+                    onRemoveRecent: { query in
+                        app.preferences.removeRecentSearch(query)
+                        recentSearches = app.preferences.recentSearches
+                    },
+                    onClearRecents: {
+                        app.preferences.clearRecentSearches()
+                        recentSearches = []
+                    },
+                    onPickPreset: { preset in
+                        selectedPreset = preset
+                    }
+                )
             } else {
                 BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation,
                                    selection: model.selection) {
@@ -223,9 +244,41 @@ private struct CollectionContent: View {
                 .presentationSizing(.form)
         }
         // The layout is one preference for every collection: pick up a change made elsewhere.
-        .onAppear { model.adoptSavedLayout() }
+        .onAppear {
+            model.adoptSavedLayout()
+            if role == .search { recentSearches = app.preferences.recentSearches }
+        }
+        .onSubmit(of: .search) {
+            if role == .search { recordCurrentSearch() }
+        }
+        .navigationDestination(item: $selectedPreset) { preset in
+            PresetCollectionScreen(preset: preset)
+        }
         .task(id: model.collection.generation) { await model.collection.run() }
         .task { await totalBooks.follow(app.store.observeTotalBookCount()) }
+        .task {
+            guard role == .search else { return }
+            await searchBrowse.follow(app.store.observeSearchBrowseOverview())
+        }
+        .task(id: model.searchText) {
+            guard role == .search else { return }
+            let query = model.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else {
+                suggestions = .empty
+                return
+            }
+            let store = app.store
+            let found = await Task.detached(priority: .userInitiated) {
+                (try? store.searchSuggestions(matching: query)) ?? .empty
+            }.value
+            guard !Task.isCancelled else { return }
+            suggestions = found
+        }
+    }
+
+    private func recordCurrentSearch() {
+        app.preferences.recordSearch(model.searchText)
+        recentSearches = app.preferences.recentSearches
     }
 
     @ViewBuilder
@@ -265,6 +318,12 @@ private struct CollectionContent: View {
             }
             if let accessory {
                 accessory()
+            }
+            if role == .search, !suggestions.isEmpty {
+                SearchSuggestionsStrip(suggestions: suggestions) { preset in
+                    recordCurrentSearch()
+                    selectedPreset = preset
+                }
             }
             if !model.filters.chips.isEmpty {
                 FilterChipsBar(chips: model.filters.chips, onRemove: model.removeChip, onClearAll: model.clearFilters)

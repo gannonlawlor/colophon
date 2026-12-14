@@ -485,6 +485,33 @@ struct CoverAndTextTests {
         #expect(SyncStatusLine.idleText(lastSync: now.addingTimeInterval(-10), now: now) == "Updated just now")
         #expect(SyncStatusLine.idleText(lastSync: now.addingTimeInterval(-600), now: now).hasPrefix("Updated"))
     }
+
+    @Test func recentSearchesDeduplicateCapAndClearOnSignOut() {
+        let suite = "colophon.test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = BrowsingPreferences(defaults: defaults)
+
+        prefs.recordSearch("   ")
+        #expect(prefs.recentSearches.isEmpty)
+
+        prefs.recordSearch("Holmes")
+        prefs.recordSearch("Austen")
+        prefs.recordSearch("holmes") // case-insensitive move to front
+        #expect(prefs.recentSearches == ["holmes", "Austen"])
+
+        for i in 1...8 {
+            prefs.recordSearch("Query \(i)")
+        }
+        #expect(prefs.recentSearches.count == BrowsingPreferences.maxRecentSearches)
+        #expect(prefs.recentSearches.first == "Query 8")
+
+        prefs.removeRecentSearch("Query 8")
+        #expect(prefs.recentSearches.first == "Query 7")
+
+        prefs.resetForSignOut()
+        #expect(prefs.recentSearches.isEmpty)
+    }
 }
 
 /// Records calls from the detail screen's network actions.
