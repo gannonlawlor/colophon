@@ -42,20 +42,20 @@ struct NavigatorTests {
         #expect(navigator.tab == .library, "from a shelf pushed on Home: the tab after Home")
     }
 
-    @Test func searchTakesTheKeyboardWhenAskedForNotWhenSwipedTo() {
+    @Test func searchOnlyAutoFocusesOnExplicitNavigationNotTabSwitches() {
         let navigator = AppNavigator()
         navigator.tab = .library
         #expect(navigator.selectAdjacentTab(1))
         #expect(navigator.tab == .search && navigator.searchActivations == 0, "swiped past: no keyboard")
         navigator.tab = .settings
         navigator.tab = .search
-        #expect(navigator.searchActivations == 1, "its tab bar button")
+        #expect(navigator.searchActivations == 0, "tab bar tap does not pop the keyboard")
         navigator.tab = .search
-        #expect(navigator.searchActivations == 1, "already there: unchanged")
+        #expect(navigator.searchActivations == 0, "already there: unchanged")
         navigator.open(.search)
-        #expect(navigator.searchActivations == 2, "a link or keyboard command")
+        #expect(navigator.searchActivations == 1, "an explicit link or command focuses Search")
         navigator.open(.search, book: 3)
-        #expect(navigator.searchActivations == 2, "a book opening over Search does not raise the keyboard")
+        #expect(navigator.searchActivations == 1, "a book opening over Search does not raise the keyboard")
     }
 
     @Test func interactiveTabSwipePhysics() {

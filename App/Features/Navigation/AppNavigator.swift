@@ -49,16 +49,13 @@ final class AppNavigator {
     func selectAdjacentTab(_ offset: Int) -> Bool {
         let tabs = Tab.allCases
         guard let index = tabs.firstIndex(of: tab), tabs.indices.contains(index + offset) else { return false }
-        isSwiping = true
-        defer { isSwiping = false }
         tab = tabs[index + offset]
         return true
     }
 
-    /// Counts the times Search was asked for by its tab bar button or a link, not swiped to:
-    /// its field takes the keyboard then, so one tap is enough to start typing.
+    /// Counts explicit programmatic requests to open Search (deep link, shortcut), not tab-bar
+    /// switches or swipes, so switching to the Search tab does not pop the keyboard up unasked.
     private(set) var searchActivations = 0
-    private var isSwiping = false
 
     var destination: Destination = .home {
         didSet { if destination != oldValue { requestID += 1 } }
@@ -83,7 +80,6 @@ final class AppNavigator {
             case .search: .search
             }
             tabRequestID = requestID
-            if newValue == .search, !isSwiping { searchActivations += 1 }
         }
     }
 

@@ -1304,6 +1304,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked Home, Library, and Settings; `make test` passes and `ColophonUITests` compiles (`build-for-testing`).
 - **Not verified**: live server-backed UI test execution (`BrowsingTourTests`, `GatewayTests`, `SignInMethodTests`) or physical device.
 
+### No auto-keyboard on Search tab switch (2026-12-13)
+
+- Stopped incrementing `AppNavigator.searchActivations` on tab switches (`tab = .search`), so tapping or swiping to the Search tab opens cleanly without popping up the keyboard (`searchActivations` still increments for explicit `navigator.open(.search)` deep links/shortcuts). Updated `NavigationTests` and `BrowsingTourTests`.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually verified Search tab opens without keyboard; `make test` passes and `ColophonUITests` compiles (`build-for-testing`).
+- **Not verified**: live server-backed `BrowsingTourTests` run or physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

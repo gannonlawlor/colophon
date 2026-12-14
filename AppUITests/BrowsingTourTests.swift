@@ -79,7 +79,7 @@ final class BrowsingTourTests: XCTestCase {
         XCTContext.runActivity(named: "Search for a known title") { _ in
             app.tabBars.buttons["Search"].tap()
             XCTAssertTrue(app.element("search.prompt").waitForExistence(timeout: 10), "nothing listed before a search")
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "its tab bar button starts typing")
+            XCTAssertFalse(app.keyboards.firstMatch.exists, "switching to Search does not auto-open the keyboard")
             app.searchLibrary("Baskervilles")
             waitUntil(app.element("library.resultCount"), "label == %@", "1 book")
             XCTAssertTrue(firstBook.label.hasPrefix("The Hound of the Baskervilles"), firstBook.label)

@@ -172,7 +172,7 @@ private struct CollectionContent: View {
         .onChange(of: model.collection.ids) { _, ids in model.selection.retain(only: ids) }
         .onChange(of: awaitsSearch) { _, idle in if idle { model.selection.end() } }
         .modifier(CollectionSearch(isShown: showsSearchField, text: $model.searchText, isPresented: $searchPresented))
-        // Search chosen in the tab bar: straight to typing, unless a search is already there.
+        // Explicit deep-link/shortcut navigation to Search focuses the field; tab switches do not.
         .onChange(of: app.navigator.searchActivations, initial: true) { _, count in
             if role == .search, count > 0, model.searchText.isEmpty { searchPresented = true }
         }
