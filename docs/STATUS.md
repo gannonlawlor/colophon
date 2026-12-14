@@ -1323,6 +1323,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed; `ColophonUITests` compiled (`build-for-testing`).
 - New since `0.1 (10)`: inline-large titles on iPhone root tabs (`db62b5f`), sync status line moved out of Home/Library into Settings (`ca3a1e6`), no auto-keyboard on Search tab switch (`81dc729`), and single-line cover card titles with tight `2 pt` title/author spacing (`4c869c8`). None of these changes have been run on a physical device yet.
 
+### Eager `LibraryViewModel` initialization on `CollectionScreen` (2026-12-14)
+
+- Wrapped `CollectionContent` in a private `CollectionHost` inside `CollectionScreen` (`LibraryView.swift`) that initializes `@State private var model` eagerly in `init` instead of waiting for `.onAppear` after a `Color.clear` placeholder frame. Eliminates the first-load pop where `.searchable`, the `•••` toolbar button, and the initial content appeared one frame late on Search, Library, and pushed collections.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked Search and Library on fresh cold launch; `make test` passes.
+- **Not verified**: physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

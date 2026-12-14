@@ -100,22 +100,54 @@ struct CollectionScreen: View {
     var accessory: (() -> AnyView)?
 
     @Environment(AppModel.self) private var app
-    @State private var model: LibraryViewModel?
 
     var body: some View {
-        Group {
-            if let model {
-                CollectionContent(model: model, title: title, role: role, showsSyncStatus: showsSyncStatus,
-                                  note: note, accessory: accessory)
-            } else {
-                Color.clear
-            }
-        }
-        .navigationTitle(title)
-        .toolbarTitleDisplayMode(app.navigator.usesTabs && (role == .library || role == .search) ? .inlineLarge : .automatic)
-        .onAppear {
-            if model == nil { model = makeModel(app) }
-        }
+        CollectionHost(
+            app: app,
+            title: title,
+            makeModel: makeModel,
+            role: role,
+            showsSyncStatus: showsSyncStatus,
+            note: note,
+            accessory: accessory
+        )
+    }
+}
+
+/// Holds the `LibraryViewModel` eagerly from frame 1 so `.searchable`, `.toolbar`, and the initial
+/// content mount together on first presentation instead of popping in after `.onAppear`.
+private struct CollectionHost: View {
+    @State private var model: LibraryViewModel
+    let title: String
+    let role: CollectionRole
+    let showsSyncStatus: Bool
+    let note: String?
+    let accessory: (() -> AnyView)?
+
+    @Environment(AppModel.self) private var app
+
+    init(
+        app: AppModel,
+        title: String,
+        makeModel: @MainActor (AppModel) -> LibraryViewModel,
+        role: CollectionRole,
+        showsSyncStatus: Bool,
+        note: String?,
+        accessory: (() -> AnyView)?
+    ) {
+        _model = State(initialValue: makeModel(app))
+        self.title = title
+        self.role = role
+        self.showsSyncStatus = showsSyncStatus
+        self.note = note
+        self.accessory = accessory
+    }
+
+    var body: some View {
+        CollectionContent(model: model, title: title, role: role, showsSyncStatus: showsSyncStatus,
+                          note: note, accessory: accessory)
+            .navigationTitle(title)
+            .toolbarTitleDisplayMode(app.navigator.usesTabs && (role == .library || role == .search) ? .inlineLarge : .automatic)
     }
 }
 
