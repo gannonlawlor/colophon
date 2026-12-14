@@ -113,7 +113,7 @@ struct BookGridCell: View {
 
     var body: some View {
         let accessible = dynamicTypeSize.isAccessibilitySize
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Group {
                 if let item {
                     BookCoverView(book: item, width: width)
@@ -135,13 +135,15 @@ struct BookGridCell: View {
                 }
             }
             .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
-            Text(item?.title ?? " ")
-                .font(.footnote.weight(.semibold))
-                .lineLimit(accessible ? 4 : 2, reservesSpace: true)
-            Text(item?.authors ?? " ")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(accessible ? 2 : 1, reservesSpace: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item?.title ?? " ")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(accessible ? 3 : 1, reservesSpace: true)
+                Text(item?.authors ?? " ")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(accessible ? 2 : 1, reservesSpace: true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.map(BookText.accessibilityLabel) ?? "Loading")

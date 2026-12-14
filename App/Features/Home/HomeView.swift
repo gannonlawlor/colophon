@@ -264,7 +264,7 @@ private struct HomeBookCard: View {
     let width: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             BookCoverView(book: book, width: width)
                 .overlay(alignment: .bottomTrailing) {
                     if book.isRead {
@@ -280,13 +280,15 @@ private struct HomeBookCard: View {
                         .padding(.bottom, book.isRead ? 30 : 6)
                 }
                 .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
-            Text(book.title)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(2, reservesSpace: true)
-            Text(book.authors.isEmpty ? " " : book.authors)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(book.title)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1, reservesSpace: true)
+                Text(book.authors.isEmpty ? " " : book.authors)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
+            }
         }
         .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -300,7 +302,7 @@ private struct HomeSeriesCard: View {
     let width: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             BookCoverView(book: item.firstBook, width: width)
                 .overlay(alignment: .topTrailing) {
                     Label(item.bookCount.formatted(), systemImage: "book.closed")
@@ -313,13 +315,15 @@ private struct HomeSeriesCard: View {
                         .accessibilityHidden(true)
                 }
                 .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
-            Text(item.series.name)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(2, reservesSpace: true)
-            Text(item.bookCount == 1 ? "1 book" : "\(item.bookCount.formatted()) books")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.series.name)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1, reservesSpace: true)
+                Text(item.bookCount == 1 ? "1 book" : "\(item.bookCount.formatted()) books")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
+            }
         }
         .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -427,7 +431,7 @@ private struct ContinueReadingCard: View {
     let activity: ReadingCenter.DownloadActivity?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             BookCoverView(book: book, width: width)
                 .overlay(alignment: .topLeading) {
                     if let percent {
@@ -459,13 +463,15 @@ private struct ContinueReadingCard: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
-            Text(book.title)
-                .font(.footnote.weight(.semibold))
-                .lineLimit(2, reservesSpace: true)
-            Text(book.authors.isEmpty ? " " : book.authors)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(book.title)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1, reservesSpace: true)
+                Text(book.authors.isEmpty ? " " : book.authors)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1, reservesSpace: true)
+            }
         }
         .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .ignore)

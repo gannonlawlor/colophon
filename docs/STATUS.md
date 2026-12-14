@@ -1310,6 +1310,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually verified Search tab opens without keyboard; `make test` passes and `ColophonUITests` compiles (`build-for-testing`).
 - **Not verified**: live server-backed `BrowsingTourTests` run or physical device.
 
+### Single-line cover card titles and tight title/author spacing (2026-12-13)
+
+- Updated `BookGridCell` (`BookCells.swift`) and `HomeBookCard` / `HomeSeriesCard` / `ContinueReadingCard` (`HomeView.swift`) to single-line titles and single-line authors (`lineLimit(1, reservesSpace: true)` at standard text sizes, `3/2` lines at accessibility sizes in `BookGridCell`) grouped in a `2 pt` VStack (`6 pt` below the cover), eliminating the detached-author gap under single-line titles while preserving uniform grid/row height.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked Home and Library; `make test` passes.
+- **Not verified**: iPad layout by eye or physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
