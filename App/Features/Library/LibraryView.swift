@@ -170,6 +170,16 @@ private struct CollectionContent: View {
     @State private var suggestions = SearchSuggestions.empty
     @State private var recentSearches: [String] = []
     @State private var selectedPreset: CollectionPreset?
+    @State private var headerHidden = false
+
+    /// Root tabs on iPhone hide their header once scrolled down.
+    private var hidesHeaderOnScroll: Bool {
+        app.navigator.usesTabs && (role == .library || role == .search)
+    }
+
+    private var headerPinnedVisible: Bool {
+        model.selection.isActive || searchPresented
+    }
 
     /// With tabs the Library's search is the Search tab. The sidebar layout has none: there
     /// the Library keeps its field.
@@ -204,11 +214,22 @@ private struct CollectionContent: View {
                     },
                     onPickPreset: { preset in
                         selectedPreset = preset
-                    }
+                    },
+                    headerHidden: $headerHidden,
+                    hidesHeaderOnScroll: hidesHeaderOnScroll,
+                    headerPinnedVisible: headerPinnedVisible
                 )
             } else {
-                BookCollectionView(collection: model.collection, layout: model.layout, scrollResetKey: model.collection.generation,
-                                   selection: model.selection) {
+                BookCollectionView(
+                    collection: model.collection,
+                    layout: model.layout,
+                    scrollResetKey: model.collection.generation,
+                    selection: model.selection,
+                    headerHidden: $headerHidden,
+                    hidesHeaderOnScroll: hidesHeaderOnScroll,
+                    headerPinnedVisible: headerPinnedVisible,
+                    hasSearchBar: showsSearchField
+                ) {
                     header
                 }
                 .overlay { emptyState }
@@ -223,7 +244,14 @@ private struct CollectionContent: View {
         }
         .toolbar(model.selection.isActive ? .hidden : .automatic, for: .tabBar)
         .onChange(of: model.collection.ids) { _, ids in model.selection.retain(only: ids) }
-        .onChange(of: awaitsSearch) { _, idle in if idle { model.selection.end() } }
+        .onChange(of: awaitsSearch) { _, idle in
+            if idle { model.selection.end() }
+            if headerHidden { headerHidden = false }
+        }
+        .onChange(of: model.collection.generation) {
+            if headerHidden { headerHidden = false }
+        }
+        .rootTabHeaderVisibility(isHidden: headerHidden, enabled: hidesHeaderOnScroll)
         .modifier(CollectionSearch(isShown: showsSearchField, text: $model.searchText, isPresented: $searchPresented))
         // Explicit deep-link/shortcut navigation to Search focuses the field; tab switches do not.
         .onChange(of: app.navigator.searchActivations, initial: true) { _, count in

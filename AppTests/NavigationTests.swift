@@ -107,6 +107,53 @@ struct NavigatorTests {
         let current = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
         #expect(current !== next)
         #expect(current.view.superview != nil, "current tab sits inside the tab bar controller container")
+
+        let pill = try #require(TabBarPillTracker.make(for: tabs), "discovers the floating tab bar selection pill")
+        #expect(pill.currentIndex == 0)
+        #expect(pill.slotFrames.count == 2)
+        let step = pill.slotFrames[1].minX - pill.slotFrames[0].minX
+        #expect(step > 20)
+        pill.setProgress(0.5, offset: 1)
+        #expect(abs((pill.pillView?.transform.tx ?? 0) - step * 0.5) < 0.01)
+        pill.setProgress(1.0, offset: 1)
+        #expect(abs((pill.pillView?.transform.tx ?? 0) - step) < 0.01)
+        pill.resetTransform()
+        #expect(pill.pillView?.transform == .identity)
+    }
+
+    @Test func rootTabHeaderScrollPolicyUsesHysteresisWithoutOscillation() {
+        let standard = TabHeaderScrollPolicy.standard
+        // Below threshold stays visible.
+        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 0, isPinnedVisible: false))
+        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 68, isPinnedVisible: false))
+        // Past hide threshold hides the header.
+        #expect(standard.nextHiddenState(isHidden: false, scrolledFromTop: 69, isPinnedVisible: false))
+        // After the ~52 pt nav bar collapses, scrolledFromTop drops by ~52 pt to ~17 pt: must stay hidden.
+        #expect(standard.nextHiddenState(isHidden: true, scrolledFromTop: 17, isPinnedVisible: false))
+        // Scrolling back to the top shows the header again.
+        #expect(!standard.nextHiddenState(isHidden: true, scrolledFromTop: 2, isPinnedVisible: false))
+        // After the ~52 pt nav bar returns, scrolledFromTop jumps to ~54 pt: must stay visible.
+        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 54, isPinnedVisible: false))
+        // Pinned visible (e.g. active search or selection) always shows the header.
+        #expect(!standard.nextHiddenState(isHidden: true, scrolledFromTop: 400, isPinnedVisible: true))
+
+        // Search tab has a taller bar (~104 pt): hysteresis still prevents oscillation.
+        let search = TabHeaderScrollPolicy.withSearchBar
+        #expect(!search.nextHiddenState(isHidden: false, scrolledFromTop: 106, isPinnedVisible: false))
+        #expect(search.nextHiddenState(isHidden: false, scrolledFromTop: 119, isPinnedVisible: false))
+        #expect(search.nextHiddenState(isHidden: true, scrolledFromTop: 15, isPinnedVisible: false))
+        #expect(!search.nextHiddenState(isHidden: true, scrolledFromTop: 0, isPinnedVisible: false))
+    }
+
+    @Test func pillTranslationAndEdgeRubberBandMath() {
+        #expect(TabSwipePhysics.pillTranslation(progress: 0, fromSlotX: 4, toSlotX: 90) == 0)
+        #expect(TabSwipePhysics.pillTranslation(progress: 0.5, fromSlotX: 4, toSlotX: 90) == 43)
+        #expect(TabSwipePhysics.pillTranslation(progress: 1, fromSlotX: 4, toSlotX: 90) == 86)
+        #expect(TabSwipePhysics.pillTranslation(progress: 1.5, fromSlotX: 4, toSlotX: 90) == 86)
+        #expect(TabSwipePhysics.pillTranslation(progress: 0.5, fromSlotX: 90, toSlotX: 4) == -43)
+        // Dragging right on the first tab (resistedOffset > 0) nudges the pill slightly left.
+        let leftNudge = TabSwipePhysics.pillEdgeRubberBand(resistedOffset: 40, containerWidth: 400, slotStep: 86)
+        #expect(leftNudge < 0 && leftNudge > -10)
     }
 
 

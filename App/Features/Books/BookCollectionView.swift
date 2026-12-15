@@ -95,6 +95,11 @@ struct BookCollectionView<Header: View>: View {
     let scrollResetKey: Int
     /// Multi-selection for bulk actions (`nil`: the list cannot select).
     var selection: BookSelection?
+    /// Optional root-tab header scroll tracking (`nil` on pushed collections and iPad).
+    var headerHidden: Binding<Bool>?
+    var hidesHeaderOnScroll = false
+    var headerPinnedVisible = false
+    var hasSearchBar = false
     @ViewBuilder var header: () -> Header
 
     @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = BookGridMetrics.minimumCellWidth
@@ -124,6 +129,12 @@ struct BookCollectionView<Header: View>: View {
             BookListRows(collection: collection, selection: selection)
         }
         .listStyle(.plain)
+        .trackRootTabHeaderScroll(
+            isHidden: headerHidden ?? .constant(false),
+            enabled: hidesHeaderOnScroll && headerHidden != nil,
+            isPinnedVisible: headerPinnedVisible,
+            hasSearchBar: hasSearchBar
+        )
         .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
         .accessibilityIdentifier("library.list")
     }
@@ -161,6 +172,12 @@ struct BookCollectionView<Header: View>: View {
             .padding(.bottom, 24)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .trackRootTabHeaderScroll(
+            isHidden: headerHidden ?? .constant(false),
+            enabled: hidesHeaderOnScroll && headerHidden != nil,
+            isPinnedVisible: headerPinnedVisible,
+            hasSearchBar: hasSearchBar
+        )
         .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
         .accessibilityIdentifier("library.grid")
     }

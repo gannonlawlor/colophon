@@ -15,6 +15,7 @@ struct HomeView: View {
     @State private var day = HomeView.dayNumber(Date())
     @ScaledMetric(relativeTo: .body) private var minimumCellWidth: CGFloat = BookGridMetrics.minimumCellWidth
     @State private var containerWidth: CGFloat = 0
+    @State private var headerHidden = false
 
     private var coverWidth: CGFloat {
         BookGridMetrics.cellWidth(containerWidth: containerWidth, minimumCellWidth: minimumCellWidth)
@@ -56,6 +57,7 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
+        .trackRootTabHeaderScroll(isHidden: $headerHidden, enabled: app.navigator.usesTabs)
         .overlay {
             if overview.hasReceived, overview.value.totalBooks == 0 {
                 ContentUnavailableView {
@@ -72,6 +74,7 @@ struct HomeView: View {
         .serverStatusBanner()
         .navigationTitle("Home")
         .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
+        .rootTabHeaderVisibility(isHidden: headerHidden, enabled: app.navigator.usesTabs)
         .onAppear { day = Self.dayNumber(Date()) }
         .task(id: day) { await overview.follow(app.store.observeHomeOverview(seed: day)) }
         .task { await shelves.follow(app.store.observeShelves()) }

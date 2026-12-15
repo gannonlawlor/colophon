@@ -62,6 +62,86 @@ struct TabStack<Root: View>: View {
     }
 }
 
+/// Pure scroll-threshold logic for hiding an iPhone root tab's navigation header after the user
+/// scrolls down past it. Hysteresis exceeds the bar height so collapsing/expanding the navigation
+/// bar never feeds back into `contentInsets.top` and oscillates or jumps the scroll position.
+struct TabHeaderScrollPolicy: Equatable, Sendable {
+    /// Scroll distance past the top rest position before hiding the header.
+    var hideThreshold: CGFloat
+    /// Scroll distance from the top rest position below which a hidden header reappears.
+    var showThreshold: CGFloat = 2
+
+    static let standard = TabHeaderScrollPolicy(hideThreshold: 68)
+    static let withSearchBar = TabHeaderScrollPolicy(hideThreshold: 118)
+
+    func nextHiddenState(isHidden: Bool, scrolledFromTop: CGFloat, isPinnedVisible: Bool) -> Bool {
+        guard !isPinnedVisible else { return false }
+        if isHidden {
+            return scrolledFromTop > showThreshold
+        }
+        return scrolledFromTop > hideThreshold
+    }
+}
+
+extension View {
+    /// Observes a vertical scroll container on an iPhone root tab and toggles `isHidden` once the
+    /// user scrolls past the header. No-ops when `enabled` is false (iPad sidebar or pushed views).
+    func trackRootTabHeaderScroll(
+        isHidden: Binding<Bool>,
+        enabled: Bool,
+        isPinnedVisible: Bool = false,
+        hasSearchBar: Bool = false
+    ) -> some View {
+        modifier(RootTabHeaderScrollTracker(
+            isHidden: isHidden,
+            enabled: enabled,
+            isPinnedVisible: isPinnedVisible,
+            policy: hasSearchBar ? .withSearchBar : .standard
+        ))
+    }
+
+    /// Applies the root tab navigation-bar visibility when `enabled` is true; leaves iPad and
+    /// pushed screens `.automatic`.
+    func rootTabHeaderVisibility(isHidden: Bool, enabled: Bool) -> some View {
+        toolbar(enabled ? (isHidden ? .hidden : .visible) : .automatic, for: .navigationBar)
+    }
+}
+
+private struct RootTabHeaderScrollTracker: ViewModifier {
+    @Binding var isHidden: Bool
+    let enabled: Bool
+    let isPinnedVisible: Bool
+    let policy: TabHeaderScrollPolicy
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                guard enabled, !isPinnedVisible else { return false }
+                let scrollable = geometry.contentSize.height > geometry.containerSize.height + 1
+                guard scrollable || isHidden else { return false }
+                let scrolledFromTop = geometry.contentOffset.y + geometry.contentInsets.top
+                return policy.nextHiddenState(isHidden: isHidden, scrolledFromTop: scrolledFromTop, isPinnedVisible: false)
+            } action: { _, shouldHide in
+                guard isHidden != shouldHide else { return }
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    isHidden = shouldHide
+                }
+            }
+            .onChange(of: isPinnedVisible) { _, pinned in
+                if pinned, isHidden {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isHidden = false
+                    }
+                }
+            }
+            .onChange(of: enabled) { _, active in
+                if !active, isHidden {
+                    isHidden = false
+                }
+            }
+    }
+}
+
 extension View {
     /// A sideways swipe on a tab's first screen interactively slides in the next or previous
     /// tab. `canSwipe` says whether there is a tab to move to in that direction (`+1`, `-1`):
@@ -111,10 +191,21 @@ enum TabSwipePhysics {
         return min(max(abs(gestureVelocity) / abs(remainingDistance), 0), 12)
     }
 
-    /// Lazily resolves only the adjacent tab's view controller (supporting both iOS 18+ `UITab`
-    /// and classic `viewControllers`).
+    /// Horizontal translation for the tab bar's selection pill at normalised drag `progress`.
+    static func pillTranslation(progress: CGFloat, fromSlotX: CGFloat, toSlotX: CGFloat) -> CGFloat {
+        let clamped = min(max(progress, 0), 1)
+        return (toSlotX - fromSlotX) * clamped
+    }
+
+    /// Subtle edge resistance applied to the tab bar pill when dragging past the first or last tab.
+    static func pillEdgeRubberBand(resistedOffset: CGFloat, containerWidth: CGFloat, slotStep: CGFloat) -> CGFloat {
+        guard containerWidth > 0, slotStep != 0 else { return 0 }
+        return (-resistedOffset / containerWidth) * abs(slotStep) * 0.25
+    }
+
+    /// Current selected index and visible tab count in `tabs`.
     @MainActor
-    static func adjacentTabController(in tabs: UITabBarController, offset: Int) -> UIViewController? {
+    static func currentTabState(in tabs: UITabBarController) -> (index: Int, count: Int)? {
         let uiTabs = tabs.tabs.filter { !$0.isHidden }
         if !uiTabs.isEmpty {
             let currentIndex: Int?
@@ -125,8 +216,8 @@ enum TabSwipePhysics {
             } else {
                 currentIndex = nil
             }
-            guard let currentIndex, uiTabs.indices.contains(currentIndex + offset) else { return nil }
-            return uiTabs[currentIndex + offset].viewController
+            guard let currentIndex else { return nil }
+            return (currentIndex, uiTabs.count)
         }
         guard let controllers = tabs.viewControllers, !controllers.isEmpty else { return nil }
         let currentIndex: Int?
@@ -135,8 +226,166 @@ enum TabSwipePhysics {
         } else {
             currentIndex = controllers.indices.contains(tabs.selectedIndex) ? tabs.selectedIndex : nil
         }
-        guard let currentIndex, controllers.indices.contains(currentIndex + offset) else { return nil }
-        return controllers[currentIndex + offset]
+        guard let currentIndex else { return nil }
+        return (currentIndex, controllers.count)
+    }
+
+    /// Lazily resolves only the adjacent tab's view controller (supporting both iOS 18+ `UITab`
+    /// and classic `viewControllers`).
+    @MainActor
+    static func adjacentTabController(in tabs: UITabBarController, offset: Int) -> UIViewController? {
+        let uiTabs = tabs.tabs.filter { !$0.isHidden }
+        if !uiTabs.isEmpty {
+            guard let state = currentTabState(in: tabs), uiTabs.indices.contains(state.index + offset) else { return nil }
+            return uiTabs[state.index + offset].viewController
+        }
+        guard let controllers = tabs.viewControllers,
+              let state = currentTabState(in: tabs),
+              controllers.indices.contains(state.index + offset)
+        else { return nil }
+        return controllers[state.index + offset]
+    }
+
+    /// Resolves the adjacent `UITab` (iOS 18+) or `UIViewController` index for `offset`.
+    @MainActor
+    static func adjacentTab(in tabs: UITabBarController, offset: Int) -> UITab? {
+        let uiTabs = tabs.tabs.filter { !$0.isHidden }
+        guard !uiTabs.isEmpty,
+              let state = currentTabState(in: tabs),
+              uiTabs.indices.contains(state.index + offset)
+        else { return nil }
+        return uiTabs[state.index + offset]
+    }
+
+    /// Synchronously selects `targetTab` (or falls back to `targetController`) on `tabs` without
+    /// advancing relatively, so calling it alongside `onSwipe` is strictly idempotent.
+    @MainActor
+    static func selectTab(_ targetTab: UITab?, controller targetController: UIViewController, in tabs: UITabBarController) {
+        if let targetTab {
+            if tabs.selectedTab !== targetTab {
+                tabs.selectedTab = targetTab
+            }
+            return
+        }
+        if let controllers = tabs.viewControllers,
+           let index = controllers.firstIndex(where: { $0 === targetController }),
+           tabs.selectedIndex != index {
+            tabs.selectedIndex = index
+        }
+    }
+}
+
+/// Tracks the floating tab bar's selection pill during an interactive tab swipe using only public
+/// `UIView` geometry (no private class names or selectors), so the pill slides 1:1 with the finger
+/// and springs cleanly into the destination slot alongside the page transition.
+@MainActor
+final class TabBarPillTracker {
+    weak var pillView: UIView?
+    let currentIndex: Int
+    let slotFrames: [CGRect]
+
+    init(pillView: UIView, currentIndex: Int, slotFrames: [CGRect]) {
+        self.pillView = pillView
+        self.currentIndex = currentIndex
+        self.slotFrames = slotFrames
+    }
+
+    var averageSlotStep: CGFloat {
+        guard slotFrames.count >= 2 else { return 0 }
+        return (slotFrames[slotFrames.count - 1].minX - slotFrames[0].minX) / CGFloat(slotFrames.count - 1)
+    }
+
+    func setProgress(_ progress: CGFloat, offset: Int) {
+        let targetIndex = currentIndex + offset
+        guard slotFrames.indices.contains(currentIndex), slotFrames.indices.contains(targetIndex) else {
+            resetTransform()
+            return
+        }
+        let dx = TabSwipePhysics.pillTranslation(
+            progress: progress,
+            fromSlotX: slotFrames[currentIndex].minX,
+            toSlotX: slotFrames[targetIndex].minX
+        )
+        pillView?.transform = CGAffineTransform(translationX: dx, y: 0)
+    }
+
+    func setEdgeRubberBand(resistedOffset: CGFloat, containerWidth: CGFloat) {
+        let dx = TabSwipePhysics.pillEdgeRubberBand(
+            resistedOffset: resistedOffset,
+            containerWidth: containerWidth,
+            slotStep: averageSlotStep
+        )
+        pillView?.transform = CGAffineTransform(translationX: dx, y: 0)
+    }
+
+    func resetTransform() {
+        pillView?.transform = .identity
+    }
+
+    static func make(for tabs: UITabBarController) -> TabBarPillTracker? {
+        guard let state = TabSwipePhysics.currentTabState(in: tabs), state.count >= 2 else { return nil }
+        return find(in: tabs.tabBar, currentIndex: state.index, tabCount: state.count)
+    }
+
+    private static func find(in root: UIView, currentIndex: Int, tabCount: Int) -> TabBarPillTracker? {
+        for child in root.subviews {
+            if let found = matchPlatter(child, currentIndex: currentIndex, tabCount: tabCount) {
+                return found
+            }
+            if let nested = find(in: child, currentIndex: currentIndex, tabCount: tabCount) {
+                return nested
+            }
+        }
+        return nil
+    }
+
+    private static func matchPlatter(_ platter: UIView, currentIndex: Int, tabCount: Int) -> TabBarPillTracker? {
+        guard platter.bounds.width > 0 else { return nil }
+        let rtl = platter.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var slotFrames: [CGRect]?
+        var slotContainers = Set<ObjectIdentifier>()
+
+        for child in platter.subviews {
+            guard child.subviews.count == tabCount else { continue }
+            let sorted = child.subviews.map(\.frame).sorted { rtl ? ($0.minX > $1.minX) : ($0.minX < $1.minX) }
+            guard looksLikeTabSlots(sorted, rtl: rtl) else { continue }
+            slotContainers.insert(ObjectIdentifier(child))
+            if slotFrames == nil { slotFrames = sorted }
+        }
+
+        guard let slots = slotFrames, slots.indices.contains(currentIndex) else { return nil }
+        let expected = slots[currentIndex]
+
+        for child in platter.subviews {
+            guard !slotContainers.contains(ObjectIdentifier(child)),
+                  child.layer.compositingFilter == nil,
+                  child.bounds.width < platter.bounds.width * 0.95,
+                  framesMatch(child.frame, expected, tolerance: 2)
+            else { continue }
+            return TabBarPillTracker(pillView: child, currentIndex: currentIndex, slotFrames: slots)
+        }
+        return nil
+    }
+
+    private static func looksLikeTabSlots(_ frames: [CGRect], rtl: Bool) -> Bool {
+        guard let first = frames.first, first.width > 20, first.height > 20 else { return false }
+        var previousMinX = first.minX
+        for frame in frames.dropFirst() {
+            let ordered = rtl ? (frame.minX < previousMinX - 4) : (frame.minX > previousMinX + 4)
+            guard frame.width > 20,
+                  abs(frame.height - first.height) <= 2,
+                  ordered
+            else { return false }
+            previousMinX = frame.minX
+        }
+        return true
+    }
+
+    private static func framesMatch(_ a: CGRect, _ b: CGRect, tolerance: CGFloat) -> Bool {
+        abs(a.minX - b.minX) <= tolerance
+            && abs(a.minY - b.minY) <= tolerance
+            && abs(a.width - b.width) <= tolerance
+            && abs(a.height - b.height) <= tolerance
     }
 }
 
@@ -195,6 +444,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
 
         private struct StagedTarget {
             let offset: Int
+            let tab: UITab?
             let controller: UIViewController
             let view: UIView
             let wasInContainer: Bool
@@ -210,6 +460,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             weak var container: UIView?
             var target: StagedTarget?
             var seamView: EdgeShadowView?
+            var pill: TabBarPillTracker?
         }
 
         /// Soft directional shadow drawn at the seam between the outgoing and incoming tabs.
@@ -295,7 +546,8 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                 currentView: currentView,
                 container: container,
                 target: nil,
-                seamView: nil
+                seamView: nil,
+                pill: TabBarPillTracker.make(for: tabs)
             )
             updateDrag(pan, in: hostView)
         }
@@ -333,10 +585,12 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                 let dx: CGFloat = target.offset > 0 ? min(0, max(-width, rawX)) : max(0, min(width, rawX))
                 currentView.transform = CGAffineTransform(translationX: dx, y: 0)
                 target.view.transform = CGAffineTransform(translationX: dx + CGFloat(target.offset) * width, y: 0)
+                drag?.pill?.setProgress(abs(dx) / width, offset: target.offset)
                 positionSeam(dx: dx, width: width, offset: target.offset)
             } else {
                 let resisted = TabSwipePhysics.rubberBand(offset: rawX, width: width)
                 currentView.transform = CGAffineTransform(translationX: resisted, y: 0)
+                drag?.pill?.setEdgeRubberBand(resistedOffset: resisted, containerWidth: width)
             }
         }
 
@@ -346,7 +600,8 @@ private struct TabSwipeInstaller: UIViewRepresentable {
 
             // No tab to move to that way (the first or last one): the screen rubber-bands.
             guard canSwipe?(offset) ?? true else { return }
-            guard let targetVC = TabSwipePhysics.adjacentTabController(in: tabs, offset: offset),
+            let targetTab = TabSwipePhysics.adjacentTab(in: tabs, offset: offset)
+            guard let targetVC = targetTab?.viewController ?? TabSwipePhysics.adjacentTabController(in: tabs, offset: offset),
                   targetVC !== drag?.currentController
             else { return }
 
@@ -384,6 +639,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
 
             drag?.target = StagedTarget(
                 offset: offset,
+                tab: targetTab,
                 controller: targetVC,
                 view: targetView,
                 wasInContainer: wasInContainer,
@@ -451,6 +707,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             let target = active.target
             let seam = active.seamView
             let tabs = active.tabBarController
+            let pill = active.pill
 
             let commit = !cancelled && target.map {
                 TabSwipePhysics.shouldCommit(translation: rawX, velocity: velocityX, width: width, offset: $0.offset)
@@ -469,6 +726,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                 animator.addAnimations {
                     currentView.transform = CGAffineTransform(translationX: -CGFloat(offset) * width, y: 0)
                     target.view.transform = .identity
+                    pill?.setProgress(1, offset: offset)
                     seam?.alpha = 0
                     if let seam {
                         let finalX = offset > 0 ? -seam.bounds.width : width
@@ -491,6 +749,11 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                         self.restoreTargetAfterCancel(target, tabs: tabs)
                         currentView.transform = .identity
                         self.onSwipe?(offset)
+                        pill?.resetTransform()
+                        if let tabs {
+                            TabSwipePhysics.selectTab(target.tab, controller: target.controller, in: tabs)
+                            tabs.tabBar.layoutIfNeeded()
+                        }
                     }
                     self.removeCoverAfterTabSwitch(cover, target: target.controller, in: tabs, remainingFrames: 6)
                 }
@@ -505,11 +768,13 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                     if let target {
                         target.view.transform = CGAffineTransform(translationX: CGFloat(target.offset) * width, y: 0)
                     }
+                    pill?.resetTransform()
                     seam?.alpha = 0
                 }
                 animator.addCompletion { [weak self] _ in
                     seam?.removeFromSuperview()
                     currentView.transform = .identity
+                    pill?.resetTransform()
                     if let target {
                         self?.restoreTargetAfterCancel(target, tabs: tabs)
                     }
@@ -537,6 +802,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             clearStagedTarget()
             if resetCurrentTransform {
                 drag?.currentView?.transform = .identity
+                drag?.pill?.resetTransform()
             }
             drag = nil
         }

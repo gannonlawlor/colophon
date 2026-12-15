@@ -10,6 +10,9 @@ struct SearchBrowseView: View {
     let onRemoveRecent: (String) -> Void
     let onClearRecents: () -> Void
     let onPickPreset: (CollectionPreset) -> Void
+    var headerHidden: Binding<Bool>?
+    var hidesHeaderOnScroll = false
+    var headerPinnedVisible = false
 
     var body: some View {
         if overview.totalBooks == 0 {
@@ -49,6 +52,12 @@ struct SearchBrowseView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            .trackRootTabHeaderScroll(
+                isHidden: headerHidden ?? .constant(false),
+                enabled: hidesHeaderOnScroll && headerHidden != nil,
+                isPinnedVisible: headerPinnedVisible,
+                hasSearchBar: true
+            )
             .background(Color(.systemGroupedBackground))
             .accessibilityIdentifier("search.prompt")
         }

@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var confirmSignOut = false
     @State private var lastFullSync: Date?
+    @State private var headerHidden = false
 
     /// False inside the iPad sidebar, whose detail column provides the stack.
     var embedsStack = true
@@ -163,9 +164,11 @@ struct SettingsView: View {
                     Text("Signing out removes the password from this device and deletes the local copy of the library.")
                 }
             }
+            .trackRootTabHeaderScroll(isHidden: $headerHidden, enabled: app.navigator.usesTabs)
             .serverStatusBanner()
             .navigationTitle("Settings")
             .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
+            .rootTabHeaderVisibility(isHidden: headerHidden, enabled: app.navigator.usesTabs)
             .browseDestinations()
             .pendingBook(.settings)
             .pushesPlaces(Self.pushedPlaces)

@@ -1336,6 +1336,13 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked idle Search, live `"holmes"` suggestions, tapping a series suggestion into series-ordered results, and Recent Searches; `make test` (including new `SearchSuggestionsTests` at 5,000 books and `BrowsingTests` recent-search tests) passed; `ColophonUITests` compiled (`build-for-testing`).
 - **Not verified**: live server-backed `TabBarTests` / `BrowsingTourTests` run or physical device.
 
+### Scroll-hiding root tab headers & interactive tab-bar pill animation (2026-12-15)
+
+- **Scroll-hiding tab headers** (`TabHeaderScrollPolicy`, `trackRootTabHeaderScroll`, `rootTabHeaderVisibility` in `App/Features/Navigation/TabStack.swift`; wired into `HomeView.swift`, `BookCollectionView.swift`, `LibraryView.swift`, `SearchDiscoveryView.swift`, and `SettingsView.swift`): hides the navigation header on the four iPhone root tabs (`Home`, `Library`, `Search`, `Settings`) once scrolled past the header using hysteresis wider than the bar height (`68 pt` standard / `118 pt` with search bar, reappear at `≤ 2 pt`) so collapsing/expanding never oscillates or clamps scroll offset. Stays pinned visible during active search or bulk selection; iPad sidebar (`usesTabs == false`) and pushed screens keep `.automatic`.
+- **Interactive Liquid Glass pill animation** (`TabBarPillTracker` and `TabSwipePhysics` in `App/Features/Navigation/TabStack.swift`): discovers the floating tab bar's selection pill and tab slot frames using only public `UIView` geometry (no private class names or selectors), translates the pill 1:1 with horizontal tab drags (including subtle edge rubber-banding and live Liquid Glass icon/label tinting), springs it in lockstep on commit/cancel, and synchronizes `UITabBarController` selection idempotently alongside `onSwipe` inside `UIView.performWithoutAnimation` so there is zero frame snap.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked all four tabs scrolling down/up and mid-swipe pill frames; `make build` and `make test` (including new `NavigatorTests` for `TabHeaderScrollPolicy`, `TabBarPillTracker`, and pill math) pass; offline UI tests `TabBarTests.testInteractiveTabSwipe` and `SettingsNavigationTests.testSettingsSubScreensAndKoboSyncMode` pass.
+- **Not verified**: physical device (120 Hz ProMotion feel) and live server-backed UI tests.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
