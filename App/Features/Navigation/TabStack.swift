@@ -451,6 +451,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             let wasHidden: Bool
             let originalBackground: UIColor?
             let adjustedBackground: Bool
+            let beganAppearance: Bool
         }
 
         private struct ActiveDrag {
@@ -626,6 +627,10 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                 } else {
                     container.insertSubview(targetView, aboveSubview: currentView)
                 }
+                // Run the target's appearance transition while staged so UITabBarController
+                // propagates safe-area insets and NavigationStack positions its title below the
+                // status bar from frame 1 (even on an unvisited tab's very first swipe).
+                targetVC.beginAppearanceTransition(true, animated: false)
                 targetView.setNeedsLayout()
                 targetView.layoutIfNeeded()
 
@@ -645,7 +650,8 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                 wasInContainer: wasInContainer,
                 wasHidden: wasHidden,
                 originalBackground: originalBackground,
-                adjustedBackground: needsOpaqueBackground
+                adjustedBackground: needsOpaqueBackground,
+                beganAppearance: true
             )
         }
 
@@ -667,10 +673,18 @@ private struct TabSwipeInstaller: UIViewRepresentable {
             restoreTargetAfterCancel(target, tabs: drag?.tabBarController)
         }
 
-        private func restoreTargetAfterCancel(_ target: StagedTarget, tabs: UITabBarController?) {
+        private func restoreTargetAfterCancel(_ target: StagedTarget, tabs: UITabBarController?, committed: Bool = false) {
             target.view.transform = .identity
             if target.adjustedBackground {
                 target.view.backgroundColor = target.originalBackground
+            }
+            if target.beganAppearance {
+                if committed {
+                    target.controller.endAppearanceTransition()
+                } else {
+                    target.controller.beginAppearanceTransition(false, animated: false)
+                    target.controller.endAppearanceTransition()
+                }
             }
             let isSelected = tabs?.selectedViewController === target.controller
                 || tabs?.selectedTab?.viewController === target.controller
@@ -746,7 +760,7 @@ private struct TabSwipeInstaller: UIViewRepresentable {
                             cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                             container.addSubview(cover)
                         }
-                        self.restoreTargetAfterCancel(target, tabs: tabs)
+                        self.restoreTargetAfterCancel(target, tabs: tabs, committed: true)
                         currentView.transform = .identity
                         self.onSwipe?(offset)
                         pill?.resetTransform()

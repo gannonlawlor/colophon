@@ -82,8 +82,20 @@ struct NavigatorTests {
 
     @Test func swiftUITabViewExposesAdjacentTabControllerForInteractiveStaging() async throws {
         let host = UIHostingController(rootView: TabView {
-            SwiftUI.Tab("First", systemImage: "1.circle") { Color.red }
-            SwiftUI.Tab("Second", systemImage: "2.circle") { Color.blue }
+            SwiftUI.Tab("First", systemImage: "1.circle") {
+                NavigationStack {
+                    Color.red
+                        .navigationTitle("First")
+                        .toolbarTitleDisplayMode(.inlineLarge)
+                }
+            }
+            SwiftUI.Tab("Second", systemImage: "2.circle") {
+                NavigationStack {
+                    Color.blue
+                        .navigationTitle("Second")
+                        .toolbarTitleDisplayMode(.inlineLarge)
+                }
+            }
         })
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = host
@@ -99,6 +111,14 @@ struct NavigatorTests {
             return nil
         }
 
+        func findNavBar(in view: UIView) -> UINavigationBar? {
+            if let bar = view as? UINavigationBar { return bar }
+            for sub in view.subviews {
+                if let found = findNavBar(in: sub) { return found }
+            }
+            return nil
+        }
+
         let tabs = try #require(findTabBarController(in: host), "SwiftUI TabView hosts a UITabBarController")
         #expect(TabSwipePhysics.adjacentTabController(in: tabs, offset: -1) == nil, "no tab before first")
         let next = try #require(TabSwipePhysics.adjacentTabController(in: tabs, offset: 1), "second tab is stageable")
@@ -106,7 +126,19 @@ struct NavigatorTests {
         #expect(next.view != nil)
         let current = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
         #expect(current !== next)
-        #expect(current.view.superview != nil, "current tab sits inside the tab bar controller container")
+        let container = try #require(current.view.superview, "current tab sits inside the tab bar controller container")
+        let currentBar = try #require(findNavBar(in: current.view))
+        next.view.frame = container.bounds
+        container.insertSubview(next.view, aboveSubview: current.view)
+        next.beginAppearanceTransition(true, animated: false)
+        next.view.setNeedsLayout()
+        next.view.layoutIfNeeded()
+        #expect(next.view.safeAreaInsets == current.view.safeAreaInsets, "staged unvisited tab gets full safe area")
+        let nextBar = try #require(findNavBar(in: next.view))
+        #expect(abs(nextBar.frame.minY - currentBar.frame.minY) < 1, "staged tab header aligns below the status bar")
+        next.beginAppearanceTransition(false, animated: false)
+        next.endAppearanceTransition()
+        next.view.removeFromSuperview()
 
         let pill = try #require(TabBarPillTracker.make(for: tabs), "discovers the floating tab bar selection pill")
         #expect(pill.currentIndex == 0)

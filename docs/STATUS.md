@@ -1350,6 +1350,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed; offline UI tests `TabBarTests.testInteractiveTabSwipe` and `SettingsNavigationTests.testSettingsSubScreensAndKoboSyncMode` passed.
 - New since `0.1 (11)`: eager `LibraryViewModel` initialization on `CollectionScreen` (`1501fda`), Search browse sections / recent searches / live auto-suggest (`168b3fd`), scroll-hiding root tab headers across Home/Library/Search/Settings, and 1:1 interactive Liquid Glass tab-bar pill animation during horizontal tab swipes (`5d3dd94`). None of these changes have been run on a physical device yet.
 
+### Fix first-swipe title pop on unvisited tabs (2026-12-15)
+
+- In `TabSwipeInstaller.Coordinator.ensureTarget` (`App/Features/Navigation/TabStack.swift`), call `targetVC.beginAppearanceTransition(true, animated: false)` when staging an adjacent tab view controller, balancing with `endAppearanceTransition()` on commit or `beginAppearanceTransition(false, animated: false)` + `endAppearanceTransition()` on cancel/teardown. Previously, an unvisited tab (`Library`, `Search`, or `Settings`) had not received `UITabBarController`'s safe-area propagation yet, causing its `NavigationStack` title to render behind the status bar (`y = 10`) during the first swipe and pop down once selected.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): frame-by-frame capture on fresh launch across `Home → Library → Search → Settings` confirms pixel-aligned titles from frame 1; `make test` (including updated `NavigatorTests.swiftUITabViewExposesAdjacentTabControllerForInteractiveStaging` asserting matching `safeAreaInsets` and `UINavigationBar.frame.minY`) and `ColophonUITests/TabBarTests/testInteractiveTabSwipe` pass.
+- **Not verified**: physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:
