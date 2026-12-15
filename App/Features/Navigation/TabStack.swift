@@ -100,16 +100,15 @@ extension View {
         ))
     }
 
-    /// Hides the root tab's collapsed header chrome (title text, bar background, and top scroll
-    /// edge blur) when scrolled down without setting `isNavigationBarHidden = true`, so
-    /// interactive swipe-back from pushed screens never drops the pushed title or shifts the
-    /// back chevron. Leaves iPad and pushed screens untouched.
+    /// Hides the root tab's collapsed header chrome (title text and top scroll-edge blur) when
+    /// scrolled down while keeping `UINavigationBar` mounted and its bar background style
+    /// consistent with pushed screens, so interactive swipe-back never splits the navigation bar,
+    /// drops a pushed title, or shifts the back chevron. Leaves iPad and pushed screens untouched.
     func rootTabHeaderStyle(title: String, isHidden: Bool, enabled: Bool) -> some View {
         let hideChrome = enabled && isHidden
         return self
             .navigationTitle(hideChrome ? "" : title)
             .toolbarTitleDisplayMode(enabled ? .inlineLarge : .automatic)
-            .toolbarBackground(hideChrome ? .hidden : .automatic, for: .navigationBar)
             .scrollEdgeEffectHidden(hideChrome, for: .top)
     }
 }
