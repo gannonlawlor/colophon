@@ -1363,6 +1363,12 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Tested before archiving: `make test`, `make test-optimized` (`-O`), and `ColophonUITests/TabBarTests/testInteractiveTabSwipe` passed.
 - New since `0.1 (12)`: `beginAppearanceTransition(true, animated: false)` when staging an unvisited tab during interactive swipes (`67ee295`), fixing the first-load title pop behind the status bar on Library, Search, and Settings. Not yet run on a physical device.
 
+### Keep navigation bar mounted during scroll-hiding to fix interactive swipe-back (2026-12-15)
+
+- Replaced `.toolbar(.hidden, for: .navigationBar)` on scrolled root tabs (`rootTabHeaderStyle` in `App/Features/Navigation/TabStack.swift`, wired into `HomeView.swift`, `LibraryView.swift`, and `SettingsView.swift`) with hiding only the root tab's header chrome on scroll: clearing `.navigationTitle`, setting `.toolbarBackground(.hidden, for: .navigationBar)` and `.scrollEdgeEffectHidden(true, for: .top)`, hiding the trailing `•••` menu on `Library`/`Search` while scrolled, and using `.navigationBarDrawer(displayMode: .automatic)` on the `Search` root tab so its search bar collapses natively on scroll. Because `UINavigationController.isNavigationBarHidden` stays `false`, interactively swiping back from pushed screens (e.g. a Search author/tag/series result) no longer drops the pushed large title or shifts the `<` back chevron.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked scrolled headers on Home, Library, Search, and Settings plus frame-by-frame interactive swipe-back from a pushed author collection (`Ada Halloran II`) to scrolled-down Search; `make test` passes (including updated `NavigatorTests`).
+- **Not verified**: physical device.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

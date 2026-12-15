@@ -166,9 +166,7 @@ struct SettingsView: View {
             }
             .trackRootTabHeaderScroll(isHidden: $headerHidden, enabled: app.navigator.usesTabs)
             .serverStatusBanner()
-            .navigationTitle("Settings")
-            .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
-            .rootTabHeaderVisibility(isHidden: headerHidden, enabled: app.navigator.usesTabs)
+            .rootTabHeaderStyle(title: "Settings", isHidden: headerHidden, enabled: app.navigator.usesTabs)
             .browseDestinations()
             .pendingBook(.settings)
             .pushesPlaces(Self.pushedPlaces)

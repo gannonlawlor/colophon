@@ -71,8 +71,8 @@ struct TabHeaderScrollPolicy: Equatable, Sendable {
     /// Scroll distance from the top rest position below which a hidden header reappears.
     var showThreshold: CGFloat = 2
 
-    static let standard = TabHeaderScrollPolicy(hideThreshold: 68)
-    static let withSearchBar = TabHeaderScrollPolicy(hideThreshold: 118)
+    static let standard = TabHeaderScrollPolicy(hideThreshold: 24)
+    static let withSearchBar = TabHeaderScrollPolicy(hideThreshold: 68)
 
     func nextHiddenState(isHidden: Bool, scrolledFromTop: CGFloat, isPinnedVisible: Bool) -> Bool {
         guard !isPinnedVisible else { return false }
@@ -100,10 +100,17 @@ extension View {
         ))
     }
 
-    /// Applies the root tab navigation-bar visibility when `enabled` is true; leaves iPad and
-    /// pushed screens `.automatic`.
-    func rootTabHeaderVisibility(isHidden: Bool, enabled: Bool) -> some View {
-        toolbar(enabled ? (isHidden ? .hidden : .visible) : .automatic, for: .navigationBar)
+    /// Hides the root tab's collapsed header chrome (title text, bar background, and top scroll
+    /// edge blur) when scrolled down without setting `isNavigationBarHidden = true`, so
+    /// interactive swipe-back from pushed screens never drops the pushed title or shifts the
+    /// back chevron. Leaves iPad and pushed screens untouched.
+    func rootTabHeaderStyle(title: String, isHidden: Bool, enabled: Bool) -> some View {
+        let hideChrome = enabled && isHidden
+        return self
+            .navigationTitle(hideChrome ? "" : title)
+            .toolbarTitleDisplayMode(enabled ? .inlineLarge : .automatic)
+            .toolbarBackground(hideChrome ? .hidden : .automatic, for: .navigationBar)
+            .scrollEdgeEffectHidden(hideChrome, for: .top)
     }
 }
 

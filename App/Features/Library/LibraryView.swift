@@ -146,8 +146,6 @@ private struct CollectionHost: View {
     var body: some View {
         CollectionContent(model: model, title: title, role: role, showsSyncStatus: showsSyncStatus,
                           note: note, accessory: accessory)
-            .navigationTitle(title)
-            .toolbarTitleDisplayMode(app.navigator.usesTabs && (role == .library || role == .search) ? .inlineLarge : .automatic)
     }
 }
 
@@ -251,8 +249,13 @@ private struct CollectionContent: View {
         .onChange(of: model.collection.generation) {
             if headerHidden { headerHidden = false }
         }
-        .rootTabHeaderVisibility(isHidden: headerHidden, enabled: hidesHeaderOnScroll)
-        .modifier(CollectionSearch(isShown: showsSearchField, text: $model.searchText, isPresented: $searchPresented))
+        .rootTabHeaderStyle(title: title, isHidden: headerHidden, enabled: hidesHeaderOnScroll)
+        .modifier(CollectionSearch(
+            isShown: showsSearchField,
+            collapsesOnScroll: hidesHeaderOnScroll && role == .search,
+            text: $model.searchText,
+            isPresented: $searchPresented
+        ))
         // Explicit deep-link/shortcut navigation to Search focuses the field; tab switches do not.
         .onChange(of: app.navigator.searchActivations, initial: true) { _, count in
             if role == .search, count > 0, model.searchText.isEmpty { searchPresented = true }
@@ -397,12 +400,14 @@ private struct CollectionContent: View {
     /// One button: selecting shows Done; otherwise the menu with everything else.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            if model.selection.isActive {
-                Button("Cancel") { model.selection.end() }
-                    .accessibilityIdentifier("library.selectCancel")
-            } else {
-                moreMenu
+        if model.selection.isActive || !(hidesHeaderOnScroll && headerHidden) {
+            ToolbarItem(placement: .topBarTrailing) {
+                if model.selection.isActive {
+                    Button("Cancel") { model.selection.end() }
+                        .accessibilityIdentifier("library.selectCancel")
+                } else {
+                    moreMenu
+                }
             }
         }
     }
@@ -496,9 +501,11 @@ private struct CollectionContent: View {
     }
 }
 
-/// A collection's search field, under the navigation bar and always showing.
+/// A collection's search field, under the navigation bar. On the Search root tab it collapses
+/// automatically when scrolling down so the header disappears without hiding the navigation bar.
 private struct CollectionSearch: ViewModifier {
     let isShown: Bool
+    var collapsesOnScroll = false
     @Binding var text: String
     @Binding var isPresented: Bool
 
@@ -506,7 +513,8 @@ private struct CollectionSearch: ViewModifier {
         if isShown {
             content
                 .searchable(text: $text, isPresented: $isPresented,
-                            placement: .navigationBarDrawer(displayMode: .always), prompt: "Title, author, series, tag")
+                            placement: .navigationBarDrawer(displayMode: collapsesOnScroll ? .automatic : .always),
+                            prompt: "Title, author, series, tag")
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
         } else {

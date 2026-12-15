@@ -157,22 +157,20 @@ struct NavigatorTests {
         let standard = TabHeaderScrollPolicy.standard
         // Below threshold stays visible.
         #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 0, isPinnedVisible: false))
-        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 68, isPinnedVisible: false))
-        // Past hide threshold hides the header.
-        #expect(standard.nextHiddenState(isHidden: false, scrolledFromTop: 69, isPinnedVisible: false))
-        // After the ~52 pt nav bar collapses, scrolledFromTop drops by ~52 pt to ~17 pt: must stay hidden.
-        #expect(standard.nextHiddenState(isHidden: true, scrolledFromTop: 17, isPinnedVisible: false))
+        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 24, isPinnedVisible: false))
+        // Past hide threshold hides the header chrome.
+        #expect(standard.nextHiddenState(isHidden: false, scrolledFromTop: 25, isPinnedVisible: false))
+        // Stays hidden until back near the top.
+        #expect(standard.nextHiddenState(isHidden: true, scrolledFromTop: 10, isPinnedVisible: false))
         // Scrolling back to the top shows the header again.
         #expect(!standard.nextHiddenState(isHidden: true, scrolledFromTop: 2, isPinnedVisible: false))
-        // After the ~52 pt nav bar returns, scrolledFromTop jumps to ~54 pt: must stay visible.
-        #expect(!standard.nextHiddenState(isHidden: false, scrolledFromTop: 54, isPinnedVisible: false))
         // Pinned visible (e.g. active search or selection) always shows the header.
         #expect(!standard.nextHiddenState(isHidden: true, scrolledFromTop: 400, isPinnedVisible: true))
 
-        // Search tab has a taller bar (~104 pt): hysteresis still prevents oscillation.
+        // Search tab collapses its search drawer (~52 pt): hysteresis prevents oscillation.
         let search = TabHeaderScrollPolicy.withSearchBar
-        #expect(!search.nextHiddenState(isHidden: false, scrolledFromTop: 106, isPinnedVisible: false))
-        #expect(search.nextHiddenState(isHidden: false, scrolledFromTop: 119, isPinnedVisible: false))
+        #expect(!search.nextHiddenState(isHidden: false, scrolledFromTop: 68, isPinnedVisible: false))
+        #expect(search.nextHiddenState(isHidden: false, scrolledFromTop: 69, isPinnedVisible: false))
         #expect(search.nextHiddenState(isHidden: true, scrolledFromTop: 15, isPinnedVisible: false))
         #expect(!search.nextHiddenState(isHidden: true, scrolledFromTop: 0, isPinnedVisible: false))
     }

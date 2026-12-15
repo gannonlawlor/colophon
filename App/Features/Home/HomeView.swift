@@ -72,9 +72,7 @@ struct HomeView: View {
         .accessibilityIdentifier("home.screen")
         .refreshable { await app.syncNow() }
         .serverStatusBanner()
-        .navigationTitle("Home")
-        .toolbarTitleDisplayMode(app.navigator.usesTabs ? .inlineLarge : .automatic)
-        .rootTabHeaderVisibility(isHidden: headerHidden, enabled: app.navigator.usesTabs)
+        .rootTabHeaderStyle(title: "Home", isHidden: headerHidden, enabled: app.navigator.usesTabs)
         .onAppear { day = Self.dayNumber(Date()) }
         .task(id: day) { await overview.follow(app.store.observeHomeOverview(seed: day)) }
         .task { await shelves.follow(app.store.observeShelves()) }
