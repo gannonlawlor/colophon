@@ -73,7 +73,10 @@ struct HomeView: View {
         .refreshable { await app.syncNow() }
         .serverStatusBanner()
         .rootTabHeaderStyle(title: "Home", isHidden: headerHidden, enabled: app.navigator.usesTabs)
-        .onAppear { day = Self.dayNumber(Date()) }
+        .onAppear {
+            let today = Self.dayNumber(Date())
+            if day != today { day = today }
+        }
         .task(id: day) { await overview.follow(app.store.observeHomeOverview(seed: day)) }
         .task { await shelves.follow(app.store.observeShelves()) }
         // Books added since Recently Added was last opened; restarts when a visit begins.

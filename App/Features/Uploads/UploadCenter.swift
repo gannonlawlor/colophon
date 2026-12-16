@@ -94,16 +94,17 @@ final class UploadCenter {
     var unseenCount: Int { items.filter { $0.state.isFinished && !$0.seen }.count }
 
     func reload() {
-        items = inbox.all()
+        var loaded = inbox.all()
         // Uploads from the share extension carry no book id floor (it does not read the
         // library); the first time the app sees one, it uses its own newest id.
-        if items.contains(where: { $0.knownMaxBookID == nil && $0.target == .newBook && !$0.state.isFinished }) {
+        if loaded.contains(where: { $0.knownMaxBookID == nil && $0.target == .newBook && !$0.state.isFinished }) {
             let known = knownMaxBookID()
-            for item in items where item.knownMaxBookID == nil && item.target == .newBook && !item.state.isFinished {
+            for item in loaded where item.knownMaxBookID == nil && item.target == .newBook && !item.state.isFinished {
                 inbox.update(item.id) { $0.knownMaxBookID = known }
             }
-            items = inbox.all()
+            loaded = inbox.all()
         }
+        if items != loaded { items = loaded }
         let uploaders = [BackgroundUploader.appSessionIdentifier, BackgroundUploader.extensionSessionIdentifier]
             .compactMap { UploadSessions.shared.existing($0) }
         fractions = Dictionary(uniqueKeysWithValues: items.compactMap { item in

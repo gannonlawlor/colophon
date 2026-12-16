@@ -106,17 +106,14 @@ extension MetadataSearchModel: Identifiable {
 
 private struct MetadataForm: View {
     @Bindable var model: MetadataEditorViewModel
+    @State private var scrollTarget = EditorScrollTarget()
 
     var body: some View {
         let errors = model.validationErrors
         ScrollViewReader { proxy in
             form(errors)
-                .environment(\.scrollEditorTo) { id in
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(50))
-                        withAnimation { proxy.scrollTo(id, anchor: .top) }
-                    }
-                }
+                .onAppear { scrollTarget.proxy = proxy }
+                .environment(\.scrollEditorTo, EditorScroller(scrollTarget))
         }
     }
 
@@ -242,9 +239,37 @@ private struct MetadataForm: View {
     }
 }
 
+@MainActor
+final class EditorScrollTarget {
+    var proxy: ScrollViewProxy?
+}
+
+/// Stable, `Equatable` handle for scrolling the metadata editor form to a field without
+/// rewriting `EnvironmentValues` with a fresh closure on every keystroke.
+struct EditorScroller: Equatable {
+    private let target: EditorScrollTarget
+
+    init(_ target: EditorScrollTarget) {
+        self.target = target
+    }
+
+    @MainActor
+    func callAsFunction(_ id: String) {
+        let target = self.target
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            withAnimation { target.proxy?.scrollTo(id, anchor: .top) }
+        }
+    }
+
+    static func == (lhs: EditorScroller, rhs: EditorScroller) -> Bool {
+        lhs.target === rhs.target
+    }
+}
+
 extension EnvironmentValues {
     /// Scrolls the editor form to a row id (keeps suggestions above the keyboard).
-    @Entry var scrollEditorTo: (@MainActor (String) -> Void)?
+    @Entry var scrollEditorTo: EditorScroller?
 }
 
 // MARK: - Field status

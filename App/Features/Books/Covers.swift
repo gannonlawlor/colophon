@@ -7,7 +7,8 @@ import SwiftUI
 /// Builds Nuke requests for book covers. Every request fetches through `CWAClient.coverData`, so
 /// it carries the session cookie, the fixed User-Agent and custom headers, and shares the
 /// session's single silent re-login (and its rate-limit guard) instead of logging in per image.
-struct CoverLoader: Sendable {
+struct CoverLoader: Sendable, Equatable {
+    private let id = UUID()
     let client: CWAClient
     let pipeline: ImagePipeline
     /// Thumbnails kept for offline use ("Keep Covers Offline").
@@ -17,6 +18,28 @@ struct CoverLoader: Sendable {
     var serverUnavailable = false
     /// The host caches are filed under (the profile's, fixed: switching addresses keeps the caches).
     var cacheHost: String?
+
+    init(
+        client: CWAClient,
+        pipeline: ImagePipeline,
+        offline: OfflineCoverStore? = nil,
+        serverUnavailable: Bool = false,
+        cacheHost: String? = nil
+    ) {
+        self.client = client
+        self.pipeline = pipeline
+        self.offline = offline
+        self.serverUnavailable = serverUnavailable
+        self.cacheHost = cacheHost
+    }
+
+    static func == (lhs: CoverLoader, rhs: CoverLoader) -> Bool {
+        lhs.id == rhs.id
+            && lhs.serverUnavailable == rhs.serverUnavailable
+            && lhs.cacheHost == rhs.cacheHost
+            && lhs.offline === rhs.offline
+            && lhs.pipeline === rhs.pipeline
+    }
 
     /// A pipeline with a memory cache and, when `diskCacheName` is given, a disk cache of the
     /// original image data (300 MB). Covers are keyed by `cacheKey`, not by URL, because the

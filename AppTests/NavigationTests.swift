@@ -310,6 +310,16 @@ struct NavigatorTests {
         first(.attention)
         #expect(stack.path.count == 1)
         #expect(BrowseRoutePusher(stack) == first, "appending routes must not change environment equality")
+
+        let selectionA = BookSelection()
+        let selectionB = BookSelection()
+        #expect(SelectionStarter(selectionA) == SelectionStarter(selectionA))
+        #expect(SelectionStarter(selectionA) != SelectionStarter(selectionB))
+
+        let scrollA = EditorScrollTarget()
+        let scrollB = EditorScrollTarget()
+        #expect(EditorScroller(scrollA) == EditorScroller(scrollA))
+        #expect(EditorScroller(scrollA) != EditorScroller(scrollB))
     }
 
     @Test func swipingThroughAllTabsToSettingsStaysResponsiveOnline() async throws {

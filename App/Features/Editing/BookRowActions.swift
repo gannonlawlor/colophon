@@ -1,11 +1,30 @@
 import LibraryStore
 import SwiftUI
 
+/// Stable, `Equatable` handle for starting bulk selection on a book list or grid without
+/// rewriting `EnvironmentValues` with a fresh closure on every render.
+struct SelectionStarter: Equatable {
+    private let selection: BookSelection
+
+    init(_ selection: BookSelection) {
+        self.selection = selection
+    }
+
+    @MainActor
+    func callAsFunction(_ id: Int) {
+        selection.begin(with: id)
+    }
+
+    static func == (lhs: SelectionStarter, rhs: SelectionStarter) -> Bool {
+        lhs.selection === rhs.selection
+    }
+}
+
 extension EnvironmentValues {
     /// The regular shelf a book list shows, so its rows offer "Remove from this shelf".
     @Entry var shelfContext: ShelfSummary?
     /// Starts selection mode on the list showing the row (`nil` where lists cannot select).
-    @Entry var startSelection: ((Int) -> Void)?
+    @Entry var startSelection: SelectionStarter?
 }
 
 extension View {
@@ -146,7 +165,7 @@ private struct BookActionsMenu: View {
     let actions: LibraryActions
     let blocked: String?
     let shelf: ShelfSummary?
-    let startSelection: ((Int) -> Void)?
+    let startSelection: SelectionStarter?
     @Environment(AppModel.self) private var app
 
     var body: some View {

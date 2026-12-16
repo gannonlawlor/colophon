@@ -158,7 +158,7 @@ struct BookCollectionView<Header: View>: View {
             isPinnedVisible: headerPinnedVisible,
             hasSearchBar: hasSearchBar
         )
-        .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
+        .environment(\.startSelection, selection.map(SelectionStarter.init))
         .accessibilityIdentifier("library.list")
     }
 
@@ -201,7 +201,7 @@ struct BookCollectionView<Header: View>: View {
             isPinnedVisible: headerPinnedVisible,
             hasSearchBar: hasSearchBar
         )
-        .environment(\.startSelection, selection.map { selection in { id in selection.begin(with: id) } })
+        .environment(\.startSelection, selection.map(SelectionStarter.init))
         .accessibilityIdentifier("library.grid")
     }
 }

@@ -72,7 +72,7 @@ private struct RecentlyAddedList: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .environment(\.startSelection) { id in selection.begin(with: id) }
+            .environment(\.startSelection, SelectionStarter(selection))
         }
         .safeAreaInset(edge: .bottom) {
             if selection.isActive {

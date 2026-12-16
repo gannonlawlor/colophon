@@ -3,8 +3,6 @@ import SwiftUI
 
 /// The Library tab: the whole library with persisted layout and sort.
 struct LibraryView: View {
-    @Environment(AppModel.self) private var app
-
     /// False inside the iPad sidebar, whose detail column provides the stack.
     var embedsStack = true
 
@@ -274,7 +272,10 @@ private struct CollectionContent: View {
         // The layout is one preference for every collection: pick up a change made elsewhere.
         .onAppear {
             model.adoptSavedLayout()
-            if role == .search { recentSearches = app.preferences.recentSearches }
+            if role == .search {
+                let next = app.preferences.recentSearches
+                if recentSearches != next { recentSearches = next }
+            }
         }
         .onSubmit(of: .search) {
             if role == .search { recordCurrentSearch() }
