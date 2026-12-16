@@ -1376,6 +1376,17 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): tested both `Search → Series → Book Detail → Back → Back` (confirming `BookDetailScreen` opens directly and Search's search field remains visible on return) and `Search → "meridian" → live Series suggestion → Book Detail`; `make test` passes.
 - **Not verified**: physical device or iPad sidebar by eye.
 
+### Full navigation stack audit: unify Settings, Wishlist, pendingBook, and AttentionFixView onto `NavigationPath` (2026-12-16)
+
+- Audited every `NavigationStack`, `navigationDestination`, and `NavigationLink` across `App/` and fixed four remaining sites that mixed `.navigationDestination(item:)` or inline `NavigationLink { ... }` with `BrowseRoute` pushes:
+  - Replaced `PlacePusher` (`.navigationDestination(item: $pushed)`) and `inNavigationStack` by wrapping `SettingsView` in `TabStack(tab: .settings)`, adding `.wishlist`, `.wishlistItem(Int64)`, `.uploads`, and `.admin` to `BrowseRoute` (`BookCollectionView.swift`), and routing Settings' Needs Attention / Wishlist / Uploads / Server Administration links and deep links through `TabStackRoutes` (`TabStack.swift`).
+  - Replaced `PendingBookModifier`'s `.navigationDestination(item: $shown)` (`SidebarRootView.swift`) with `pushBrowseRoute(.book(id))`, preventing deep-linked / Spotlight / Widget books on iPad from re-presenting over author/series/tag/book links tapped inside `BookDetailScreen`.
+  - Switched `WishlistList` → `WishlistItemDetail` (`WishlistView.swift`) from an inline `NavigationLink` to `NavigationLink(value: BrowseRoute.wishlistItem(item.id))` so `Wishlist → Item → Open in Library` stays on the same `NavigationPath`.
+  - Switched `AttentionFixView` (`AttentionFixFlow.swift`) to `PathNavigationStack` + `.browseDestinations()` + `NavigationLink("Open Book", value: BrowseRoute.book(id))` (previously missing `.browseDestinations()`, so tapping author/series/tag/book inside Open Book did nothing), and switched `ISBNScanSheet` (`ISBNScanView.swift`) to `PathNavigationStack`.
+  - Verified `MetadataFetchView.swift` (`.navigationDestination(isPresented: $editingProviders)` + `.navigationDestination(for: MetadataProposal.self)` inside a non-path `NavigationStack`) and `FilterSheet.swift` (value-only) are leaf/safe, and all remaining inline `NavigationLink`s lead only to leaf screens that never push `BrowseRoute` values.
+- **Verified**: `make test` passes (including new `tabStackRoutesEveryDestinationThroughNavigationPath` in `AppTests/NavigationTests.swift`).
+- **Not verified**: physical device or iPad sidebar by eye.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

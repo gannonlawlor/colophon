@@ -300,91 +300,23 @@ enum FileDrop {
 }
 
 extension View {
-    /// Opens `AppNavigator.pendingBook` on this navigation stack (deep links, Spotlight,
-    /// intents). With a tab, only while that tab is showing; without one (the sidebar's detail
-    /// column, which shows one place at a time), always.
-    func pendingBook(_ tab: AppNavigator.Tab? = nil) -> some View {
-        modifier(PendingBookModifier(tab: tab))
+    /// Opens `AppNavigator.pendingBook` on the enclosing `PathNavigationStack`'s path (deep links,
+    /// Spotlight, intents), so links inside the opened book share the same `NavigationPath`.
+    func pendingBook() -> some View {
+        modifier(PendingBookModifier())
     }
 }
 
 private struct PendingBookModifier: ViewModifier {
-    let tab: AppNavigator.Tab?
     @Environment(AppModel.self) private var app
-    @State private var shown: Int?
+    @Environment(\.pushBrowseRoute) private var pushBrowseRoute
 
     func body(content: Content) -> some View {
         content
-            .navigationDestination(item: $shown) { id in BookDetailScreen(bookID: id) }
             .onChange(of: app.navigator.pendingBook, initial: true) { _, id in
-                guard let id, tab == nil || app.navigator.tab == tab else { return }
-                shown = id
+                guard let id else { return }
+                pushBrowseRoute(.book(id))
                 app.navigator.pendingBook = nil
-            }
-    }
-}
-
-extension View {
-    /// On iPhone, the places that live under Settings (Needs Attention, the Wishlist, Uploads
-    /// and administration) are pushed onto its stack when the navigator asks for them. The
-    /// other tabs do the same for Recently Added and shelves with their navigation paths
-    /// (`TabStack`).
-    func pushesPlaces(_ places: [AppNavigator.Destination]) -> some View {
-        modifier(PlacePusher(places: places))
-    }
-}
-
-private struct PlacePusher: ViewModifier {
-    let places: [AppNavigator.Destination]
-    @Environment(AppModel.self) private var app
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var pushed: AppNavigator.Destination?
-    /// Whether the pushed place is on screen. A second tap on the tab pops the stack to its
-    /// root but leaves `pushed` set, and a place asked for after that would not be shown.
-    @State private var pushedIsVisible = false
-    @State private var pendingPush: Task<Void, Never>?
-
-    /// Pushes `destination`. When the item is set but its place is not showing (popped by the
-    /// tab, or under something pushed over it), the item is cleared first.
-    private func push(_ destination: AppNavigator.Destination) {
-        pendingPush?.cancel()
-        guard pushed != nil, !pushedIsVisible else {
-            pushed = destination
-            return
-        }
-        pushed = nil
-        pendingPush = Task {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard !Task.isCancelled else { return }
-            pushed = destination
-        }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .navigationDestination(item: $pushed) { destination in
-                Group {
-                switch destination {
-                case .attention:
-                    NeedsAttentionView()
-                case .wishlist:
-                    WishlistList()
-                case .uploads:
-                    UploadsScreen()
-                case .admin:
-                    if let admin = app.makeAdminModel() { AdminView(model: admin) }
-                default:
-                    EmptyView()
-                }
-                }
-                .onAppear { pushedIsVisible = true }
-                .onDisappear { pushedIsVisible = false }
-            }
-            .onChange(of: app.navigator.requestID, initial: true) {
-                // The sidebar shows these places itself.
-                guard sizeClass != .regular else { return }
-                let destination = app.navigator.destination
-                if places.contains(destination) { push(destination) }
             }
     }
 }

@@ -15,10 +15,15 @@ enum BrowseRoute: Hashable {
     case attentionRule(AttentionRule)
     /// Books dismissed from a rule.
     case attentionDismissed(AttentionRule)
-    /// Recently Added and the shelf list: on iPhone they are pushed on the Library tab when
+    /// Recently Added and the shelf list: on iPhone they are pushed on the Home tab when
     /// they have no tab of their own.
     case recentlyAdded
     case shelves
+    /// The Wishlist, an individual wishlist item, Uploads, and Server Administration.
+    case wishlist
+    case wishlistItem(Int64)
+    case uploads
+    case admin
 }
 
 /// A filtered collection opened from elsewhere in the app.
@@ -35,9 +40,17 @@ struct CollectionPreset: Hashable {
 }
 
 extension View {
-    /// Destinations for `BrowseRoute`; attach once inside each tab's `NavigationStack`.
+    /// Destinations for `BrowseRoute`; attach once inside each `NavigationStack`.
     func browseDestinations() -> some View {
-        navigationDestination(for: BrowseRoute.self) { route in
+        modifier(BrowseDestinationsModifier())
+    }
+}
+
+private struct BrowseDestinationsModifier: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content.navigationDestination(for: BrowseRoute.self) { route in
             switch route {
             case .book(let id):
                 BookDetailScreen(bookID: id)
@@ -55,6 +68,16 @@ extension View {
                 RecentlyAddedView()
             case .shelves:
                 ShelvesView()
+            case .wishlist:
+                WishlistList()
+            case .wishlistItem(let id):
+                WishlistItemDetail(itemID: id)
+            case .uploads:
+                UploadsScreen()
+            case .admin:
+                if let admin = app.makeAdminModel() {
+                    AdminView(model: admin)
+                }
             }
         }
     }

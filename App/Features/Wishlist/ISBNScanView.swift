@@ -11,7 +11,7 @@ struct ISBNScanSheet: View {
     @State var model: ISBNLookupModel
 
     var body: some View {
-        NavigationStack {
+        PathNavigationStack {
             Group {
                 if model.isbn == nil {
                     ISBNEntryView(model: model)

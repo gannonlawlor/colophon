@@ -13,14 +13,18 @@ struct SettingsView: View {
     /// False inside the iPad sidebar, whose detail column provides the stack.
     var embedsStack = true
 
-    /// Places the navigator can ask this tab to show (deep links, intents, other screens).
-    private static var pushedPlaces: [AppNavigator.Destination] {
-        [.attention, .wishlist, .uploads, .admin]
+    var body: some View {
+        if embedsStack {
+            TabStack(tab: .settings) { screen }
+        } else {
+            screen
+                .browseDestinations()
+                .pendingBook()
+        }
     }
 
-    var body: some View {
-        Group {
-            Form {
+    private var screen: some View {
+        Form {
                 Section("Account") {
                     if let account = app.session?.account {
                         NavigationLink {
@@ -62,24 +66,18 @@ struct SettingsView: View {
                         Label("Recent Sends", systemImage: "paperplane")
                     }
                     .accessibilityIdentifier("settings.recentSends")
-                    NavigationLink {
-                        UploadsScreen()
-                    } label: {
+                    NavigationLink(value: BrowseRoute.uploads) {
                         Label("Uploads", systemImage: "arrow.up.doc")
                     }
                     .accessibilityIdentifier("settings.uploads")
-                    NavigationLink {
-                        WishlistList()
-                    } label: {
+                    NavigationLink(value: BrowseRoute.wishlist) {
                         Label("Wishlist", systemImage: "star")
                     }
                     .accessibilityIdentifier("settings.wishlist")
                 }
-                if app.showsAdmin, let admin = app.makeAdminModel() {
+                if app.showsAdmin, app.session != nil {
                     Section {
-                        NavigationLink {
-                            AdminView(model: admin)
-                        } label: {
+                        NavigationLink(value: BrowseRoute.admin) {
                             Label("Server Administration", systemImage: "server.rack")
                         }
                         .accessibilityIdentifier("settings.admin")
@@ -167,9 +165,6 @@ struct SettingsView: View {
             .trackRootTabHeaderScroll(isHidden: $headerHidden, enabled: app.navigator.usesTabs)
             .serverStatusBanner()
             .rootTabHeaderStyle(title: "Settings", isHidden: headerHidden, enabled: app.navigator.usesTabs)
-            .browseDestinations()
-            .pendingBook(.settings)
-            .pushesPlaces(Self.pushedPlaces)
             .confirmationDialog("Sign out and delete the local library?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await app.signOut() } }
             }
@@ -180,7 +175,5 @@ struct SettingsView: View {
                 app.offlineCovers.refreshUsage()
                 app.diagnosticReports.refresh()
             }
-        }
-        .inNavigationStack(embedsStack)
     }
 }

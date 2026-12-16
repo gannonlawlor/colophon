@@ -153,17 +153,3 @@ struct PathNavigationStack<Content: View>: View {
         .environment(\.pushBrowseRoute) { path.append($0) }
     }
 }
-
-extension View {
-    /// Wraps the view in a `PathNavigationStack` when `wrap` is true (tab roots); the iPad sidebar's
-    /// detail column supplies one stack itself, because swapping views that each own a stack
-    /// in the detail column does not update it.
-    @ViewBuilder
-    func inNavigationStack(_ wrap: Bool) -> some View {
-        if wrap {
-            PathNavigationStack { self }
-        } else {
-            self
-        }
-    }
-}

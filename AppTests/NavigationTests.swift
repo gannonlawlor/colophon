@@ -1,4 +1,5 @@
 import Foundation
+import LibraryStore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -19,6 +20,24 @@ struct NavigatorTests {
             #expect(AppNavigator.tab(for: destination) == .settings, "\(destination) lives under Settings on iPhone")
         }
         #expect(AppNavigator.Tab.allCases == [.home, .library, .search, .settings], "tab bar order")
+    }
+
+    @Test func tabStackRoutesEveryDestinationThroughNavigationPath() {
+        let shelf = ShelfSummary(id: 4, serverID: 4, kind: .regular, name: "Read Next", isPublic: false, icon: nil, bookCount: 3)
+        #expect(TabStackRoutes.routes(for: .home, on: .home, shelf: { _ in nil }) == [])
+        #expect(TabStackRoutes.routes(for: .recentlyAdded, on: .home, shelf: { _ in nil }) == [.recentlyAdded])
+        #expect(TabStackRoutes.routes(for: .shelves, on: .home, shelf: { _ in nil }) == [.shelves])
+        #expect(TabStackRoutes.routes(for: .shelf(4), on: .home, shelf: { $0 == 4 ? shelf : nil }) == [.shelf(shelf)])
+        #expect(TabStackRoutes.routes(for: .shelf(99), on: .home, shelf: { _ in nil }) == [.shelves])
+        #expect(TabStackRoutes.routes(for: .library, on: .library, shelf: { _ in nil }) == [])
+        #expect(TabStackRoutes.routes(for: .search, on: .search, shelf: { _ in nil }) == [])
+        #expect(TabStackRoutes.routes(for: .settings, on: .settings, shelf: { _ in nil }) == [])
+        #expect(TabStackRoutes.routes(for: .attention, on: .settings, shelf: { _ in nil }) == [.attention])
+        #expect(TabStackRoutes.routes(for: .wishlist, on: .settings, shelf: { _ in nil }) == [.wishlist])
+        #expect(TabStackRoutes.routes(for: .uploads, on: .settings, shelf: { _ in nil }) == [.uploads])
+        #expect(TabStackRoutes.routes(for: .admin, on: .settings, shelf: { _ in nil }) == [.admin])
+        #expect(TabStackRoutes.routes(for: .attention, on: .home, shelf: { _ in nil }) == nil)
+        #expect(TabStackRoutes.routes(for: .recentlyAdded, on: .settings, shelf: { _ in nil }) == nil)
     }
 
     @Test func swipingMovesToTheTabBesideAndStopsAtTheEnds() {

@@ -44,8 +44,24 @@ struct TabStack<Root: View>: View {
     /// What `destination` puts on this tab's stack (empty: the tab's root); `nil` when it is
     /// not shown here.
     private func routes(for destination: AppNavigator.Destination) -> [BrowseRoute]? {
+        TabStackRoutes.routes(for: destination, on: tab, shelf: shelf(_:))
+    }
+
+    private func shelf(_ id: Int64) -> ShelfSummary? {
+        try? app.store.shelves().first { $0.id == id }
+    }
+}
+
+enum TabStackRoutes {
+    /// What `destination` puts on `tab`'s stack (empty: the tab's root); `nil` when it is
+    /// not shown on this tab.
+    static func routes(
+        for destination: AppNavigator.Destination,
+        on tab: AppNavigator.Tab,
+        shelf: (Int64) -> ShelfSummary?
+    ) -> [BrowseRoute]? {
         switch (tab, destination) {
-        case (.home, .home), (.library, .library), (.search, .search):
+        case (.home, .home), (.library, .library), (.search, .search), (.settings, .settings):
             return []
         case (.home, .recentlyAdded):
             return [.recentlyAdded]
@@ -53,13 +69,17 @@ struct TabStack<Root: View>: View {
             return [.shelves]
         case (.home, .shelf(let id)):
             return [shelf(id).map(BrowseRoute.shelf) ?? .shelves]
+        case (.settings, .attention):
+            return [.attention]
+        case (.settings, .wishlist):
+            return [.wishlist]
+        case (.settings, .uploads):
+            return [.uploads]
+        case (.settings, .admin):
+            return [.admin]
         default:
             return nil
         }
-    }
-
-    private func shelf(_ id: Int64) -> ShelfSummary? {
-        try? app.store.shelves().first { $0.id == id }
     }
 }
 

@@ -80,9 +80,7 @@ struct WishlistList: View {
     }
 
     private func row(_ item: WishlistItem) -> some View {
-        NavigationLink {
-            WishlistItemDetail(itemID: item.id)
-        } label: {
+        NavigationLink(value: BrowseRoute.wishlistItem(item.id)) {
             WishlistRow(item: item)
         }
         .swipeActions {

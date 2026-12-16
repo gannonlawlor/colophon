@@ -102,7 +102,7 @@ struct AttentionFixView: View {
     @State private var otherProblems: [AttentionRule] = []
 
     var body: some View {
-        NavigationStack {
+        PathNavigationStack {
             Group {
                 if !model.hasLoaded {
                     ProgressView()
@@ -120,6 +120,7 @@ struct AttentionFixView: View {
                         .accessibilityIdentifier("fix.done")
                 }
             }
+            .browseDestinations()
         }
         .task { await model.run() }
         .task(id: model.current) {
@@ -171,7 +172,7 @@ struct AttentionFixView: View {
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
-                        NavigationLink("Open Book") { BookDetailScreen(bookID: id) }
+                        NavigationLink("Open Book", value: BrowseRoute.book(id))
                             .font(.footnote)
                     }
                     actions(book)
