@@ -1369,6 +1369,13 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - **Verified** (iPhone 18 Pro simulator, iOS 27.2): visually checked scrolled headers and mid-swipe-back frames across all four tabs (`Home → Series`, `Library → Book Detail`, `Search → Author`, `Settings → Kobo Sync`); `make test` passes (including updated `NavigatorTests`).
 - **Not verified**: physical device.
 
+### Push Search presets and Needs Attention dismissed through `NavigationPath` (2026-12-15)
+
+- Removed `.navigationDestination(item: $selectedPreset)` from `CollectionContent` (`LibraryView.swift`) and `.navigationDestination(isPresented: $showsDismissed)` from `AttentionRuleScreen` (`NeedsAttentionView.swift`), which conflicted with `TabStack`'s `NavigationStack(path: $path)` and pushed a duplicate series/author/tag screen on top of `BookDetailScreen` when tapping a book inside a Search browse result.
+- Added `EnvironmentValues.pushBrowseRoute` and `PathNavigationStack` (`AppNavigator.swift`, wired in `TabStack.swift` and `SidebarRootView.swift`); switched `SearchBrowseView` (`SearchDiscoveryView.swift`) tags/series/authors to `NavigationLink(value: BrowseRoute.collection(...))`, kept `SearchSuggestionsStrip` and `AttentionRuleScreen`'s Dismissed button as plain `Button`s calling `pushBrowseRoute(...)` (compatible with `List` rows), and gated Search's `.navigationBarDrawer` collapse on `headerHidden` so the search field stays visible after popping back to the top of Search.
+- **Verified** (iPhone 18 Pro simulator, iOS 27.2): tested both `Search → Series → Book Detail → Back → Back` (confirming `BookDetailScreen` opens directly and Search's search field remains visible on return) and `Search → "meridian" → live Series suggestion → Book Detail`; `make test` passes.
+- **Not verified**: physical device or iPad sidebar by eye.
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

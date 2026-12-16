@@ -89,7 +89,7 @@ struct SidebarRootView: View {
             .accessibilityIdentifier("sidebar")
         } detail: {
             // One stack for every place (their own stacks are switched off here).
-            NavigationStack {
+            PathNavigationStack {
                 detail(navigator.destination)
             }
             .id(DetailKey(destination: navigator.destination, request: navigator.requestID))

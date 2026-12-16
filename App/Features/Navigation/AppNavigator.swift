@@ -134,14 +134,34 @@ extension UTType {
     static let colophonBook = UTType(exportedAs: "com.jackabee.colophon.book")
 }
 
+extension EnvironmentValues {
+    /// Appends a `BrowseRoute` onto the enclosing `NavigationStack`'s `NavigationPath`, so buttons
+    /// inside `List` rows (where `NavigationLink` would turn the whole row into one link) can push
+    /// through the same path as `NavigationLink(value:)` without mixing `.navigationDestination(item:)`.
+    @Entry var pushBrowseRoute: (BrowseRoute) -> Void = { _ in }
+}
+
+/// A `NavigationStack` backed by a `NavigationPath` that exposes `pushBrowseRoute` to descendants.
+struct PathNavigationStack<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var path = NavigationPath()
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content()
+        }
+        .environment(\.pushBrowseRoute) { path.append($0) }
+    }
+}
+
 extension View {
-    /// Wraps the view in a `NavigationStack` when `wrap` is true (tab roots); the iPad sidebar's
+    /// Wraps the view in a `PathNavigationStack` when `wrap` is true (tab roots); the iPad sidebar's
     /// detail column supplies one stack itself, because swapping views that each own a stack
     /// in the detail column does not update it.
     @ViewBuilder
     func inNavigationStack(_ wrap: Bool) -> some View {
         if wrap {
-            NavigationStack { self }
+            PathNavigationStack { self }
         } else {
             self
         }

@@ -158,6 +158,7 @@ private struct CollectionContent: View {
     let accessory: (() -> AnyView)?
 
     @Environment(AppModel.self) private var app
+    @Environment(\.pushBrowseRoute) private var pushBrowseRoute
     @State private var showsFilters = false
     @State private var showsAddBooks = false
     /// Why Add Books cannot upload for this account (shown instead of the sheet).
@@ -167,7 +168,6 @@ private struct CollectionContent: View {
     @State private var searchBrowse = LiveQuery(SearchBrowseOverview.empty)
     @State private var suggestions = SearchSuggestions.empty
     @State private var recentSearches: [String] = []
-    @State private var selectedPreset: CollectionPreset?
     @State private var headerHidden = false
 
     /// Root tabs on iPhone hide their header once scrolled down.
@@ -210,9 +210,6 @@ private struct CollectionContent: View {
                         app.preferences.clearRecentSearches()
                         recentSearches = []
                     },
-                    onPickPreset: { preset in
-                        selectedPreset = preset
-                    },
                     headerHidden: $headerHidden,
                     hidesHeaderOnScroll: hidesHeaderOnScroll,
                     headerPinnedVisible: headerPinnedVisible
@@ -252,7 +249,7 @@ private struct CollectionContent: View {
         .rootTabHeaderStyle(title: title, isHidden: headerHidden, enabled: hidesHeaderOnScroll)
         .modifier(CollectionSearch(
             isShown: showsSearchField,
-            collapsesOnScroll: hidesHeaderOnScroll && role == .search,
+            collapsesOnScroll: hidesHeaderOnScroll && role == .search && headerHidden,
             text: $model.searchText,
             isPresented: $searchPresented
         ))
@@ -281,9 +278,6 @@ private struct CollectionContent: View {
         }
         .onSubmit(of: .search) {
             if role == .search { recordCurrentSearch() }
-        }
-        .navigationDestination(item: $selectedPreset) { preset in
-            PresetCollectionScreen(preset: preset)
         }
         .task(id: model.collection.generation) { await model.collection.run() }
         .task { await totalBooks.follow(app.store.observeTotalBookCount()) }
@@ -353,7 +347,7 @@ private struct CollectionContent: View {
             if role == .search, !suggestions.isEmpty {
                 SearchSuggestionsStrip(suggestions: suggestions) { preset in
                     recordCurrentSearch()
-                    selectedPreset = preset
+                    pushBrowseRoute(.collection(preset))
                 }
             }
             if !model.filters.chips.isEmpty {

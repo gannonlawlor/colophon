@@ -159,10 +159,10 @@ private struct RuleRow: View {
 struct AttentionRuleScreen: View {
     let rule: AttentionRule
     @Environment(AppModel.self) private var app
+    @Environment(\.pushBrowseRoute) private var pushBrowseRoute
     @State private var counts = LiveQuery<[AttentionRule: AttentionCount]>([:])
     @State private var fixing: AttentionFixModel?
     @State private var batchAutoTag: BatchAutoTagModel?
-    @State private var showsDismissed = false
 
     var body: some View {
         let archived = app.attention.archivedFilter
@@ -219,7 +219,7 @@ struct AttentionRuleScreen: View {
                             // A button, not a link: several controls share this list row, and a
                             // link would make the whole row open it.
                             Button {
-                                showsDismissed = true
+                                pushBrowseRoute(.attentionDismissed(rule))
                             } label: {
                                 Label("Dismissed (\(dismissed))", systemImage: "eye.slash")
                                     .font(.footnote)
@@ -233,9 +233,6 @@ struct AttentionRuleScreen: View {
         )
         .task(id: archived) {
             await counts.follow(app.store.observeAttentionCounts([rule], archived: archived))
-        }
-        .navigationDestination(isPresented: $showsDismissed) {
-            AttentionDismissedScreen(rule: rule)
         }
         .fullScreenCover(item: $fixing) { model in
             AttentionFixView(model: model)

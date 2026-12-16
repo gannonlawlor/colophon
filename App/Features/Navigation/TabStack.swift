@@ -18,6 +18,7 @@ struct TabStack<Root: View>: View {
         NavigationStack(path: $path) {
             root().browseDestinations()
         }
+        .environment(\.pushBrowseRoute) { path.append($0) }
         .onChange(of: app.navigator.requestID, initial: true) { follow(app.navigator) }
     }
 

@@ -9,7 +9,6 @@ struct SearchBrowseView: View {
     let onPickQuery: (String) -> Void
     let onRemoveRecent: (String) -> Void
     let onClearRecents: () -> Void
-    let onPickPreset: (CollectionPreset) -> Void
     var headerHidden: Binding<Bool>?
     var hidesHeaderOnScroll = false
     var headerPinnedVisible = false
@@ -129,9 +128,7 @@ struct SearchBrowseView: View {
             FlowLayout(spacing: 8) {
                 ForEach(overview.popularTags) { tag in
                     if let id = tag.valueID {
-                        Button {
-                            onPickPreset(.value(.tag, NamedValue(id: id, name: tag.name)))
-                        } label: {
+                        NavigationLink(value: BrowseRoute.collection(.value(.tag, NamedValue(id: id, name: tag.name)))) {
                             HStack(spacing: 5) {
                                 Image(systemName: "tag.fill")
                                     .font(.caption2)
@@ -173,9 +170,7 @@ struct SearchBrowseView: View {
             VStack(spacing: 0) {
                 ForEach(Array(values.enumerated()), id: \.element.id) { index, value in
                     if let id = value.valueID {
-                        Button {
-                            onPickPreset(.value(facet, NamedValue(id: id, name: value.name)))
-                        } label: {
+                        NavigationLink(value: BrowseRoute.collection(.value(facet, NamedValue(id: id, name: value.name)))) {
                             HStack(spacing: 10) {
                                 Image(systemName: icon)
                                     .font(.subheadline)
