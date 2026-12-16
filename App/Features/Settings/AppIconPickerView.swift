@@ -11,23 +11,37 @@ struct AppIconSettingsSection: View {
 
 /// Navigation row to the App Icon colorway picker (used in Appearance on iPhone, or directly in Preferences on iPad).
 struct AppIconNavigationRow: View {
+    var usesSettingsRoute = false
     @State private var currentIcon = AppIconOption(alternateIconName: UIApplication.shared.alternateIconName)
 
     var body: some View {
-        NavigationLink {
-            AppIconPickerView()
-        } label: {
-            HStack(spacing: 12) {
-                AppIconPreview(option: currentIcon, size: 28)
-                Text("App Icon")
-                Spacer()
-                Text(currentIcon.title)
-                    .foregroundStyle(.secondary)
+        Group {
+            if usesSettingsRoute {
+                NavigationLink(value: SettingsRoute.appIcon) {
+                    label
+                }
+            } else {
+                NavigationLink {
+                    AppIconPickerView()
+                } label: {
+                    label
+                }
             }
         }
         .accessibilityIdentifier("settings.appIcon")
         .onAppear {
-            currentIcon = AppIconOption(alternateIconName: UIApplication.shared.alternateIconName)
+            let next = AppIconOption(alternateIconName: UIApplication.shared.alternateIconName)
+            if currentIcon != next { currentIcon = next }
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: 12) {
+            AppIconPreview(option: currentIcon, size: 28)
+            Text("App Icon")
+            Spacer()
+            Text(currentIcon.title)
+                .foregroundStyle(.secondary)
         }
     }
 }

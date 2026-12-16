@@ -1394,6 +1394,16 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed.
 - New since `0.1 (13)`: fixed interactive swipe-back bar/title/chevron jump on scrolled tabs (`12acc61`, `7064f55`), fixed `Search → Series/Author/Tag → Book Detail` pushing a duplicate collection screen (`75da798`), and unified the remaining Settings (`PlacePusher`), iPad `pendingBook`, Wishlist, and `AttentionFixView` navigation stacks onto `BrowseRoute` and `NavigationPath` (`750dc93`). Not yet run on a physical device.
 
+### Fix Settings freeze / 0x8BADF00D watchdog crash from `pushBrowseRoute` environment invalidation (2026-12-16)
+
+- **Symptom** (device logs from TestFlight `0.1 (15)`, iPhone 18,1 / iOS 27.2.1): sliding through tabs to Settings froze the app at 100% CPU, grew memory from `51 MB → 2.76 GB`, and terminated with `0x8BADF00D` (`scene-update watchdog`) inside `CA::Transaction::flush → _UIHostingView.layoutSubviews → ViewGraphRootValueUpdater.render → UIView._wrappedProcessTraitChanges / _UICustomTraitStorage` with `key path setter for EnvironmentValues.pushBrowseRoute` in the hot stack.
+- **Root cause & fixes**:
+  - Replaced the raw closure `EnvironmentValues.pushBrowseRoute: (BrowseRoute) -> Void` with an identity-`Equatable` `BrowseRoutePusher` backed by a `@State` `BrowseRouteStack` (`AppNavigator.swift`, `TabStack.swift`) so re-evaluating `TabStack` or `PathNavigationStack` never rewrites `EnvironmentValues` or cascades UIKit `_UICustomTraitStorage` trait updates down the `NavigationStack`.
+  - Isolated `SettingsScreen` as a child `View` struct inside `TabStack(tab: .settings)` (`SettingsView.swift`), converted all Settings root links to value-based `SettingsRoute` destinations (eliminating mixed closure/value links inside `Form` inside `NavigationStack(path:)`), and decoupled `RootTabHeaderScrollTracker` (`TabStack.swift`) from reading `isHidden` inside `onScrollGeometryChange`'s transform via `TabHeaderScrollPolicy.ScrollZone`.
+  - Moved `OfflineCovers` disk-cache usage scanning (`OfflineCoverStore.usage` + Nuke `DataCache.totalSize`) off `@MainActor` (`refreshUsageInBackground()` in `OfflineCovers.swift`, triggered from `.task` in `SettingsScreen`) and guarded unchanged `@Observable` assignments in `OfflineCovers` and `DiagnosticReports` so appearing on Settings never triggers redundant `libswiftObservation` updates synchronously during layout.
+- **Verified**: `make test` and `make test-optimized` (`-O`) both pass, including new `browseRoutePusherPreservesIdentityEqualityAcrossPushes` and `swipingThroughAllTabsToSettingsStaysResponsiveOnline` in `AppTests/NavigationTests.swift`.
+- **Not verified**: physical device (needs a new TestFlight build; next build number is `16` since App Store Connect numbered the `0.1 (14)` upload as `15`).
+
 ## Unverified (all phases)
 
 Nothing has touched the owner's servers. Against the local test server everything is verified except:

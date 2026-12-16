@@ -127,8 +127,33 @@ final class OfflineCovers {
     }
 
     func refreshUsage() {
-        usage = store.usage(host: host)
-        browsingCacheBytes = Int64((pipeline.configuration.dataCache as? DataCache)?.totalSize ?? 0)
+        let nextUsage = store.usage(host: host)
+        let nextCacheBytes = Int64((pipeline.configuration.dataCache as? DataCache)?.totalSize ?? 0)
+        if usage.count != nextUsage.count || usage.bytes != nextUsage.bytes {
+            usage = nextUsage
+        }
+        if browsingCacheBytes != nextCacheBytes {
+            browsingCacheBytes = nextCacheBytes
+        }
+    }
+
+    /// Computes cover cache disk usage off the main thread and only notifies observers when values change.
+    func refreshUsageInBackground() async {
+        let store = self.store
+        let host = self.host
+        let dataCache = pipeline.configuration.dataCache as? DataCache
+        let (nextUsage, nextCacheBytes) = await Task.detached(priority: .utility) {
+            let usage = store.usage(host: host)
+            let bytes = Int64(dataCache?.totalSize ?? 0)
+            return (usage, bytes)
+        }.value
+        guard !Task.isCancelled else { return }
+        if usage.count != nextUsage.count || usage.bytes != nextUsage.bytes {
+            usage = nextUsage
+        }
+        if browsingCacheBytes != nextCacheBytes {
+            browsingCacheBytes = nextCacheBytes
+        }
     }
 
     /// Deletes the browsing cover cache and the offline thumbnails, and turns the setting off.

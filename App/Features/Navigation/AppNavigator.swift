@@ -134,22 +134,54 @@ extension UTType {
     static let colophonBook = UTType(exportedAs: "com.jackabee.colophon.book")
 }
 
+/// Owns a `NavigationPath` for a `NavigationStack` so `BrowseRoutePusher` can compare by
+/// stable reference identity across view updates.
+@MainActor
+@Observable
+final class BrowseRouteStack {
+    var path = NavigationPath()
+
+    init() {}
+}
+
+/// Stable, `Equatable` callable handle for appending a `BrowseRoute` onto the enclosing
+/// `NavigationStack`'s `NavigationPath`. Using an equatable reference-identity handle instead
+/// of a raw closure avoids rewriting `EnvironmentValues` and cascading UIKit
+/// `_UICustomTraitStorage` trait updates down the stack whenever the host view re-evaluates.
+struct BrowseRoutePusher: Equatable {
+    private let stack: BrowseRouteStack?
+
+    init(_ stack: BrowseRouteStack? = nil) {
+        self.stack = stack
+    }
+
+    @MainActor
+    func callAsFunction(_ route: BrowseRoute) {
+        stack?.path.append(route)
+    }
+
+    static func == (lhs: BrowseRoutePusher, rhs: BrowseRoutePusher) -> Bool {
+        lhs.stack === rhs.stack
+    }
+}
+
 extension EnvironmentValues {
     /// Appends a `BrowseRoute` onto the enclosing `NavigationStack`'s `NavigationPath`, so buttons
     /// inside `List` rows (where `NavigationLink` would turn the whole row into one link) can push
     /// through the same path as `NavigationLink(value:)` without mixing `.navigationDestination(item:)`.
-    @Entry var pushBrowseRoute: (BrowseRoute) -> Void = { _ in }
+    @Entry var pushBrowseRoute = BrowseRoutePusher()
 }
 
 /// A `NavigationStack` backed by a `NavigationPath` that exposes `pushBrowseRoute` to descendants.
 struct PathNavigationStack<Content: View>: View {
     @ViewBuilder var content: () -> Content
-    @State private var path = NavigationPath()
+    @State private var navigation = BrowseRouteStack()
 
     var body: some View {
-        NavigationStack(path: $path) {
+        @Bindable var navigation = navigation
+        NavigationStack(path: $navigation.path) {
             content()
         }
-        .environment(\.pushBrowseRoute) { path.append($0) }
+        .environment(\.pushBrowseRoute, BrowseRoutePusher(navigation))
     }
 }

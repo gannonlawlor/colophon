@@ -54,7 +54,8 @@ final class DiagnosticReports {
     }
 
     func refresh() {
-        count = store.count
+        let next = store.count
+        if count != next { count = next }
     }
 
     func deleteAll() {

@@ -1,5 +1,7 @@
+import CWAClient
 import Foundation
 import LibraryStore
+import LibrarySync
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -296,5 +298,101 @@ struct NavigatorTests {
         let data = try JSONEncoder().encode(item)
         #expect(try JSONDecoder().decode(BookDragItem.self, from: data) == item)
         #expect(UTType.colophonBook.identifier == "com.jackabee.colophon.book")
+    }
+
+    @Test func browseRoutePusherPreservesIdentityEqualityAcrossPushes() {
+        let stack = BrowseRouteStack()
+        let other = BrowseRouteStack()
+        let first = BrowseRoutePusher(stack)
+        let second = BrowseRoutePusher(stack)
+        #expect(first == second)
+        #expect(first != BrowseRoutePusher(other))
+        first(.attention)
+        #expect(stack.path.count == 1)
+        #expect(BrowseRoutePusher(stack) == first, "appending routes must not change environment equality")
+    }
+
+    @Test func swipingThroughAllTabsToSettingsStaysResponsiveOnline() async throws {
+        let transport = FakeServerTransport()
+        let store = try LibraryStore.inMemory()
+        try store.addSyntheticBooks(count: 30)
+        try store.setSyncDate(Date(), for: SyncStateKey.lastFullSync)
+        let account = StoredAccount(serverURL: "http://cwa.test", username: "admin", password: "secret", customHeaders: [])
+        let dependencies = AppDependencies(
+            accountStore: InMemoryAccountStore(account),
+            libraryStore: store,
+            rateLimiter: LoginRateLimiter(limits: .init(perMinute: 10, perDay: 10)),
+            transport: transport
+        )
+        let app = AppModel(dependencies: dependencies)
+        await app.start(resetFirst: false)
+
+        let host = UIHostingController(rootView: MainTabView().environment(app))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+
+        func findTabBarController(in vc: UIViewController) -> UITabBarController? {
+            if let tabs = vc as? UITabBarController { return tabs }
+            for child in vc.children {
+                if let found = findTabBarController(in: child) { return found }
+            }
+            return nil
+        }
+
+        let tabs = try #require(findTabBarController(in: host))
+        // Walk Home -> Library -> Search -> Settings the same way TabSwipeInstaller commits a swipe.
+        for _ in 0..<3 {
+            let current = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
+            let container = try #require(current.view.superview)
+            let targetTab = TabSwipePhysics.adjacentTab(in: tabs, offset: 1)
+            let targetVC = try #require(targetTab?.viewController ?? TabSwipePhysics.adjacentTabController(in: tabs, offset: 1))
+            targetVC.loadViewIfNeeded()
+            let targetView = try #require(targetVC.view)
+            UIView.performWithoutAnimation {
+                targetView.frame = container.bounds
+                container.insertSubview(targetView, aboveSubview: current.view)
+                targetVC.beginAppearanceTransition(true, animated: false)
+                targetView.setNeedsLayout()
+                targetView.layoutIfNeeded()
+            }
+            try await Task.sleep(for: .milliseconds(80))
+            UIView.performWithoutAnimation {
+                targetVC.endAppearanceTransition()
+                targetView.removeFromSuperview()
+                app.navigator.selectAdjacentTab(1)
+                TabSwipePhysics.selectTab(targetTab, controller: targetVC, in: tabs)
+                tabs.tabBar.layoutIfNeeded()
+            }
+            try await Task.sleep(for: .milliseconds(120))
+        }
+        #expect(app.navigator.tab == .settings)
+
+        // Scroll Settings down past the header hide threshold and verify the main thread stays idle.
+        func findScrollViews(in view: UIView) -> [UIScrollView] {
+            var found: [UIScrollView] = []
+            if let sv = view as? UIScrollView { found.append(sv) }
+            for sub in view.subviews { found.append(contentsOf: findScrollViews(in: sub)) }
+            return found
+        }
+        let settingsVC = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
+        if let sv = findScrollViews(in: settingsVC.view).first {
+            for delta in [CGFloat(28), CGFloat(120), CGFloat(0)] {
+                sv.setContentOffset(CGPoint(x: 0, y: -sv.adjustedContentInset.top + delta), animated: false)
+                try await Task.sleep(for: .milliseconds(120))
+            }
+        }
+
+        let clock = ContinuousClock()
+        var maxTickGap: Duration = .zero
+        for _ in 0..<10 {
+            let t0 = clock.now
+            try await Task.sleep(for: .milliseconds(50))
+            let elapsed = clock.now - t0
+            if elapsed > maxTickGap { maxTickGap = elapsed }
+        }
+        #expect(maxTickGap < .milliseconds(500), "Settings tab must not stall the main thread (max tick gap: \(maxTickGap))")
     }
 }

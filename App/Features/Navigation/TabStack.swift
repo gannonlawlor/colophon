@@ -10,15 +10,16 @@ struct TabStack<Root: View>: View {
     @ViewBuilder var root: () -> Root
 
     @Environment(AppModel.self) private var app
-    @State private var path = NavigationPath()
+    @State private var navigation = BrowseRouteStack()
     /// The navigator request this stack last acted on.
     @State private var handledRequest: Int?
 
     var body: some View {
-        NavigationStack(path: $path) {
+        @Bindable var navigation = navigation
+        NavigationStack(path: $navigation.path) {
             root().browseDestinations()
         }
-        .environment(\.pushBrowseRoute) { path.append($0) }
+        .environment(\.pushBrowseRoute, BrowseRoutePusher(navigation))
         .onChange(of: app.navigator.requestID, initial: true) { follow(app.navigator) }
     }
 
@@ -29,15 +30,15 @@ struct TabStack<Root: View>: View {
         handledRequest = navigator.requestID
         guard navigator.tab == tab, let routes = routes(for: navigator.destination) else { return }
         if !routes.isEmpty {
-            path = NavigationPath(routes)
+            navigation.path = NavigationPath(routes)
         } else if navigator.requestID != navigator.tabRequestID {
             // Asked for itself, the tab starts from its root. Only choosing it in the tab bar
             // keeps what it shows.
-            path = NavigationPath()
+            navigation.path = NavigationPath()
         }
         if let book = navigator.pendingBook {
             navigator.pendingBook = nil
-            path.append(BrowseRoute.book(book))
+            navigation.path.append(BrowseRoute.book(book))
         }
     }
 
@@ -95,12 +96,25 @@ struct TabHeaderScrollPolicy: Equatable, Sendable {
     static let standard = TabHeaderScrollPolicy(hideThreshold: 24)
     static let withSearchBar = TabHeaderScrollPolicy(hideThreshold: 68)
 
+    enum ScrollZone: Equatable, Sendable {
+        case show
+        case hold
+        case hide
+    }
+
+    func zone(scrolledFromTop: CGFloat, isPinnedVisible: Bool) -> ScrollZone {
+        guard !isPinnedVisible else { return .show }
+        if scrolledFromTop > hideThreshold { return .hide }
+        if scrolledFromTop <= showThreshold { return .show }
+        return .hold
+    }
+
     func nextHiddenState(isHidden: Bool, scrolledFromTop: CGFloat, isPinnedVisible: Bool) -> Bool {
-        guard !isPinnedVisible else { return false }
-        if isHidden {
-            return scrolledFromTop > showThreshold
+        switch zone(scrolledFromTop: scrolledFromTop, isPinnedVisible: isPinnedVisible) {
+        case .show: return false
+        case .hide: return true
+        case .hold: return isHidden
         }
-        return scrolledFromTop > hideThreshold
     }
 }
 
@@ -142,16 +156,24 @@ private struct RootTabHeaderScrollTracker: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                guard enabled, !isPinnedVisible else { return false }
+            // Compute the hysteresis zone purely from scroll geometry without reading `isHidden`,
+            // so toggling `isHidden` never feeds back into `onScrollGeometryChange`.
+            .onScrollGeometryChange(for: TabHeaderScrollPolicy.ScrollZone.self) { geometry in
+                guard enabled, !isPinnedVisible else { return .show }
                 let scrollable = geometry.contentSize.height > geometry.containerSize.height + 1
-                guard scrollable || isHidden else { return false }
+                guard scrollable else { return .show }
                 let scrolledFromTop = geometry.contentOffset.y + geometry.contentInsets.top
-                return policy.nextHiddenState(isHidden: isHidden, scrolledFromTop: scrolledFromTop, isPinnedVisible: false)
-            } action: { _, shouldHide in
-                guard isHidden != shouldHide else { return }
+                return policy.zone(scrolledFromTop: scrolledFromTop, isPinnedVisible: false)
+            } action: { _, zone in
+                let next: Bool
+                switch zone {
+                case .show: next = false
+                case .hide: next = true
+                case .hold: return
+                }
+                guard isHidden != next else { return }
                 withAnimation(.easeInOut(duration: 0.22)) {
-                    isHidden = shouldHide
+                    isHidden = next
                 }
             }
             .onChange(of: isPinnedVisible) { _, pinned in

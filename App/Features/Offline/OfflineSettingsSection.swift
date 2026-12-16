@@ -80,7 +80,7 @@ struct OfflineSettingsSection: View {
         } footer: {
             Text("The library, search, filters and shelves always work offline. Keeping covers offline downloads a small thumbnail of every cover (Wi-Fi only unless you allow cellular); it resumes where it stopped.")
         }
-        .onAppear { covers.refreshUsage() }
+        .onAppear { Task { await covers.refreshUsageInBackground() } }
         .alert("Keep Covers Offline?", isPresented: Binding(get: { confirmStart != nil }, set: { if !$0 { confirmStart = nil } }),
                presenting: confirmStart) { estimate in
             Button(estimate.missing == 0 ? "Turn On" : "Download") { covers.start() }
