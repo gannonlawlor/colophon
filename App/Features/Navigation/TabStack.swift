@@ -144,6 +144,12 @@ extension View {
         return self
             .navigationTitle(hideChrome ? "" : title)
             .toolbarTitleDisplayMode(enabled ? .inlineLarge : .automatic)
+            // Keep UINavigationBar explicitly visible even when the title is cleared and there are
+            // no toolbar items (Settings, Home, scrolled Library). Under `.automatic`, SwiftUI's
+            // BarAppearanceBridge calls `setNavigationBarHidden(true)`, which shrinks
+            // `UICollectionView.adjustedContentInset.top` by the bar height and creates an infinite
+            // feedback loop with `onScrollGeometryChange` on `Form` and `List` (100% CPU, 0x8BADF00D).
+            .toolbar(enabled ? .visible : .automatic, for: .navigationBar)
             .scrollEdgeEffectHidden(hideChrome, for: .top)
     }
 }

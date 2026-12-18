@@ -338,9 +338,15 @@ struct NavigatorTests {
         await app.start(resetFirst: false)
 
         let host = UIHostingController(rootView: MainTabView().environment(app))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let window = if let scene { UIWindow(windowScene: scene) } else { UIWindow() }
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = host
         window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
         host.view.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(150))
 
@@ -348,6 +354,14 @@ struct NavigatorTests {
             if let tabs = vc as? UITabBarController { return tabs }
             for child in vc.children {
                 if let found = findTabBarController(in: child) { return found }
+            }
+            return nil
+        }
+
+        func findNavigationController(in vc: UIViewController) -> UINavigationController? {
+            if let nav = vc as? UINavigationController { return nav }
+            for child in vc.children {
+                if let found = findNavigationController(in: child) { return found }
             }
             return nil
         }
@@ -380,7 +394,8 @@ struct NavigatorTests {
         }
         #expect(app.navigator.tab == .settings)
 
-        // Scroll Settings down past the header hide threshold and verify the main thread stays idle.
+        // Scroll Settings down past the header hide threshold and verify the navigation bar stays
+        // mounted (never collapsing adjustedContentInset.top) and the main thread stays idle.
         func findScrollViews(in view: UIView) -> [UIScrollView] {
             var found: [UIScrollView] = []
             if let sv = view as? UIScrollView { found.append(sv) }
@@ -388,11 +403,17 @@ struct NavigatorTests {
             return found
         }
         let settingsVC = try #require(tabs.selectedTab?.viewController ?? tabs.selectedViewController)
-        if let sv = findScrollViews(in: settingsVC.view).first {
-            for delta in [CGFloat(28), CGFloat(120), CGFloat(0)] {
-                sv.setContentOffset(CGPoint(x: 0, y: -sv.adjustedContentInset.top + delta), animated: false)
-                try await Task.sleep(for: .milliseconds(120))
-            }
+        let settingsNav = try #require(findNavigationController(in: settingsVC))
+        let sv = try #require(findScrollViews(in: settingsVC.view).first)
+        let initialTopInset = sv.adjustedContentInset.top
+        #expect(!settingsNav.isNavigationBarHidden, "Settings navigation bar starts visible")
+        for delta in [CGFloat(28), CGFloat(60), CGFloat(120), CGFloat(0)] {
+            sv.setContentOffset(CGPoint(x: 0, y: -initialTopInset + delta), animated: false)
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(!settingsNav.isNavigationBarHidden,
+                    "Settings navigation bar must stay mounted at scroll delta \(delta)")
+            #expect(abs(sv.adjustedContentInset.top - initialTopInset) < 1,
+                    "Settings top inset must not collapse at scroll delta \(delta) (was \(initialTopInset), now \(sv.adjustedContentInset.top))")
         }
 
         let clock = ContinuousClock()
@@ -404,5 +425,78 @@ struct NavigatorTests {
             if elapsed > maxTickGap { maxTickGap = elapsed }
         }
         #expect(maxTickGap < .milliseconds(500), "Settings tab must not stall the main thread (max tick gap: \(maxTickGap))")
+    }
+
+    @Test func scrolledFormAndListKeepNavigationBarMountedWithoutOscillating() async throws {
+        struct ProbeScreen: View {
+            let useForm: Bool
+            @State private var headerHidden = false
+
+            var body: some View {
+                NavigationStack {
+                    Group {
+                        if useForm {
+                            Form {
+                                ForEach(0..<30, id: \.self) { index in
+                                    Text("Row \(index)")
+                                }
+                            }
+                        } else {
+                            List(0..<30, id: \.self) { index in
+                                Text("Row \(index)")
+                            }
+                        }
+                    }
+                    .trackRootTabHeaderScroll(isHidden: $headerHidden, enabled: true)
+                    .rootTabHeaderStyle(title: useForm ? "Settings" : "Library", isHidden: headerHidden, enabled: true)
+                }
+            }
+        }
+
+        func findNavigationController(in vc: UIViewController) -> UINavigationController? {
+            if let nav = vc as? UINavigationController { return nav }
+            for child in vc.children {
+                if let found = findNavigationController(in: child) { return found }
+            }
+            return nil
+        }
+
+        func findScrollView(in view: UIView) -> UIScrollView? {
+            if let sv = view as? UIScrollView { return sv }
+            for sub in view.subviews {
+                if let found = findScrollView(in: sub) { return found }
+            }
+            return nil
+        }
+
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        for useForm in [true, false] {
+            let label = useForm ? "Form" : "List"
+            let host = UIHostingController(rootView: ProbeScreen(useForm: useForm))
+            let window = if let scene { UIWindow(windowScene: scene) } else { UIWindow() }
+            window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer {
+                window.isHidden = true
+                window.rootViewController = nil
+            }
+            host.view.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(150))
+
+            let nav = try #require(findNavigationController(in: host))
+            let sv = try #require(findScrollView(in: host.view))
+            let initialTopInset = sv.adjustedContentInset.top
+            #expect(!nav.isNavigationBarHidden, "\(label) nav bar starts mounted")
+
+            for delta in [CGFloat(28), CGFloat(60), CGFloat(200), CGFloat(0)] {
+                sv.setContentOffset(CGPoint(x: 0, y: -initialTopInset + delta), animated: false)
+                try await Task.sleep(for: .milliseconds(150))
+                #expect(!nav.isNavigationBarHidden,
+                        "\(label) nav bar must remain mounted at scroll delta \(delta)")
+                #expect(abs(sv.adjustedContentInset.top - initialTopInset) < 1,
+                        "\(label) top inset must remain stable at scroll delta \(delta)")
+            }
+        }
     }
 }
