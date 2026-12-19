@@ -38,6 +38,7 @@ PACKAGES = {
     "fuzi": dict(name="Fuzi", folder="Fuzi", license="LICENSE", note="Used by Readium (its ReadiumFuzi fork) to parse XML."),
     "cryptoswift": dict(name="CryptoSwift", folder="CryptoSwift", license="LICENSE", note="Used by Readium's streamer."),
     "differencekit": dict(name="DifferenceKit", folder="DifferenceKit", license="LICENSE", note="Used by Readium's navigator."),
+    "unrarkit": dict(name="UnrarKit", folder="UnrarKit", license="LICENSE", note="Extracts CBR (RAR3/RAR4/RAR5) comic archives for the in-app reader."),
     "gcdwebserver": dict(name="GCDWebServer", folder="GCDWebServer", license="LICENSE", shipped=False,
                          note="Resolved because Readium's package lists it; only Readium's GCDWebServer adapter uses it, which Colophon does not include."),
     "sqlite.swift": dict(name="SQLite.swift", folder="SQLite.swift", license="LICENSE.txt", shipped=False,
@@ -123,6 +124,9 @@ def components() -> list:
              note=f"Readium's navigator scripts are bundled from {', '.join(direct)} and their dependencies: {count} npm packages, each with its licence below "
                   "(from the published package at the version Readium locks).",
              licenseText=scripts_text),
+        dict(id="unrar", name="UnRAR", partOf="unrarkit",
+             note="RARLAB UnRAR C++ decompression engine bundled inside UnrarKit.",
+             licenseText=(CHECKOUTS / "UnrarKit/Libraries/unrar/license.txt").read_text(encoding="utf-8").strip()),
     ]
 
 

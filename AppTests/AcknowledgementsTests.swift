@@ -33,7 +33,7 @@ struct AcknowledgementsTests {
     @Test func everyShippedPackageAndPartHasItsLicenceText() throws {
         let acknowledgements = try #require(Acknowledgements.load())
         let shipped = Set(acknowledgements.shippedPackages.map(\.id))
-        for name in ["swift-toolkit", "nuke", "grdb.swift", "swiftsoup"] {
+        for name in ["swift-toolkit", "nuke", "grdb.swift", "swiftsoup", "unrarkit"] {
             #expect(shipped.contains(name), "\(name)")
         }
         for package in acknowledgements.shippedPackages {
@@ -55,6 +55,7 @@ struct AcknowledgementsTests {
         #expect(try part("minizip").licenseText.contains("Permission is granted to anyone to use this software for any purpose"), "zlib licence")
         #expect(try part("hypothesis").licenseText.contains("Hypothes.is Project"))
         #expect(try part("hypothesis").note.contains("v1.1763.0"))
+        #expect(try part("unrar").licenseText.contains("UnRAR"))
     }
 
     /// Every npm package Readium's scripts bundle, at the version its lockfile pins, has its text.

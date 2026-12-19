@@ -676,6 +676,16 @@ private struct ReadControl: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("detail.readDownloadProgress")
+                case .preparing(let format):
+                    HStack {
+                        ProgressView {
+                            Text("Preparing \(format)…").font(.footnote)
+                        }
+                        Button("Cancel", role: .cancel) { reading.cancelDownload(bookID: bookID) }
+                            .font(.footnote)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("detail.readDownloadProgress")
                 case .failed(let message):
                     HStack(alignment: .firstTextBaseline) {
                         Label(message, systemImage: "exclamationmark.triangle")
@@ -720,8 +730,10 @@ private struct ReadControl: View {
     }
 
     private func isDownloading(_ activity: ReadingCenter.DownloadActivity?) -> Bool {
-        if case .downloading = activity { return true }
-        return false
+        switch activity {
+        case .downloading, .preparing: true
+        case .failed, nil: false
+        }
     }
 }
 

@@ -31,6 +31,10 @@ packages:
   Readium:
     url: https://github.com/readium/swift-toolkit.git
     exactVersion: 3.11.1
+  # CBR (RAR3/RAR4/RAR5) comic archive extraction (approved 2026-12-18), app target only.
+  UnrarKit:
+    url: https://github.com/abbeycode/UnrarKit.git
+    exactVersion: 2.11.0-beta2
   CWAClient:
     path: Packages/CWAClient
   LibraryStore:
@@ -70,6 +74,8 @@ targets:
         product: ReadiumStreamer
       - package: Readium
         product: ReadiumNavigator
+      - package: UnrarKit
+        product: UnrarKit
       - target: ShareUpload
       - target: Widgets
     entitlements:

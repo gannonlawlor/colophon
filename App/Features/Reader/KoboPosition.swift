@@ -62,8 +62,15 @@ enum KoboPosition {
         return byName.count == 1 ? byName[0] : nil
     }
 
-    /// Kobo status for a position: finished at the very end of the book.
-    static func status(totalProgression: Double?, isLastResource: Bool, progression: Double?) -> ReadingStatus {
+    /// Kobo status for a position: finished at the very end of the book (or on the final page of a
+    /// fixed-page comic where Readium reports per-resource `totalProgression = (N - 1) / N` and `progression = 0`).
+    static func status(
+        totalProgression: Double?,
+        isLastResource: Bool,
+        progression: Double?,
+        isFixedPage: Bool = false
+    ) -> ReadingStatus {
+        if isFixedPage, isLastResource { return .finished }
         if let total = totalProgression, total >= 0.995 { return .finished }
         if isLastResource, let progression, progression >= 0.98 { return .finished }
         return .reading

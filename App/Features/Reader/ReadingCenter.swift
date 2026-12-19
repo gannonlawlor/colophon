@@ -45,6 +45,8 @@ final class ReadingCenter {
     enum DownloadActivity: Equatable {
         /// `fraction` is `nil` while the size is unknown.
         case downloading(format: String, fraction: Double?)
+        /// Unpacking/preparing a downloaded comic archive off the main thread.
+        case preparing(format: String)
         case failed(String)
     }
 
@@ -241,8 +243,9 @@ final class ReadingCenter {
     func isDownloaded(_ bookID: Int) -> Bool { overview.downloaded[bookID] != nil }
 
     /// The formats to try, best first: the Kobo edition (KEPUB) for exact Kobo positions, then
-    /// EPUB, then PDF. CWA converts EPUB to KEPUB on request (and keeps the result in the library,
-    /// as it does for the Kobo itself).
+    /// EPUB, then comic archives (CBZ before CBR so ZIP avoids RAR unpacking), then PDF. CWA
+    /// converts EPUB to KEPUB on request (and keeps the result in the library, as it does for
+    /// the Kobo itself).
     nonisolated static func formatsToTry(available: [String], prefersKEPUB: Bool) -> [String] {
         let formats = Set(available.map { $0.uppercased() })
         let hasEPUB = formats.contains("EPUB"), hasKEPUB = formats.contains("KEPUB")
@@ -250,6 +253,8 @@ final class ReadingCenter {
         if prefersKEPUB, hasEPUB || hasKEPUB { order.append("KEPUB") }
         if hasEPUB { order.append("EPUB") }
         if !prefersKEPUB, hasKEPUB { order.append("KEPUB") }
+        if formats.contains("CBZ") { order.append("CBZ") }
+        if formats.contains("CBR") { order.append("CBR") }
         if formats.contains("PDF") { order.append("PDF") }
         return order
     }
@@ -265,9 +270,9 @@ final class ReadingCenter {
         guard let detail = try? store.bookDetail(id: bookID) else { return }
         // Formats come from enrichment; before it ran, ask the server for each in turn.
         let known = detail.formats.map(\.format)
-        let formats = Self.formatsToTry(available: known.isEmpty ? ["EPUB", "PDF"] : known, prefersKEPUB: prefersKEPUB)
+        let formats = Self.formatsToTry(available: known.isEmpty ? ["EPUB", "CBZ", "CBR", "PDF"] : known, prefersKEPUB: prefersKEPUB)
         guard let first = formats.first else {
-            activities[bookID] = .failed("This book has no EPUB or PDF to read.")
+            activities[bookID] = .failed("This book has no readable format (EPUB, PDF, CBZ, or CBR).")
             return
         }
         activities[bookID] = .downloading(format: first, fraction: nil)
@@ -288,7 +293,15 @@ final class ReadingCenter {
                     }
                     await self?.cleanupTask?.value
                     guard let self else { return }
-                    let stored = try self.files.adopt(file.fileURL, bookID: bookID, format: format)
+                    if ComicArchive.isComicFormat(format) {
+                        self.activities[bookID] = .preparing(format: format)
+                    }
+                    let files = self.files
+                    let fileURL = file.fileURL
+                    let stored = try await Task.detached(priority: .userInitiated) {
+                        try files.adopt(fileURL, bookID: bookID, format: format)
+                    }.value
+                    try Task.checkCancellation()
                     try self.store.saveDownloadedBook(DownloadedBookRecord(
                         bookID: bookID, format: format, fileName: stored.fileName, fileSize: stored.size,
                         downloadedAt: Date(), bookLastModified: lastModified
@@ -309,7 +322,11 @@ final class ReadingCenter {
                     break
                 }
             }
-            self?.activities[bookID] = .failed("Download failed. \(AppModel.message(for: lastError ?? CWAError.decoding("no format")))")
+            if let comicError = lastError as? ComicArchiveError {
+                self?.activities[bookID] = .failed(comicError.localizedDescription)
+            } else {
+                self?.activities[bookID] = .failed("Download failed. \(AppModel.message(for: lastError ?? CWAError.decoding("no format")))")
+            }
         }
     }
 

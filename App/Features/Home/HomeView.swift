@@ -456,7 +456,8 @@ private struct ContinueReadingCard: View {
                         .accessibilityHidden(true)
                 }
                 .overlay {
-                    if case .downloading(_, let fraction) = activity {
+                    switch activity {
+                    case .downloading(_, let fraction):
                         ZStack {
                             Color.black.opacity(0.35)
                             ProgressView(value: fraction ?? 0)
@@ -464,6 +465,16 @@ private struct ContinueReadingCard: View {
                                 .tint(.white)
                         }
                         .clipShape(.rect(cornerRadius: 6))
+                    case .preparing:
+                        ZStack {
+                            Color.black.opacity(0.35)
+                            ProgressView()
+                                .progressViewStyle(.circular)
+                                .tint(.white)
+                        }
+                        .clipShape(.rect(cornerRadius: 6))
+                    case .failed, nil:
+                        EmptyView()
                     }
                 }
                 .shadow(color: .black.opacity(0.14), radius: 3, y: 2)

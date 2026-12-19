@@ -58,9 +58,19 @@ final class ReaderModel {
             applyPreferences()
         }
     }
+    /// Per-book comic page direction (`auto` follows `ComicInfo.xml`).
+    var comicDirection: ReaderPreferences.ComicDirection {
+        didSet {
+            guard comicDirection != oldValue else { return }
+            ReaderPreferences.saveComicDirection(comicDirection, for: book.bookID, in: defaults)
+            applyPreferences()
+        }
+    }
     var colorScheme: ColorScheme = .light {
         didSet { if colorScheme != oldValue { applyPreferences() } }
     }
+    /// Zero-based page index for comics (`nil` for reflowable books).
+    private(set) var currentPageIndex: Int?
 
     private let center: ReadingCenter
     private let defaults: UserDefaults
@@ -82,12 +92,18 @@ final class ReaderModel {
 
     var isKEPUB: Bool { book.format.uppercased() == "KEPUB" }
     var isPDF: Bool { book.format.uppercased() == "PDF" }
+    var isComic: Bool {
+        publication?.conforms(to: .divina) == true || ComicArchive.isComicFormat(book.format)
+    }
+    var totalPageCount: Int { isComic ? (publication?.readingOrder.count ?? 0) : 0 }
+    var publicationDeclaresRTL: Bool { publication?.metadata.readingProgression == .rtl }
 
     init(book: ReaderBook, center: ReadingCenter, defaults: UserDefaults) {
         self.book = book
         self.center = center
         self.defaults = defaults
         self.preferences = ReaderPreferences.load(from: defaults)
+        self.comicDirection = ReaderPreferences.comicDirection(for: book.bookID, in: defaults)
         // Downloaded files only: Readium gets no way to the network.
         let http = NoNetworkHTTPClient()
         let retriever = AssetRetriever(httpClient: http)
@@ -185,8 +201,12 @@ final class ReaderModel {
             navigator = pdf
         } else {
             var config = EPUBNavigatorViewController.Configuration()
-            config.preferences = preferences.epub(for: colorScheme)
-            config.defaults = EPUBDefaults(pageMargins: 1.0)
+            if publication.conforms(to: .divina) || ComicArchive.isComicFormat(book.format) {
+                config.preferences = preferences.comic(for: colorScheme, direction: comicDirection)
+            } else {
+                config.preferences = preferences.epub(for: colorScheme)
+                config.defaults = EPUBDefaults(pageMargins: 1.0)
+            }
             let epub = try EPUBNavigatorViewController(publication: publication, initialLocation: initial, config: config)
             epub.delegate = proxy
             navigator = epub
@@ -205,6 +225,24 @@ final class ReaderModel {
     private func loadTOC(_ publication: Publication) async {
         let links = (try? await publication.tableOfContents().get()) ?? []
         var entries: [TOCEntry] = []
+        if links.isEmpty, publication.conforms(to: .divina) || ComicArchive.isComicFormat(book.format) {
+            for (index, link) in publication.readingOrder.enumerated() {
+                let explicit = (link.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let label: String
+                if !explicit.isEmpty {
+                    label = explicit
+                } else if link.rels.contains(.cover) {
+                    label = "Page \(index + 1) · Cover"
+                } else if link.rels.contains(.start) {
+                    label = "Page \(index + 1) · Story"
+                } else {
+                    label = "Page \(index + 1)"
+                }
+                entries.append(TOCEntry(id: index, title: label, level: 0, link: link))
+            }
+            toc = entries
+            return
+        }
         func walk(_ links: [ReadiumShared.Link], level: Int) {
             for link in links {
                 let title = (link.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -225,8 +263,17 @@ final class ReaderModel {
     /// The progress slider let go: jump to that point of the book.
     func go(toProgression progression: Double) {
         guard let publication else { return }
+        let clamped = min(1, max(0, progression))
         Task {
-            if let target = await publication.locate(progression: min(1, max(0, progression))) {
+            if isComic, !publication.readingOrder.isEmpty {
+                let pageIndex = min(
+                    publication.readingOrder.count - 1,
+                    max(0, Int((clamped * Double(publication.readingOrder.count - 1)).rounded()))
+                )
+                _ = await navigator?.go(to: publication.readingOrder[pageIndex], options: .none)
+                return
+            }
+            if let target = await publication.locate(progression: clamped) {
                 _ = await navigator?.go(to: target, options: .none)
             }
         }
@@ -237,7 +284,11 @@ final class ReaderModel {
 
     private func applyPreferences() {
         if let epub = navigator as? EPUBNavigatorViewController {
-            epub.submitPreferences(preferences.epub(for: colorScheme))
+            if isComic {
+                epub.submitPreferences(preferences.comic(for: colorScheme, direction: comicDirection))
+            } else {
+                epub.submitPreferences(preferences.epub(for: colorScheme))
+            }
         } else if let pdf = navigator as? PDFNavigatorViewController {
             pdf.submitPreferences(preferences.pdf(for: colorScheme))
         }
@@ -245,6 +296,9 @@ final class ReaderModel {
 
     /// The reader's background, matching the theme (for the area behind the bars).
     var backgroundColor: UIColor {
+        if isComic {
+            return preferences.comicBackgroundColor(for: colorScheme)
+        }
         if let epub = navigator as? EPUBNavigatorViewController {
             return epub.settings.effectiveBackgroundColor.uiColor
         }
@@ -253,12 +307,37 @@ final class ReaderModel {
 
     // MARK: - Position
 
+    /// Normalized 0–1 progression for display and saving. For fixed-page comics, maps page `0..<N`
+    /// cleanly across `0...1` so the final page reaches `1.0` (`100%`).
+    nonisolated static func comicProgression(pageIndex: Int, totalPages: Int) -> Double {
+        guard totalPages > 1 else { return 1.0 }
+        let clamped = min(max(pageIndex, 0), totalPages - 1)
+        return Double(clamped) / Double(totalPages - 1)
+    }
+
     /// Readium reported a new position: show it, and save it shortly (after the page settles,
     /// so the Kobo span is read from the page actually shown).
     func locationDidChange(_ locator: Locator) {
         self.locator = locator
-        totalProgression = locator.locations.totalProgression ?? totalProgression
-        chapterTitle = locator.title ?? chapterTitle(for: locator)
+        if isComic, let publication, !publication.readingOrder.isEmpty {
+            let index = KoboPosition.readingOrderIndex(
+                for: locator.href.string,
+                hrefs: publication.readingOrder.map(\.href)
+            )
+            currentPageIndex = index
+            if let index {
+                let total = publication.readingOrder.count
+                totalProgression = Self.comicProgression(pageIndex: index, totalPages: total)
+                chapterTitle = "Page \(index + 1) of \(total)"
+            } else {
+                totalProgression = locator.locations.totalProgression ?? totalProgression
+                chapterTitle = locator.title ?? chapterTitle(for: locator)
+            }
+        } else {
+            currentPageIndex = nil
+            totalProgression = locator.locations.totalProgression ?? totalProgression
+            chapterTitle = locator.title ?? chapterTitle(for: locator)
+        }
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(450))
@@ -287,11 +366,19 @@ final class ReaderModel {
                 span = value as? String
             }
         }
-        let total = (locator.locations.totalProgression ?? 0) * 100
+        let effectiveTotalProgression: Double?
+        if isComic, let index, !hrefs.isEmpty {
+            effectiveTotalProgression = Self.comicProgression(pageIndex: index, totalPages: hrefs.count)
+        } else {
+            effectiveTotalProgression = locator.locations.totalProgression
+        }
+        let total = (effectiveTotalProgression ?? 0) * 100
         let chapter = (locator.locations.progression ?? 0) * 100
         let status = KoboPosition.status(
-            totalProgression: locator.locations.totalProgression,
-            isLastResource: index == hrefs.count - 1, progression: locator.locations.progression
+            totalProgression: effectiveTotalProgression,
+            isLastResource: index == hrefs.count - 1,
+            progression: locator.locations.progression,
+            isFixedPage: isComic
         )
         let previous = record
         let moved: Bool

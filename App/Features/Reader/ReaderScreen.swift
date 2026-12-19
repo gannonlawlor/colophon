@@ -37,7 +37,17 @@ private struct ReaderContent: View {
     @State private var scrub: Double?
     @State private var closing = false
 
-    private var dark: Bool { model.preferences.isDark(for: systemScheme) }
+    private var dark: Bool {
+        model.isComic
+            ? model.preferences.isComicDark(for: systemScheme)
+            : model.preferences.isDark(for: systemScheme)
+    }
+
+    private var prefersSystemColorScheme: Bool {
+        model.isComic
+            ? model.preferences.comicBackground == .auto
+            : model.preferences.appearance == .auto
+    }
 
     var body: some View {
         ZStack {
@@ -76,7 +86,7 @@ private struct ReaderContent: View {
                     .accessibilityIdentifier("reader.debug")
             }
         }
-        .preferredColorScheme(model.preferences.appearance == .auto ? nil : (dark ? .dark : .light))
+        .preferredColorScheme(prefersSystemColorScheme ? nil : (dark ? .dark : .light))
         .statusBarHidden(!model.chromeVisible && model.state == .ready)
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .task {
@@ -98,8 +108,13 @@ private struct ReaderContent: View {
             ReaderContentsSheet(model: model) { showsContents = false }
         }
         .sheet(isPresented: $showsAppearance) {
-            ReaderAppearanceSheet(model: model)
-                .presentationDetents([.medium])
+            if model.isComic {
+                ComicAppearanceSheet(model: model)
+                    .presentationDetents([.medium])
+            } else {
+                ReaderAppearanceSheet(model: model)
+                    .presentationDetents([.medium])
+            }
         }
     }
 
@@ -161,7 +176,7 @@ private struct ReaderContent: View {
             Button {
                 showsContents = true
             } label: {
-                Label("Contents", systemImage: "list.bullet")
+                Label(model.isComic ? "Pages" : "Contents", systemImage: "list.bullet")
                 Text(percentText)
             }
             .accessibilityIdentifier("reader.contents")
@@ -169,7 +184,10 @@ private struct ReaderContent: View {
                 Button {
                     showsAppearance = true
                 } label: {
-                    Label("Themes & Settings", systemImage: "textformat.size")
+                    Label(
+                        model.isComic ? "Comic Settings" : "Themes & Settings",
+                        systemImage: model.isComic ? "slider.horizontal.3" : "textformat.size"
+                    )
                 }
                 .accessibilityIdentifier("reader.appearance")
             }
@@ -226,8 +244,8 @@ private struct ReaderContent: View {
                     scrub = nil
                 }
                 HStack(spacing: 4) {
-                    if let chapter = model.chapterTitle, !chapter.isEmpty {
-                        Text(chapter)
+                    if let caption = footerCaption, !caption.isEmpty {
+                        Text(caption)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Text("·").accessibilityHidden(true)
@@ -247,6 +265,14 @@ private struct ReaderContent: View {
                 .padding(.trailing, 16)
         }
         .padding(.bottom, 4)
+    }
+
+    private var footerCaption: String? {
+        if model.isComic, let scrub, model.totalPageCount > 0 {
+            let page = min(model.totalPageCount, max(1, Int((scrub * Double(max(model.totalPageCount - 1, 0))).rounded()) + 1))
+            return "Page \(page) of \(model.totalPageCount)"
+        }
+        return model.chapterTitle
     }
 
     private var percentText: String {
@@ -437,7 +463,7 @@ private struct ReaderContentsSheet: View {
                 }
                 .accessibilityIdentifier("reader.toc.entry")
             }
-            .navigationTitle("Contents")
+            .navigationTitle(model.isComic ? "Pages" : "Contents")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -446,7 +472,7 @@ private struct ReaderContentsSheet: View {
             }
             .overlay {
                 if model.toc.isEmpty {
-                    ContentUnavailableView("No Contents", systemImage: "list.bullet")
+                    ContentUnavailableView(model.isComic ? "No Pages" : "No Contents", systemImage: "list.bullet")
                 }
             }
         }
@@ -517,6 +543,71 @@ private struct ReaderAppearanceSheet: View {
                 }
             }
             .navigationTitle("Themes & Settings")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+/// Comic and manga layout settings: per-book reading direction, fit, spreads, scroll, and background.
+private struct ComicAppearanceSheet: View {
+    @Bindable var model: ReaderModel
+
+    private var autoDirectionNote: String {
+        model.publicationDeclaresRTL
+            ? "Auto uses this comic’s metadata (Right to Left)."
+            : "Auto uses this comic’s metadata (Left to Right by default). Saved per comic."
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Direction", selection: $model.comicDirection) {
+                        ForEach(ReaderPreferences.ComicDirection.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("reader.comic.direction")
+                } header: {
+                    Text("Reading Direction")
+                } footer: {
+                    Text(autoDirectionNote)
+                }
+                Section("Layout") {
+                    Picker("Page Fit", selection: $model.preferences.comicFit) {
+                        ForEach(ReaderPreferences.ComicFit.allCases) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("reader.comic.fit")
+                    Toggle("Continuous Vertical Scroll", isOn: $model.preferences.comicScroll)
+                        .accessibilityIdentifier("reader.comic.scroll")
+                    if !model.preferences.comicScroll {
+                        Picker("Page Spread", selection: $model.preferences.comicSpread) {
+                            ForEach(ReaderPreferences.ComicSpread.allCases) { Text($0.title).tag($0) }
+                        }
+                        .accessibilityIdentifier("reader.comic.spread")
+                        if model.preferences.comicSpread != .single {
+                            Toggle("Keep Cover Alone", isOn: $model.preferences.comicOffsetFirstPage)
+                                .accessibilityIdentifier("reader.comic.offsetFirstPage")
+                        }
+                    }
+                }
+                Section("Background") {
+                    Picker("Background", selection: $model.preferences.comicBackground) {
+                        ForEach(ReaderPreferences.ComicBackground.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("reader.comic.background")
+                }
+                Section {
+                    Button("Reset Comic Settings") {
+                        model.comicDirection = .auto
+                        model.preferences.comicFit = .page
+                        model.preferences.comicSpread = .auto
+                        model.preferences.comicOffsetFirstPage = true
+                        model.preferences.comicBackground = .black
+                        model.preferences.comicScroll = false
+                    }
+                }
+            }
+            .navigationTitle("Comic Settings")
             .navigationBarTitleDisplayMode(.inline)
         }
     }

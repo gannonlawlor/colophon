@@ -1,8 +1,9 @@
 import Foundation
 @preconcurrency import ReadiumNavigator
 import SwiftUI
+import UIKit
 
-/// The reader's look, per device (every book).
+/// The reader's look, per device (every book), plus comic/manga layout preferences.
 struct ReaderPreferences: Codable, Equatable {
     enum Appearance: String, Codable, CaseIterable, Identifiable {
         case auto, light, sepia, dark
@@ -58,6 +59,75 @@ struct ReaderPreferences: Codable, Equatable {
         }
     }
 
+    /// Per-book comic page turn direction (`auto` honours `ComicInfo.xml` manga metadata).
+    enum ComicDirection: String, Codable, CaseIterable, Identifiable {
+        case auto, ltr, rtl
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .auto: "Auto"
+            case .ltr: "Left to Right"
+            case .rtl: "Right to Left (Manga)"
+            }
+        }
+        var readium: ReadiumNavigator.ReadingProgression? {
+            switch self {
+            case .auto: nil
+            case .ltr: .ltr
+            case .rtl: .rtl
+            }
+        }
+    }
+
+    enum ComicFit: String, Codable, CaseIterable, Identifiable {
+        case page, width
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .page: "Fit Page"
+            case .width: "Fit Width"
+            }
+        }
+        var readium: Fit {
+            switch self {
+            case .page: .page
+            case .width: .width
+            }
+        }
+    }
+
+    enum ComicSpread: String, Codable, CaseIterable, Identifiable {
+        case auto, single, double
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .auto: "Auto"
+            case .single: "Single Page"
+            case .double: "Two Pages"
+            }
+        }
+        var readium: Spread {
+            switch self {
+            case .auto: .auto
+            case .single: .never
+            case .double: .always
+            }
+        }
+    }
+
+    enum ComicBackground: String, Codable, CaseIterable, Identifiable {
+        case black, auto, light, dark
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .black: "Black"
+            case .auto: "Auto"
+            case .light: "Light"
+            case .dark: "Dark"
+            }
+        }
+    }
+
     var appearance: Appearance = .auto
     /// 1 = the book's size.
     var fontSize: Double = 1.0
@@ -68,9 +138,62 @@ struct ReaderPreferences: Codable, Equatable {
     /// Scroll through a chapter instead of turning pages.
     var scroll: Bool = false
 
+    // Comic preferences (decoded with defaults so existing stored preferences survive upgrades).
+    var comicFit: ComicFit = .page
+    var comicSpread: ComicSpread = .auto
+    var comicOffsetFirstPage: Bool = true
+    var comicBackground: ComicBackground = .black
+    var comicScroll: Bool = false
+
     static let fontSizeRange: ClosedRange<Double> = 0.7...2.5
     static let fontSizeStep = 0.1
     static let marginRange: ClosedRange<Double> = 0.5...2.0
+
+    init(
+        appearance: Appearance = .auto,
+        fontSize: Double = 1.0,
+        typeface: Typeface = .original,
+        spacing: Spacing = .original,
+        margins: Double = 1.0,
+        scroll: Bool = false,
+        comicFit: ComicFit = .page,
+        comicSpread: ComicSpread = .auto,
+        comicOffsetFirstPage: Bool = true,
+        comicBackground: ComicBackground = .black,
+        comicScroll: Bool = false
+    ) {
+        self.appearance = appearance
+        self.fontSize = fontSize
+        self.typeface = typeface
+        self.spacing = spacing
+        self.margins = margins
+        self.scroll = scroll
+        self.comicFit = comicFit
+        self.comicSpread = comicSpread
+        self.comicOffsetFirstPage = comicOffsetFirstPage
+        self.comicBackground = comicBackground
+        self.comicScroll = comicScroll
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case appearance, fontSize, typeface, spacing, margins, scroll
+        case comicFit, comicSpread, comicOffsetFirstPage, comicBackground, comicScroll
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        appearance = try container.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .auto
+        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 1.0
+        typeface = try container.decodeIfPresent(Typeface.self, forKey: .typeface) ?? .original
+        spacing = try container.decodeIfPresent(Spacing.self, forKey: .spacing) ?? .original
+        margins = try container.decodeIfPresent(Double.self, forKey: .margins) ?? 1.0
+        scroll = try container.decodeIfPresent(Bool.self, forKey: .scroll) ?? false
+        comicFit = try container.decodeIfPresent(ComicFit.self, forKey: .comicFit) ?? .page
+        comicSpread = try container.decodeIfPresent(ComicSpread.self, forKey: .comicSpread) ?? .auto
+        comicOffsetFirstPage = try container.decodeIfPresent(Bool.self, forKey: .comicOffsetFirstPage) ?? true
+        comicBackground = try container.decodeIfPresent(ComicBackground.self, forKey: .comicBackground) ?? .black
+        comicScroll = try container.decodeIfPresent(Bool.self, forKey: .comicScroll) ?? false
+    }
 
     /// The Readium theme for the chosen appearance (Auto follows the system).
     func theme(for scheme: ColorScheme) -> Theme {
@@ -85,6 +208,33 @@ struct ReaderPreferences: Codable, Equatable {
     /// Whether the reader's own controls should be dark.
     func isDark(for scheme: ColorScheme) -> Bool {
         theme(for: scheme) == .dark
+    }
+
+    /// Whether the comic reader's chrome and status bar should be dark.
+    func isComicDark(for scheme: ColorScheme) -> Bool {
+        switch comicBackground {
+        case .black, .dark: true
+        case .light: false
+        case .auto: scheme == .dark
+        }
+    }
+
+    func comicBackgroundColor(for scheme: ColorScheme) -> UIColor {
+        switch comicBackground {
+        case .black: .black
+        case .dark: UIColor(red: 0x1C / 255.0, green: 0x1C / 255.0, blue: 0x1E / 255.0, alpha: 1)
+        case .light: .white
+        case .auto: scheme == .dark ? .black : .white
+        }
+    }
+
+    private func comicReadiumBackground(for scheme: ColorScheme) -> ReadiumNavigator.Color {
+        switch comicBackground {
+        case .black: ReadiumNavigator.Color(hex: "#000000")!
+        case .dark: ReadiumNavigator.Color(hex: "#1C1C1E")!
+        case .light: ReadiumNavigator.Color(hex: "#FFFFFF")!
+        case .auto: ReadiumNavigator.Color(hex: scheme == .dark ? "#000000" : "#FFFFFF")!
+        }
     }
 
     func epub(for scheme: ColorScheme) -> EPUBPreferences {
@@ -106,6 +256,20 @@ struct ReaderPreferences: Codable, Equatable {
         )
     }
 
+    /// Fixed-layout image preferences for CBZ/CBR comics rendered by `EPUBNavigatorViewController`.
+    /// Never sets `imageFilter` so dark backgrounds do not invert artwork.
+    func comic(for scheme: ColorScheme, direction: ComicDirection) -> EPUBPreferences {
+        EPUBPreferences(
+            backgroundColor: comicReadiumBackground(for: scheme),
+            fit: comicFit.readium,
+            imageFilter: nil,
+            offsetFirstPage: comicOffsetFirstPage,
+            readingProgression: direction.readium,
+            scroll: comicScroll,
+            spread: comicSpread.readium
+        )
+    }
+
     func pdf(for scheme: ColorScheme) -> PDFPreferences {
         PDFPreferences(
             backgroundColor: isDark(for: scheme) ? ReadiumNavigator.Color(hex: "#000000") : nil,
@@ -116,6 +280,7 @@ struct ReaderPreferences: Codable, Equatable {
     // MARK: Storage
 
     static let key = "reader.preferences"
+    private static let comicDirectionPrefix = "reader.comicDirection."
 
     static func load(from defaults: UserDefaults) -> ReaderPreferences {
         guard let data = defaults.data(forKey: key),
@@ -125,5 +290,20 @@ struct ReaderPreferences: Codable, Equatable {
 
     func save(to defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
+    }
+
+    static func comicDirection(for bookID: Int, in defaults: UserDefaults) -> ComicDirection {
+        guard let raw = defaults.string(forKey: "\(comicDirectionPrefix)\(bookID)"),
+              let value = ComicDirection(rawValue: raw) else { return .auto }
+        return value
+    }
+
+    static func saveComicDirection(_ direction: ComicDirection, for bookID: Int, in defaults: UserDefaults) {
+        let key = "\(comicDirectionPrefix)\(bookID)"
+        if direction == .auto {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(direction.rawValue, forKey: key)
+        }
     }
 }

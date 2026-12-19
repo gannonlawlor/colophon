@@ -26,14 +26,19 @@ struct BookFileStore: Sendable {
         FileManager.default.fileExists(atPath: fileURL(for: record).path)
     }
 
-    /// The local file name for a format. KEPUB is an EPUB with Kobo's sentence spans; the
-    /// `.epub` extension lets Readium open it as one.
+    /// The local file name for a format. KEPUB is an EPUB with Kobo's sentence spans (`.epub`
+    /// lets Readium open it as one); CBR is normalized to a stored `.cbz` on adoption so Readium
+    /// opens both CBZ and CBR with instant random-access page turns.
     static func fileName(format: String) -> String {
-        format.uppercased() == "PDF" ? "book.pdf" : "book.epub"
+        switch format.uppercased() {
+        case "PDF": "book.pdf"
+        case "CBZ", "CBR": "book.cbz"
+        default: "book.epub"
+        }
     }
 
-    /// Moves a downloaded temporary file into the book's folder, replacing an older copy, and
-    /// returns its size.
+    /// Moves a downloaded temporary file into the book's folder (normalizing RAR `.cbr` archives
+    /// into a stored `.cbz`), replacing an older copy, and returns its stored file name and size.
     func adopt(_ temporary: URL, bookID: Int, format: String) throws -> (fileName: String, size: Int64) {
         let manager = FileManager.default
         try ensureRoot()
@@ -42,13 +47,24 @@ struct BookFileStore: Sendable {
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = Self.fileName(format: format)
         let destination = directory.appendingPathComponent(name)
-        try manager.moveItem(at: temporary, to: destination)
+        let size: Int64
+        do {
+            if ComicArchive.isComicFormat(format) {
+                size = try ComicArchive.prepareForReading(source: temporary, format: format, destination: destination)
+            } else {
+                try manager.moveItem(at: temporary, to: destination)
+                size = (try? manager.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
+            }
+        } catch {
+            try? manager.removeItem(at: directory)
+            try? manager.removeItem(at: temporary)
+            throw error
+        }
         // The client downloads into a folder of its own; remove it once it is empty.
         let folder = temporary.deletingLastPathComponent()
         if (try? manager.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
             try? manager.removeItem(at: folder)
         }
-        let size = (try? manager.attributesOfItem(atPath: destination.path)[.size] as? NSNumber)?.int64Value ?? 0
         return (name, size)
     }
 
