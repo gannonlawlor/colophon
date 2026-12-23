@@ -1,6 +1,6 @@
 # Guided View Plan (panel-by-panel comics)
 
-Status: proposed 2026-12-22, nothing built. Follows `docs/COMIC_READER_PLAN.md` (CBZ/CBR reading, done 2026-12-18).
+Status: G0 done 2026-12-22 (results below); G1 and most of G2 started the same night at the owner's request. Follows `docs/COMIC_READER_PLAN.md` (CBZ/CBR reading, done 2026-12-18).
 
 Goal: read a comic one panel at a time, as in Marvel Unlimited. A tap glides the camera to the next panel, the rest of the page is dimmed or hidden, and the last panel of a page leads into the next page.
 
@@ -69,6 +69,28 @@ Holds the page and panel index, and detects the current page plus the next two i
 
 **G0 gate (proposed)**: at most 2% of pages show wrong panels or wrong order, and at least 80% of multi-panel pages are split into panels rather than falling back. Report results per style: classic American, modern American, manga, European. If only some styles pass, ship for those and let the rest fall back.
 
+## G0 results (2026-12-22)
+
+American comics first (the owner's choice). `panelbench` compares the detector with hand-made labels: *exact*, *merged* (nothing cut, order right, some neighbours shown together), *fallback* (shown whole) or *wrong*.
+
+| Pages | Wrong | Multi-panel pages split (exact or merged) |
+|---|---|---|
+| 100 labelled pages, final detector | 5 (5%) | 41 of 81 (51%) |
+| – Black Terror 26, 1949 (straight gutters) | 0 of 20 | 13 of 16 |
+| – Futuristic Tales, 2007 (modern colour) | 1 of 30 | 15 of 23 |
+| – Black Terror 4, 1944 (curved gutters) | 3 of 25 | 10 of 21 |
+| – Therefore Repent!, 2007 (black and white, panels run together) | 1 of 25 | 3 of 21 |
+| 40 fresh pages from the same four books, never used before | 0 | 22 of 36 (61%); 22 of 29 without Therefore Repent! |
+
+How far to trust this:
+- The 100 labelled pages were used for tuning, so their numbers flatter. An earlier version tuned on half of them had 0% wrong there and 12% wrong on the other half; that led to more changes, and the fresh pages are the check on the final version.
+- The fresh pages were judged by eye with the detector's boxes drawn on them, by the same agent that wrote it. One panel on them is trimmed at a dark edge. 0 of 40 still allows a true rate of several percent.
+- Four books are few, and none is a current superhero comic with overlapping, full-bleed panels. Expect more whole pages there.
+
+**The proposed gate (at most 2% wrong, at least 80% split) is not met.** Different thresholds hardly change the result, so the method itself is at its limit; a trained model (G4) is the way to more. Decision: build Guided View on it anyway, because the owner accepted whole pages as the fallback, and add "Show This Page Whole" for the pages it gets wrong.
+
+About 0.3 s of processor time per page on the Mac mini; not measured on an iPhone.
+
 ## Testing
 - `PanelKit`: drawn layouts with known answers (grids, uneven rows, black gutters, insets, bleeds, splash, right-to-left) and the labelled pages as a regression score.
 - Test pages: public-domain or openly licensed comics, with each licence checked before a page is committed. Pages from the owner's comics stay untracked.
@@ -81,6 +103,6 @@ Holds the page and panel index, and detects the current page plus the next two i
 - New third-party dependencies. A model or library would need approval first.
 
 ## Decisions for the owner
-1. Which styles matter most: American, manga or European? This sets the G0 test pages and the order of work.
-2. Can you supply a few comics you actually read, as local files, for testing? They would stay untracked.
-3. Is falling back to the full page on difficult pages acceptable for the first release? Recommended: yes.
+1. Answered 2026-12-22: American comics first.
+2. Open: a few comics you actually read, as local files, would be the best test. They would stay untracked.
+3. Answered 2026-12-22: the full page on difficult pages is fine.
