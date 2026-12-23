@@ -5,7 +5,10 @@ import CoreGraphics
 /// it answers "show the whole page" instead of guessing.
 public struct PanelDetector: Sendable {
     /// Raise when results change, so stored layouts are found again.
-    public static let version = 1
+    public static let version = 2
+
+    /// A grid that fits is all but certain.
+    static let gridConfidence = 0.9
 
     public struct Settings: Sendable {
         public var longSide = 1100
@@ -13,6 +16,8 @@ public struct PanelDetector: Sendable {
         public var minimumConfidence = 0.6
         /// Smallest panel, as a share of the page.
         public var minimumPanelArea = 0.012
+        /// Also read even grids (nine-panel pages).
+        public var readsGrids = true
         public init() {}
     }
 
@@ -27,7 +32,20 @@ public struct PanelDetector: Sendable {
               min(pixels.width, pixels.height) >= 100 else {   // too small to hold panels
             return PanelLayout(panels: [], confidence: 0)
         }
-        let best = read(pixels, GutterColor.candidates(pixels))
+        let gutters = GutterColor.candidates(pixels)
+        var best = read(pixels, gutters)
+        // An even grid is read on its own terms, and believed when it sees no less than the
+        // flood: its boxes are straight where the flood's bulge with balloons. The first gutter
+        // colour wins ties; the later ones are less likely (black would be the ink lines).
+        if settings.readsGrids {
+            var grid: [CGRect] = []
+            for gutter in gutters {
+                if let found = GridReading(pixels, gutter: gutter).panels(), found.count > grid.count { grid = found }
+            }
+            if grid.count > 1, best.score < settings.minimumConfidence || grid.count >= best.boxes.count {
+                best = (grid, max(best.score, Self.gridConfidence))
+            }
+        }
         guard best.score >= settings.minimumConfidence, best.boxes.count > 1 else {
             return PanelLayout(panels: [], confidence: best.score)
         }

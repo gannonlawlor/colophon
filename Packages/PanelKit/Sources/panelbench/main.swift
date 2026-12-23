@@ -6,6 +6,7 @@ import PanelKit
 import UniformTypeIdentifiers
 
 // panelbench <pages folder> <labels.txt> [tune|held|all] [overlay folder]
+// panelbench grids <folder> [first number]   draws nine-panel-grid pages with labels to score
 // Scores the detector on labelled pages. Even-numbered pages are for tuning, odd ones are held out.
 
 /// What the reader would experience on a page.
@@ -46,6 +47,10 @@ func judge(_ truth: [CGRect], _ found: [CGRect]) -> Verdict {
 }
 
 let args = CommandLine.arguments
+if args.count >= 3, args[1] == "grids" {
+    try GridPages.write(to: URL(fileURLWithPath: args[2]), from: args.count > 3 ? Int(args[3]) ?? 0 : 0)
+    exit(0)
+}
 guard args.count >= 3 else { print("usage: panelbench <pages> <labels.txt> [tune|held|all] [overlays]"); exit(2) }
 let folder = URL(fileURLWithPath: args[1])
 let part = args.count > 3 ? args[3] : "all"
@@ -86,12 +91,13 @@ func draw(_ image: CGImage, _ layout: PanelLayout, _ verdict: Verdict, to url: U
 }
 
 struct Outcome: Sendable { let name: String; let verdict: Verdict; let line: String; let ms: Double; let panels: Bool }
-// PB_LONG and PB_MIN try other settings without a rebuild.
+// PB_LONG, PB_MIN and PB_GRID=0 try other settings without a rebuild.
 let detector: PanelDetector = {
     let env = ProcessInfo.processInfo.environment
     var s = PanelDetector.Settings()
     if let v = env["PB_LONG"].flatMap(Int.init) { s.longSide = v }
     if let v = env["PB_MIN"].flatMap(Double.init) { s.minimumConfidence = v }
+    if env["PB_GRID"] == "0" { s.readsGrids = false }
     return PanelDetector(settings: s)
 }()
 let outcomes = await withTaskGroup(of: Outcome?.self) { group in
