@@ -144,6 +144,8 @@ struct ReaderPreferences: Codable, Equatable {
     var comicOffsetFirstPage: Bool = true
     var comicBackground: ComicBackground = .black
     var comicScroll: Bool = false
+    /// Whether Guided View also shows each page in full.
+    var guidedFullPage: GuidedFullPage = .never
 
     static let fontSizeRange: ClosedRange<Double> = 0.7...2.5
     static let fontSizeStep = 0.1
@@ -160,7 +162,8 @@ struct ReaderPreferences: Codable, Equatable {
         comicSpread: ComicSpread = .auto,
         comicOffsetFirstPage: Bool = true,
         comicBackground: ComicBackground = .black,
-        comicScroll: Bool = false
+        comicScroll: Bool = false,
+        guidedFullPage: GuidedFullPage = .never
     ) {
         self.appearance = appearance
         self.fontSize = fontSize
@@ -173,11 +176,12 @@ struct ReaderPreferences: Codable, Equatable {
         self.comicOffsetFirstPage = comicOffsetFirstPage
         self.comicBackground = comicBackground
         self.comicScroll = comicScroll
+        self.guidedFullPage = guidedFullPage
     }
 
     private enum CodingKeys: String, CodingKey {
         case appearance, fontSize, typeface, spacing, margins, scroll
-        case comicFit, comicSpread, comicOffsetFirstPage, comicBackground, comicScroll
+        case comicFit, comicSpread, comicOffsetFirstPage, comicBackground, comicScroll, guidedFullPage
     }
 
     init(from decoder: any Decoder) throws {
@@ -193,6 +197,7 @@ struct ReaderPreferences: Codable, Equatable {
         comicOffsetFirstPage = try container.decodeIfPresent(Bool.self, forKey: .comicOffsetFirstPage) ?? true
         comicBackground = try container.decodeIfPresent(ComicBackground.self, forKey: .comicBackground) ?? .black
         comicScroll = try container.decodeIfPresent(Bool.self, forKey: .comicScroll) ?? false
+        guidedFullPage = try container.decodeIfPresent(GuidedFullPage.self, forKey: .guidedFullPage) ?? .never
     }
 
     /// The Readium theme for the chosen appearance (Auto follows the system).
@@ -305,5 +310,32 @@ struct ReaderPreferences: Codable, Equatable {
         } else {
             defaults.set(direction.rawValue, forKey: key)
         }
+    }
+
+    // MARK: Guided View
+
+    private static let guidedPrefix = "reader.guided."
+    private static let guidedLastChoice = "reader.guidedLastChoice"
+    private static let guidedWholePrefix = "reader.guidedWholePages."
+    static let guidedHintSeen = "reader.guidedHintSeen"
+
+    /// Whether a comic opens in Guided View: as it was last read, else as the last comic was.
+    static func usesGuidedView(for bookID: Int, in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: "\(guidedPrefix)\(bookID)") as? Bool ?? defaults.bool(forKey: guidedLastChoice)
+    }
+
+    static func saveUsesGuidedView(_ on: Bool, for bookID: Int, in defaults: UserDefaults) {
+        defaults.set(on, forKey: "\(guidedPrefix)\(bookID)")
+        defaults.set(on, forKey: guidedLastChoice)
+    }
+
+    /// The pages of a comic the reader asked to see whole in Guided View.
+    static func guidedWholePages(for bookID: Int, in defaults: UserDefaults) -> Set<Int> {
+        Set(defaults.array(forKey: "\(guidedWholePrefix)\(bookID)") as? [Int] ?? [])
+    }
+
+    static func saveGuidedWholePages(_ pages: Set<Int>, for bookID: Int, in defaults: UserDefaults) {
+        let key = "\(guidedWholePrefix)\(bookID)"
+        if pages.isEmpty { defaults.removeObject(forKey: key) } else { defaults.set(pages.sorted(), forKey: key) }
     }
 }

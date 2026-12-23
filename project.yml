@@ -41,6 +41,8 @@ packages:
     path: Packages/LibraryStore
   UploadKit:
     path: Packages/UploadKit
+  PanelKit:
+    path: Packages/PanelKit
 targets:
   Colophon:
     type: application
@@ -62,6 +64,8 @@ targets:
         product: LibrarySync
       - package: UploadKit
         product: UploadKit
+      - package: PanelKit
+        product: PanelKit
       - package: Nuke
         product: Nuke
       - package: Nuke
@@ -273,6 +277,7 @@ schemes:
         - package: LibraryStore/LibraryStoreTests
         - package: LibraryStore/LibrarySyncTests
         - package: UploadKit/UploadKitTests
+        - package: PanelKit/PanelKitTests
   ColophonUITests:
     build:
       targets:

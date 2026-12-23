@@ -52,6 +52,7 @@ REVIEWED = {
     "App/Features/Diagnostics/DiagnosticsExporter.swift": {"Data(contentsOf:)": "stored crash report file"},
     "App/Features/Diagnostics/CrashReportStore.swift": {"Data(contentsOf:)": "stored crash report file"},
     "App/Features/Offline/OfflineCoverStore.swift": {"Data(contentsOf:)": "offline cover file"},
+    "App/Features/Reader/GuidedView/ComicPagePreparer.swift": {"Data(contentsOf:)": "stored panels.json file"},
     "Shared/RecentlyAddedSnapshot.swift": {"Data(contentsOf:)": "widget snapshot file"},
     "App/Features/SystemIntegration/SpotlightIndexer.swift": {"Data(contentsOf:)": "stored Spotlight digests file"},
 }

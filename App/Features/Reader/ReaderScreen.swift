@@ -71,6 +71,12 @@ private struct ReaderContent: View {
                     NavigatorHost(navigator: navigator)
                         .ignoresSafeArea()
                         .accessibilityIdentifier("reader.content")
+                        .accessibilityHidden(model.guided != nil)
+                        .allowsHitTesting(model.guided == nil)
+                }
+                if let guided = model.guided {
+                    GuidedLayer(model: model, guided: guided)
+                        .transition(.opacity)
                 }
             }
             if model.state == .ready {
@@ -110,7 +116,7 @@ private struct ReaderContent: View {
         .sheet(isPresented: $showsAppearance) {
             if model.isComic {
                 ComicAppearanceSheet(model: model)
-                    .presentationDetents([.medium])
+                    .presentationDetents([.medium, .large])
             } else {
                 ReaderAppearanceSheet(model: model)
                     .presentationDetents([.medium])
@@ -191,6 +197,18 @@ private struct ReaderContent: View {
                 }
                 .accessibilityIdentifier("reader.appearance")
             }
+            if let guided = model.guided, guided.canToggleWholePage {
+                Button {
+                    guided.toggleWholePage()
+                } label: {
+                    if guided.showsCurrentPageWhole {
+                        Label("Show This Page’s Panels", systemImage: "rectangle.3.group")
+                    } else {
+                        Label("Show This Page Whole", systemImage: "rectangle.portrait")
+                    }
+                }
+                .accessibilityIdentifier("reader.guided.wholePage")
+            }
             Section(syncCaption) {
                 if app.reading.syncsWithKobo {
                     Button {
@@ -263,14 +281,41 @@ private struct ReaderContent: View {
             .padding(.horizontal, ReaderChromeMetrics.button + 28)
             menuButton
                 .padding(.trailing, 16)
+            if model.canUseGuidedView {
+                guidedButton
+                    .padding(.leading, 16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(.bottom, 4)
+    }
+
+    /// Turns Guided View on and off, opposite the menu.
+    private var guidedButton: some View {
+        let on = model.guided != nil
+        return Button {
+            withAnimation(.easeInOut(duration: 0.25)) { model.toggleGuidedView() }
+        } label: {
+            Image(systemName: on ? "rectangle.3.group.fill" : "rectangle.3.group")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .frame(width: ReaderChromeMetrics.button, height: ReaderChromeMetrics.button)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Guided View")
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityHint("Reads the comic one panel at a time")
+        .accessibilityIdentifier("reader.guidedView")
     }
 
     private var footerCaption: String? {
         if model.isComic, let scrub, model.totalPageCount > 0 {
             let page = min(model.totalPageCount, max(1, Int((scrub * Double(max(model.totalPageCount - 1, 0))).rounded()) + 1))
             return "Page \(page) of \(model.totalPageCount)"
+        }
+        if let panel = model.guided?.frame?.panelCaption, let page = model.chapterTitle {
+            return "\(page) · \(panel)"
         }
         return model.chapterTitle
     }
@@ -345,6 +390,72 @@ private struct ReaderScrubber: View {
                 .accessibilityValue(valueText)
         }
         .accessibilityIdentifier("reader.slider")
+    }
+}
+
+/// Guided View over the navigator, with its first-time hint and progress while a page loads.
+private struct GuidedLayer: View {
+    let model: ReaderModel
+    let guided: GuidedViewModel
+
+    var body: some View {
+        ZStack {
+            SwiftUI.Color(uiColor: model.backgroundColor)
+            if let frame = guided.frame {
+                GuidedComicView(
+                    frame: frame, pageCount: guided.pageCount, rightToLeft: model.isRightToLeft,
+                    background: model.backgroundColor, onAction: { model.perform($0) }
+                )
+                if frame.image == nil {
+                    ContentUnavailableView("Can’t Show This Page", systemImage: "photo.badge.exclamationmark")
+                        .allowsHitTesting(false)
+                }
+            }
+            if model.chromeVisible { shade.transition(.opacity) }
+            if guided.isPreparing {
+                ProgressView()
+                    .controlSize(.large)
+                    .accessibilityLabel("Loading Page")
+            }
+            if model.showsGuidedHint, guided.frame != nil {
+                hint
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    /// Keeps the title and the page number readable over the artwork, which goes to the edges here.
+    private var shade: some View {
+        let color = SwiftUI.Color(uiColor: model.backgroundColor)
+        return VStack(spacing: 0) {
+            LinearGradient(stops: [.init(color: color.opacity(0.9), location: 0), .init(color: color.opacity(0.75), location: 0.6), .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 150)
+            Spacer(minLength: 0)
+            LinearGradient(stops: [.init(color: color.opacity(0), location: 0), .init(color: color.opacity(0.75), location: 0.4), .init(color: color.opacity(0.9), location: 1)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 140)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var hint: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(model.isRightToLeft ? "Tap the left side for the next panel, the right side to go back." : "Tap the right side for the next panel, the left side to go back.", systemImage: "hand.tap")
+            Label("Pinch to look around, then tap to return.", systemImage: "arrow.up.left.and.arrow.down.right")
+            Label("Tap the middle for the controls.", systemImage: "slider.horizontal.below.rectangle")
+            Button("Got It") { model.dismissGuidedHint() }
+                .buttonStyle(.borderedProminent)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("reader.guided.hint.dismiss")
+        }
+        .font(.subheadline)
+        .padding(20)
+        .frame(maxWidth: 340)
+        .background(.regularMaterial, in: .rect(cornerRadius: 24))
+        .padding(24)
+        .transition(.opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reader.guided.hint")
     }
 }
 
@@ -551,6 +662,7 @@ private struct ReaderAppearanceSheet: View {
 /// Comic and manga layout settings: per-book reading direction, fit, spreads, scroll, and background.
 private struct ComicAppearanceSheet: View {
     @Bindable var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
 
     private var autoDirectionNote: String {
         model.publicationDeclaresRTL
@@ -571,7 +683,21 @@ private struct ComicAppearanceSheet: View {
                 } footer: {
                     Text(autoDirectionNote)
                 }
-                Section("Layout") {
+                if model.canUseGuidedView {
+                    Section {
+                        Toggle("Guided View", isOn: Binding(get: { model.guided != nil }, set: { _ in model.toggleGuidedView() }))
+                            .accessibilityIdentifier("reader.comic.guided")
+                        Picker("Show Full Page", selection: $model.preferences.guidedFullPage) {
+                            ForEach(GuidedFullPage.allCases) { Text($0.title).tag($0) }
+                        }
+                        .accessibilityIdentifier("reader.comic.guidedFullPage")
+                    } header: {
+                        Text("Guided View")
+                    } footer: {
+                        Text("Reads one panel at a time. Colophon finds the panels on this device; pages where it can’t be sure of them are shown whole.")
+                    }
+                }
+                Section(model.guided == nil ? "Layout" : "Layout Outside Guided View") {
                     Picker("Page Fit", selection: $model.preferences.comicFit) {
                         ForEach(ReaderPreferences.ComicFit.allCases) { Text($0.title).tag($0) }
                     }
@@ -604,11 +730,18 @@ private struct ComicAppearanceSheet: View {
                         model.preferences.comicOffsetFirstPage = true
                         model.preferences.comicBackground = .black
                         model.preferences.comicScroll = false
+                        model.preferences.guidedFullPage = .never
                     }
                 }
             }
             .navigationTitle("Comic Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("reader.comic.done")
+                }
+            }
         }
     }
 }

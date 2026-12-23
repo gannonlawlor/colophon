@@ -62,8 +62,11 @@ final class ComicReaderUITests: XCTestCase {
         settingsItem.tap()
         XCTAssertTrue(app.navigationBars["Comic Settings"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Reading Direction"].exists)
-        XCTAssertTrue(app.switches["reader.comic.scroll"].exists)
-        app.swipeDown()
+        // Below Guided View: out of sight at the sheet's first height on an iPhone.
+        let scroll = app.switches["reader.comic.scroll"]
+        if !scroll.exists { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        app.buttons["reader.comic.done"].tap()
 
         let close = app.buttons["reader.close"]
         if close.waitForExistence(timeout: 5) {
@@ -87,7 +90,127 @@ final class ComicReaderUITests: XCTestCase {
         XCTAssertEqual(app.element("reader.percent").label, "100%")
     }
 
+    /// Guided View from the button to leaving it: hint, taps, swipe, whole page, settings.
+    @MainActor
+    func testGuidedViewPanelByPanel() {
+        let cbz = StoredZip.make([
+            ("001.png", panelPNG(rows: 2, columns: 1)),
+            ("002.png", pagePNG(label: "SPLASH", color: .systemTeal)),
+            ("003.png", panelPNG(rows: 2, columns: 2)),
+        ])
+        let app = launch(book: cbz, format: "CBZ")
+        let button = app.buttons["reader.guidedView"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "Guided View button")
+        XCTAssertEqual(button.value as? String, "Off")
+        button.tap()
+
+        let page = app.element("reader.guided")
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "Guided View opened")
+        let hint = app.buttons["reader.guided.hint.dismiss"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), "first-time hint")
+        attach(app, "guided-hint")
+        hint.tap()
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 5))
+        expect(page, "Panel 1 of 2, Page 1 of 3")
+        XCTAssertTrue(app.staticTexts["Page 1 of 3 · Panel 1 of 2"].waitForExistence(timeout: 5), "footer names the panel")
+
+        let right = page.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        let left = page.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        let middle = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        right.tap()
+        expect(page, "Panel 2 of 2, Page 1 of 3")
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5), "reading on hides the controls")
+        attach(app, "guided-panel")
+        page.swipeLeft()
+        expect(page, "Page 2 of 3")
+        left.tap()
+        expect(page, "Panel 2 of 2, Page 1 of 3")
+        right.tap()
+        expect(page, "Page 2 of 3")
+        right.tap()
+        expect(page, "Panel 1 of 4, Page 3 of 3")
+
+        // Looking around: the next tap only returns to the panel.
+        page.pinch(withScale: 0.5, velocity: -1)
+        right.tap()
+        expect(page, "Panel 1 of 4, Page 3 of 3")
+        right.tap()
+        expect(page, "Panel 2 of 4, Page 3 of 3")
+
+        // This page whole, and back.
+        middle.tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "a tap in the middle shows the controls")
+        XCTAssertEqual(button.value as? String, "On")
+        app.buttons["reader.more"].tap()
+        let whole = app.buttons["Show This Page Whole"]
+        XCTAssertTrue(whole.waitForExistence(timeout: 5))
+        whole.tap()
+        expect(page, "Page 3 of 3")
+        app.buttons["reader.more"].tap()
+        let panels = app.buttons["Show This Page’s Panels"]
+        XCTAssertTrue(panels.waitForExistence(timeout: 5))
+        panels.tap()
+        // A busy simulator sometimes drops a tap on a menu that is still opening.
+        if !panels.waitForNonExistence(timeout: 3) { panels.tap() }
+        expect(page, "Panel 1 of 4, Page 3 of 3")
+
+        // The switch in Comic Settings leaves Guided View too.
+        app.buttons["reader.more"].tap()
+        let settings = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "reader.appearance", "Comic Settings")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let toggle = app.switches["reader.comic.guided"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertTrue(app.element("reader.comic.guidedFullPage").exists)
+        attach(app, "guided-settings")
+        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 10), "left Guided View")
+        app.buttons["reader.comic.done"].tap()
+        XCTAssertTrue(app.navigationBars["Comic Settings"].waitForNonExistence(timeout: 5), "settings closed")
+        XCTAssertTrue(app.staticTexts["Page 3 of 3"].waitForExistence(timeout: 10), "still on the same page")
+        app.element("reader.content").swipeRight()
+        XCTAssertTrue(app.staticTexts["Page 2 of 3"].waitForExistence(timeout: 10), "whole pages turn as before")
+    }
+
     // MARK: - Helpers
+
+    @MainActor
+    private func expect(_ element: XCUIElement, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let met = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        if XCTWaiter().wait(for: [met], timeout: 10) != .completed {
+            XCTFail("expected “\(value)”, got “\(element.value ?? "nothing")”", file: file, line: line)
+        }
+    }
+
+    @MainActor
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Black-framed panels on white paper.
+    private func panelPNG(rows: Int, columns: Int) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 800, height: 1200)
+        return UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            let w = (720 - 24 * CGFloat(columns - 1)) / CGFloat(columns), h = (1120 - 24 * CGFloat(rows - 1)) / CGFloat(rows)
+            for index in 0..<rows * columns {
+                let box = CGRect(x: 40 + CGFloat(index % columns) * (w + 24), y: 40 + CGFloat(index / columns) * (h + 24), width: w, height: h)
+                UIColor(hue: CGFloat(index) / CGFloat(rows * columns), saturation: 0.7, brightness: 0.7, alpha: 1).setFill()
+                ctx.fill(box)
+                UIColor.black.setStroke()
+                ctx.cgContext.setLineWidth(6)
+                ctx.cgContext.stroke(box.insetBy(dx: 3, dy: 3))
+                ("\(index + 1)" as NSString).draw(at: CGPoint(x: box.midX - 20, y: box.midY - 40), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 80), .foregroundColor: UIColor.white])
+            }
+        }.pngData()!
+    }
 
     @MainActor
     private func launch(book: Data, format: String) -> XCUIApplication {

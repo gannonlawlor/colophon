@@ -1,6 +1,6 @@
 # Guided View Plan (panel-by-panel comics)
 
-Status: G0 done 2026-12-22 (results below); G1 and most of G2 started the same night at the owner's request. Follows `docs/COMIC_READER_PLAN.md` (CBZ/CBR reading, done 2026-12-18).
+Status: G0, G1 and most of G2 built 2026-12-22 (what is in the app: `docs/STATUS.md`, "Guided View"). Not built: small-panel grouping. Not done: a run on a real iPhone. Follows `docs/COMIC_READER_PLAN.md` (CBZ/CBR reading, done 2026-12-18).
 
 Goal: read a comic one panel at a time, as in Marvel Unlimited. A tap glides the camera to the next panel, the rest of the page is dimmed or hidden, and the last panel of a page leads into the next page.
 
@@ -63,7 +63,7 @@ Holds the page and panel index, and detects the current page plus the next two i
 |---|---|---|
 | **G0 Detection spike** | `PanelKit`, the overlay tool, and a labelled set of about 100 pages in several styles | Meets the gate below, or we know which styles fail |
 | **G1 Guided View** | Overlay, camera, taps and swipes, full-page fallback, button, position and Kobo handling | A comic reads start to finish on the simulator; position tests pass |
-| **G2 Polish** | Right-to-left, full-page options, free zoom, small-panel grouping, panel cache, iPad and rotation, keyboard, VoiceOver, Reduce Motion | UI tests pass; tried on a real iPhone |
+| **G2 Polish** | Right-to-left, full-page options, free zoom, small-panel grouping (not built), panel cache, iPad and rotation, keyboard, VoiceOver, Reduce Motion | UI tests pass; tried on a real iPhone |
 | **G3 Corrections (optional)** | "Show this page whole", reverse the order, and perhaps edit panel boxes, saved per book apart from the detection cache | A bad page can be fixed in a few taps |
 | **G4 Trained model (only if needed)** | Core ML detector for the styles G0 fails | Beats the first detector on the same pages |
 
@@ -90,6 +90,20 @@ How far to trust this:
 **The proposed gate (at most 2% wrong, at least 80% split) is not met.** Different thresholds hardly change the result, so the method itself is at its limit; a trained model (G4) is the way to more. Decision: build Guided View on it anyway, because the owner accepted whole pages as the fallback, and add "Show This Page Whole" for the pages it gets wrong.
 
 About 0.3 s of processor time per page on the Mac mini; not measured on an iPhone.
+
+## Nine-panel grids (2026-12-22, `PanelDetector.version` 2)
+
+The owner asked for graphic novels like Watchmen. Its pages are an even three-by-three grid with thin gutters, some cells joined. `GridReading` tests whether a page fits an even grid (3×3, and 4×3, 3×2, 4×2, 2×3): each cell edge is measured separately, interrupted edges are judged again where the rest of their line runs, joined cells must form rectangles, and pages of type are refused. It is used when it finds at least as many panels as the flood.
+
+| Pages | Before | With grid reading |
+|---|---|---|
+| 60 drawn pages used for tuning (54 grids, 6 splash or prose) | 39 of 54 split, 5 wrong | 52 of 54 split, 1 wrong |
+| 60 fresh drawn pages, not used for tuning | 42 of 54 split, 3 wrong | 53 of 54 split, 0 wrong |
+| 100 labelled real pages | 41 of 81 split, 5 wrong | 45 of 81 split, 5 wrong |
+
+On all 408 pages of the four sample comics the grid reading changed 13; judged by eye all 13 are in the right order, some still show neighbours together, and two trim a balloon at the page edge.
+
+**No page of Watchmen itself was tested**: it is in copyright and there was no copy on this Mac. The drawn pages imitate its layout (`panelbench grids <folder> [first number]`), not its drawing, so expect real pages to do somewhat worse. The one real nine-panel page in the set (ft-08) went from whole to 7 steps for 9 panels, because its art has the gutter's colour.
 
 ## Testing
 - `PanelKit`: drawn layouts with known answers (grids, uneven rows, black gutters, insets, bleeds, splash, right-to-left) and the labelled pages as a regression score.

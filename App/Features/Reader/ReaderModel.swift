@@ -3,6 +3,7 @@ import Foundation
 import LibraryStore
 import Observation
 import os
+import PanelKit
 @preconcurrency import ReadiumNavigator
 @preconcurrency import ReadiumShared
 @preconcurrency import ReadiumStreamer
@@ -55,6 +56,7 @@ final class ReaderModel {
         didSet {
             guard preferences != oldValue else { return }
             preferences.save(to: defaults)
+            guided?.fullPage = preferences.guidedFullPage
             applyPreferences()
         }
     }
@@ -63,6 +65,7 @@ final class ReaderModel {
         didSet {
             guard comicDirection != oldValue else { return }
             ReaderPreferences.saveComicDirection(comicDirection, for: book.bookID, in: defaults)
+            guided?.direction = panelDirection
             applyPreferences()
         }
     }
@@ -71,6 +74,13 @@ final class ReaderModel {
     }
     /// Zero-based page index for comics (`nil` for reflowable books).
     private(set) var currentPageIndex: Int?
+    /// Guided View (one panel at a time), while it is on. It covers the navigator and is then
+    /// the source of the position; the navigator only follows.
+    private(set) var guided: GuidedViewModel?
+    /// Guided View explains itself the first time.
+    private(set) var showsGuidedHint = false
+    /// One locator per page, for comics.
+    private var pageLocators: [Locator] = []
 
     private let center: ReadingCenter
     private let defaults: UserDefaults
@@ -97,6 +107,16 @@ final class ReaderModel {
     }
     var totalPageCount: Int { isComic ? (publication?.readingOrder.count ?? 0) : 0 }
     var publicationDeclaresRTL: Bool { publication?.metadata.readingProgression == .rtl }
+
+    /// The direction panels are read in: the reader's choice, else the comic's own.
+    var isRightToLeft: Bool {
+        switch comicDirection {
+        case .auto: publicationDeclaresRTL
+        case .ltr: false
+        case .rtl: true
+        }
+    }
+    private var panelDirection: PanelKit.ReadingDirection { isRightToLeft ? .rightToLeft : .leftToRight }
 
     init(book: ReaderBook, center: ReadingCenter, defaults: UserDefaults) {
         self.book = book
@@ -146,6 +166,10 @@ final class ReaderModel {
         }
         self.publication = publication
         await loadTOC(publication)
+        if isComic {
+            let positions = (try? await publication.positions().get()) ?? []
+            if positions.count == publication.readingOrder.count { pageLocators = positions }
+        }
 
         let local = record?.locatorJSON.flatMap { try? Locator(jsonString: $0) }
         let server = await Self.value(of: serverCheck, within: .seconds(3))
@@ -175,6 +199,9 @@ final class ReaderModel {
         }
         try? center.store.markOpened(bookID: book.bookID, at: openedAt)
         if record != nil { record?.lastOpenedAt = openedAt }
+        if canUseGuidedView, ReaderPreferences.usesGuidedView(for: book.bookID, in: defaults) {
+            startGuidedView(at: initial)
+        }
         state = .ready
     }
 
@@ -257,6 +284,10 @@ final class ReaderModel {
     // MARK: - Navigation
 
     func go(to entry: TOCEntry) {
+        if let guided, let page = pageIndex(of: entry.link.href) {
+            Task { await guided.go(toPage: page) }
+            return
+        }
         Task { _ = await navigator?.go(to: entry.link, options: .none) }
     }
 
@@ -270,7 +301,11 @@ final class ReaderModel {
                     publication.readingOrder.count - 1,
                     max(0, Int((clamped * Double(publication.readingOrder.count - 1)).rounded()))
                 )
-                _ = await navigator?.go(to: publication.readingOrder[pageIndex], options: .none)
+                if let guided {
+                    await guided.go(toPage: pageIndex)
+                } else {
+                    _ = await navigator?.go(to: publication.readingOrder[pageIndex], options: .none)
+                }
                 return
             }
             if let target = await publication.locate(progression: clamped) {
@@ -279,8 +314,125 @@ final class ReaderModel {
         }
     }
 
-    func goForward() { Task { _ = await navigator?.goForward(options: .none) } }
-    func goBackward() { Task { _ = await navigator?.goBackward(options: .none) } }
+    /// Shows a position, in Guided View when it is on.
+    private func show(_ target: Locator) async {
+        if let guided, let page = pageIndex(of: target.href.string) {
+            await guided.go(toPage: page, entry: Self.panel(in: target).map { .step($0) } ?? .first)
+        } else {
+            _ = await navigator?.go(to: target, options: .none)
+        }
+    }
+
+    /// Where the reader is. In Guided View the navigator may lag, or name the other page of a spread.
+    private var currentLocator: Locator? {
+        guided != nil ? locator : (navigator?.currentLocation ?? locator)
+    }
+
+    private func pageIndex(of href: String) -> Int? {
+        guard let publication else { return nil }
+        return KoboPosition.readingOrderIndex(for: href, hrefs: publication.readingOrder.map(\.href))
+    }
+
+    // MARK: - Guided View
+
+    nonisolated private static let panelKey = "colophonPanel"
+
+    /// The stop on the page Guided View saved in a locator.
+    nonisolated static func panel(in locator: Locator) -> Int? {
+        locator.locations.otherLocations[panelKey]?.integer
+    }
+
+    var canUseGuidedView: Bool { isComic && !pageLocators.isEmpty }
+
+    func toggleGuidedView() {
+        if guided == nil {
+            ReaderPreferences.saveUsesGuidedView(true, for: book.bookID, in: defaults)
+            startGuidedView(at: currentLocator)
+        } else {
+            ReaderPreferences.saveUsesGuidedView(false, for: book.bookID, in: defaults)
+            stopGuidedView()
+        }
+    }
+
+    private func startGuidedView(at start: Locator?) {
+        guard guided == nil, canUseGuidedView, let publication else { return }
+        let links = publication.readingOrder
+        let guided = GuidedViewModel(
+            pageCount: links.count,
+            direction: panelDirection,
+            fullPage: preferences.guidedFullPage,
+            wholePages: ReaderPreferences.guidedWholePages(for: book.bookID, in: defaults),
+            cache: PanelCache(comic: book.fileURL),
+            read: { page in try? await publication.get(links[page])?.read().get() },
+            onMove: { [weak self] in self?.guidedViewMoved($0) },
+            onWholePagesChange: { [defaults, book] in ReaderPreferences.saveGuidedWholePages($0, for: book.bookID, in: defaults) }
+        )
+        self.guided = guided
+        showsGuidedHint = !defaults.bool(forKey: ReaderPreferences.guidedHintSeen)
+        let page = start.flatMap { pageIndex(of: $0.href.string) } ?? 0
+        let entry = start.flatMap(Self.panel(in:)).map { GuidedViewModel.Entry.step($0) } ?? .first
+        Task { await guided.go(toPage: page, entry: entry) }
+    }
+
+    /// Back to whole pages, on the same page.
+    private func stopGuidedView() {
+        guard let old = guided else { return }
+        let page = old.frame.map(\.page)
+        old.stop()
+        dismissGuidedHint()
+        Task {
+            // The navigator followed along; make sure of the page before it takes over again.
+            if let page { _ = await navigator?.go(to: pageLocators[page], options: .none) }
+            guided = nil
+        }
+    }
+
+    /// A tap, swipe or key in Guided View.
+    func perform(_ action: GuidedComicView.Action) {
+        guard let guided else { return }
+        dismissGuidedHint()
+        switch action {
+        case .controls:
+            setChrome(visible: !chromeVisible)
+        case .forward:
+            setChrome(visible: false)
+            Task {
+                // At the end there is nothing more to turn to: offer the way out.
+                if await !guided.advance() { setChrome(visible: true) }
+            }
+        case .backward:
+            setChrome(visible: false)
+            Task {
+                if await !guided.goBack() { setChrome(visible: true) }
+            }
+        }
+    }
+
+    private func setChrome(visible: Bool) {
+        guard chromeVisible != visible else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { chromeVisible = visible }
+    }
+
+    func dismissGuidedHint() {
+        guard showsGuidedHint else { return }
+        defaults.set(true, forKey: ReaderPreferences.guidedHintSeen)
+        withAnimation(.easeOut(duration: 0.2)) { showsGuidedHint = false }
+    }
+
+    private func guidedViewMoved(_ guided: GuidedViewModel) {
+        guard self.guided === guided, let frame = guided.frame, pageLocators.indices.contains(frame.page) else { return }
+        var target = pageLocators[frame.page]
+        target.locations.otherLocations[Self.panelKey] = .integer(frame.index)
+        let turned = currentPageIndex != frame.page
+        locationDidChange(target)
+        if turned { Task { _ = await navigator?.go(to: pageLocators[frame.page], options: .none) } }
+    }
+
+    /// The navigator reported a position. In Guided View it only follows.
+    func navigatorDidMove(to locator: Locator) {
+        guard guided == nil else { return }
+        locationDidChange(locator)
+    }
 
     private func applyPreferences() {
         if let epub = navigator as? EPUBNavigatorViewController {
@@ -315,7 +467,7 @@ final class ReaderModel {
         return Double(clamped) / Double(totalPages - 1)
     }
 
-    /// Readium reported a new position: show it, and save it shortly (after the page settles,
+    /// The reader moved to a new position: show it, and save it shortly (after the page settles,
     /// so the Kobo span is read from the page actually shown).
     func locationDidChange(_ locator: Locator) {
         self.locator = locator
@@ -374,13 +526,16 @@ final class ReaderModel {
         }
         let total = (effectiveTotalProgression ?? 0) * 100
         let chapter = (locator.locations.progression ?? 0) * 100
-        let status = KoboPosition.status(
+        var status = KoboPosition.status(
             totalProgression: effectiveTotalProgression,
             isLastResource: index == hrefs.count - 1,
             progression: locator.locations.progression,
             isFixedPage: isComic
         )
         let previous = record
+        // In Guided View the last page is read when its last panel is. (A comic finished before
+        // stays finished when it is opened there again.)
+        if status == .finished, let guided, !guided.isAtEnd, previous?.status != .finished { status = .reading }
         let moved: Bool
         if let previous {
             if let span, let oldSpan = previous.koboSpanID {
@@ -433,7 +588,7 @@ final class ReaderModel {
         saveTask?.cancel()
         saveTask = nil
         let run: () async -> Void = {
-            if let locator = self.navigator?.currentLocation ?? self.locator {
+            if let locator = self.currentLocator {
                 await self.savePosition(locator, immediately: false, scheduleNetworkPush: false)
             }
             if awaitPush {
@@ -514,7 +669,7 @@ final class ReaderModel {
         defer { isCheckingKobo = false }
         // Make sure this device's latest position is saved before comparing.
         saveTask?.cancel()
-        if let current = navigator?.currentLocation ?? locator { await savePosition(current, scheduleNetworkPush: false) }
+        if let current = currentLocator { await savePosition(current, scheduleNetworkPush: false) }
         guard let server = await center.serverState(uuid: book.uuid) else {
             if manual { await center.push(bookID: book.bookID, uuid: book.uuid) }
             return
@@ -528,10 +683,10 @@ final class ReaderModel {
             if manual { banner = .inStep }
         case .jump(let state):
             guard let target = await locator(for: state, in: publication) else { return }
-            let previous = navigator?.currentLocation
+            let previous = currentLocator
             adoptServer(state, at: target)
             saveTask?.cancel()
-            _ = await navigator?.go(to: target, options: .none)
+            await show(target)
             banner = .moved(description: describe(state, in: publication), previous: previous)
         case .offer(let state):
             banner = .offer(description: describe(state, in: publication), state: state)
@@ -545,13 +700,13 @@ final class ReaderModel {
         switch banner {
         case .moved(_, let previous):
             guard let previous else { return }
-            Task { _ = await navigator?.go(to: previous, options: .none) }
+            Task { await show(previous) }
         case .offer(_, let state):
             Task {
                 guard let target = await locator(for: state, in: publication) else { return }
                 adoptServer(state, at: target)
                 saveTask?.cancel()
-                _ = await navigator?.go(to: target, options: .none)
+                await show(target)
             }
         case .inStep:
             break
@@ -582,7 +737,7 @@ final class NavigatorDelegateProxy: NSObject, EPUBNavigatorDelegate, PDFNavigato
     }
 
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
-        model?.locationDidChange(locator)
+        model?.navigatorDidMove(to: locator)
     }
 
     func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
