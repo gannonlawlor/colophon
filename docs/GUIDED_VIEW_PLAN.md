@@ -1,0 +1,86 @@
+# Guided View Plan (panel-by-panel comics)
+
+Status: proposed 2026-12-22, nothing built. Follows `docs/COMIC_READER_PLAN.md` (CBZ/CBR reading, done 2026-12-18).
+
+Goal: read a comic one panel at a time, as in Marvel Unlimited. A tap glides the camera to the next panel, the rest of the page is dimmed or hidden, and the last panel of a page leads into the next page.
+
+## The main constraint
+
+Publishers supply panel coordinates for services like Marvel Unlimited. CBZ and CBR files have none: `ComicInfo.xml` describes pages, not panels. Colophon must work the panels out from the artwork, on the device. So the quality of detection decides whether this feature is good, and it is tested first (G0) before any UI is built.
+
+**Rule: when unsure, show the whole page.** An extra full page is a small annoyance; a panel cut in half or read in the wrong order spoils the story.
+
+## Reading experience
+
+- **Start and stop**: a Guided View button in the bottom bar, opposite the menu, for comics only. It starts at the current page. The choice is remembered per book.
+- **Move**: tap the right or left side, or swipe, for next or previous; mirrored for right-to-left comics. Arrow keys and space on iPad. A tap in the middle shows the controls.
+- **Camera**: the page image pans and zooms to the panel, and a mask animates to the panel's shape. With Reduce Motion on, a cross-fade.
+- **Framing**: small padding around each panel. Zoom is capped so low-resolution scans do not blur. Very small neighbouring panels are shown together.
+- **Whole pages**: splash pages, covers and uncertain pages show in full as one step. Options: show the full page before its panels, after them, both, or neither (default: neither).
+- **Look around**: pinch and drag freely at any time; the next tap returns to the sequence.
+- **Leaving**: normal page view opens on the same page.
+- **VoiceOver**: Next and Previous actions, announcing "Panel 2 of 6, page 4".
+
+## Architecture
+
+### 1. Detection: a new local package, `Packages/PanelKit`
+No UI, no store, no third-party code. Input: a `CGImage` and a reading direction. Output: ordered panel rectangles in 0–1 page coordinates, plus a confidence. As a package it runs with `swift test` on the Mac and can have a small command-line tool that draws its result over a folder of pages.
+
+First detector (Core Graphics / Accelerate):
+1. Shrink the page to about 1,000 px on the long side.
+2. Estimate the gutter colour from the page edges (white, black or tinted).
+3. Flood-fill gutters inwards from the edges; what remains is candidate panels.
+4. Break thin bridges (balloons or art crossing a gutter), take bounding boxes, drop specks, merge overlaps and insets.
+5. Order by recursive row/column cuts, using the reading direction.
+6. Score by page coverage, overlaps and panel count. A low score returns the whole page.
+
+Vision can help where G0 shows a need: text boxes, so a balloon that crosses a border is not cropped, and rectangle or contour detection for pages without clean gutters.
+
+Expected to be hard: full-bleed art, borderless or overlapping panels, much modern manga, and double-page spreads stored as one image.
+
+A trained Core ML model is the fallback (G4), not the start: it needs weights and training data whose licences allow App Store distribution, which has to be checked. No GPL/AGPL detector code may be copied.
+
+### 2. Display: our own view over Readium
+Readium draws comics in a web view and exposes no public control of its zoom, so it cannot do the camera work. `GuidedComicView` (UIKit image view in a scroll view, with a mask layer) sits over the navigator while Guided View is on. It reads page images through `publication.get(link)`, decodes with ImageIO at a capped size, and keeps only the previous, current and next pages in memory. Normal page view stays as it is.
+
+### 3. State: `GuidedViewModel`
+Holds the page and panel index, and detects the current page plus the next two in the background so moving on does not wait.
+
+### 4. Position and Kobo sync (needs care)
+`ReaderModel` currently treats the navigator as the only source of position. In Guided View:
+- The guided page drives `locationDidChange`; the hidden navigator follows, and its own reports are ignored. In two-page spreads its location may name the other page.
+- `flush` and `checkKobo` read `navigator.currentLocation` first. They must use the guided position while it is active.
+- The scrubber, Pages sheet, and Kobo jumps and banners must move Guided View too. Route them all through one "show page" function.
+- The panel index is saved inside the Readium locator (`otherLocations`), so reopening returns to the same panel. The Kobo still gets a page-level percentage, and moving between panels on one page sends nothing.
+- The last page is marked finished on arrival today; in Guided View, wait for its last panel.
+
+### 5. Panel cache
+`panels.json` beside `book.cbz` in the book's folder, with a detector version. It is removed with the download and rebuilt when the detector improves. No database migration.
+
+## Phases
+
+| Phase | Work | Done when |
+|---|---|---|
+| **G0 Detection spike** | `PanelKit`, the overlay tool, and a labelled set of about 100 pages in several styles | Meets the gate below, or we know which styles fail |
+| **G1 Guided View** | Overlay, camera, taps and swipes, full-page fallback, button, position and Kobo handling | A comic reads start to finish on the simulator; position tests pass |
+| **G2 Polish** | Right-to-left, full-page options, free zoom, small-panel grouping, panel cache, iPad and rotation, keyboard, VoiceOver, Reduce Motion | UI tests pass; tried on a real iPhone |
+| **G3 Corrections (optional)** | "Show this page whole", reverse the order, and perhaps edit panel boxes, saved per book apart from the detection cache | A bad page can be fixed in a few taps |
+| **G4 Trained model (only if needed)** | Core ML detector for the styles G0 fails | Beats the first detector on the same pages |
+
+**G0 gate (proposed)**: at most 2% of pages show wrong panels or wrong order, and at least 80% of multi-panel pages are split into panels rather than falling back. Report results per style: classic American, modern American, manga, European. If only some styles pass, ship for those and let the rest fall back.
+
+## Testing
+- `PanelKit`: drawn layouts with known answers (grids, uneven rows, black gutters, insets, bleeds, splash, right-to-left) and the labelled pages as a regression score.
+- Test pages: public-domain or openly licensed comics, with each licence checked before a page is committed. Pages from the owner's comics stay untracked.
+- App tests: panel and page stepping in both directions, fallback, locator round trip, no Kobo send for panel moves, Kobo jump while guided, finished on the last panel.
+- UI test: extend `ComicReaderUITests` with a multi-panel page.
+- On a device: detection time per page, memory with large scans, smoothness of the camera.
+
+## Not included
+- PDF and EPUB comics, continuous vertical webtoons, and server-side panel data.
+- New third-party dependencies. A model or library would need approval first.
+
+## Decisions for the owner
+1. Which styles matter most: American, manga or European? This sets the G0 test pages and the order of work.
+2. Can you supply a few comics you actually read, as local files, for testing? They would stay untracked.
+3. Is falling back to the full page on difficult pages acceptable for the first release? Recommended: yes.
