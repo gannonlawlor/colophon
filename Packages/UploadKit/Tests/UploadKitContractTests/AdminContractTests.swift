@@ -11,7 +11,8 @@ import Testing
 @Suite(
     "CWA admin routes (live local test server)",
     .serialized,
-    .enabled(if: UploadContractEnvironment.isAvailable, "set CWA_CONTRACT_* with the admin account and start colophon-cwa-test")
+    .enabled(if: UploadContractEnvironment.isAvailable, "set CWA_CONTRACT_* with the admin account and start colophon-cwa-test"),
+    .disabled(if: UploadContractEnvironment.isCalibreWeb, "Calibre-Web has none of these routes")
 )
 struct AdminContractTests {
     @Test func safeAdminRoutesAnswer() async throws {

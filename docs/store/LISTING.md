@@ -2,7 +2,7 @@
 
 > **Ready for owner review**, 2026-12-12 (release plan item 1.15). Decisions left to the owner are marked **[OWNER: …]** and summarized in the checklist below. Lengths were verified with Python; Apple's limits are from *Creating your product page* (<https://developer.apple.com/app-store/product-page/>) and *Platform version information* (<https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information>): name 30 characters, subtitle 30, promotional text 170 (changeable at any time without a new version), description 4,000, keywords 100, What's New 4,000. Verify limits in App Store Connect when entering the text.
 >
-> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8; other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
+> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (**out of date since 2026-12-30: Calibre-Web-NextGen 4.x and Calibre-Web 0.6.28+ are supported too, see `docs/COMPATIBILITY.md`; name them only once the owner decides to advertise them**) (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8; other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
 
 ## Owner pre-submission checklist
 

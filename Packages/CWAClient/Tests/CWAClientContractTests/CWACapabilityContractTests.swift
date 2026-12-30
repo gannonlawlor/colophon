@@ -21,7 +21,7 @@ struct CWACapabilityContractTests {
         let found = try await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: sample)
         let sent = Array(context.log.all.dropFirst(before))
         await context.saveCookies()
-        #expect(found.version == ContractEnvironment.expectedVersion)
+        #expect(found.version?.agrees(with: ContractEnvironment.expectedVersion) == true)
         #expect(found.isComplete, "every probe got a definite answer: \(found)")
         #expect(!sent.contains { $0.hasPrefix("POST") }, "the probes send no POST: \(sent)")
         #expect(!sent.contains { $0.hasSuffix("/login") }, "the probes do not sign in: \(sent)")
@@ -34,7 +34,7 @@ struct CWACapabilityContractTests {
         #expect(found.singleFieldEdits == true)
         #expect(found.toggleRoutes == true)
         #expect(found.opdsFeeds == true)
-        #expect(found.magicShelves == true)
+        #expect(found.magicShelves == (ContractEnvironment.expectedVersion.product != .calibreWeb), "Calibre-Web has no magic shelves")
         #expect(found.bookDetailsRoute == true)
         #expect(found.koboSync == true, "Kobo sync is on server-wide on the test server")
         #expect(found.metadataProviders == true, "IBDb and Kobo are searchable on the test server")
@@ -48,9 +48,9 @@ struct CWACapabilityContractTests {
     func adminSeesWhatCWA408Offers() async throws {
         let (found, _) = try await probe(ContractContext.admin)
         #expect(found.singleFieldEdits == true && found.toggleRoutes == true)
-        #expect(found.opdsFeeds == true && found.magicShelves == true && found.bookDetailsRoute == true)
+        #expect(found.opdsFeeds == true && found.bookDetailsRoute == true)
         #expect(found.koboSync == true && found.metadataProviders == true && found.uploads == true)
-        #expect(found.cwaAdminRoutes == true)
+        #expect(found.magicShelves == (ContractEnvironment.expectedVersion.product != .calibreWeb) && found.cwaAdminRoutes == (ContractEnvironment.expectedVersion.product != .calibreWeb))
     }
 
     /// The facts the probes rest on, observed directly: a GET cannot tell a POST-only route from
@@ -61,16 +61,21 @@ struct CWACapabilityContractTests {
         let client = try await context.client()
         let session = client.session
 
-        let getPostOnly = try await session.send(HTTPRequest(path: "/ajax/editbooks/title", expects: .html))
-        let getMissing = try await session.send(HTTPRequest(path: "/ajax/colophonmissing/0", expects: .html))
-        #expect(getPostOnly.statusCode == 200 && getMissing.statusCode == 200, "a GET is answered by the catch-all route")
+        if ContractEnvironment.expectedVersion.product == .calibreWeb {
+            // Calibre-Web has no catch-all route: a GET says plainly what exists.
+            #expect(try await client.probeRead(HTTPRequest(path: "/ajax/editbooks/title", expects: .html)) == .present, "405")
+            #expect(try await client.probeRead(HTTPRequest(path: "/ajax/colophonmissing/0", expects: .html)) == .absent, "404")
+        } else {
+            let getPostOnly = try await session.send(HTTPRequest(path: "/ajax/editbooks/title", expects: .html))
+            let getMissing = try await session.send(HTTPRequest(path: "/ajax/colophonmissing/0", expects: .html))
+            #expect(getPostOnly.statusCode == 200 && getMissing.statusCode == 200, "a GET is answered by the catch-all route")
+        }
 
         for path in ["/ajax/editbooks/title", "/ajax/editbooks/series_index", "/ajax/toggleread/0", "/ajax/togglearchived/0"] {
             let answer = try await session.send(HTTPRequest(method: .options, path: path, expects: .any, replaysAfterRelogin: true))
             #expect(CWAClient.outcome(ofOptions: answer) == .present, "\(path): Allow \(answer.header("allow") ?? "none")")
         }
-        let missing = try await session.send(HTTPRequest(method: .options, path: "/ajax/colophonmissing/0", expects: .any, replaysAfterRelogin: true))
-        #expect(CWAClient.outcome(ofOptions: missing) == .absent, "Allow \(missing.header("allow") ?? "none")")
+        #expect(try await client.probePostRoute("/ajax/colophonmissing/0") == .absent)
 
         for path in ["/opds/colophonmissing", "/duplicates/colophonmissing", "/metadata/colophonmissing"] {
             // A redirect to the trailing-slash path, or a 404 (NextGen's `/opds`).

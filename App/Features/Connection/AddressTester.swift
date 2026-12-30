@@ -222,7 +222,7 @@ enum AddressDiagnosis {
                 lines.append(.init(kind: .failure, title: "Wrong path",
                                    detail: "Calibre-Web-Automated answers at the root of \(host), not at \(prefix). Remove “\(prefix)” from the address."))
             } else {
-                lines.append(.init(kind: .failure, title: "Not Calibre-Web-Automated here",
+                lines.append(.init(kind: .failure, title: "No supported server here",
                                    detail: ServerSupport.notCWAAtAddress))
             }
             return AddressTestReport(lines: lines)

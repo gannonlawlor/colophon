@@ -23,7 +23,7 @@ Packages/CWAClient/Sources/CWAClient/CWAClient+Metadata.swift | bytes | Response
 App/Features/Reader/ReadingCenter.swift | format | A book format name (EPUB, KEPUB, PDF, …) from the app's format choice.
 App/Features/Bulk/BulkJobCenter.swift | reason | AppModel.writeBlockReason: the app's own sentences (offline, or WriteAccessPolicy.reason with parsed version numbers only).
 App/Features/Connectivity/ConnectionCoordinator.swift | account.addresses.firstIndex(of: address) ?? -1 | Index of the address in the profile's list, not the address.
-App/AppModel/AppModel.swift | info.version.description | Parsed CWA version numbers ("4.0.8"), not the raw server string.
+App/AppModel/AppModel.swift | info.version.displayName | The product name and parsed version numbers ("NextGen 4.1.121"), not the raw server string.
 App/AppModel/AppDependencies.swift | clock.now - start | A duration.
 Packages/CWAClient/Sources/CWAClient/CWASession.swift | kind.rawValue | Sign-in method enum (password, headers, browser, …).
 App/Features/SystemIntegration/SpotlightIndexer.swift | result.rebuilt ? "rebuilt" : "updated" | One of two fixed words chosen by the app.

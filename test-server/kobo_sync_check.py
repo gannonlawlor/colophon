@@ -62,6 +62,8 @@ def sync(base: str, token: str) -> list[tuple[str, str]]:
 
 
 def token_page_converts_library(base: str) -> bool:
+    if "matrix-cw-" in CONTAINER:
+        return True  # Calibre-Web converts whenever a kepubify path is set (and has no /health)
     with urllib.request.urlopen(f"{base}/health", timeout=10) as r:
         version = json.loads(r.read()).get("version", "")
     m = re.search(r"(\d+)\.(\d+)\.(\d+)", version)
@@ -93,8 +95,8 @@ def main() -> int:
             editor.get(f"/kobo_auth/generate_auth_token/{uid}", csrf=None)
     token = app_sql(f"select auth_token from remote_auth_token where user_id={uid} and token_type=1")[0][0]
 
-    html = editor.get("/", csrf=None).text
-    shelf_id = int(re.search(rf'<a href="/shelf/(\d+)" title="{re.escape(SHELF)} \(\d+\)"', html).group(1))
+    # From app.db: Calibre-Web's sidebar shortens long names and writes the link differently.
+    shelf_id = app_sql(f"select id from shelf where name='{SHELF}' and user_id={uid}")[0][0]
     rows = editor.get("/ajax/listbooks", params={"limit": 100, "search": BOOK}, csrf=None).json()["rows"]
     book_id = next(r["id"] for r in rows if r["title"] == BOOK)
 

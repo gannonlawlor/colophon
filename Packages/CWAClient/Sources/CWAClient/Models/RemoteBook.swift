@@ -133,11 +133,13 @@ public struct RemoteBookDetails: Sendable, Equatable {
     /// Exact tag list (not comma-joined, so tags containing commas survive).
     public var tags: [String]
     public var authors: [String]
+    public var dateAdded: Date?
 
     public init(
         id: Int, uuid: String, pubdate: Date?, rating: Int?, lastModified: Date?,
-        formats: [RemoteFormat], languageCodes: [String], tags: [String], authors: [String]
+        formats: [RemoteFormat], languageCodes: [String], tags: [String], authors: [String], dateAdded: Date? = nil
     ) {
+        self.dateAdded = dateAdded
         self.id = id
         self.uuid = uuid
         self.pubdate = pubdate

@@ -318,11 +318,14 @@ struct CWAWriteContractTests {
         let originalCover = try await client.coverData(bookID: id, resolution: .original)
         let original = try await snapshot(id, client)
         let jpeg = try Self.testJPEG()
+        // Calibre-Web stores every upload through ImageMagick, so the bytes change.
+        let storesAsSent = ContractEnvironment.expectedVersion.product != .calibreWeb
         try await restoring {
             let uploaded = try await post(FullFormChange(coverImage: CoverImage(data: jpeg)), bookID: id, client: client)
             #expect(uploaded.listing.hasCover)
             #expect(uploaded.details?.lastModified != original.details?.lastModified)
-            #expect(try await client.coverData(bookID: id, resolution: .original) == jpeg, "a JPEG is stored as sent")
+            let stored = try await client.coverData(bookID: id, resolution: .original)
+            #expect(storesAsSent ? stored == jpeg : (stored != originalCover && stored.starts(with: [0xFF, 0xD8])), "a JPEG is stored as sent")
 
             // The server downloads it itself; it may have no internet access.
             let url = "https://www.gutenberg.org/cache/epub/64317/pg64317.cover.medium.jpg"
@@ -331,10 +334,10 @@ struct CWAWriteContractTests {
             let response = try await client.submitEditForm(plan.submission)
             let fetched = try await client.coverData(bookID: id, resolution: .original)
             if response.errors.isEmpty {
-                #expect(fetched != jpeg, "the cover came from the URL")
+                #expect(fetched != stored, "the cover came from the URL")
             } else {
                 print("Cover from URL not verified: the server reported \(response.errors) (no internet access from the container?)")
-                #expect(fetched == jpeg, "a failed download leaves the cover alone")
+                #expect(fetched == stored, "a failed download leaves the cover alone")
             }
             await #expect(throws: (any Error).self, "the server refuses local addresses") {
                 let local = try await snapshot(id, client)
@@ -346,7 +349,8 @@ struct CWAWriteContractTests {
         } restore: {
             _ = try await post(FullFormChange(coverImage: CoverImage(data: originalCover)), bookID: id, client: client)
         }
-        #expect(try await client.coverData(bookID: id, resolution: .original) == originalCover)
+        let restoredCover = try await client.coverData(bookID: id, resolution: .original)
+        #expect(storesAsSent ? restoredCover == originalCover : restoredCover.count > jpeg.count, "the original picture is back")
         let final = try await snapshot(id, client)
         #expect(final.listing == original.listing)
         await finish()
@@ -416,7 +420,7 @@ struct CWAWriteContractTests {
         let uuid = try #require(try await client.book(id: bookID, titleHints: ["Metamorphosis"])).uuid
         let options = try await client.shelfFormOptions()
         // NextGen has a role of its own for sharing one's shelves, which the seeded editor lacks.
-        #expect(options.canEditPublicShelves == (ContractEnvironment.expectedVersion.product == .cwa),
+        #expect(options.canEditPublicShelves == (ContractEnvironment.expectedVersion.product != .nextGen),
                 "the editor account has the edit-shelves role")
         #expect(options.offersKoboSync, "Kobo sync is on and the editor syncs selected shelves (Phase 7 seed)")
 

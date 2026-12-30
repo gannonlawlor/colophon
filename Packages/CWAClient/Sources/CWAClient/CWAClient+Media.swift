@@ -43,6 +43,7 @@ extension CWAClient {
     ///
     /// Throws `CWAError.decoding` when the server answers with its SVG "no cover" placeholder
     /// (it does that with a 200 for books without a cover), so callers never cache the placeholder.
+    /// Calibre-Web's placeholder is a JPEG like any cover: only ask for books with `hasCover`.
     public func coverData(bookID: Int, resolution: CoverResolution) async throws -> Data {
         let response = try await session.send(HTTPRequest(path: "/cover/\(bookID)/\(resolution.rawValue)", expects: .any))
         let type = response.contentType

@@ -18,8 +18,11 @@ struct CWAKoboContractTests {
         // Before 4.0.7 the token page converts the whole library (docs/COMPATIBILITY.md): the
         // client refuses to open it, and there is no token to test the state routes with.
         guard KoboToken.tokenPageIsReadOnly(on: ContractEnvironment.expectedVersion) else {
-            await #expect(throws: KoboSyncError.tokenPageChangesLibrary(ContractEnvironment.expectedVersion)) {
+            do {
                 _ = try await client.koboAuthToken()
+                Issue.record("the token page was opened")
+            } catch KoboSyncError.tokenPageChangesLibrary(let version) {
+                #expect(version.agrees(with: ContractEnvironment.expectedVersion))
             }
             return
         }

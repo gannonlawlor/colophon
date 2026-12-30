@@ -472,3 +472,36 @@ Verified on the test server with the editor switched to German (`test-server/acc
 - **Send to e-reader.** `/send/<id>/<fmt>/<convert>` checks SMTP before the account's address. `/send_selected/<id>` checks SMTP first with the identical message and, with SMTP set up and no `selected_emails`, refuses "No email addresses selected" before sending anything. Comparing the two refusals tells "mail not set up" apart without reading the words (`CWAClient.classifySendRefusal`).
 - **Language names.** CWA keeps a static table `LANGUAGE_NAMES[locale][iso639-2]`. Listings show and writes accept only names of the account's locale, case-insensitively ("Englisch", "anglais", "Spanisch; Kastilianisch"); OPDS `<dcterms:language>` and `/ajax/book` carry ISO codes in the same order. `/get_languages_json?q=` returns at most five names of the locale (starting with the query first, then containing it). `/language` and `/opds/language` answer 404 unless the sidebar's language view is on.
 - **Danger: partial language writes.** `POST /ajax/editbooks/languages` with an unknown name commits the known names, drops the unknown ones and answers `{"success": false, "msg": "Invalid languages in request: english"}` (verified live). With no known name at all it clears the book's languages (source). The app therefore confirms every name with `/get_languages_json` before writing and sends nothing otherwise (`BookEditor.checkLanguages`). The system's language names (CLDR) agree with CWA's for most languages but not all (de: "Latein" vs "Lateinisch"; Greek variants in every locale), so they are only suggestions.
+
+## 16. Calibre-Web-NextGen 4.1.121
+
+A fork of CWA 4 with the same routes. Verified with the contract suite on the matrix server `ng-v4.1.121` (2026-12-30). Only the differences:
+
+- **Version.** `/health` says `Calibre-Web-NextGen/v4.1.121`.
+- **Dates.** `/ajax/listbooks` fills `atom_timestamp` with the last modification, not the date added. The date added is `date_added` in `GET /api/v1/books?sort=new&page=&per_page=` (session sign-in, archived books only with `filter=archived`) and `/api/v1/books/<id>`. The client reads it for unsearched pages (`CWAClient+DateAdded`).
+- **Header sign-in** (reverse proxy) covers pages only; OPDS and `/ajax/book` answer 401 unless the admin turns on "Accept the header for OPDS and KOReader too". The client then uses the pages, as for a web sign-in.
+- **Sending** is not offered on the book page when no mail server is set up.
+- **Shelves.** Editing a public shelf needs its own role; the shelf form has more fields, which are sent back as they were.
+- **Custom columns.** A date that cannot be parsed is stored as empty.
+- **Magic shelves** are "(Smart shelves)" in the feed.
+
+## 17. Calibre-Web 0.6.28
+
+The project CWA is built on. Verified with the contract suite on the matrix server `cw-0.6.28` (2026-12-30). Only the differences:
+
+- **Recognising it.** There is no `/health` (404). Its pages load `bootstrap5.min.css` and the `standard` or `caliBlur` theme (`CalibreWebDetection`); earlier releases do not and are not recognised.
+- **Version.** Only on `/stats`, and only for administrators. For other accounts the version is unknown (`ServerVersion.calibreWebWithoutNumber`): untested, so read-only until the editing check has passed.
+- **No catch-all route.** A missing route answers 404 and a POST-only one 405 to GET.
+- **Single-field edits.** `/ajax/editbooks/<field>` takes JSON with `pk` as a list (`{"pk": [12], "value": "…"}`) and refuses a form with 415 before doing anything.
+- **Dates.** `atom_timestamp` is the last modification here too, in the listing and in OPDS. The date added is only in `/ajax/book/<uuid>` (`timestamp`), one book at a time. The listing's order is by date added, so the client looks up the first book of each page and takes, for the rest, the earliest modification seen so far: the order is right, and the date of an edited book is that of a newer neighbour.
+- **`/ajax/book/<uuid>`** is written by a template that escapes almost nothing: a quote or line break in a title or description makes it invalid JSON. `BookDetailsParser.escapingTemplateStrings` repairs it.
+- **Book page.** No uuid; whole stars only (half stars show in `/ajax/book`).
+- **Shelves.** No magic shelves (`/opds/magicshelfindex` is 404). Sidebar links have no `title`; the count is in a badge, long names are shortened to 40 characters, and "(Public)" is translated, in the feed as well (`ShelfPageParser.withoutPublicSuffix` knows the translations). The caliBlur theme has the exact name in `title` and marks a public shelf with a globe icon (`i.bi-globe`) instead.
+- **Covers.** An upload is stored through ImageMagick, not as sent. A book without a cover gets `generic_cover.jpg`, which cannot be told from a cover: go by `has_cover`.
+- **Upload.** A new book answers with that book's page (`/admin/book/<id>` or `/book/<id>`), as an added format does.
+- **Delete** (tests only) is `POST /ajax/deletebook` with `{"bookid": [id]}`.
+- **Sending** refuses with one JSON object instead of a list when no mail server is set up. There is no `/send_selected`; whether mail is set up is read from the login page.
+- **Kobo.** The "Create/View" token page converts the library to KEPUB when a kepubify path is set, as CWA before 4.0.7 does, so the client does not open it; the token has to be pasted.
+- **Strong session protection** ends a remembered session too when the address or User-Agent changes. The app signs in again with the stored password; a web sign-in has to be repeated.
+- **Header sign-in** (reverse proxy) is accepted only from addresses on the server's list of trusted proxies (default: itself). In the Docker image the proxy's address arrives as IPv4-mapped IPv6, so the entry has to be written that way (`::ffff:172.17.0.0/112`). OPDS accepts the header as well.
+- **CWA's own routes** (`/duplicates/…`, library refresh, convert and EPUB-fixer jobs) do not exist, so there are no admin screens.

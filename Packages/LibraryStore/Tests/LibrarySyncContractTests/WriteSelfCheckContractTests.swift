@@ -21,6 +21,7 @@ struct WriteSelfCheckContractTests {
     @Test func passesAndLeavesTheBookAsItWas() async throws {
         let (client, log) = try SelfCheckContract.client()
         defer { SelfCheckContract.saveCookies() }
+        _ = try await client.serverVersion() // as the app does on connecting: edits depend on the product
 
         // The book the app picks: chooseBook over a store holding the listing (dates added as the server has them).
         let store = try LibraryStore.inMemory()
@@ -62,6 +63,7 @@ struct WriteSelfCheckContractTests {
     @Test func aBookWithoutASeriesKeepsAChangedNumberAndTakesTheOriginalBack() async throws {
         let (client, _) = try SelfCheckContract.client()
         defer { SelfCheckContract.saveCookies() }
+        _ = try await client.serverVersion() // as the app does on connecting: edits depend on the product
         let id = try #require(try await client.listBooks(offset: 0, limit: 100, search: "Persuasion").books.first { $0.title == "Persuasion" }?.id)
         let original = try await client.snapshot(bookID: id, titleHints: ["Persuasion"], includeForm: true)
         let originalText = try #require(original.form?.value(of: "series_index"))
@@ -101,8 +103,9 @@ struct ValueRouteFallbackContractTests {
     @Test func everyChangeLandsThroughTheValueRoutes() async throws {
         let (client, log) = try SelfCheckContract.client()
         defer { SelfCheckContract.saveCookies() }
+        _ = try await client.serverVersion() // as the app does on connecting: edits depend on the product
         let previous = client.capabilities
-        client.capabilities = ServerCapabilities(serverVersion: "CWA/v4.0.8", toggleRoutes: false)
+        client.capabilities = ServerCapabilities(serverVersion: previous.serverVersion, toggleRoutes: false)
         defer { client.capabilities = previous }
 
         let hints = ["Metamorphosis"]
@@ -159,6 +162,9 @@ enum SelfCheckContract {
         return (url, Credentials(username: user, password: password))
     }()
 
+    /// Stock Calibre-Web has no `/health`: it answers 404 (docs/API_NOTES.md §17).
+    private static let isCalibreWeb = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"]?.hasPrefix("Calibre-Web/") == true
+
     static let isAvailable: Bool = {
         guard let settings, let url = URL(string: settings.url + "/health") else { return false }
         var request = URLRequest(url: url)
@@ -168,7 +174,7 @@ enum SelfCheckContract {
         URLSession(configuration: .ephemeral).dataTask(with: request) { data, response, _ in
             // 503 with CWA's status JSON is a "degraded" CWA: 3.1.4 always answers so (docs/COMPATIBILITY.md).
             let status = (response as? HTTPURLResponse)?.statusCode
-            ok.value = status == 200 || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
+            ok.value = status == 200 || (status == 404 && isCalibreWeb) || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
             semaphore.signal()
         }.resume()
         _ = semaphore.wait(timeout: .now() + 5)

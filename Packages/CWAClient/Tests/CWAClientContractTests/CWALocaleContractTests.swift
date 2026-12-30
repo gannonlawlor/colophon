@@ -29,7 +29,7 @@ struct CWALocaleContractTests {
                                      "names without translated suffixes: \(shelves.map(\.name))")
         #expect(detective.isPublic)
         #expect(shelves.contains { $0.kind == .regular && $0.name == "Editor Picks" && !$0.isPublic })
-        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" })
+        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
     }
 
     @Test func languageNamesAreTheAccountsAndTheListOfAcceptedNamesAgrees() async throws {
@@ -45,6 +45,7 @@ struct CWALocaleContractTests {
 
     @Test func aRefusedSendIsClassifiedWithoutReadingTheMessage() async throws {
         let client = try await client()
+        _ = try await client.serverVersion() // as the app does on connecting
         let page = try await client.listBooks(offset: 0, limit: 10)
         let book = try #require(page.books.first)
         guard case .refused(let message) = try await client.sendToEReader(bookID: book.id, format: "epub", convert: 0) else {

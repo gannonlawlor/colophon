@@ -50,13 +50,19 @@ public struct CWAClient: Sendable {
 
     // MARK: - Identity and auth
 
-    /// `GET /health` (no auth): the server's version. Throws `unsupportedServer` when the
+    /// `GET /health` (no auth): the server's version. Calibre-Web has no such route: it is
+    /// recognised by its pages and reported without a number (`serverInfo` reads it for an
+    /// administrator). Throws `unsupportedServer` when the
     /// answer is not CWA's.
     public func serverVersion() async throws -> ServerVersion {
         let response: HTTPResponse
         do {
             response = try await session.send(HTTPRequest(path: "/health", auth: .none, expects: .json))
         } catch CWAError.server(let status, _) where status == 404 {
+            if await looksLikeCalibreWeb() {
+                session.capabilityBox.product = .calibreWeb
+                return .calibreWebWithoutNumber
+            }
             throw CWAError.unsupportedServer("no /health route (not Calibre-Web-Automated?)")
         } catch CWAError.unauthorized {
             throw CWAError.unsupportedServer("/health requires authentication (a gateway in front of CWA?)")
@@ -65,6 +71,7 @@ public struct CWAClient: Sendable {
         guard let version = ServerVersion(raw) else {
             throw CWAError.unsupportedServer("unrecognised version \(raw)")
         }
+        session.capabilityBox.product = version.product
         return version
     }
 
@@ -90,7 +97,7 @@ public struct CWAClient: Sendable {
     /// - Parameter sampleBookID: a book to load `/book/<id>` for, which reveals the delete and
     ///   download roles; without it those stay `nil`.
     public func serverInfo(sampleBookID: Int? = nil) async throws -> ServerInfo {
-        let version = try await serverVersion()
+        var version = try await serverVersion()
         let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
         let mePage = try HTMLPageParser().parse(me.bodyText)
         let layout = mePage.layoutRoles
@@ -101,6 +108,11 @@ public struct CWAClient: Sendable {
             isAdmin: layout.isAdmin, canUpload: layout.canUpload,
             canEdit: layout.canEdit ?? layout.isAdmin, canDelete: nil, canDownload: nil
         )
+        if version.product == .calibreWeb, layout.isAdmin,
+           let about = try? await session.send(HTTPRequest(path: "/stats", expects: .html)),
+           let known = CalibreWebDetection.version(inAboutPage: about.bodyText) {
+            version = known
+        }
         if let sampleBookID {
             let book = try await session.send(HTTPRequest(path: "/book/\(sampleBookID)", expects: .html))
             let roles = try HTMLPageParser().parse(book.bodyText).bookPageRoles
@@ -119,7 +131,8 @@ public struct CWAClient: Sendable {
     /// One page of `/ajax/listbooks` in the server's default order (date added, newest first).
     /// The `sort` parameter is never sent: it is buggy on CWA 4.0.8 and the app sorts locally.
     ///
-    /// NextGen's listing lacks the date added; it is read separately for an unsearched page. A
+    /// NextGen's and Calibre-Web's listings lack the date added; it is read separately for an
+    /// unsearched page (`CWAClient+DateAdded`). A
     /// searched page keeps the modification times there (`book(id:titleHints:)` corrects its one book).
     public func listBooks(offset: Int, limit: Int = CWAClient.listPageSize, search: String? = nil) async throws -> BookListPage {
         var query = [
@@ -128,7 +141,8 @@ public struct CWAClient: Sendable {
         ]
         if let search, !search.isEmpty { query.append(URLQueryItem(name: "search", value: search)) }
         let response = try await session.send(HTTPRequest(path: "/ajax/listbooks", query: query, expects: .json))
-        let page = try ListBooksParser().parse(response.body)
+        var page = try ListBooksParser().parse(response.body)
+        if session.capabilityBox.product == .calibreWeb { page.dateAddedIsLastModified = true }
         guard page.dateAddedIsLastModified, search?.isEmpty != false else { return page }
         return try await withDatesAdded(page, offset: max(0, offset), limit: max(1, limit))
     }
@@ -183,7 +197,9 @@ public struct CWAClient: Sendable {
         return feeds.map { shelf in
             guard let named = sidebar.first(where: { $0.kind == shelf.kind && $0.id == shelf.id }) else { return shelf }
             var merged = shelf
-            merged.name = named.name
+            // Calibre-Web shortens long names in the sidebar; its feed has them whole.
+            let shortened = named.name.hasSuffix("...") && shelf.name.hasPrefix(named.name.dropLast(3))
+            merged.name = shortened ? shelf.name : named.name
             merged.isPublic = shelf.kind == .regular ? named.isPublic : shelf.isPublic
             merged.icon = named.icon ?? shelf.icon
             return merged
@@ -242,7 +258,11 @@ public struct CWAClient: Sendable {
             // A server without Magic Shelves (CWA before 4.0) answers the index with the catch-all
             // route's redirect to the trailing-slash path: the absence the capability probe also
             // reads (API_NOTES §14.1). This sync can run before the first probe, so it reads it too.
-            response = try await sendBasic(HTTPRequest(path: path, auth: .basic, expects: .any))
+            do {
+                response = try await sendBasic(HTTPRequest(path: path, auth: .basic, expects: .any))
+            } catch CWAError.server(let status, _) where status == 404 {
+                return [] // Calibre-Web
+            }
             if response.isRedirect {
                 guard Self.outcome(ofRead: response, path: path, expecting: .xml) == .absent else {
                     throw CWAError.unsupportedServer("unexpected redirect to \(response.header("location") ?? "?")")

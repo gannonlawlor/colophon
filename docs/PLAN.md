@@ -8,7 +8,9 @@ Written 2026-12-08. Target server: Calibre-Web-Automated (CWA) v4.0.8.
 
 A library manager for the phone: browse, fix metadata, organise, and send books on. No reader.
 
-Out of scope for every phase: in-app reading, reading-progress sync, user/server administration, stock Calibre-Web or other forks, generic OPDS servers, Android.
+Out of scope for every phase: user/server administration, generic OPDS servers, Android. (In-app reading and Kobo position sync were out of scope at first and were added later: `docs/READER_PLAN.md`.)
+
+Other servers of the Calibre-Web family were out of scope until 2026-12-30, when the owner asked for them: see [§8](#8-other-servers).
 
 ## 2. Key design decisions
 
@@ -313,3 +315,20 @@ Shelfmark is a separate server with a documented JSON API under `/api/`, so this
 2. App name and bundle identifier.
 3. Personal use only, or published and open source? This affects the licence, the Shelfmark build flag, and how much multi-server tolerance is worth building.
 4. Whether your library uses custom columns (decides if that item is ever built).
+
+## 8. Other servers
+
+Decided by the owner on 2026-12-30: Calibre-Web-NextGen first, then stock Calibre-Web. They share most routes with CWA 4, so they are products inside the one `CWAClient` (`ServerProduct`), not separate back ends.
+
+| Order | Server | State | How |
+|---|---|---|---|
+| 1 | Calibre-Web-NextGen 4.x | built 2026-12-30, tested with 4.1.121 | CWA 4's routes, plus its `/api/v1/books` for the date added. Differences: `docs/API_NOTES.md` §16. |
+| 2 | Calibre-Web 0.6.28 and later | built 2026-12-30, tested with 0.6.28 | The same routes in an older form: recognised by its pages, JSON edits, no magic shelves or CWA administration. Differences: §17. |
+| 3 | CWA 5.x | **next, not started** | A new major version with a rewritten interface; Colophon refuses it today. Plan: read and write through its `/api/v1` instead of pages. Until then an owner's server should stay on 4.0.8. |
+| later | calibre Content Server | only if users ask | Medium effort; its own back end behind `LibraryRemote`. |
+| later | Grimmory | maybe | Large effort. |
+| no | BookOrbit, Komga, Kavita, Audiobookshelf, generic OPDS | not planned | Reasons in `docs/BACKEND_EVALUATION.md`. |
+
+Anything from "later" needs a second implementation of `LibraryRemote` and the editing pipeline, not another `ServerProduct`. The evaluation read documentation and source only; none of those servers was run.
+
+A version counts as tested (editing on from the start) only after the whole contract suite passed on it: `make test-matrix VERSIONS=ng-v4.1.121`, `VERSIONS=cw-0.6.28`.

@@ -17,7 +17,7 @@ final class RecordingTransport: HTTPTransport, @unchecked Sendable {
         set { lock.withLock { _down = newValue } }
     }
 
-    /// Answer `/health` with 404, like a server that is not CWA (plain Calibre-Web).
+    /// Answer `/health` with 404, like a server that is not CWA. (Its pages are not Calibre-Web's either.)
     var withoutHealth = false
 
     func send(_ request: URLRequest) async throws -> HTTPResponse {
@@ -217,10 +217,9 @@ struct ServerSupportTests {
 
     @Test func theSummaryStatesThePolicy() {
         let summary = ServerSupport.summary
-        #expect(summary.contains("Calibre-Web-Automated (CWA) 4.x or Calibre-Web-NextGen 4.x"))
+        #expect(summary.contains("Calibre-Web-Automated (CWA) 4.x, Calibre-Web-NextGen 4.x or Calibre-Web 0.6.28 and later"))
         #expect(summary.contains("tested with \(ServerSupport.testedVersions);"), "every tested version is named")
         #expect(summary.contains("read-only until you turn editing on in Settings → Server & Editing"))
-        #expect(summary.contains("plain Calibre-Web, aren’t supported yet"))
     }
 
     @Test func versionLinesFollowTheCompatibility() throws {
@@ -231,6 +230,9 @@ struct ServerSupportTests {
         #expect(warning.kind == .warning)
         #expect(warning.detail?.contains("read-only") == true && warning.detail?.contains("Settings → Server & Editing") == true)
         #expect(ServerSupport.versionLine(try #require(ServerVersion("Calibre-Web-NextGen/v4.9.0"))).title == "NextGen 4.9.0")
+        let hidden = ServerSupport.versionLine(.calibreWebWithoutNumber)
+        #expect(hidden.kind == .warning && hidden.title == "Calibre-Web")
+        #expect(hidden.detail?.contains("administrators only") == true)
         let failure = ServerSupport.versionLine(other)
         #expect(failure.kind == .failure)
         #expect(failure.detail?.contains("CWA 4.x only") == true)
@@ -240,15 +242,14 @@ struct ServerSupportTests {
         #expect(ServerSupport.connectionMessage(for: CWAError.unsupportedServer("no /health route (not Calibre-Web-Automated?)")) == ServerSupport.notCWA)
         #expect(ServerSupport.connectionMessage(for: CWAError.unsupportedServer("unrecognised version x")) == ServerSupport.unreadableVersion)
         #expect(ServerSupport.connectionMessage(for: CWAError.unsupportedServer("/health requires authentication (a gateway in front of CWA?)")) == nil)
-        #expect(ServerSupport.notCWA.contains("doesn’t look like Calibre-Web-Automated"))
-        #expect(ServerSupport.notCWA.contains("Plain Calibre-Web isn’t supported yet"))
+        #expect(ServerSupport.notCWA.contains("doesn’t look like one Colophon supports"))
         #expect(!ServerSupport.notCWA.contains("/health"))
 
         let report = AddressDiagnosis.report(address: "https://books.example.com",
                                              probe: AddressProbeResult(answered: true, version: nil, problem: .notCWA("nothing at /health (wrong path?)"), latency: 0.01),
                                              rootProbe: nil, signIn: nil)
-        let line = report.lines.first { $0.title == "Not Calibre-Web-Automated here" }
-        #expect(line?.detail?.contains("Plain Calibre-Web isn’t supported yet") == true)
+        let line = report.lines.first { $0.title == "No supported server here" }
+        #expect(line?.detail?.contains("Calibre-Web 0.6.28 and later") == true)
         #expect(line?.detail?.contains("/health") == false)
     }
 }

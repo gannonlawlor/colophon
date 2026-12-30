@@ -33,13 +33,14 @@ struct CWASignInMethodContractTests {
         for book in page.books {
             let fromPage = try #require(try await client.pageDetails(bookID: book.id))
             let fromJSON = try #require(try await client.bookDetails(uuid: book.uuid))
-            #expect(fromPage.uuid == book.uuid)
+            let stock = ContractEnvironment.expectedVersion.product == .calibreWeb
+            #expect(fromPage.uuid == (stock ? "" : book.uuid), "Calibre-Web's page has no uuid")
             #expect(fromPage.formats.map(\.format) == fromJSON.formats.map(\.format))
             for (html, json) in zip(fromPage.formats, fromJSON.formats) {
                 let exact = Double(json.size ?? 0), rounded = Double(html.size ?? 0)
                 #expect(abs(exact - rounded) <= max(1024, exact * 0.06), "\(book.title) \(html.format) size")
             }
-            #expect(fromPage.rating == fromJSON.rating)
+            #expect(fromPage.rating == (stock ? fromJSON.rating.map { $0 / 2 * 2 } : fromJSON.rating), "Calibre-Web's page has whole stars")
             #expect(fromPage.tags.sorted() == fromJSON.tags.sorted())
         }
         #expect(try await client.pageDetails(bookID: 999_999) == nil)
@@ -66,7 +67,7 @@ struct CWASignInMethodContractTests {
             #expect(feed.entryCount > 0, "the OPDS feed accepts the header without an Authorization header")
         }
         let info = try await client.serverInfo(sampleBookID: page.books.first?.id)
-        #expect(info.version == ContractEnvironment.expectedVersion)
+        #expect(info.version.agrees(with: ContractEnvironment.expectedVersion))
 
         // Another value for the header is another account, or none.
         let stranger = try ServerConfiguration(serverURL: settings.url, customHeaders: [CustomHeader(name: name, value: "no-such-account")])

@@ -21,7 +21,7 @@ struct CWAContractTests {
 
     @Test func healthReportsTheTestedVersion() async throws {
         let version = try await client().serverVersion()
-        #expect(version == ContractEnvironment.expectedVersion)
+        #expect(version.agrees(with: ContractEnvironment.expectedVersion))
     }
 
     @Test func listBooksPagesConsistently() async throws {
@@ -48,7 +48,7 @@ struct CWAContractTests {
         let client = try await client()
         let first = try #require(try await client.listBooks(offset: 0, limit: 1).books.first)
         let info = try await client.serverInfo(sampleBookID: first.id)
-        #expect(info.version == ContractEnvironment.expectedVersion)
+        #expect(info.version.agrees(with: ContractEnvironment.expectedVersion))
         #expect(info.permissions.canEdit)
         #expect(info.permissions.canUpload)
         #expect(!info.permissions.isAdmin)
@@ -106,7 +106,7 @@ struct CWAContractTests {
         let detective = try #require(shelves.first { $0.kind == .regular && $0.name == "Detective Fiction" })
         #expect(detective.isPublic)
         #expect(shelves.contains { $0.kind == .regular && $0.name == "Editor Picks" })
-        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" })
+        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
         let books = try await client.shelfBooks(detective)
         #expect(books.count == 6)
         #expect(books.allSatisfy { $0.bookID != nil })
@@ -139,7 +139,12 @@ struct CWAContractTests {
         let data = try await client.coverData(bookID: withCover.id, resolution: .small)
         #expect(data.count > 100)
         let withoutCover = try #require(books.first { !$0.hasCover })
-        await #expect(throws: CWAError.self) { try await client.coverData(bookID: withoutCover.id, resolution: .small) }
+        if ContractEnvironment.expectedVersion.product == .calibreWeb {
+            // Its placeholder is a JPEG that cannot be told from a cover.
+            #expect(try await client.coverData(bookID: withoutCover.id, resolution: .small).starts(with: [0xFF, 0xD8]))
+        } else {
+            await #expect(throws: CWAError.self) { try await client.coverData(bookID: withoutCover.id, resolution: .small) }
+        }
 
         let pride = try #require(books.first { $0.title == "Pride and Prejudice" })
         let progress = ProgressLog()

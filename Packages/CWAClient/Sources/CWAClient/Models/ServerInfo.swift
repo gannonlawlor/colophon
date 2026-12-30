@@ -8,12 +8,16 @@ public enum ServerProduct: String, Sendable, Equatable, CaseIterable {
     /// Calibre-Web-NextGen (`new-usemame/Calibre-Web-NextGen`), a CWA fork that kept CWA 4.x's
     /// routes: `/health` says `Calibre-Web-NextGen/v4.1.121`.
     case nextGen
+    /// Calibre-Web itself (`janeczku/calibre-web`). It has no `/health`: the client recognises its
+    /// pages (`CalibreWebDetection`), and only administrators can read its version.
+    case calibreWeb
 
-    /// The product token in `/health`'s version string.
+    /// The product token in `/health`'s version string (Calibre-Web's is the client's own).
     var token: String {
         switch self {
         case .cwa: "CWA"
         case .nextGen: "Calibre-Web-NextGen"
+        case .calibreWeb: "Calibre-Web"
         }
     }
 
@@ -22,6 +26,7 @@ public enum ServerProduct: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .cwa: "Calibre-Web-Automated"
         case .nextGen: "Calibre-Web-NextGen"
+        case .calibreWeb: "Calibre-Web"
         }
     }
 
@@ -30,14 +35,15 @@ public enum ServerProduct: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .cwa: "CWA"
         case .nextGen: "NextGen"
+        case .calibreWeb: "Calibre-Web"
         }
     }
 
     /// The major version whose routes this client speaks.
-    var supportedMajor: Int { 4 }
+    var supportedMajor: Int { self == .calibreWeb ? 0 : 4 }
 
     /// "4.x".
-    public var supportedSeries: String { "\(supportedMajor).x" }
+    public var supportedSeries: String { self == .calibreWeb ? "0.6.x" : "\(supportedMajor).x" }
 }
 
 /// A parsed server version (`"CWA/v4.0.8"`, `"Calibre-Web-NextGen/v4.1.121"`).
@@ -55,7 +61,20 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         ServerVersion(raw: "CWA/v4.0.7", major: 4, minor: 0, patch: 7),
         ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8),
         ServerVersion(raw: "Calibre-Web-NextGen/v4.1.121", product: .nextGen, major: 4, minor: 1, patch: 121),
+        ServerVersion(raw: "Calibre-Web/0.6.28", product: .calibreWeb, major: 0, minor: 6, patch: 28),
     ]
+
+    /// A Calibre-Web whose version this account cannot see. It counts as untested.
+    public static let calibreWebWithoutNumber = ServerVersion(raw: "Calibre-Web", product: .calibreWeb, major: 0, minor: 6, patch: 0)
+
+    /// False for a Calibre-Web that does not tell this account its version.
+    public var isNumberKnown: Bool { self != Self.calibreWebWithoutNumber }
+
+    /// Whether two readings can come from one server that was not updated in between: equal, or a
+    /// Calibre-Web that told only one of them its version (another account, or before sign-in).
+    public func agrees(with other: ServerVersion) -> Bool {
+        self == other || (product == .calibreWeb && other.product == .calibreWeb && !(isNumberKnown && other.isNumberKnown))
+    }
 
     /// The tested versions of one product, oldest first.
     public static func testedVersions(of product: ServerProduct) -> [ServerVersion] {
@@ -87,6 +106,10 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     /// Returns `nil` for other products' strings.
     public init?(_ raw: String) {
         var text = raw.trimmingCharacters(in: .whitespaces)
+        if text.lowercased() == ServerProduct.calibreWeb.token.lowercased() {
+            self = .calibreWebWithoutNumber
+            return
+        }
         var product = ServerProduct.cwa
         if let slash = text.firstIndex(of: "/") {
             let token = text[..<slash].lowercased()
@@ -117,11 +140,14 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     public var description: String { "\(major).\(minor).\(patch)" }
 
     /// The product and the number, as the app shows it ("CWA 4.0.8", "NextGen 4.1.121").
-    public var displayName: String { "\(product.shortName) \(description)" }
+    public var displayName: String { isNumberKnown ? "\(product.shortName) \(description)" : product.shortName }
 
     /// The form stored with a profile; parses back to an equal version. CWA's is the bare number
     /// (as stored before other products were known).
-    public var storageKey: String { product == .cwa ? description : "\(product.token)/\(description)" }
+    public var storageKey: String {
+        guard isNumberKnown else { return product.token }
+        return product == .cwa ? description : "\(product.token)/\(description)"
+    }
 
     /// How well this client is expected to work with the version.
     public var compatibility: Compatibility {

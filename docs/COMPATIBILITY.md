@@ -8,6 +8,27 @@ To check a new release, run `make test-matrix VERSIONS=<tag>`.
 Matrix run: 2026-12-10, on images `crocodilestick/calibre-web-automated:<tag>`; 4.0.6 rerun on
 2026-12-11 (four fresh servers; the last passed every step).
 
+## Other servers of the family (2026-12-30)
+
+The same seed library and contract suite on the two other servers Colophon supports. What each
+does differently, and what the client does about it, is in `docs/API_NOTES.md` §16 and §17.
+
+| Server (matrix tag) | Sign-in | Sync | Browse | Edit pipeline | Shelves | Upload | Send | Kobo | Admin | Covers, identifiers | Policy |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Calibre-Web-NextGen 4.1.121 (`ng-v4.1.121`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | tested |
+| Calibre-Web 0.6.28 (`cw-0.6.28`) | ⚠️ 1 | ✅ | ⚠️ 2 | ✅ | ⚠️ 3 | ✅ | ✅ | ⚠️ 4 | — 5 | ⚠️ 6 | tested; read-only until opted in where the version is hidden (every account but an administrator's) |
+
+1. With strong session protection a change of network ends the session; the app signs in again.
+2. The date added of an edited book is that of a newer neighbour; the order is right.
+3. No magic shelves on the server.
+4. The device sync works. The app does not open the token page (it can convert the library), so the token is pasted.
+5. The server has none of CWA's admin tools.
+6. Covers are re-encoded by the server; a missing cover shows its generic picture.
+
+Calibre-Web was run in both of its themes (standard and caliBlur). Not checked on either server: LDAP and OAuth sign-in, a server
+behind a gateway, Google Drive libraries, and the UI tests (they run against CWA 4.0.8). Refused:
+CWA 5 and 3, and Calibre-Web before 0.6.28 (not recognised).
+
 ## Releases around 4.0.8
 
 | Tag | Released | Notes from the release (relevant to Colophon) |

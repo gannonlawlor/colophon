@@ -26,7 +26,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
-from cwa import CWA, load_env  # noqa: E402
+from cwa import CONTAINER, CWA, load_env  # noqa: E402
 
 TRACKED = ["title", "sort", "authors", "author_sort", "series", "series_index", "tags", "publishers",
            "languages", "comments", "has_cover", "isbn", "atom_timestamp"]
@@ -105,7 +105,8 @@ def snapshot() -> dict:
     for row in sorted(rows, key=lambda r: r["id"]):
         details = json.loads(basic(env, "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD", f"/ajax/book/{row['uuid']}") or b"{}")
         entry = {key: row.get(key) for key in TRACKED}
-        if "internal_identifiers" in row:  # NextGen's atom_timestamp is the last modification
+        # NextGen's and Calibre-Web's atom_timestamp is the last modification.
+        if "internal_identifiers" in row or "matrix-cw-" in CONTAINER:
             entry["atom_timestamp"] = details.get("timestamp")
         entry["exact_tags"] = details.get("tags")
         entry["rating"] = details.get("rating")

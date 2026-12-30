@@ -10,7 +10,8 @@ deletes the session. This check pins down what the app relies on (API_NOTES §1.
    network address) is answered with a 302 to /login: the view never ran, so the write did not
    happen, and the session is gone for the original client too.
 2. Signed in WITH "remember me" (what the app sends), the session is permanent and CWA treats
-   strong protection like basic: the same change keeps the session.
+   strong protection like basic: the same change keeps the session. Calibre-Web does not: it
+   ends a remembered session too, and the app signs in again with the stored password.
 
 Uses the probe account (two logins per run, inside the login guard). Talks only to the local
 test server.
@@ -24,7 +25,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
-from cwa import CACHE, CWA, USER_AGENT, load_env  # noqa: E402
+from cwa import CACHE, CONTAINER, CWA, USER_AGENT, load_env  # noqa: E402
 
 OTHER_AGENT = "Colophon-SessionDropCheck/other-network"
 
@@ -69,13 +70,15 @@ def main() -> int:
     result["remembered_session_survives_change"] = survives and remembered.session_ok()
 
     print(json.dumps(result, indent=2))
+    stock = "matrix-cw-" in CONTAINER
     ok = (result["write_from_changed_agent"] == [302, "/login"]
           and result["original_client_after"] is False
-          and result["remembered_session_survives_change"] is True)
+          and result["remembered_session_survives_change"] is not stock)
     if not ok:
         print("FAIL: strong session protection did not behave as API_NOTES §1.4 records", file=sys.stderr)
         return 1
-    print("OK: a changed client loses a plain session (write answered with /login); a remembered one survives")
+    print("OK: a changed client loses a plain session (write answered with /login); a remembered one "
+          + ("is lost too (Calibre-Web)" if stock else "survives"))
     return 0
 
 

@@ -424,7 +424,7 @@ struct AddressDiagnosisTests {
         #expect(report.lines.last?.title == "Wrong path")
         #expect(report.lines.last?.detail?.contains("Remove “/calibre”") == true)
         let noRoot = AddressDiagnosis.report(address: "https://books.example.test", probe: probe(.notCWA("HTTP 404")), rootProbe: nil, signIn: nil)
-        #expect(noRoot.lines.last?.title == "Not Calibre-Web-Automated here")
+        #expect(noRoot.lines.last?.title == "No supported server here")
     }
 
     @Test func aRateLimitedSignInSaysWhen() {

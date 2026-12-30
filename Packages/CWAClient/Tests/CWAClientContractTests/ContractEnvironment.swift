@@ -73,6 +73,9 @@ enum ContractEnvironment {
     }()
 
     /// True when the suite is configured and the server answers `/health` within 3 seconds.
+    /// Stock Calibre-Web has no `/health`: it answers 404 (docs/API_NOTES.md §17).
+    private static let isCalibreWeb = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"]?.hasPrefix("Calibre-Web/") == true
+
     static let isAvailable: Bool = {
         guard let settings, let url = URL(string: settings.url + "/health") else { return false }
         var request = URLRequest(url: url)
@@ -82,7 +85,7 @@ enum ContractEnvironment {
         URLSession(configuration: .ephemeral).dataTask(with: request) { data, response, _ in
             // 503 with CWA's status JSON is a "degraded" CWA: 3.1.4 always answers so (docs/COMPATIBILITY.md).
             let status = (response as? HTTPURLResponse)?.statusCode
-            box.ok = status == 200 || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
+            box.ok = status == 200 || (status == 404 && isCalibreWeb) || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
             semaphore.signal()
         }.resume()
         _ = semaphore.wait(timeout: .now() + 5)

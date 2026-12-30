@@ -184,6 +184,8 @@ public enum KoboToken {
     /// version matrix: a second file on books, and a server busy for minutes.
     public static func tokenPageIsReadOnly(on version: ServerVersion) -> Bool {
         switch version.product {
+        // Calibre-Web does the same conversion when kepubify is installed; its version does not matter.
+        case .calibreWeb: false
         case .cwa: version >= ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7)
         // Read in 4.1.121's source; earlier NextGen releases were not looked at.
         case .nextGen: version >= ServerVersion(raw: "4.1.121", product: .nextGen, major: 4, minor: 1, patch: 121)

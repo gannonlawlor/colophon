@@ -100,20 +100,35 @@ extension CWAClient {
     /// - Parameter recomputeSort: for `authors`, whether the server recomputes the author sort
     ///   (`checkA=true`); for `title`, whether it recomputes the title sort (`checkT`). Ignored
     ///   for other fields.
-    public static func editFieldRequest(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool = true) -> HTTPRequest {
-        var fields = [FormField("pk", String(bookID)), FormField("value", value)]
+    public static func editFieldRequest(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool = true,
+                                        product: ServerProduct = .cwa) -> HTTPRequest {
+        var flags: [(String, Bool)] = []
         switch field {
-        case .authors: fields.append(FormField("checkA", recomputeSort ? "true" : "false"))
-        case .title: if !recomputeSort { fields.append(FormField("checkT", "false")) }
+        case .authors: flags.append(("checkA", recomputeSort))
+        case .title: if !recomputeSort { flags.append(("checkT", false)) }
         default: break
         }
-        return HTTPRequest(method: .post, path: "/ajax/editbooks/\(field.rawValue)", body: .form(fields), expects: .json)
+        return HTTPRequest(method: .post, path: "/ajax/editbooks/\(field.rawValue)",
+                           body: editBody(bookID: bookID, value: value, flags: flags, product: product), expects: .json)
+    }
+
+    /// CWA takes a form with one book id; Calibre-Web takes JSON with a list of them.
+    private static func editBody(bookID: Int, value: String, flags: [(String, Bool)] = [], product: ServerProduct) -> RequestBody {
+        guard product == .calibreWeb else {
+            return .form([FormField("pk", String(bookID)), FormField("value", value)]
+                + flags.map { FormField($0.0, $0.1 ? "true" : "false") })
+        }
+        var object: [String: Any] = ["pk": [bookID], "value": value]
+        for (name, on) in flags { object[name] = on }
+        // Only strings, integers and booleans: encoding cannot fail.
+        let data: Data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
+        return RequestBody.json(data)
     }
 
     /// `POST /ajax/editbooks/custom_column_<n>`.
-    public static func editCustomColumnRequest(key: String, bookID: Int, value: String) -> HTTPRequest {
+    public static func editCustomColumnRequest(key: String, bookID: Int, value: String, product: ServerProduct = .cwa) -> HTTPRequest {
         HTTPRequest(method: .post, path: "/ajax/editbooks/\(key)",
-                    body: .form([FormField("pk", String(bookID)), FormField("value", value)]), expects: .json)
+                    body: editBody(bookID: bookID, value: value, product: product), expects: .json)
     }
 
     /// `POST /ajax/toggleread/<id>` (flips the account's read state).
@@ -147,13 +162,17 @@ extension CWAClient {
     /// is saved *and* answered with 500: callers must re-read the book rather than trust this).
     /// Never retried here: callers verify by re-reading.
     public func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool = true) async throws -> FieldEditResult {
-        let response = try await session.send(Self.editFieldRequest(field, bookID: bookID, value: value, recomputeSort: recomputeSort))
+        let response = try await sendEdit { product in
+            Self.editFieldRequest(field, bookID: bookID, value: value, recomputeSort: recomputeSort, product: product)
+        }
         return try FieldEditParser().parse(response.body)
     }
 
     /// Changes one custom column (no server-side validation: validate before calling).
     public func editCustomColumn(key: String, bookID: Int, value: String) async throws -> FieldEditResult {
-        let response = try await session.send(Self.editCustomColumnRequest(key: key, bookID: bookID, value: value))
+        let response = try await sendEdit { product in
+            Self.editCustomColumnRequest(key: key, bookID: bookID, value: value, product: product)
+        }
         return try FieldEditParser().parse(response.body)
     }
 
@@ -163,13 +182,27 @@ extension CWAClient {
     /// when the current state differs from it; then a toggling and a value-setting server end
     /// in the same state.
     public func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws {
-        _ = try await session.send(Self.editBookStateRequest(field, bookID: bookID, value: value))
+        _ = try await sendEdit { product in Self.editBookStateRequest(field, bookID: bookID, value: value, product: product) }
+    }
+
+    /// Sends a one-field edit in the encoding of the server's product. A server that has not been
+    /// identified yet is taken for CWA; Calibre-Web refuses that form with 415 before its route
+    /// changes anything, so the same edit can safely be sent again as JSON.
+    private func sendEdit(_ request: (ServerProduct) -> HTTPRequest) async throws -> HTTPResponse {
+        let product = session.capabilityBox.product
+        do {
+            return try await session.send(request(product))
+        } catch CWAError.server(status: 415, message: _) where product != .calibreWeb {
+            let response = try await session.send(request(.calibreWeb))
+            session.capabilityBox.product = .calibreWeb
+            return response
+        }
     }
 
     /// The request for `editBookState`.
-    public static func editBookStateRequest(_ field: BookStateField, bookID: Int, value: Bool) -> HTTPRequest {
+    public static func editBookStateRequest(_ field: BookStateField, bookID: Int, value: Bool, product: ServerProduct = .cwa) -> HTTPRequest {
         HTTPRequest(method: .post, path: "/ajax/editbooks/\(field.rawValue)",
-                    body: .form([FormField("pk", String(bookID)), FormField("value", value ? "True" : "False")]), expects: .any)
+                    body: editBody(bookID: bookID, value: value ? "True" : "False", product: product), expects: .any)
     }
 
     /// Flips the read state. Prefer a set-to-value helper that reads the current state first.

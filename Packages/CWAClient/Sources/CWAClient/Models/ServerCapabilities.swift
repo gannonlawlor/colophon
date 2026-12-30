@@ -74,12 +74,19 @@ public struct ServerCapabilities: Codable, Sendable, Equatable {
 public final class ServerCapabilityBox: @unchecked Sendable {
     private let lock = NSLock()
     private var _value: ServerCapabilities = .unknown
+    private var _product: ServerProduct?
 
     public init() {}
 
     public var value: ServerCapabilities {
         get { lock.withLock { _value } }
         set { lock.withLock { _value = newValue } }
+    }
+
+    /// The server's product: as last read from it, else as stored with the capabilities.
+    public var product: ServerProduct {
+        get { lock.withLock { _product ?? _value.version?.product ?? .cwa } }
+        set { lock.withLock { _product = newValue } }
     }
 }
 
@@ -103,7 +110,7 @@ public struct WriteAccessGrant: Codable, Sendable, Equatable {
     public func covers(_ version: ServerVersion) -> Bool {
         guard let granted = ServerVersion(self.version), granted.product == version.product else { return false }
         switch version.product {
-        case .cwa: return granted == version
+        case .cwa, .calibreWeb: return granted == version
         case .nextGen: return (granted.major, granted.minor) == (version.major, version.minor)
         }
     }

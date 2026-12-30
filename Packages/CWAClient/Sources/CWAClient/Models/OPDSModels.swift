@@ -117,8 +117,8 @@ public struct RemoteShelf: Sendable, Equatable, Hashable {
         guard let found else { return nil }
         var name = entry.title
         var isPublic = false
-        if kind == .regular, name.hasSuffix(" (Public)") {
-            name = String(name.dropLast(" (Public)".count))
+        if kind == .regular, let bare = ShelfPageParser.withoutPublicSuffix(name) {
+            name = bare
             isPublic = true
         }
         var icon: String?

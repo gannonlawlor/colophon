@@ -1,14 +1,16 @@
 import Foundation
 
-/// The date a book was added, on Calibre-Web-NextGen.
+/// The date a book was added, on Calibre-Web-NextGen and Calibre-Web.
 ///
 /// CWA's `/ajax/listbooks` gives it as `atom_timestamp`. NextGen fills that field with the last
 /// modification (docs/API_NOTES.md §16), which would move every edited book to the top of
 /// "Recently Added". Its JSON API has the real date (`date_added`), in the same newest-first order.
+/// Calibre-Web fills the field the same way (§17) and has the real date only book by book.
 extension CWAClient {
     /// `page` with every book's real date added.
     func withDatesAdded(_ page: BookListPage, offset: Int, limit: Int) async throws -> BookListPage {
         guard !page.books.isEmpty else { return page }
+        if session.capabilityBox.product == .calibreWeb { return try await withDatesAddedInOrder(page) }
         var dates: [Int: Date] = [:]
         do {
             // The API leaves archived books out, so a book stands there at the same place as in the
@@ -47,9 +49,41 @@ extension CWAClient {
         return result
     }
 
+    /// Calibre-Web: dates that keep the server's order, without a request for every book.
+    ///
+    /// The listing is ordered by date added, newest first, and a book is never modified before it
+    /// was added. So a book was added no later than the earliest modification among the books
+    /// listed up to and including it. For a book that was not edited since, that is its date;
+    /// for an edited one it is the date of a newer neighbour. The first book of the page is looked up,
+    /// so that an edit there does not reach the rest and the pages join in order.
+    private func withDatesAddedInOrder(_ page: BookListPage) async throws -> BookListPage {
+        var result = page
+        var latest = try await calibreWebDateAdded(uuid: page.books[0].uuid) ?? page.books[0].dateAdded
+        for index in result.books.indices {
+            latest = min(latest, result.books[index].dateAdded)
+            result.books[index].dateAdded = latest
+        }
+        result.dateAddedIsLastModified = false
+        return result
+    }
+
+    /// The real date, to the second as in the listing; `nil` when the details route does not
+    /// serve this account (a profile without a password).
+    private func calibreWebDateAdded(uuid: String) async throws -> Date? {
+        do {
+            return try await bookDetails(uuid: uuid)?.dateAdded.map { Date(timeIntervalSince1970: $0.timeIntervalSince1970.rounded(.down)) }
+        } catch CWAError.unauthorized, CWAError.forbidden {
+            return nil
+        } catch CWAError.server(status: 404, message: _) {
+            return nil
+        }
+    }
+
     /// One book with its real date added.
     func withDateAdded(_ book: RemoteBook) async throws -> RemoteBook {
-        guard let date = try await dateAdded(bookID: book.id) else { return book }
+        let date = session.capabilityBox.product == .calibreWeb
+            ? try await calibreWebDateAdded(uuid: book.uuid) : try await dateAdded(bookID: book.id)
+        guard let date else { return book }
         var result = book
         result.dateAdded = date
         return result

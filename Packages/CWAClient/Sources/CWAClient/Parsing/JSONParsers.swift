@@ -163,7 +163,14 @@ public struct BookDetailsParser: Sendable {
     /// Returns `nil` for the empty 200 body CWA sends for an unknown uuid.
     public func parse(_ data: Data) throws -> RemoteBookDetails? {
         if data.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) { return nil }
-        let object = try JSONObject.decode(data, context: "ajax/book")
+        let object: JSONObject
+        do {
+            object = try JSONObject.decode(data, context: "ajax/book")
+        } catch {
+            // Calibre-Web writes this JSON with a text template and escapes almost nothing.
+            guard let repaired = Self.escapingTemplateStrings(data) else { throw error }
+            object = try JSONObject.decode(repaired, context: "ajax/book")
+        }
         guard let id = object.int("application_id"), let uuid = object.string("uuid") else {
             throw CWAError.decoding("ajax/book without application_id or uuid")
         }
@@ -185,8 +192,31 @@ public struct BookDetailsParser: Sendable {
             formats: formats,
             languageCodes: object.strings("languages"),
             tags: object.strings("tags"),
-            authors: object.strings("authors").map(ListSplitting.authorName)
+            authors: object.strings("authors").map(ListSplitting.authorName),
+            dateAdded: object.string("timestamp").flatMap(CWADateParser.parse)
         )
+    }
+}
+
+extension BookDetailsParser {
+    /// Makes Calibre-Web's `/ajax/book` answer valid JSON. Its template (`json.txt`) puts every value
+    /// on a line of its own, so a string runs from its opening quote to the last quote of the line,
+    /// and what is between is escaped again. Only the description can span lines: it ends at the
+    /// template's next key, and is left out (the listing has it).
+    static func escapingTemplateStrings(_ data: Data) -> Data? {
+        var text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n")
+        if let start = text.range(of: "\n  \"comments\": \""),
+           let end = text.range(of: "\",\n  \"tags\": [", options: .backwards, range: start.upperBound..<text.endIndex) {
+            text.removeSubrange(start.upperBound..<end.lowerBound)
+        }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            // `"key": "value",` or a list item `"value",`
+            guard let match = line.wholeMatch(of: /(\s*(?:"[A-Za-z0-9_]+": ?)?)"(.*)"(,?\s*)/) else { return String(line) }
+            // Attribute and element escapes are Jinja's HTML escaping, applied to what it does escape.
+            guard let quoted = try? JSONEncoder().encode(String(match.output.2)) else { return String(line) }
+            return String(match.output.1) + String(decoding: quoted, as: UTF8.self) + String(match.output.3)
+        }
+        return Data(lines.joined(separator: "\n").utf8)
     }
 }
 

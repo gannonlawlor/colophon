@@ -80,6 +80,9 @@ enum UploadContractEnvironment {
         return Credentials(username: user, password: password)
     }
 
+    /// Stock Calibre-Web has no `/health`: it answers 404 (docs/API_NOTES.md §17).
+    static let isCalibreWeb = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"]?.hasPrefix("Calibre-Web/") == true
+
     static let isAvailable: Bool = {
         guard let url, credentials(.editor) != nil, credentials(.admin) != nil,
               let health = URL(string: url + "/health") else { return false }
@@ -90,7 +93,7 @@ enum UploadContractEnvironment {
         URLSession(configuration: .ephemeral).dataTask(with: request) { data, response, _ in
             // 503 with CWA's status JSON is a "degraded" CWA: 3.1.4 always answers so (docs/COMPATIBILITY.md).
             let status = (response as? HTTPURLResponse)?.statusCode
-            box.ok = status == 200 || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
+            box.ok = status == 200 || (status == 404 && isCalibreWeb) || (status == 503 && data.map { String(decoding: $0, as: UTF8.self).contains("\"version\"") } == true)
             semaphore.signal()
         }.resume()
         _ = semaphore.wait(timeout: .now() + 5)
@@ -151,6 +154,11 @@ enum UploadContractEnvironment {
     /// `POST /ajax/delete/<id>` as the admin (API_NOTES §5: reports success even for unknown ids,
     /// so the caller checks the listing afterwards).
     static func delete(_ id: Int, admin: CWAClient) async throws {
+        if isCalibreWeb {
+            _ = try await admin.session.send(HTTPRequest(method: .post, path: "/ajax/deletebook", body: .json(Data(#"{"bookid":[\#(id)]}"#.utf8)),
+                                                         expects: .json, headers: ["X-Requested-With": "XMLHttpRequest"]))
+            return
+        }
         let response = try await admin.session.send(HTTPRequest(method: .post, path: "/ajax/delete/\(id)", expects: .json,
                                                                 headers: ["X-Requested-With": "XMLHttpRequest"]))
         let text = String(decoding: response.body, as: UTF8.self)

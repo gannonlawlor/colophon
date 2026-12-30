@@ -48,6 +48,7 @@ export CWA_CONTRACT_URL="${CWA_URL}"
 # A NextGen tag (`ng-v4.1.121`) is written the way NextGen's /health says it.
 case "$CWA_VERSION" in
   ng-*) export CWA_CONTRACT_VERSION="Calibre-Web-NextGen/${CWA_VERSION#ng-}" ;;
+  cw-*) export CWA_CONTRACT_VERSION="Calibre-Web/${CWA_VERSION#cw-}" ;;
   *) export CWA_CONTRACT_VERSION="$CWA_VERSION" ;;
 esac
 export CWA_CONTRACT_USER="${CWA_EDITOR_USER}"

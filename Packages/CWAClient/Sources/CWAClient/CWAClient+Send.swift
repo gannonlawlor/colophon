@@ -157,8 +157,18 @@ extension CWAClient {
     /// address refuses with a different one ("No email addresses selected") before it could send
     /// anything (`cps/web.py`). So the refusal is "mail not configured" exactly when an empty
     /// `/send_selected` answers with the same message. Sends nothing in either case.
+    ///
+    /// Calibre-Web has no `/send_selected`; its login page tells whether mail is set up.
     /// `nil` when the probe itself failed (then the caller keeps the server's message as it is).
     public func classifySendRefusal(bookID: Int, message: String) async -> EReaderRefusalReason? {
+        if session.capabilityBox.product == .calibreWeb {
+            guard let info = try? await loginPageInfo() else { return nil }
+            switch info.mailServer {
+            case .configured: return .other
+            case .probablyNotConfigured: return .mailNotConfigured
+            default: return nil
+            }
+        }
         let probe = HTTPRequest(
             method: .post, path: "/send_selected/\(bookID)",
             body: .form([FormField("book_format", "epub"), FormField("convert", "0")]),
@@ -245,7 +255,12 @@ public struct EReaderSendParser: Sendable {
         }
         let messages: [Message]
         do {
-            messages = try JSONDecoder().decode([Message].self, from: data)
+            // Calibre-Web answers some refusals (no mail server) with one message outside a list.
+            if let single = try? JSONDecoder().decode(Message.self, from: data) {
+                messages = [single]
+            } else {
+                messages = try JSONDecoder().decode([Message].self, from: data)
+            }
         } catch {
             throw CWAError.decoding("send answer: \(error)")
         }

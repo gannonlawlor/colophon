@@ -296,7 +296,7 @@ struct AddressRow: View {
             case .redirectedElsewhere(let host, _)?: "Sent to sign in at \(host)"
             case .gatewayRefused(let status)?: "Gateway refused (HTTP \(status))"
             case .proxyPassword?: "The proxy asks for a password"
-            case .notCWA?: "Not CWA at this address"
+            case .notCWA?: "No supported server at this address"
             case .noAnswer?, nil: "Doesn’t answer on this network"
             }
         case .differentLibrary?: "Leads to a different library: not used"

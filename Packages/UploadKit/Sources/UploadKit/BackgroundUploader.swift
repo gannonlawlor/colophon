@@ -122,7 +122,14 @@ public final class BackgroundUploader: NSObject, URLSessionDataDelegate, @unchec
         } else {
             state = .failed("The server didn’t answer.")
         }
-        inbox.update(id) { $0.state = state }
+        inbox.update(id) { item in
+            // Calibre-Web answers a new book with that book's page, as for an added format.
+            if case .formatAdded = state, item.target == .newBook {
+                item.state = .accepted
+            } else {
+                item.state = state
+            }
+        }
         if case .failed = state {
             inbox.removeBody(id) // keep the staged file for Retry (a session that ended is the usual case)
         } else {

@@ -45,7 +45,7 @@ public enum SameServerCheck {
             }
             matches += 1
         }
-        let versionMatches = expectedVersion.map { $0 == candidateVersion } ?? true
+        let versionMatches = expectedVersion.map { $0.agrees(with: candidateVersion) } ?? true
         if known.isEmpty {
             // Nothing synced yet: the version is all there is to compare.
             return versionMatches ? .same : .undecided("This address runs \(candidateVersion.displayName), the other \(expectedVersion?.displayName ?? "?").")
@@ -70,7 +70,7 @@ extension CWAClient {
         do {
             version = try await serverVersion()
         } catch CWAError.unsupportedServer(let reason) {
-            return .undecided("Not Calibre-Web-Automated at this address (\(reason)).")
+            return .undecided("Not a supported server at this address (\(reason)).")
         }
         let page = try await listBooks(offset: 0, limit: 20)
         let listed = page.books.map { (id: $0.id, uuid: $0.uuid) }

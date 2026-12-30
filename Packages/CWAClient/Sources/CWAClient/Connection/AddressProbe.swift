@@ -76,6 +76,18 @@ public enum AddressProbe {
         do {
             let response = try await transport.send(request)
             let result = classify(response, configuration: configuration, latency: now().timeIntervalSince(start))
+            if response.statusCode == 404 {
+                // Calibre-Web has no `/health`; its login page tells (`CalibreWebDetection`).
+                for path in ["/login", "/me"] {
+                    var pageRequest = RequestBuilder(configuration: configuration)
+                        .urlRequest(for: HTTPRequest(path: path, auth: .anonymous, expects: .html, timeout: timeout))
+                    pageRequest.timeoutInterval = timeout
+                    guard let page = try? await transport.send(pageRequest) else { continue }
+                    if CalibreWebDetection.isPage(page.bodyText) {
+                        return AddressProbeResult(answered: true, version: .calibreWebWithoutNumber, problem: nil, latency: result.latency)
+                    }
+                }
+            }
             guard case .gatewayRefused? = result.problem else { return result }
             // Some gateways answer requests that do not accept HTML with a bare 401/403 and send
             // only browsers to their sign-in (oauth2-proxy: 401 with "{}"). Ask once more as a

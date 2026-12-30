@@ -35,6 +35,10 @@ from cwa import CACHE, CONTAINER, CWA, form_payload, load_env, parse_form  # noq
 
 # HEADER_LOGIN_NAME overrides the header (the gateway fixtures use what their gateway sends, e.g. Remote-User).
 HEADER = os.environ.get("HEADER_LOGIN_NAME") or "X-Colophon-User"
+# Calibre-Web also wants the proxy's address on a list; requests reach the container from Docker's
+# gateway. (The server is bound to 127.0.0.1 on the host, so everything private is only this machine.)
+STOCK = "matrix-cw-" in CONTAINER
+TRUSTED = "127.0.0.1,::1,::ffff:172.16.0.0/108,::ffff:192.168.0.0/112"
 STATE = os.path.join(CACHE, "header-login-previous.json")
 
 
@@ -78,6 +82,8 @@ def apply(allowed: bool, name: str) -> None:
     else:
         payload.pop("config_allow_reverse_proxy_header_login", None)
     payload["config_reverse_proxy_login_header_name"] = name
+    if STOCK:
+        payload["config_reverse_proxy_trusted_ips"] = TRUSTED if allowed else "127.0.0.1,::1"  # its default
     try:
         admin.post("/admin/ajaxconfig", data=payload, headers={"X-Requested-With": "XMLHttpRequest"})
     except OSError:

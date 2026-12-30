@@ -9,6 +9,7 @@
 | 4 Differentiators | done 2026-12-09 | Fetch metadata (4a), needs-attention queue (4b), bulk edit (4c), Send To (4e), uploads and share extension (4d). Details below. |
 | 5 Later | done 2026-12-09 | Offline hardening, custom columns, admin panel, ISBN scan and wishlist, iPad layout, widget/Spotlight/App Intents/deep links. Duplicate resolution is preview-only. Details below. |
 | 6 Shelfmark | **removed 2026-12-10** | Built and working on 2026-12-09, then taken out of the app at the owner's request (too slow to be useful). See [Shelfmark removed](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10). The Phase 6 section below is history. |
+| S Other servers | done 2026-12-30 (branch `multi-server`) | Calibre-Web-NextGen 4.x and Calibre-Web 0.6.28+. See [Other servers](#other-servers-calibre-web-nextgen-and-calibre-web-2026-12-30). CWA 5 is next, not started. |
 | R Reader | R0–R2 + CBZ/CBR done 2026-12-18 | Offline Readium reader (KEPUB/EPUB/CBZ/CBR/PDF) with two-way Kobo position sync. See [Phases R1–R2](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10) and `docs/COMIC_READER_PLAN.md`. R3 (search, highlights, bookmarks) not started. Guided View (panel-by-panel comics) built 2026-12-22, not yet on a device: see [Guided View](#guided-view-panel-by-panel-comics-2026-12-22). |
 
 **Current state (2026-12-23): all phases done; [Guided View](#guided-view-panel-by-panel-comics-2026-12-22) for comics built; Shelfmark (Phase 6) removed again; in-app reader with Kobo position sync (R1–R2) and CBZ/CBR comic reading built; the iPhone tabs are Home, Library, Search, Settings; latest TestFlight build 0.1 (20).** Start here: [Home, Library, Search and Settings tabs](#home-library-search-and-settings-tabs-one-menu-reader-controls-2026-12-11), [Reader and Kobo sync](#phases-r1r2-offline-reader-and-two-way-kobo-position-sync-2026-12-10), [Shelfmark removed, optional tabs, tab swipe](#shelfmark-removed-optional-tabs-and-swiping-between-tabs-2026-12-10), [Unverified](#unverified-all-phases), [Open questions for the owner](#open-questions-for-the-owner), [Known issues](#known-issues), [TestFlight crash fix](#testflight-01-1-crash-on-fetch-metadata-fixed-2026-12-09), [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09), [First descriptions](#first-descriptions-not-saved-identifiers-and-a-half-saved-description-fixed-2026-12-09), [First run against your real servers](#first-run-against-your-real-servers), [Run on your iPhone](#run-on-your-iphone). Building: `docs/DISTRIBUTION.md`. The per-phase sections further down are the history: decisions, deviations and what each phase handed to the next.
@@ -1515,6 +1516,18 @@ Do these yourself; no agent has contacted your server. Nothing below changes a s
 7. The phone must reach the server (Tailscale or LAN). Plain `http://` to a LAN or Tailscale address works (see `docs/DISTRIBUTION.md`).
 8. Add the widget and try the share sheet ("Add to Colophon") once; they use the App Group, so a signing mistake shows up there first.
 
+## Other servers: Calibre-Web-NextGen and Calibre-Web (2026-12-30)
+
+Asked for by the owner: NextGen first, then stock Calibre-Web. Plan and order: `docs/PLAN.md` §8. Branch `multi-server`, not merged, no TestFlight build.
+
+- **How it is built.** `ServerProduct` (`cwa`, `nextGen`, `calibreWeb`) is part of `ServerVersion`; the routes stay in `CWAClient`, which differs by product only where the servers do. Tested versions, read-only policy and the editing check work as for CWA, per product.
+- **NextGen 4.1.121** behaves as CWA 4 apart from the date added (read from `/api/v1/books`) and header sign-in (pages only). `docs/API_NOTES.md` §16.
+- **Calibre-Web 0.6.28** is recognised by its pages. JSON edits, dates, shelf names, details, uploads and send answers have their own handling. §17.
+- **What a Calibre-Web user notices.** Only an administrator's account sees the server's version, so other accounts start read-only until Settings → Server & Editing → Turn On Editing. No magic shelves, no admin screens. The Kobo token has to be pasted.
+- **Upkeep.** The log-privacy allowlist named an expression the NextGen commit had renamed, so `make test` failed at its first step on 77c993d; fixed with the Calibre-Web commit.
+- **Other book servers** (BookOrbit, Grimmory, calibre Content Server, Komga, Kavita, Audiobookshelf, OPDS) were evaluated from documentation and source: `docs/BACKEND_EVALUATION.md`.
+- **Results.** The whole contract suite passed on Calibre-Web 0.6.28 (standard theme, and again in caliBlur), NextGen 4.1.121 and CWA 4.0.8. The first 4.0.8 run failed three write tests in its German step (title sort recomputed, identifiers kept: the known "prepared" state, without its log line); after `devctl restart colophon-cwa-test` the whole suite passed. Unit tests pass on the simulator, unoptimised and with `-O` (app 378, CWAClient 303, LibraryStore 97, LibrarySync 134, UploadKit 5, PanelKit 15; one CWAClient test was added afterwards, 304 pass on the Mac). UI tests: still running against CWA 4.0.8 when this was committed.
+
 ## Open questions for the owner
 
 1. **Session protection (answered: strong).** Colophon's remembered session survives a change of network even in strong mode (Phase 7, A6). If Settings → Sign-In nevertheless shows frequent automatic renewals, consider "basic".
@@ -1527,6 +1540,7 @@ Do these yourself; no agent has contacted your server. Nothing below changes a s
 10. New: do you want a second address for CWA (for example the home-network one next to Tailscale), and do you need several profiles (B5 is not built)? Do you want client-certificate (mTLS) support (not built)?
 11. New (2026-12-09): Fetch Metadata depends on the server's providers, and on the test server only IBDb and Kobo answer (Google is rate-limited, Amazon blocks, Hardcover needs a token; see [Fetch Metadata results and logging](#fetch-metadata-few-or-no-results-and-how-to-trace-a-search-2026-12-09)). What does Search Details show on your server? Options: add a Hardcover token in CWA (free, from hardcover.app; user profile or admin settings); or let the app ask Open Library and Google Books itself, from the phone (new code, no new dependency, but the phone then contacts those services directly). Not built; say if you want it.
 12. New (2026-12-22): Guided View for comics: American comics first and whole pages as the fallback are answered. Still open: can you supply a few comics you read (Watchmen, a current superhero comic) as local files to test and tune on? They would stay untracked.
+13. New (2026-12-30): should the App Store text name NextGen and Calibre-Web? `docs/store/` still names CWA only. After CWA 5 (planned next), is the calibre Content Server worth its medium effort? Until CWA 5 is supported, keep your own server pinned to 4.0.8: Colophon refuses 5.x.
 
 ## Known issues
 

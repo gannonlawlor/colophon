@@ -107,7 +107,10 @@ extension CWAClient {
         do {
             let response = try await session.send(HTTPRequest(method: .post, path: "/upload", body: .multipart(form),
                                                               expects: .json, headers: Self.xhrHeaders))
-            return UploadAnswer.parse(status: response.statusCode, body: response.body)
+            let answer = UploadAnswer.parse(status: response.statusCode, body: response.body)
+            // Calibre-Web answers a new book with that book's page, as for an added format.
+            if case .formatAdded = answer, target == .newBook { return .accepted }
+            return answer
         } catch CWAError.forbidden {
             return UploadAnswer.parse(status: 403, body: Data())
         } catch CWAError.sessionRenewed {
