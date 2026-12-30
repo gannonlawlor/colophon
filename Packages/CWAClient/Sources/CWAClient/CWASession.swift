@@ -23,6 +23,9 @@ public actor CWASession {
     public nonisolated let basicPolicy: BasicAuthPolicy
     /// What this server offers (`ServerCapabilities`), shared by every client of the session.
     public nonisolated let capabilityBox = ServerCapabilityBox()
+    /// Books read through a CWA 5 server's API (`APIBookCache`).
+    nonisolated let apiBooks = APIBookCache()
+    nonisolated let apiWrites = APIWriteGate()
 
     /// Whether HTTP Basic routes can be used at the active address. Not with a web-page profile
     /// (no password), and not at an address whose own headers carry an `Authorization` header:
@@ -243,15 +246,109 @@ public actor CWASession {
             csrfEndpointGeneration = endpoint.generation
         }
         if let csrfToken { return csrfToken }
-        let response = try await perform(
-            HTTPRequest(path: "/me", expects: .html), mayRelogin: true, mayRefreshCSRF: false
-        )
-        let page = try HTMLPageParser().parse(response.bodyText)
-        guard let token = page.csrfToken else {
-            throw CWAError.unsupportedServer("no csrf_token on /me")
+        if !capabilityBox.usesJSONAPI {
+            do {
+                let response = try await perform(
+                    HTTPRequest(path: "/me", expects: .html), mayRelogin: true, mayRefreshCSRF: false
+                )
+                if let token = try HTMLPageParser().parse(response.bodyText).csrfToken {
+                    csrfToken = token
+                    return token
+                }
+            } catch CWAError.server(status: 404, message: _) {}
+            // CWA 5 sends /me to its web app: the server was updated since its version was read.
+            guard await identify()?.usesJSONAPI == true else {
+                throw CWAError.unsupportedServer("no csrf_token on /me")
+            }
         }
+        // The API gives a token to anyone, so check the session first (signing in again if it ended).
+        _ = try await apiAccount()
+        let response = try await perform(HTTPRequest(path: Self.apiCSRFPath), mayRelogin: true, mayRefreshCSRF: false)
+        let token = try Self.apiCSRFToken(response)
         csrfToken = token
         return token
+    }
+
+    // MARK: - CWA 5 (JSON API)
+
+    static let apiCSRFPath = "/api/v1/auth/csrf"
+
+    private static func apiCSRFToken(_ response: HTTPResponse) throws -> String {
+        guard let token = try JSONObject.decode(response.body, context: "auth/csrf").string("csrf_token"), !token.isEmpty else {
+            throw CWAError.unsupportedServer("no csrf_token from \(apiCSRFPath)")
+        }
+        return token
+    }
+
+    /// Reads the version again. `nil` when the server does not say.
+    private func identify() async -> ServerVersion? {
+        let request = HTTPRequest(path: "/health", auth: .anonymous, expects: .json)
+        guard let response = try? await transmit(builder.urlRequest(for: request)),
+              let raw = try? HealthParser().parse(response.body), let version = ServerVersion(raw) else { return nil }
+        capabilityBox.version = version
+        return version
+    }
+
+    /// The signed-in account (`GET /api/v1/auth/me`, raw JSON).
+    ///
+    /// With anonymous browsing on, the API does not refuse a request whose session has ended: it
+    /// answers as the guest, with the guest's books. The sync would take those for the account's
+    /// library, so a guest's answer counts as an ended session here.
+    func apiAccount() async throws -> Data {
+        let request = HTTPRequest(path: "/api/v1/auth/me")
+        let generation = loginGeneration
+        let response = try await perform(request, mayRelogin: true, mayRefreshCSRF: false)
+        guard try JSONObject.decode(response.body, context: "auth/me").bool("anonymous") == true else { return response.body }
+        if generation == loginGeneration { try await silentRelogin() }
+        let second = try await perform(request, mayRelogin: false, mayRefreshCSRF: false)
+        guard try JSONObject.decode(second.body, context: "auth/me").bool("anonymous") != true else {
+            throw CWAError.unauthorized(.sessionExpired)
+        }
+        return second.body
+    }
+
+    /// `POST /api/v1/auth/login`. The caller has cleared the cookies: a session that is still
+    /// signed in is answered with success whatever the password.
+    private func performAPILogin(_ credentials: Credentials, kind: LoginAttempt.Kind, csrf: HTTPResponse) async throws {
+        let token = try Self.apiCSRFToken(csrf)
+        if configuration.baseURL.scheme?.lowercased() == "http", Self.setsSecureSessionCookie(csrf) {
+            throw CWAError.rejected(Self.secureCookieOverHTTPMessage)
+        }
+        try await rateLimiter.acquire(for: credentials.username, kind: kind)
+        let body = try JSONSerialization.data(withJSONObject: [
+            "username": credentials.username, "password": credentials.password, "remember": true,
+        ] as [String: Any])
+        let post = HTTPRequest(method: .post, path: "/api/v1/auth/login", body: .json(body), auth: .none,
+                               headers: ["X-CSRFToken": token], attachesCSRF: false)
+        let response = try await transmit(builder.urlRequest(for: post))
+        switch response.statusCode {
+        case 200:
+            guard try JSONObject.decode(response.body, context: "auth/login").int("id") != nil else {
+                throw CWAError.unsupportedServer("login answered without an account")
+            }
+        case 401:
+            throw CWAError.unauthorized(.invalidCredentials)
+        case 403:
+            throw CWAError.rejected(ResponseClassifier.errorMessage(response) ?? "The server refused this sign-in.")
+        case 429:
+            let until = ResponseClassifier.retryAfter(response) ?? Date().addingTimeInterval(60)
+            await rateLimiter.noteServerRateLimit(for: credentials.username, until: until)
+            throw CWAError.rateLimited(retryAfter: until)
+        default:
+            throw CWAError.server(status: response.statusCode, message: ResponseClassifier.errorMessage(response))
+        }
+    }
+
+    /// The API's CSRF answer when this server is to be signed in to through the API.
+    private func apiLoginStart() async throws -> HTTPResponse? {
+        let response = try await transmit(builder.urlRequest(for: HTTPRequest(path: Self.apiCSRFPath, auth: .none)))
+        return response.statusCode == 200 && ResponseClassifier.looksLikeJSON(response.body) ? response : nil
+    }
+
+    private func finishLogin(kind: LoginAttempt.Kind) {
+        loginGeneration += 1
+        if kind == .silent { silentRelogins += 1 }
+        logger.info("Logged in (\(kind.rawValue, privacy: .public))")
     }
 
     /// A token read now, for a request sent outside the session (a background upload), which
@@ -326,6 +423,11 @@ public actor CWASession {
         await transport.clearCookies(forHost: configuration.baseURL.host() ?? "")
         csrfToken = nil
         let builder = RequestBuilder(configuration: configuration)
+        if capabilityBox.usesJSONAPI, let start = try await apiLoginStart() {
+            try await performAPILogin(credentials, kind: kind, csrf: start)
+            finishLogin(kind: kind)
+            return
+        }
 
         // 1. Login page: fresh session cookie and the CSRF token for the form.
         let pageRequest = HTTPRequest(path: "/login", auth: .none, expects: .html)
@@ -334,6 +436,12 @@ public actor CWASession {
             throw CWAError.server(status: page.statusCode, message: ResponseClassifier.errorMessage(page))
         }
         guard let formToken = try HTMLPageParser().parse(page.bodyText).csrfToken else {
+            // CWA 5's web app has no form in its page: sign in through its API.
+            if await identify()?.usesJSONAPI == true, let start = try await apiLoginStart() {
+                try await performAPILogin(credentials, kind: kind, csrf: start)
+                finishLogin(kind: kind)
+                return
+            }
             throw CWAError.unsupportedServer("no csrf_token on the login page")
         }
         // CWA 4.x marks its session cookie Secure when OAuth/OIDC login or "Use via HTTPS" is on
@@ -360,9 +468,7 @@ public actor CWASession {
         )
         let response = try await transmit(builder.urlRequest(for: post))
         try await interpretLoginResponse(response, username: credentials.username)
-        loginGeneration += 1
-        if kind == .silent { silentRelogins += 1 }
-        logger.info("Logged in (\(kind.rawValue, privacy: .public))")
+        finishLogin(kind: kind)
     }
 
     static let secureCookieOverHTTPMessage = "This server keeps its sign-in only over HTTPS: CWA marks the session cookie as secure when its OAuth / OpenID Connect login or “Use via HTTPS” is on, so nothing can stay signed in at this plain-HTTP address. Use the server’s https:// address."

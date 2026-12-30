@@ -29,7 +29,8 @@ struct CWALocaleContractTests {
                                      "names without translated suffixes: \(shelves.map(\.name))")
         #expect(detective.isPublic)
         #expect(shelves.contains { $0.kind == .regular && $0.name == "Editor Picks" && !$0.isPublic })
-        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
+        // CWA 5 names its built-in magic shelves in the account's language.
+        #expect(shelves.contains { $0.kind == .magic && ($0.name == "Recently Added" || ContractEnvironment.usesJSONAPI) } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
     }
 
     @Test func languageNamesAreTheAccountsAndTheListOfAcceptedNamesAgrees() async throws {

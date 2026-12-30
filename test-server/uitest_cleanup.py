@@ -29,6 +29,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
+import api5  # noqa: E402
 from cwa import CWA, load_env  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -44,6 +45,9 @@ UNREAD_BOOK = "The war of the worlds"
 
 
 def edit(c: CWA, field: str, book_id: int, value: str) -> None:
+    if c.api5:
+        api5.edit(c, field, book_id, value)
+        return
     r = c.post(f"/ajax/editbooks/{field}", data={"pk": str(book_id), "value": value},
                headers={"X-Requested-With": "XMLHttpRequest"})
     if r.status != 200:
@@ -53,7 +57,7 @@ def edit(c: CWA, field: str, book_id: int, value: str) -> None:
 def main() -> None:
     editor = CWA.from_env("editor")
     editor.ensure_login()
-    rows = editor.get("/ajax/listbooks", params={"offset": 0, "limit": 2000}, csrf=None).json()["rows"]
+    rows = api5.rows(editor) if editor.api5 else editor.get("/ajax/listbooks", params={"offset": 0, "limit": 2000}, csrf=None).json()["rows"]
     fixed = 0
     skipped = 0
     for row in rows:
@@ -82,13 +86,23 @@ def main() -> None:
             print(f"put the series number of book {row['id']} back to 1 (was {row['series_index']})")
             fixed += 1
         if row.get("title") == UNREAD_BOOK and row.get("read_status"):
-            r = editor.post(f"/ajax/toggleread/{row['id']}", headers={"X-Requested-With": "XMLHttpRequest"})
-            if r.status != 200:
-                raise SystemExit(f"toggleread {row['id']}: HTTP {r.status}")
+            if editor.api5:
+                api5.set_read(editor, row["id"], False)
+            else:
+                r = editor.post(f"/ajax/toggleread/{row['id']}", headers={"X-Requested-With": "XMLHttpRequest"})
+                if r.status != 200:
+                    raise SystemExit(f"toggleread {row['id']}: HTTP {r.status}")
             print(f"marked book {row['id']} unread again for the editor")
             fixed += 1
     # The Kobo shelf holds exactly the seeded book.
-    html = editor.get("/", csrf=None).text
+    if editor.api5:
+        emma = next((r["id"] for r in rows if r["title"] == "Emma"), None)
+        for sid in [s["id"] for s in api5.shelves(editor) if s["name"] == "Kobo Reading" and s["is_owner"]]:
+            for book_id in sorted(api5.shelf_members(editor, sid) - {emma}):
+                api5.remove_from_shelf(editor, sid, book_id)
+                print(f"took book {book_id} off the Kobo shelf")
+                fixed += 1
+    html = "" if editor.api5 else editor.get("/", csrf=None).text
     m = re.search(r'<a href="/shelf/(\d+)" title="Kobo Reading \(\d+\)"', html)
     if m:
         sid = int(m.group(1))
@@ -106,9 +120,12 @@ def main() -> None:
         if "KEPUB" in [f.upper() for f in details.get("formats") or []]:
             admin = CWA.from_env("admin")
             admin.ensure_login()
-            r = admin.post(f"/delete/{emma_row['id']}/KEPUB", data={})
-            if r.status not in (200, 302):
-                raise SystemExit(f"delete KEPUB of {emma_row['id']}: HTTP {r.status}")
+            if admin.api5:
+                api5.delete_format(admin, emma_row["id"], "KEPUB")
+            else:
+                r = admin.post(f"/delete/{emma_row['id']}/KEPUB", data={})
+                if r.status not in (200, 302):
+                    raise SystemExit(f"delete KEPUB of {emma_row['id']}: HTTP {r.status}")
             print(f"removed the KEPUB format the reader test created on book {emma_row['id']}")
             fixed += 1
     uploads = [r for r in rows if r.get("title", "").startswith(UPLOAD_TITLE)]
@@ -117,9 +134,12 @@ def main() -> None:
             admin = CWA.from_env("admin")
             admin.ensure_login()
         for row in uploads:
-            r = admin.post(f"/ajax/delete/{row['id']}", data={}, headers={"X-Requested-With": "XMLHttpRequest"})
-            if r.status != 200 or "Successfully" not in r.text:
-                raise SystemExit(f"delete {row['id']}: HTTP {r.status}")
+            if admin.api5:
+                api5.delete_book(admin, row["id"])
+            else:
+                r = admin.post(f"/ajax/delete/{row['id']}", data={}, headers={"X-Requested-With": "XMLHttpRequest"})
+                if r.status != 200 or "Successfully" not in r.text:
+                    raise SystemExit(f"delete {row['id']}: HTTP {r.status}")
             print(f"deleted upload test book {row['id']}")
             fixed += 1
     print("UI test cleanup: nothing left behind" if fixed == 0 else f"UI test cleanup: fixed {fixed}")

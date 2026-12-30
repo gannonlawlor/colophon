@@ -32,23 +32,28 @@ struct CWACapabilityContractTests {
     @Test func editorSeesWhatCWA408Offers() async throws {
         let (found, sent) = try await probe(ContractContext.shared)
         #expect(found.singleFieldEdits == true)
-        #expect(found.toggleRoutes == true)
+        #expect(found.toggleRoutes == !ContractEnvironment.usesJSONAPI, "CWA 5 sets the two states instead")
+        #expect(found.formatUploads == (ContractEnvironment.usesJSONAPI ? false : nil))
         #expect(found.opdsFeeds == true)
         #expect(found.magicShelves == (ContractEnvironment.expectedVersion.product != .calibreWeb), "Calibre-Web has no magic shelves")
-        #expect(found.bookDetailsRoute == true)
+        #expect(found.bookDetailsRoute == !ContractEnvironment.usesJSONAPI, "details are read by id through the API")
         #expect(found.koboSync == true, "Kobo sync is on server-wide on the test server")
         #expect(found.metadataProviders == true, "IBDb and Kobo are searchable on the test server")
         #expect(found.uploads == true, "the editor has the upload role")
         #expect(found.cwaAdminRoutes == nil, "admin routes are probed for admins only")
         #expect(!sent.contains { $0.contains("/duplicates/") }, "\(sent)")
+        if ContractEnvironment.usesJSONAPI {
+            #expect(!sent.contains { $0.contains("/ajax/") }, "\(sent)")
+            return
+        }
         #expect(sent.contains("OPTIONS /ajax/editbooks/title") && sent.contains("OPTIONS /ajax/toggleread/0"), "\(sent)")
     }
 
     @Test(.enabled(if: ContractEnvironment.hasAdmin, "set CWA_CONTRACT_ADMIN_* (scripts/test-contract.sh)"))
     func adminSeesWhatCWA408Offers() async throws {
         let (found, _) = try await probe(ContractContext.admin)
-        #expect(found.singleFieldEdits == true && found.toggleRoutes == true)
-        #expect(found.opdsFeeds == true && found.bookDetailsRoute == true)
+        #expect(found.singleFieldEdits == true && found.toggleRoutes == !ContractEnvironment.usesJSONAPI)
+        #expect(found.opdsFeeds == true && found.bookDetailsRoute == !ContractEnvironment.usesJSONAPI)
         #expect(found.koboSync == true && found.metadataProviders == true && found.uploads == true)
         #expect(found.magicShelves == (ContractEnvironment.expectedVersion.product != .calibreWeb) && found.cwaAdminRoutes == (ContractEnvironment.expectedVersion.product != .calibreWeb))
     }
@@ -56,7 +61,8 @@ struct CWACapabilityContractTests {
     /// The facts the probes rest on, observed directly: a GET cannot tell a POST-only route from
     /// a missing one (the catch-all route answers both with the library page); OPTIONS can, and
     /// a missing two-segment read route redirects to the same path with a trailing slash.
-    @Test func theServerAnswersAsTheProbesAssume() async throws {
+    @Test(.enabled(if: !ContractEnvironment.usesJSONAPI, "CWA 5 has no such routes and is not probed for them"))
+    func theServerAnswersAsTheProbesAssume() async throws {
         let context = ContractContext.shared
         let client = try await context.client()
         let session = client.session

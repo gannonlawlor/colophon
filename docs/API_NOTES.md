@@ -505,3 +505,47 @@ The project CWA is built on. Verified with the contract suite on the matrix serv
 - **Strong session protection** ends a remembered session too when the address or User-Agent changes. The app signs in again with the stored password; a web sign-in has to be repeated.
 - **Header sign-in** (reverse proxy) is accepted only from addresses on the server's list of trusted proxies (default: itself). In the Docker image the proxy's address arrives as IPv4-mapped IPv6, so the entry has to be written that way (`::ffff:172.17.0.0/112`). OPDS accepts the header as well.
 - **CWA's own routes** (`/duplicates/…`, library refresh, convert and EPUB-fixer jobs) do not exist, so there are no admin screens.
+
+## 18. CWA 5.0.0
+
+Checked live on `crocodilestick/calibre-web-automated:v5.0.0` and in its source, 2026-12-30. CWA 5 replaced the web pages and the `/ajax` routes with a JSON API, `/api/v1`, and a one-page web app. The client's code for it is `CWAClient/API/`; each public method picks by `usesJSONAPI` (CWA, major 5 or later).
+
+### 18.1 What is left of the old routes
+
+| Route | On 5.0.0 |
+|---|---|
+| `/health`, `/cover/<id>/<res>`, `/download/<id>/<fmt>`, `/opds/…`, `/kobo/<token>/…`, `/ajax/book/<uuid>` (Basic) | as before |
+| `/ajax/listbooks` and the other `/ajax` routes | 404 page. The sync asks this first, so this is how a server updated since the last sync is noticed: the version is read again |
+| `/login` | the web app's empty page, no form and no token |
+| `/me`, `/cwa-settings`, `/duplicates`, `/cwa-stats-show` | redirect to the new pages. `/cwa-check-monitoring` is gone (`/admin/logs`) |
+
+### 18.2 Session
+
+- Token: `GET /auth/csrf` → `{csrf_token}`, answered to anyone, so it says nothing about the session. Sent as `X-CSRFToken` on POST, PATCH, PUT and DELETE. A wrong one is a 400 HTML page, as before.
+- Sign-in: `POST /auth/login {username,password,remember}` → 200 with the account; 401 wrong password; 429 as before.
+- Signed out: 401 with `{"error":{"code","message"}}` instead of a redirect. All errors have this form; refused values add `field`.
+- **With anonymous browsing on, a request without a session is answered as the guest** (`anonymous: true` in `/auth/me`), with the guest's books. The client asks `/auth/me` before every listing and token, and treats the guest as an ended session.
+- `/auth/me`: name, locale, roles, features. `/auth/me/profile`: e-reader addresses, Kobo mode, languages. `/auth/config`: what the sign-in page offers.
+- Header sign-in works for the API. OPDS and Kobo routes ignore the header, as on NextGen (unless Cloudflare Access is configured).
+
+### 18.3 Reading
+
+- `/table` (editors and administrators; others get 403) lists every book with raw comments and custom columns, 200 a page at most, but without the date added to the second, read state, archived state or formats. Those come from `/books?sort=new` (leaves archived books out) and `/lists/archived`.
+- Accounts without the edit role: the plain lists, then one request per book for tags, description and columns. Within a session only books whose `last_modified` changed are read again.
+- **No list or book has a uuid**; only OPDS and Kobo do. A book gets a stand-in (`colophon-book-<id>-<date added>`) until the OPDS pass brings the real one; `LibraryStore` then keeps it. `SameServerCheck` never compares a stand-in with a real uuid.
+- `/books/<id>` has a cleaned description. The stored text is in the table.
+- **Libraries.** A 5.x server can hold several libraries, and an account can have one of its own. The API's lists, OPDS and Kobo all show the account's own unless a header asks for another; the app sends none. Servers upgraded with several accounts keep one shared library until an administrator decides.
+- Built-in magic shelves are named in the account's language.
+
+### 18.4 Writing
+
+- `PATCH /table/<id>` changes one field and answers the new row; `PATCH /books/<id>` changes several. Both change only what is sent, so the losses of the old full form (comma tags, half stars, author sort) do not happen; `BookEditForm.rewritesEveryField` is false and the protector does not refuse for them.
+- **Concurrent edits that create the same tag fail** ("UNIQUE constraint failed: tags.name"), and one of the books stays unchanged. The client sends its metadata changes one at a time (`APIWriteGate`).
+- Values are checked: a wrong enumeration value, date or language is a 400 with a reason.
+- A new title recomputes the sort text in the database as it saves, even when `sort` is sent along. The client puts the sort back with a second request.
+- Read and archived are set to a value (`POST /books/<id>/read {status}`, `/archive {archived}`), not toggled.
+- Cover: `POST /books/<id>/cover`, a file or `{url}`.
+- Upload: `POST /upload`, field `file`, 202 `queued_for_ingest`; refusals say why. **There is no route that adds a format to an existing book**, so Add Format is hidden.
+- Shelves: `/shelves`, `/shelves/<id>/books` (each book answered `added`, `already_present` or `not_found`), `/magic-shelves`.
+- Send: `/ereaders?book_id=`, `POST /books/<id>/send`. Tasks: `/tasks`. Kobo token: `POST /auth/me/kobo-token` (creates one only if there is none).
+- Metadata: `/metadata/providers`, `POST /metadata/search`. Administration: `/cwa/…`, `/duplicates`. `POST /duplicates/resolve` deletes books unless `dry_run` is true; the client only ever sends true.

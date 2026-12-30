@@ -98,10 +98,11 @@
 | Server | Status | Notes |
 |---|---|---|
 | **CWA 4.0.6, 4.0.7, 4.0.8** | Fully tested | Full browsing, reading, editing, shelves, uploads, Kobo sync, and admin support out of the box. |
-| **Other CWA 4.x** | Read-only until opted in | Connects read-only by default; **Settings → Server & Editing → Turn On Editing…** runs a quick, reversible write self-check to enable editing for that version. |
+| **CWA 5.0.0** | Tested | Through its new JSON API. Formats cannot be added to an existing book, and the app shows the account's own library only. |
+| **Other CWA 4.x and 5.x** | Read-only until opted in | Connects read-only by default; **Settings → Server & Editing → Turn On Editing…** runs a quick, reversible write self-check to enable editing for that version. |
 | **Calibre-Web-NextGen 4.1.121** | Fully tested | As CWA. Other 4.x releases connect read-only until opted in. |
 | **Calibre-Web 0.6.28** | Tested | No magic shelves or CWA admin tools. The version is shown to administrators only, so other accounts start read-only until the editing check. |
-| **CWA 3.x, CWA 5.x, Calibre-Web before 0.6.28** | Not supported | Refused cleanly with an explanation during connection. |
+| **CWA 3.x, Calibre-Web before 0.6.28** | Not supported | Refused cleanly with an explanation during connection. |
 
 See [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) for the full version matrix, library-shape tests, and reverse-proxy / SSO gateway verification table.
 

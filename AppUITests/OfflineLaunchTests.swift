@@ -94,9 +94,11 @@ final class OfflineLaunchTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             app.tabBars.buttons["Settings"].firstMatch.tap()
             app.element("settings.needsAttention").tap()
-            // Seed baseline: A Modest Proposal, The Yellow Wallpaper and the spike throwaway have no cover.
+            // Everyday server: A Modest Proposal, The Yellow Wallpaper and the spike throwaway have no cover.
+            // A freshly seeded matrix server has five such books.
+            let fresh = ProcessInfo.processInfo.environment["COLOPHON_UITEST_VERSION"]?.isEmpty == false
             XCTAssertTrue(app.element("attention.rule.noCover").waitForExistence(timeout: 10), "rules with counts")
-            XCTAssertTrue(app.element("attention.rule.noCover").label.contains("3"), app.element("attention.rule.noCover").label)
+            XCTAssertTrue(app.element("attention.rule.noCover").label.contains(fresh ? "5" : "3"), app.element("attention.rule.noCover").label)
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.element("offline.banner").waitForExistence(timeout: 5), "the banner stays while browsing")
         }

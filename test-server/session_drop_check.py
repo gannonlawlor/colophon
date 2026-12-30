@@ -57,7 +57,8 @@ def main() -> int:
     token = plain.csrf_token()
     plain.user_agent = OTHER_AGENT
     # A book id that does not exist: even if the view ran, nothing would change.
-    write = plain.post("/ajax/toggleread/999999", csrf=token, headers={"X-Requested-With": "XMLHttpRequest"})
+    path = "/api/v1/books/999999/read" if plain.api5 else "/ajax/toggleread/999999"
+    write = plain.post(path, json_body={"status": "finished"} if plain.api5 else None, csrf=token, headers={"X-Requested-With": "XMLHttpRequest"})
     result["write_from_changed_agent"] = [write.status, (write.location or "").split("?")[0]]
     plain.user_agent = USER_AGENT
     result["original_client_after"] = plain.session_ok()
@@ -71,13 +72,13 @@ def main() -> int:
 
     print(json.dumps(result, indent=2))
     stock = "matrix-cw-" in CONTAINER
-    ok = (result["write_from_changed_agent"] == [302, "/login"]
+    ok = (result["write_from_changed_agent"] == ([401, ""] if plain.api5 else [302, "/login"])
           and result["original_client_after"] is False
           and result["remembered_session_survives_change"] is not stock)
     if not ok:
         print("FAIL: strong session protection did not behave as API_NOTES §1.4 records", file=sys.stderr)
         return 1
-    print("OK: a changed client loses a plain session (write answered with /login); a remembered one "
+    print("OK: a changed client loses a plain session (write refused); a remembered one "
           + ("is lost too (Calibre-Web)" if stock else "survives"))
     return 0
 

@@ -114,6 +114,15 @@ struct CWACustomColumnContractTests {
         let mood = try #require(columns["Mood"])
         let acquired = try #require(columns["Acquired"])
         var failure: (any Error)?
+        if ContractEnvironment.usesJSONAPI {
+            for (column, value) in [(mood, "Ecstatic"), (acquired, "2023-02-29")] {
+                let error = await #expect(throws: CWAError.self) {
+                    _ = try await write(column, value, bookID: original.bookID, client: client)
+                }
+                guard case .rejected = error else { Issue.record("CWA 5 refuses \(value) with a reason, got \(String(describing: error))"); continue }
+            }
+            return
+        }
         do {
             #expect(CustomColumnRules.validate(mood.definition.kind, multiple: false, "Ecstatic") != nil)
             let stored = try await write(mood, "Ecstatic", bookID: original.bookID, client: client)
@@ -135,7 +144,8 @@ struct CWACustomColumnContractTests {
         await ContractContext.shared.saveCookies()
     }
 
-    @Test func theEditFormShowsEveryValueInItsOwnFormat() async throws {
+    @Test(.enabled(if: !ContractEnvironment.usesJSONAPI, "CWA 5 has no form; values come with the book"))
+    func theEditFormShowsEveryValueInItsOwnFormat() async throws {
         let client = try await client()
         let original = try await dracula(client)
         let form = try #require(original.form)

@@ -40,7 +40,8 @@ struct WriteSelfCheckContractTests {
 
         let sent = Array(log.all.dropFirst(start))
         let writes = sent.filter { !$0.hasPrefix("GET") }
-        #expect(writes == ["POST /ajax/editbooks/series_index", "POST /ajax/editbooks/series_index"],
+        let write = client.usesJSONAPI ? "PATCH /api/v1/table/\(plan.bookID)" : "POST /ajax/editbooks/series_index"
+        #expect(writes == [write, write],
                 "the check writes the series number twice and nothing else: \(writes)")
         #expect(!sent.contains { $0.hasSuffix("/login") }, "no sign-in: \(sent)")
 
@@ -136,7 +137,9 @@ struct ValueRouteFallbackContractTests {
         #expect(restored.isRead == original.isRead && restored.isArchived == original.isArchived)
 
         let writes = Set(log.all.dropFirst(start).filter { !$0.hasPrefix("GET") })
-        #expect(writes == ["POST /ajax/editbooks/read_status", "POST /ajax/editbooks/is_archived"],
+        let expected: Set = client.usesJSONAPI ? ["POST /api/v1/books/\(id)/read", "POST /api/v1/books/\(id)/archive"]
+            : ["POST /ajax/editbooks/read_status", "POST /ajax/editbooks/is_archived"]
+        #expect(writes == expected,
                 "only the value routes, never the toggle routes: \(writes)")
         if let failure { throw failure }
     }

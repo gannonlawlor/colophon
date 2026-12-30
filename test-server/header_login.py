@@ -31,6 +31,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
+import api5  # noqa: E402
 from cwa import CACHE, CONTAINER, CWA, form_payload, load_env, parse_form  # noqa: E402
 
 # HEADER_LOGIN_NAME overrides the header (the gateway fixtures use what their gateway sends, e.g. Remote-User).
@@ -73,6 +74,11 @@ def apply(allowed: bool, name: str) -> None:
     if current() == (allowed, name):
         return
     admin = admin_client()
+    if admin.api5:
+        api5.patch_features(admin, {"reverse_proxy_login": allowed, "reverse_proxy_header_name": name})
+        if current() != (allowed, name):
+            raise RuntimeError(f"reverse-proxy header login did not change to {(allowed, name)}")
+        return
     form = parse_form(admin.get("/admin/config", csrf=None).text)
     payload = form_payload(form.fields)
     for junk in ("query", "btn-upload", "btn-upload2"):
@@ -123,32 +129,36 @@ def check() -> int:
     try:
         probe = CWA(env["CWA_URL"], "header-check", "", jar_name="header-login-check")
         probe.jar.clear()
+        # 5.x: the API, which says 401 instead of sending the request to /login.
+        account = "/api/v1/auth/me" if probe.api5 else "/me"
+        refused = 401 if probe.api5 else 302
         result: dict[str, object] = {}
-        me = probe.get("/me", csrf=None, headers={HEADER: env["CWA_EDITOR_USER"]})
+        me = probe.get(account, csrf=None, headers={HEADER: env["CWA_EDITOR_USER"]})
         result["me_with_header"] = [me.status, env["CWA_EDITOR_USER"] in me.text]
         probe.jar.clear()
-        bare = probe.get("/me", csrf=None)
+        bare = probe.get(account, csrf=None)
         result["me_without_header"] = [bare.status, (bare.location or "").split("?")[0].endswith("/login")]
         probe.jar.clear()
         feed = probe.get("/opds/new", csrf=None, headers={HEADER: env["CWA_EDITOR_USER"]})
         result["opds_with_header"] = [feed.status, feed.content_type.split(";")[0]]
         probe.jar.clear()
-        nobody = probe.get("/me", csrf=None, headers={HEADER: "no-such-account"})
+        nobody = probe.get(account, csrf=None, headers={HEADER: "no-such-account"})
         result["unknown_user"] = nobody.status
         probe.jar.clear()
     finally:
         restore()
     print(json.dumps(result, indent=2))
     ok = (result["me_with_header"] == [200, True]
-          and result["me_without_header"] == [302, True]
-          # NextGen ignores the header on device routes unless "Accept the header for OPDS and KOReader too" is on.
-          and result["opds_with_header"][0] == (401 if "matrix-ng-" in CONTAINER else 200)
-          and result["unknown_user"] == 302
+          and result["me_without_header"] == [refused, refused == 302]
+          # NextGen ignores the header on device routes unless "Accept the header for OPDS and KOReader too" is on;
+          # CWA 5 does unless it checks Cloudflare Access's signature.
+          and result["opds_with_header"][0] == (401 if "matrix-ng-" in CONTAINER or refused == 401 else 200)
+          and result["unknown_user"] == refused
           and current() == (False, current()[1]))
     if not ok:
         print("FAIL: reverse-proxy header login did not behave as API_NOTES §2.5 records", file=sys.stderr)
         return 1
-    print("OK: the header signs requests in (pages and OPDS); without it, or naming no account, it does not")
+    print("OK: the header signs requests in (pages, and OPDS on CWA 4 and Calibre-Web); without it, or naming no account, it does not")
     return 0
 
 

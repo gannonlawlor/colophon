@@ -120,6 +120,11 @@ extension LibraryStore {
                 guard let hash = try String.fetchOne(db, sql: "SELECT listingHash FROM book WHERE id = ?", arguments: [input.bookID]) else { continue }
                 switch input.source {
                 case .opds:
+                    // Left alone if another row still has the uuid (a deleted book's, pruned later).
+                    if let uuid = input.uuid {
+                        try db.execute(sql: "UPDATE OR IGNORE book SET uuid = ? WHERE id = ? AND uuid LIKE ?",
+                                       arguments: [uuid, input.bookID, BookInput.placeholderUUIDPrefix + "%"])
+                    }
                     try db.execute(sql: "UPDATE book SET pubdate = ? WHERE id = ?", arguments: [input.pubdate, input.bookID])
                     try db.execute(sql: """
                         INSERT INTO bookEnrichment(bookId, opdsAt) VALUES (?, ?)
@@ -274,7 +279,9 @@ extension LibraryStore {
                              hasCover, isbn, path, dateAdded, isArchived, isRead, fileCount, listingHash, seenGeneration)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
-                uuid = excluded.uuid, title = excluded.title, titleSort = excluded.titleSort,
+                uuid = CASE WHEN excluded.uuid LIKE '\(BookInput.placeholderUUIDPrefix)%' AND book.dateAdded IS excluded.dateAdded
+                            THEN book.uuid ELSE excluded.uuid END,
+                title = excluded.title, titleSort = excluded.titleSort,
                 authorSort = excluded.authorSort, authorsDisplay = excluded.authorsDisplay,
                 seriesId = excluded.seriesId, seriesIndex = excluded.seriesIndex, comments = excluded.comments,
                 hasCover = excluded.hasCover, isbn = excluded.isbn, path = excluded.path,

@@ -129,12 +129,14 @@ public enum EReaderRefusalReason: Sendable, Equatable {
 extension CWAClient {
     /// The send options on a book's page (`GET /book/<id>`).
     public func ereaderSendPage(bookID: Int) async throws -> EReaderSendPage {
+        if usesJSONAPI { return try await apiEReaderSendPage(bookID: bookID) }
         let response = try await session.send(HTTPRequest(path: "/book/\(bookID)", expects: .html))
         return try EReaderSendParser().parseBookPage(response.bodyText, bookID: bookID)
     }
 
     /// The account's e-reader addresses and Kobo sync mode (`GET /me`).
     public func accountSendSettings() async throws -> AccountSendSettings {
+        if usesJSONAPI { return try await apiAccountSendSettings() }
         let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
         return try EReaderSendParser().parseProfile(response.bodyText)
     }
@@ -146,6 +148,7 @@ extension CWAClient {
     /// Asks the server to e-mail a book to the account's e-reader address(es)
     /// (`POST /send/<id>/<format>/<convert>`). Never retried: a second request sends a second e-mail.
     public func sendToEReader(bookID: Int, format: String, convert: Int) async throws -> EReaderSendResponse {
+        if usesJSONAPI { return try await apiSendToEReader(bookID: bookID, format: format, convert: convert) }
         let response = try await session.send(Self.sendToEReaderRequest(bookID: bookID, format: format, convert: convert))
         return try EReaderSendParser().parseSendResponse(response.body)
     }
@@ -161,6 +164,7 @@ extension CWAClient {
     /// Calibre-Web has no `/send_selected`; its login page tells whether mail is set up.
     /// `nil` when the probe itself failed (then the caller keeps the server's message as it is).
     public func classifySendRefusal(bookID: Int, message: String) async -> EReaderRefusalReason? {
+        if usesJSONAPI { return await apiClassifySendRefusal() }
         if session.capabilityBox.product == .calibreWeb {
             guard let info = try? await loginPageInfo() else { return nil }
             switch info.mailServer {
@@ -183,6 +187,7 @@ extension CWAClient {
 
     /// The server's task list as this account sees it (`GET /ajax/emailstat`).
     public func serverTasks() async throws -> [ServerTask] {
+        if usesJSONAPI { return try await apiServerTasks() }
         let response = try await session.send(HTTPRequest(path: "/ajax/emailstat", expects: .json))
         return try EReaderSendParser().parseTasks(response.body)
     }

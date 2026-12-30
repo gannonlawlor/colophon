@@ -56,6 +56,9 @@ public enum ResponseClassifier {
             // those are final answers, not a reason to refresh the token and send the write again.
             if looksLikeHTML(response.body) { return .csrfRejected }
             return .failure(.rejected(errorMessage(response) ?? "The server refused the request."))
+        case 401 where request.auth == .session && request.path.hasPrefix("/api/v1/"):
+            // The JSON API has no redirect to the sign-in page: this is how it says "signed out".
+            return .loggedOut
         case 401:
             return .failure(.unauthorized(request.auth == .basic ? .invalidCredentials : .sessionExpired))
         case 403:
@@ -139,7 +142,7 @@ public enum ResponseClassifier {
     static func errorMessage(_ response: HTTPResponse) -> String? {
         if looksLikeJSON(response.body),
            let object = try? JSONObject.decode(response.body, context: "error") {
-            return object.string("msg") ?? object.string("message")
+            return object.string("msg") ?? object.string("message") ?? object.object("error")?.string("message")
         }
         let text = response.bodyText
         guard text.contains("<") else {

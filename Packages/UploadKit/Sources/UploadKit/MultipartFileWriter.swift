@@ -9,8 +9,9 @@ public enum MultipartFileWriter {
     public static let chunkSize = 1 << 20
 
     /// Writes the body for `target` with `file` to `destination` and returns its size.
+    /// `jsonAPI` is `CWAClient.usesJSONAPI`: CWA 5 names the file field differently.
     @discardableResult
-    public static func write(file: URL, fileName: String, target: UploadTarget, boundary: String,
+    public static func write(file: URL, fileName: String, target: UploadTarget, jsonAPI: Bool = false, boundary: String,
                              to destination: URL) throws -> Int64 {
         FileManager.default.createFile(atPath: destination.path, contents: nil)
         let output = try FileHandle(forWritingTo: destination)
@@ -23,7 +24,7 @@ public enum MultipartFileWriter {
             head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(escape(name))\"\r\n\r\n\(value)\r\n"
         }
         head += "--\(boundary)\r\n"
-        head += "Content-Disposition: form-data; name=\"\(escape(target.fileField))\"; filename=\"\(escape(fileName))\"\r\n"
+        head += "Content-Disposition: form-data; name=\"\(escape(target.fileField(jsonAPI: jsonAPI)))\"; filename=\"\(escape(fileName))\"\r\n"
         head += "Content-Type: \(contentType(for: fileName))\r\n\r\n"
         try output.write(contentsOf: Data(head.utf8))
         while let chunk = try input.read(upToCount: chunkSize), !chunk.isEmpty {

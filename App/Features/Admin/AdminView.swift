@@ -136,7 +136,7 @@ struct AdminView: View {
 
     private var webSection: some View {
         Section {
-            ForEach(Self.webPages, id: \.path) { page in
+            ForEach(Self.webPages(jsonAPI: app.serverInfo?.version.usesJSONAPI == true), id: \.path) { page in
                 Button {
                     if let base = (app.connection.activeAddress ?? app.session?.account.primary).flatMap({ try? ServerConfiguration.normalise($0.url).absoluteString }), let url = URL(string: base + page.path) {
                         webPage = WebPage(title: page.title, url: url)
@@ -152,13 +152,16 @@ struct AdminView: View {
         }
     }
 
-    static let webPages: [(title: String, path: String, icon: String)] = [
-        ("Statistics", "/cwa-stats-show", "chart.bar"),
-        ("Tasks", "/tasks", "list.bullet"),
-        ("Duplicates", "/duplicates", "square.on.square"),
-        ("CWA Settings", "/cwa-settings", "gearshape.2"),
-        ("Logs", "/cwa-check-monitoring", "doc.text.magnifyingglass"),
-    ]
+    static func webPages(jsonAPI: Bool) -> [(title: String, path: String, icon: String)] {
+        [
+            ("Statistics", "/cwa-stats-show", "chart.bar"),
+            ("Tasks", "/tasks", "list.bullet"),
+            ("Duplicates", "/duplicates", "square.on.square"),
+            ("CWA Settings", "/cwa-settings", "gearshape.2"),
+            // CWA 5 sends the other old addresses to their new pages itself.
+            ("Logs", jsonAPI ? "/admin/logs" : "/cwa-check-monitoring", "doc.text.magnifyingglass"),
+        ]
+    }
 }
 
 private struct JobRow: View {

@@ -13,6 +13,7 @@ import XCTest
 final class EditingAccessTests: XCTestCase {
     private var app: XCUIApplication!
     private let book = "The war of the worlds"
+    private static let version = ProcessInfo.processInfo.environment["COLOPHON_UITEST_VERSION"].flatMap { $0.isEmpty ? nil : $0 } ?? "4.0.8"
 
     override func setUp() {
         continueAfterFailure = false
@@ -42,7 +43,7 @@ final class EditingAccessTests: XCTestCase {
             openBook()
             let reason = app.element("detail.writeBlocked")
             XCTAssertTrue(reason.waitForExistence(timeout: 20), "the reason is shown")
-            XCTAssertTrue(reason.label.contains("hasn’t been tested with CWA 4.0.8"), reason.label)
+            XCTAssertTrue(reason.label.contains("hasn’t been tested with CWA \(Self.version)"), reason.label)
             XCTAssertTrue(reason.label.contains("Settings"), "says where to turn editing on: \(reason.label)")
             XCTAssertFalse(app.buttons["detail.toggleRead"].isEnabled, "Mark Read is off")
             app.openBookMenu()
@@ -54,7 +55,7 @@ final class EditingAccessTests: XCTestCase {
             app.openSettingsSection("settings.serverAndEditing", title: "Server & Editing")
             let off = app.element("settings.editingOff")
             XCTAssertTrue(off.waitForExistence(timeout: 10), "editing is off")
-            XCTAssertTrue(off.label.contains("4.0.8"), off.label)
+            XCTAssertTrue(off.label.contains(Self.version), off.label)
             let explanation = app.element("settings.editingExplanation")
             XCTAssertTrue(explanation.waitForExistence(timeout: 5), "the section explains the check")
             XCTAssertTrue(explanation.label.contains("one small change to a book and undoes it"), explanation.label)
@@ -76,7 +77,7 @@ final class EditingAccessTests: XCTestCase {
                           "the self-check passed against the server: \(app.staticTexts.allElementsBoundByIndex.map(\.label))")
             app.navigationBars.buttons["Done"].tap()
             XCTAssertTrue(app.element("settings.editingOn").waitForExistence(timeout: 10), "editing is on")
-            XCTAssertTrue(app.element("settings.editingOn").label.contains("4.0.8"))
+            XCTAssertTrue(app.element("settings.editingOn").label.contains(Self.version))
         }
 
         XCTContext.runActivity(named: "Writes work: mark read and unread again") { _ in

@@ -17,6 +17,12 @@ final class SignInMethodTests: XCTestCase {
 
     private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
+    /// The button of the server's own sign-in form: CWA 4's, or CWA 5's web app.
+    @MainActor
+    private static func signInButton(_ web: XCUIElement) -> XCUIElement {
+        web.buttons.matching(NSPredicate(format: "label IN %@", ["Login", "Open the library"])).firstMatch
+    }
+
     @MainActor
     private func waitForLabel(_ element: XCUIElement, matching predicate: String, _ value: String, timeout: TimeInterval) -> Bool {
         XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label \(predicate) %@", value), object: element)],
@@ -121,11 +127,11 @@ final class SignInMethodTests: XCTestCase {
         // CWA receives an empty username (seen on 2026-12-10: `Login failed for user ""` in the
         // server log, after the test had tapped the gateway's field and typed "editor").
         XCTAssertTrue(web.staticTexts["Test Gateway"].waitForNonExistence(timeout: 30), "the gateway's page goes away")
-        XCTAssertTrue(web.buttons["Login"].waitForExistence(timeout: 30), "CWA's sign-in form")
+        XCTAssertTrue(Self.signInButton(web).waitForExistence(timeout: 30), "CWA's sign-in form")
         type(account.username, into: web.textFields.firstMatch, "CWA username field")
         XCTAssertEqual(web.textFields.firstMatch.value as? String, account.username, "the username is in CWA's field")
         typeInNextField(account.password, fallback: web.secureTextFields.firstMatch, "CWA password field", app: app)
-        submitWebForm(web.buttons["Login"], app: app)
+        submitWebForm(Self.signInButton(web), app: app)
 
         let continueButton = app.buttons["connection.continue"]
         // The result rows are at the end of a long form: scroll to them once they appear.

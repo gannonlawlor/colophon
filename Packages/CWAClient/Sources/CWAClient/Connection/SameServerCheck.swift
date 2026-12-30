@@ -40,6 +40,8 @@ public enum SameServerCheck {
         var matches = 0
         for book in listed {
             guard let uuid = known[book.id] else { continue }
+            // CWA 5 lists books under a stand-in, which says nothing about a real uuid.
+            guard RemoteBook.isPlaceholderUUID(uuid) == RemoteBook.isPlaceholderUUID(book.uuid) else { continue }
             if uuid.lowercased() != book.uuid.lowercased() {
                 return .differentLibrary("Book \(book.id) is a different book at this address.")
             }
@@ -73,11 +75,20 @@ extension CWAClient {
             return .undecided("Not a supported server at this address (\(reason)).")
         }
         let page = try await listBooks(offset: 0, limit: 20)
-        let listed = page.books.map { (id: $0.id, uuid: $0.uuid) }
+        var listed = page.books.map { (id: $0.id, uuid: $0.uuid) }
+        // CWA 5 tells real uuids in its feeds only. Archived books are not in them, which is fine here.
+        if usesJSONAPI, supportsFeeds, let feed = try? await opdsBooks(offset: 0) {
+            listed += feed.books.compactMap { book in book.bookID.map { (id: $0, uuid: book.uuid) } }
+        }
         var found: Bool?
-        if !known.isEmpty, !listed.contains(where: { known[$0.id] != nil }) {
+        let comparable = listed.contains { book in
+            known[book.id].map { RemoteBook.isPlaceholderUUID($0) == RemoteBook.isPlaceholderUUID(book.uuid) } ?? false
+        }
+        if !known.isEmpty, !comparable {
             found = false
-            for uuid in known.values.sorted().prefix(2) {
+            let real = known.values.filter { !RemoteBook.isPlaceholderUUID($0) }
+            if real.isEmpty { found = nil }
+            for uuid in real.sorted().prefix(2) {
                 do {
                     if try await bookDetails(uuid: uuid) != nil { found = true; break }
                 } catch {

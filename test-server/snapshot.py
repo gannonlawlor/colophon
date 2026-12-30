@@ -27,6 +27,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
 from cwa import CONTAINER, CWA, load_env  # noqa: E402
+import api5  # noqa: E402
 
 TRACKED = ["title", "sort", "authors", "author_sort", "series", "series_index", "tags", "publishers",
            "languages", "comments", "has_cover", "isbn", "atom_timestamp"]
@@ -42,6 +43,8 @@ def basic(env: dict, user_key: str, pw_key: str, path: str) -> bytes:
 
 
 def identifiers(client: CWA, book_id: int) -> dict:
+    if client.api5:
+        return api5.identifiers(client, book_id)
     html = client.get(f"/admin/book/{book_id}", csrf=None).text
     types = dict(re.findall(r'name="identifier-type-([^"]+)"[^>]*value="([^"]*)"', html))
     vals = dict(re.findall(r'name="identifier-val-([^"]+)"[^>]*value="([^"]*)"', html))
@@ -73,6 +76,13 @@ def kobo(clients: dict) -> dict:
     """Phase 7: each user's Kobo mode (from /me) and each own shelf's Kobo flag (edit form)."""
     out = {}
     for user, client in clients.items():
+        if client.api5:
+            profile = api5.must(client.get("/api/v1/auth/me/profile", csrf=None)).json()["profile"]
+            out[f"{user}:mode"] = "selected shelves" if profile.get("kobo_only_shelves_sync") else "whole library"
+            for shelf in api5.shelves(client):
+                if shelf.get("is_owner"):
+                    out[f"{user}:shelf {shelf['id']}"] = bool(shelf.get("kobo_sync"))
+            continue
         me = client.get("/me", csrf=None).text
         box = re.search(r'<input[^>]*name="kobo_only_shelves_sync"[^>]*>', me)
         out[f"{user}:mode"] = "off" if not box else ("selected shelves" if "checked" in box.group(0) else "whole library")
@@ -89,6 +99,8 @@ def kobo(clients: dict) -> dict:
 
 def locales(admin: CWA) -> dict:
     """Each account's interface language (test-server/account_locale.py switches the editor's)."""
+    if admin.api5:
+        return {user["name"]: user.get("locale") for user in api5.users(admin) if user.get("name") != "Guest"}
     users = admin.get("/ajax/listusers", params={"offset": 0, "limit": 1000}, csrf=None).json()
     return {user["name"]: user.get("locale") for user in users.get("rows", []) if user.get("name") != "Guest"}
 
@@ -99,8 +111,9 @@ def snapshot() -> dict:
     admin = CWA.from_env("admin")
     editor.ensure_login()
     admin.ensure_login()
-    rows = editor.get("/ajax/listbooks", params={"offset": 0, "limit": 100000}, csrf=None).json()["rows"]
-    admin_rows = {r["id"]: r for r in admin.get("/ajax/listbooks", params={"offset": 0, "limit": 100000}, csrf=None).json()["rows"]}
+    rows, admin_list = (api5.rows(c) if c.api5 else c.get("/ajax/listbooks", params={"offset": 0, "limit": 100000}, csrf=None).json()["rows"]
+                        for c in (editor, admin))
+    admin_rows = {r["id"]: r for r in admin_list}
     books = {}
     for row in sorted(rows, key=lambda r: r["id"]):
         details = json.loads(basic(env, "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD", f"/ajax/book/{row['uuid']}") or b"{}")

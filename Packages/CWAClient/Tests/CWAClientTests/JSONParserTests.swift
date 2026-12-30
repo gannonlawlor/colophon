@@ -189,17 +189,17 @@ struct HealthTests {
     }
 
     @Test func compatibility() throws {
-        // The version matrix (docs/COMPATIBILITY.md): the contract suite passes on 4.0.6, 4.0.7 and 4.0.8.
-        #expect(ServerVersion.testedVersions(of: .cwa).map(\.description) == ["4.0.6", "4.0.7", "4.0.8"])
+        // The version matrix (docs/COMPATIBILITY.md): the contract suite passes on 4.0.6, 4.0.7, 4.0.8 and 5.0.0.
+        #expect(ServerVersion.testedVersions(of: .cwa).map(\.description) == ["4.0.6", "4.0.7", "4.0.8", "5.0.0"])
         #expect(ServerVersion.tested.description == "4.0.8", "the newest tested version")
-        #expect(ServerVersion.testedVersionsText(of: .cwa) == "4.0.6, 4.0.7 and 4.0.8")
+        #expect(ServerVersion.testedVersionsText(of: .cwa) == "4.0.6, 4.0.7, 4.0.8 and 5.0.0")
         #expect(try #require(ServerVersion("CWA/v4.0.7")).compatibility == .tested)
         #expect(try #require(ServerVersion("CWA/v4.0.6")).compatibility == .tested)
         #expect(try #require(ServerVersion("CWA/v4.0.5")).compatibility == .untested)
         #expect(try #require(ServerVersion("CWA/v4.0.0")).compatibility == .untested)
         #expect(try #require(ServerVersion("CWA/v4.1.0")).compatibility == .untested)
         #expect(try #require(ServerVersion("CWA/v3.1.4")).compatibility == .unsupported)
-        #expect(try #require(ServerVersion("v5.0")).compatibility == .unsupported)
+        #expect(try #require(ServerVersion("v6.0")).compatibility == .unsupported)
         #expect(ServerVersion("nginx/1.25") == nil)
         #expect(try #require(ServerVersion("CWA/v4.0.10")) > .tested)
     }

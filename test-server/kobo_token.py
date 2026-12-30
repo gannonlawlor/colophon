@@ -13,12 +13,16 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
+import api5  # noqa: E402
 from cwa import CWA  # noqa: E402
 
 
 def main() -> None:
     editor = CWA.from_env("editor")
     editor.ensure_login()
+    if editor.api5:
+        print(api5.kobo_token(editor))
+        return
     me = editor.get("/me", csrf=None).text
     link = re.search(r"/kobo_auth/generate_auth_token/\d+", me)
     if not link:

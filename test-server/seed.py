@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(REPO, "spike"))
 sys.path.insert(0, HERE)
 
 from cwa import CACHE, CONTAINER, CWA, parse_form, form_payload, flash_messages  # noqa: E402
+import api5  # noqa: E402
 import gen  # noqa: E402
 
 BOOKS_DIR = os.path.join(HERE, "books")
@@ -249,6 +250,8 @@ def wait_ready(c: CWA, timeout: float = 600) -> None:
 
 
 def all_rows(c: CWA) -> list[dict]:
+    if c.api5:
+        return api5.rows(c)
     r = c.get("/ajax/listbooks", params={"offset": 0, "limit": 1000, "sort": "id", "order": "asc"}, csrf=None)
     return r.json()["rows"]
 
@@ -288,6 +291,11 @@ def restart_server(c: CWA) -> None:
 
 
 def ensure_user(admin: CWA, name: str, email: str, password: str, roles: list[str], kindle_mail: str = "") -> None:
+    if admin.api5:
+        if name not in [u["name"] for u in api5.users(admin)]:
+            log("create non-admin user " + name)
+            api5.create_user(admin, name, email, password, roles, kindle_mail)
+        return
     users = admin.get("/ajax/listusers", params={"limit": 100}, csrf=None).json()
     if name in [u["name"] for u in users.get("rows", [])]:
         return
@@ -319,6 +327,9 @@ def ensure_probe(admin: CWA, env: dict) -> None:
 
 def upload_new(c: CWA, path: str, name: str | None = None, data: bytes | None = None) -> None:
     content = data if data is not None else open(path, "rb").read()
+    if c.api5:
+        api5.upload(c, name or os.path.basename(path), content)
+        return
     r = c.post("/upload", files={"btn-upload": (name or os.path.basename(path), content, None)},
                headers={"X-Requested-With": "XMLHttpRequest"})
     if r.status != 200:
@@ -338,6 +349,9 @@ def add_format(c: CWA, book_id: int, name: str, content: bytes, fmt: str) -> Non
     book (titled "format_<id>_…", or the PDF's own title) instead (docs/COMPATIBILITY.md): then that book is removed and the
     format is added with calibredb, so the seed library is the same on every version."""
     newest = library_sql("select coalesce(max(id), 0) from books")[0][0]
+    if c.api5:  # CWA 5 has no route for it
+        calibredb_add_format(book_id, name, content, fmt)
+        return
     upload_format(c, book_id, name, content)
     try:
         wait_for_format(book_id, fmt, timeout=180)
@@ -349,6 +363,10 @@ def add_format(c: CWA, book_id: int, name: str, content: bytes, fmt: str) -> Non
     log(f"this CWA imported the {fmt} as new book(s) {stray}: removing them, adding the format with calibredb")
     docker("exec", "-u", "abc", CONTAINER, "calibredb", "remove", "--permanent",
            "--library-path", "/calibre-library", ",".join(map(str, stray)))
+    calibredb_add_format(book_id, name, content, fmt)
+
+
+def calibredb_add_format(book_id: int, name: str, content: bytes, fmt: str) -> None:
     local = os.path.join(BOOKS_DIR, ".format-" + name)
     with open(local, "wb") as fh:
         fh.write(content)
@@ -363,10 +381,20 @@ def add_format(c: CWA, book_id: int, name: str, content: bytes, fmt: str) -> Non
 
 
 def ingest_copy(path: str) -> None:
+    """Drops a file into the ingest folder whole. On a busy machine the server's watcher sometimes takes the
+    unfinished `.part` file away first; then copy again."""
     name = os.path.basename(path)
-    docker("cp", path, f"{CONTAINER}:/cwa-book-ingest/{name}.part")
-    docker("exec", CONTAINER, "chown", "abc:abc", f"/cwa-book-ingest/{name}.part")
-    docker("exec", "-u", "abc", CONTAINER, "mv", f"/cwa-book-ingest/{name}.part", f"/cwa-book-ingest/{name}")
+    for attempt in range(5):
+        docker("cp", path, f"{CONTAINER}:/cwa-book-ingest/{name}.part")
+        try:
+            docker("exec", CONTAINER, "chown", "abc:abc", f"/cwa-book-ingest/{name}.part")
+            docker("exec", "-u", "abc", CONTAINER, "mv", f"/cwa-book-ingest/{name}.part", f"/cwa-book-ingest/{name}")
+            return
+        except RuntimeError:
+            if attempt == 4:
+                raise
+            log(f"{name}.part was gone before it was complete: copying it again")
+            time.sleep(2)
 
 
 def wait_for_titles(c: CWA, prefixes: list[str], timeout: float = 1800) -> list[dict]:
@@ -398,6 +426,9 @@ def wait_for_format(book_id: int, fmt: str, present: bool = True, timeout: float
 
 
 def edit(c: CWA, field: str, book_id: int, value: str, extra: dict | None = None) -> None:
+    if c.api5:
+        api5.edit(c, field, book_id, value, extra)
+        return
     if STOCK_TOOLS:  # Calibre-Web takes JSON and a list of books here
         flags = {k: v == "true" for k, v in (extra or {}).items()}
         r = c.post(f"/ajax/editbooks/{field}", json_body={"pk": [book_id], "value": value, **flags},
@@ -413,6 +444,9 @@ def edit(c: CWA, field: str, book_id: int, value: str, extra: dict | None = None
 
 def full_form_edit(c: CWA, book_id: int, changes: dict | None = None, identifiers: dict | None = None) -> None:
     """Round-trip /admin/book/<id>: load every field, apply changes, post back (multipart)."""
+    if c.api5:
+        api5.full_edit(c, book_id, changes, identifiers)
+        return
     page = c.get(f"/admin/book/{book_id}", csrf=None)
     form = parse_form(page.text, "book_edit_frm")
     payload = form_payload(form.fields)
@@ -441,6 +475,8 @@ def shelf_ids(c: CWA) -> dict[str, int]:
 
     Sidebar links look like: <a href="/shelf/1" title="Detective Fiction (0)">... (Public) ...</a>
     """
+    if c.api5:
+        return {s["name"]: s["id"] for s in api5.shelves(c)}
     if STOCK_TOOLS:  # its sidebar shortens long names
         return {name: sid for name, sid in app_sql("select name, id from shelf")}
     html = c.get("/", csrf=None).text
@@ -459,6 +495,8 @@ def shelf_ids(c: CWA) -> dict[str, int]:
 
 
 def shelf_members(c: CWA, shelf_id: int) -> set[int]:
+    if c.api5:
+        return api5.shelf_members(c, shelf_id)
     html = c.get(f"/shelf/{shelf_id}", csrf=None).text
     return {int(x) for x in re.findall(r'href="/book/(\d+)"', html)}
 
@@ -470,6 +508,9 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
         ids = shelf_ids(c)
         if title not in ids:
             log(f"create shelf {title!r} ({owner})")
+            if c.api5:
+                api5.create_shelf(c, title, public, kobo)
+        if title not in ids and not c.api5:
             form = {"csrf_token": c.csrf_token(), "title": title}
             if public:
                 form["is_public"] = "on"
@@ -478,7 +519,7 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
             r = c.post("/shelf/create", data=form)
             if r.status != 302:
                 raise RuntimeError(f"shelf create failed {r.status} {flash_messages(r.text)}")
-            ids = shelf_ids(c)
+        ids = shelf_ids(c)
         sid = ids[title]
         flag = app_sql(f"select kobo_sync from shelf where id={sid}")[0][0]
         if bool(flag) != kobo:
@@ -494,7 +535,9 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
         # The shelf page hides archived books, so members are read from app.db as well.
         have = set(shelf_members(c, sid)) | {r[0] for r in app_sql(f"select book_id from book_shelf_link where shelf={sid}")}
         for k in keys:
-            if key_to_id[k] not in have:
+            if key_to_id[k] not in have and c.api5:
+                api5.add_to_shelf(c, sid, key_to_id[k])
+            elif key_to_id[k] not in have:
                 r = c.post(f"/shelf/add/{sid}/{key_to_id[k]}", headers={"X-Requested-With": "XMLHttpRequest"})
                 if r.status == 400 and "already part of the shelf" in r.text:
                     continue  # e.g. archived books are hidden from the shelf HTML page
@@ -507,6 +550,9 @@ def ensure_kobo(admin: CWA) -> None:
     "sync only selected shelves" for KOBO_SELECTED_SHELVES_USERS."""
     if not app_sql("select config_kobo_sync from settings")[0][0]:
         log("enable Kobo sync (the server restarts in-process)")
+        if admin.api5:
+            api5.patch_features(admin, {"kobo_sync": True})
+    if not app_sql("select config_kobo_sync from settings")[0][0]:
         form = parse_form(admin.get("/admin/config", csrf=None).text)
         payload = form_payload(form.fields)
         for junk in ("query", "btn-upload", "btn-upload2"):
@@ -531,6 +577,9 @@ def ensure_kobo(admin: CWA) -> None:
         want = name in KOBO_SELECTED_SHELVES_USERS
         if bool(selected) != want:
             log(f"Kobo: {name} syncs {'selected shelves' if want else 'the whole library'}")
+            if admin.api5:
+                api5.patch_user(admin, uid, {"kobo_only_shelves_sync": want})
+                continue
             r = admin.post("/ajax/editlistusers/kobo_only_shelves_sync",
                            data={"pk": str(uid), "value": "true" if want else "false"},
                            headers={"X-Requested-With": "XMLHttpRequest"})
@@ -539,6 +588,12 @@ def ensure_kobo(admin: CWA) -> None:
 
 
 def ensure_magic_shelf(c: CWA) -> None:
+    if c.api5:
+        have = api5.must(c.get("/api/v1/magic-shelves", csrf=None)).json()["items"]
+        if MAGIC_SHELF["name"] not in [s["name"] for s in have]:
+            log("create magic shelf")
+            api5.must(c.post("/api/v1/magic-shelves", json_body=MAGIC_SHELF))
+        return
     html = c.get("/", csrf=None).text
     if MAGIC_SHELF["name"] in html:
         return
@@ -567,6 +622,10 @@ def main() -> None:
     ensure_editor(admin, env)
     ensure_probe(admin, env)
     ensure_kobo(admin)
+    if admin.api5:
+        # One library for everybody, as on a server upgraded from CWA 4: with personal libraries (the
+        # default of a fresh CWA 5 once it has two accounts) an account starts with its own books only.
+        api5.must(admin.request("PATCH", "/api/v1/admin/libraries/settings", json_body={"personal": False}))
 
     # 1. books
     rows = all_rows(admin)
@@ -622,6 +681,9 @@ def main() -> None:
         gfmts = formats_of(gid)
     for fmt in sorted(gfmts - {"PDF"}):
         log(f"delete {fmt} from Gettysburg Address (PDF-only book)")
+        if admin.api5:
+            api5.delete_format(admin, gid, fmt)
+            continue
         r = admin.post(f"/delete/{gid}/{fmt}", data={})
         if r.status not in (200, 302):
             raise RuntimeError(f"format delete failed {r.status}")

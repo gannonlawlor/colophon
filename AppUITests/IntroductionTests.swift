@@ -41,7 +41,7 @@ final class IntroductionTests: XCTestCase {
         for permission in ["Download", "Edit", "Upload", "Admin"] {
             XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(permission):")).firstMatch.exists, permission)
         }
-        XCTAssertTrue(app.element("intro.support").label.contains("Calibre-Web-Automated (CWA) 4.x"), "support range")
+        XCTAssertTrue(app.element("intro.support").label.contains("Calibre-Web-Automated (CWA) 4.x or 5.x"), "support range")
         screenshot(app, "introduction-bottom")
 
         app.buttons["intro.continue"].tap()

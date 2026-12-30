@@ -115,6 +115,7 @@ extension CWAClient {
 
     /// The providers with the account's and the admin's switches.
     public func metadataProviders() async throws -> [MetadataProvider] {
+        if usesJSONAPI { return try await apiMetadataProviders() }
         let response = try await session.send(HTTPRequest(path: "/metadata/provider", expects: .json))
         let providers = try MetadataProviderParser().parse(response.body)
         let summary = providers
@@ -126,6 +127,7 @@ extension CWAClient {
 
     /// Turns a provider on or off for this account.
     public func setMetadataProvider(_ providerID: String, active: Bool) async throws {
+        if usesJSONAPI { return try await apiSetMetadataProvider(providerID, active: active) }
         _ = try await session.send(Self.setProviderRequest(providerID: providerID, active: active))
     }
 
@@ -134,6 +136,7 @@ extension CWAClient {
     public func searchMetadata(query: String) async throws -> [ProviderRecord] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        if usesJSONAPI { return try await apiSearchMetadata(query: trimmed, providerID: nil) }
         let response = try await session.send(HTTPRequest(
             method: .post, path: "/metadata/search", body: .form([FormField("query", trimmed)]),
             expects: .json, timeout: Self.metadataSearchTimeout, replaysAfterRelogin: true
@@ -145,6 +148,7 @@ extension CWAClient {
     public func searchMetadata(query: String, providerID: String) async throws -> [ProviderRecord] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
+        if usesJSONAPI { return try await apiSearchMetadata(query: trimmed, providerID: providerID) }
         let response = try await session.send(try Self.providerSearchRequest(providerID: providerID, query: trimmed))
         let status = response.statusCode
         let bytes = response.body.count

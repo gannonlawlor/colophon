@@ -136,13 +136,13 @@ public enum FullFormProtector {
     ///   - knownAuthors: every author name in the library (for the rename check); may be empty.
     public static func plan(form: BookEditForm, current: BookMetadata, change: FullFormChange,
                             knownAuthors: [String] = []) -> Result<FullFormPlan, FullFormRefusal> {
-        let commaTags = ServerValueRules.commaValues(current.tags)
+        let commaTags = form.rewritesEveryField ? ServerValueRules.commaValues(current.tags) : []
         if !commaTags.isEmpty { return .failure(FullFormRefusal(.commaTags(commaTags))) }
 
-        let hazards = ServerValueRules.descriptionHazards(current.comments) + ServerValueRules.descriptionHazards(change.comments)
+        let hazards = (form.rewritesEveryField ? ServerValueRules.descriptionHazards(current.comments) : []) + ServerValueRules.descriptionHazards(change.comments)
         if !hazards.isEmpty { return .failure(FullFormRefusal(.descriptionHazards(hazards))) }
 
-        for author in current.authors {
+        for author in current.authors where form.rewritesEveryField {
             let victims = ServerValueRules.renameVictims(of: author, among: knownAuthors)
             if !victims.isEmpty { return .failure(FullFormRefusal(.authorRename(author: author, victims: victims))) }
         }
@@ -214,10 +214,9 @@ public enum FullFormProtector {
             }
             expected.identifiers = identifiers
         }
-        return .success(FullFormPlan(
-            submission: EditFormSubmission(bookID: form.bookID, fields: fields, cover: change.coverImage),
-            expected: expected
-        ))
+        var submission = EditFormSubmission(bookID: form.bookID, fields: fields, cover: change.coverImage)
+        if !form.rewritesEveryField { submission.original = form }
+        return .success(FullFormPlan(submission: submission, expected: expected))
     }
 
     /// Compares the book after a post with the expectation.

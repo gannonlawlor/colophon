@@ -25,6 +25,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
+import api5  # noqa: E402
 from cwa import CONTAINER, CWA, load_env  # noqa: E402
 
 SHELF = "Kobo Reading"
@@ -87,7 +88,9 @@ def main() -> int:
     editor.ensure_login()
     uid = app_sql(f"select id from user where name='{env['CWA_EDITOR_USER']}'")[0][0]
     if not app_sql(f"select 1 from remote_auth_token where user_id={uid} and token_type=1"):
-        if token_page_converts_library(base):
+        if editor.api5:
+            api5.kobo_token(editor)
+        elif token_page_converts_library(base):
             # CWA up to 4.0.6 converts every book to KEPUB when the token page is rendered
             # (docs/COMPATIBILITY.md); store a token the way the page would, without rendering it.
             create_token(uid)
@@ -97,21 +100,28 @@ def main() -> int:
 
     # From app.db: Calibre-Web's sidebar shortens long names and writes the link differently.
     shelf_id = app_sql(f"select id from shelf where name='{SHELF}' and user_id={uid}")[0][0]
-    rows = editor.get("/ajax/listbooks", params={"limit": 100, "search": BOOK}, csrf=None).json()["rows"]
+    rows = api5.rows(editor) if editor.api5 else editor.get("/ajax/listbooks", params={"limit": 100, "search": BOOK}, csrf=None).json()["rows"]
     book_id = next(r["id"] for r in rows if r["title"] == BOOK)
 
     sync(base, token)  # drain
     result = {}
     try:
-        r = editor.post(f"/shelf/add/{shelf_id}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"})
+        r = (api5.add_to_shelf(editor, shelf_id, book_id) if editor.api5
+             else editor.post(f"/shelf/add/{shelf_id}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"}))
         result["add_status"] = r.status
         offered = sync(base, token)
         result["offered_after_add"] = offered
         ok = any(title == BOOK and kind in ("NewEntitlement", "ChangedEntitlement") for kind, title in offered)
     finally:
-        editor.post(f"/shelf/remove/{shelf_id}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"})
-    shelf_html = editor.get(f"/shelf/{shelf_id}", csrf=None).text
-    result["shelf_books_after"] = sorted(set(re.findall(r'href="/book/(\d+)"', shelf_html)))
+        if editor.api5:
+            api5.remove_from_shelf(editor, shelf_id, book_id)
+        else:
+            editor.post(f"/shelf/remove/{shelf_id}/{book_id}", headers={"X-Requested-With": "XMLHttpRequest"})
+    if editor.api5:
+        result["shelf_books_after"] = sorted(api5.shelf_members(editor, shelf_id))
+    else:
+        shelf_html = editor.get(f"/shelf/{shelf_id}", csrf=None).text
+        result["shelf_books_after"] = sorted(set(re.findall(r'href="/book/(\d+)"', shelf_html)))
     result["removed_after_sync"] = sync(base, token)
     print(json.dumps(result, indent=2))
     if not ok:

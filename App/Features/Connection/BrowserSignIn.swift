@@ -230,13 +230,35 @@ final class BrowserSignInModel: NSObject, WKNavigationDelegate {
         checkTask = Task { await checkSignedIn() }
     }
 
+    /// The signed-in name a classic page shows, or "" on one without (a sign-in form).
+    private static let pageMarker = "(function(){var e=document.getElementById('top_user');return e?e.innerText.trim():'';})()"
+
+    /// CWA 5 is one page that signs in without loading another, so the page is asked who is signed
+    /// in: a name; "" when nobody is; nothing where there is no such API or the page has the
+    /// classic sign-in form.
+    private static let apiMarker = """
+        if (document.querySelector('input[name="csrf_token"]')) { return null; }
+        const answer = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!(answer.headers.get('content-type') || '').includes('json')) { return null; }
+        const account = await answer.json();
+        return answer.ok && account.anonymous === false ? account.name : '';
+        """
+
+    private func accountOnPage() async -> String? {
+        if let name = try? await webView.evaluateJavaScript(Self.pageMarker) as? String, !name.isEmpty { return name }
+        let path = configuration.url(for: "/api/v1/auth/me").path()
+        return try? await webView.callAsyncJavaScript(Self.apiMarker, arguments: ["path": path], contentWorld: .defaultClient) as? String
+    }
+
     private func checkSignedIn() async {
-        let marker = try? await webView.evaluateJavaScript(
-            "(function(){var e=document.getElementById('top_user');return e?e.innerText.trim():'';})()"
-        ) as? String
-        guard let marker, !marker.isEmpty, !Task.isCancelled else {
+        while true {
+            let name = await accountOnPage()
+            guard !Task.isCancelled else { return }
+            if let name, !name.isEmpty { break }
             state = .waiting
-            return
+            guard name != nil else { return } // the next page load checks again
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
         }
         state = .checking
         let host = configuration.baseURL.host() ?? ""

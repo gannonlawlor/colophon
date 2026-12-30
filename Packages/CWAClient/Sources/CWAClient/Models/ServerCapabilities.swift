@@ -37,11 +37,14 @@ public struct ServerCapabilities: Codable, Sendable, Equatable {
     public var metadataProviders: Bool?
     /// The account may upload (the layout's upload control).
     public var uploads: Bool?
+    /// A file can be added to an existing book as another format. CWA 5 has no route for it.
+    public var formatUploads: Bool?
 
     public init(serverVersion: String, probedAt: Date = Date(), isComplete: Bool = true,
                 singleFieldEdits: Bool? = nil, toggleRoutes: Bool? = nil, bookDetailsRoute: Bool? = nil,
                 opdsFeeds: Bool? = nil, magicShelves: Bool? = nil, koboSync: Bool? = nil,
-                cwaAdminRoutes: Bool? = nil, metadataProviders: Bool? = nil, uploads: Bool? = nil) {
+                cwaAdminRoutes: Bool? = nil, metadataProviders: Bool? = nil, uploads: Bool? = nil,
+                formatUploads: Bool? = nil) {
         self.serverVersion = serverVersion
         self.probedAt = probedAt
         self.isComplete = isComplete
@@ -54,6 +57,7 @@ public struct ServerCapabilities: Codable, Sendable, Equatable {
         self.cwaAdminRoutes = cwaAdminRoutes
         self.metadataProviders = metadataProviders
         self.uploads = uploads
+        self.formatUploads = formatUploads
     }
 
     /// Nothing probed yet: every feature keeps its 4.0.8 behaviour.
@@ -75,6 +79,7 @@ public final class ServerCapabilityBox: @unchecked Sendable {
     private let lock = NSLock()
     private var _value: ServerCapabilities = .unknown
     private var _product: ServerProduct?
+    private var _version: ServerVersion?
 
     public init() {}
 
@@ -86,7 +91,30 @@ public final class ServerCapabilityBox: @unchecked Sendable {
     /// The server's product: as last read from it, else as stored with the capabilities.
     public var product: ServerProduct {
         get { lock.withLock { _product ?? _value.version?.product ?? .cwa } }
-        set { lock.withLock { _product = newValue } }
+        set {
+            lock.withLock {
+                _product = newValue
+                if _version?.product != newValue { _version = nil }
+            }
+        }
+    }
+
+    /// The server's version: as last read from it, else as stored with the capabilities.
+    public var version: ServerVersion? {
+        get { lock.withLock { _version ?? _value.version } }
+        set {
+            lock.withLock {
+                _version = newValue
+                if let newValue { _product = newValue.product }
+            }
+        }
+    }
+
+    /// CWA 5 dropped the pages and `/ajax` routes; everything goes through `/api/v1` there
+    /// (`CWAClient+API…`, docs/API_NOTES.md §18).
+    public var usesJSONAPI: Bool {
+        guard product == .cwa, let version else { return false }
+        return version.usesJSONAPI
     }
 }
 

@@ -44,6 +44,9 @@ enum ContractEnvironment {
     static let expectedVersion: ServerVersion = ProcessInfo.processInfo.environment["CWA_CONTRACT_VERSION"]
         .flatMap { ServerVersion($0) } ?? .tested
 
+    /// CWA 5 and later: everything through `/api/v1` (docs/API_NOTES.md §18).
+    static let usesJSONAPI = expectedVersion.usesJSONAPI
+
     /// True when the probe account is configured too.
     static var hasProbe: Bool { isAvailable && settings?.probe != nil }
 
@@ -139,8 +142,16 @@ actor ContractContext {
         }
     }
 
-    func client() throws -> CWAClient {
+    func client() async throws -> CWAClient {
         if let cached { return cached }
+        let client = try makeClient()
+        // The app reads the version when it connects; it decides how the server is spoken to.
+        _ = try await client.serverVersion()
+        cached = client
+        return client
+    }
+
+    private func makeClient() throws -> CWAClient {
         guard let settings = ContractEnvironment.settings else { throw ContractError.notConfigured }
         let credentials: Credentials
         switch account {
@@ -164,7 +175,6 @@ actor ContractContext {
             credentialProvider: StaticCredentialProvider(credentials),
             rateLimiter: LoginRateLimiter(store: FileLoginAttemptStore(url: attemptsFile))
         ))
-        self.cached = client
         self.storage = storage
         return client
     }

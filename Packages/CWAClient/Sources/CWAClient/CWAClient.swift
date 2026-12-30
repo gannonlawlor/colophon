@@ -71,7 +71,7 @@ public struct CWAClient: Sendable {
         guard let version = ServerVersion(raw) else {
             throw CWAError.unsupportedServer("unrecognised version \(raw)")
         }
-        session.capabilityBox.product = version.product
+        session.capabilityBox.version = version
         return version
     }
 
@@ -80,8 +80,11 @@ public struct CWAClient: Sendable {
     /// session is untouched): sign-in methods offered and whether the server can send e-mail.
     /// `nil` when the page is not a CWA login page.
     public func loginPageInfo() async throws -> LoginPageInfo? {
+        if usesJSONAPI { return try await apiLoginPageInfo() }
         let response = try await session.send(HTTPRequest(path: "/login", auth: .anonymous, expects: .html))
-        return LoginPageInfo.parse(response.bodyText)
+        if let info = LoginPageInfo.parse(response.bodyText) { return info }
+        // CWA 5's page is an empty web app; asked before the version was read.
+        return try await apiLoginPageInfo()
     }
 
     public func login(_ credentials: Credentials) async throws {
@@ -98,6 +101,7 @@ public struct CWAClient: Sendable {
     ///   download roles; without it those stay `nil`.
     public func serverInfo(sampleBookID: Int? = nil) async throws -> ServerInfo {
         var version = try await serverVersion()
+        if usesJSONAPI { return try await apiServerInfo(version: version) }
         let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
         let mePage = try HTMLPageParser().parse(me.bodyText)
         let layout = mePage.layoutRoles
@@ -135,12 +139,23 @@ public struct CWAClient: Sendable {
     /// unsearched page (`CWAClient+DateAdded`). A
     /// searched page keeps the modification times there (`book(id:titleHints:)` corrects its one book).
     public func listBooks(offset: Int, limit: Int = CWAClient.listPageSize, search: String? = nil) async throws -> BookListPage {
+        if usesJSONAPI {
+            return try await apiListBooks(offset: max(0, offset), limit: max(1, limit), search: search.flatMap { $0.isEmpty ? nil : $0 })
+        }
         var query = [
             URLQueryItem(name: "offset", value: String(max(0, offset))),
             URLQueryItem(name: "limit", value: String(max(1, limit))),
         ]
         if let search, !search.isEmpty { query.append(URLQueryItem(name: "search", value: search)) }
-        let response = try await session.send(HTTPRequest(path: "/ajax/listbooks", query: query, expects: .json))
+        let response: HTTPResponse
+        do {
+            response = try await session.send(HTTPRequest(path: "/ajax/listbooks", query: query, expects: .json))
+        } catch CWAError.server(status: 404, message: let message) {
+            // Every sync starts here. A server updated to CWA 5 since its version was read has no such
+            // route; the version just read then decides.
+            guard try await serverVersion().usesJSONAPI else { throw CWAError.server(status: 404, message: message) }
+            return try await listBooks(offset: offset, limit: limit, search: search)
+        }
         var page = try ListBooksParser().parse(response.body)
         if session.capabilityBox.product == .calibreWeb { page.dateAddedIsLastModified = true }
         guard page.dateAddedIsLastModified, search?.isEmpty != false else { return page }
@@ -150,6 +165,7 @@ public struct CWAClient: Sendable {
     /// `/ajax/book/<uuid>` (HTTP Basic): formats with sizes, publication date, rating and
     /// last-modified for one book. `nil` when the server does not know the uuid.
     public func bookDetails(uuid: String) async throws -> RemoteBookDetails? {
+        if let id = RemoteBook.bookID(ofPlaceholderUUID: uuid) { return try await apiDetails(id) }
         let encoded = uuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uuid
         let response = try await sendBasic(HTTPRequest(path: "/ajax/book/\(encoded)", auth: .basic, expects: .json))
         guard let details = try BookDetailsParser().parse(response.body) else { return nil }
@@ -165,6 +181,7 @@ public struct CWAClient: Sendable {
 
     /// The full edit form for a book (edit role): identifiers, every field, custom column definitions.
     public func editForm(bookID: Int) async throws -> BookEditForm {
+        if usesJSONAPI { return try await apiEditForm(bookID) }
         let response = try await session.send(HTTPRequest(path: "/admin/book/\(bookID)", expects: .html))
         return try EditFormParser().parse(response.bodyText, bookID: bookID)
     }
@@ -180,6 +197,7 @@ public struct CWAClient: Sendable {
     /// the feed titles are used with the English suffixes stripped (correct for English accounts;
     /// for others a public shelf then shows its suffix and reads as private).
     public func shelves() async throws -> [RemoteShelf] {
+        if usesJSONAPI { return try await apiShelves() }
         // A server without Magic Shelves (`capabilities.magicShelves == false`) has no magic
         // index; asking would fail the whole shelf sync.
         guard capabilities.magicShelves != false else {
@@ -208,6 +226,7 @@ public struct CWAClient: Sendable {
 
     /// Every book on a shelf, following the feed's pages. Archived books are omitted by the server.
     public func shelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        if usesJSONAPI { return try await apiShelfBooks(shelf) }
         let path = shelf.kind == .regular ? "/opds/shelf/\(shelf.id)" : "/opds/magicshelf/\(shelf.id)"
         var books: [OPDSBookEntry] = []
         var seen = Set<String>()
@@ -308,7 +327,7 @@ extension CWAClient {
 
     /// Whether `/ajax/book/<uuid>` (HTTP Basic) can be used for book details; otherwise the
     /// details pass reads `/book/<id>` pages.
-    public var supportsDetailsRoute: Bool { session.basicRoutesUsable && capabilities.bookDetailsRoute != false }
+    public var supportsDetailsRoute: Bool { !usesJSONAPI && session.basicRoutesUsable && capabilities.bookDetailsRoute != false }
 
     /// Sends an HTTP Basic route. NextGen accepts a gateway's sign-in header on these routes only
     /// when its administrator says so ("Accept the header for OPDS and KOReader too"); a header
@@ -331,17 +350,33 @@ extension CWAClient {
     /// The account name on `/me` (session auth): the check for a header-only or browser sign-in.
     /// Throws `unauthorized` when the request is not signed in.
     public func accountName() async throws -> String {
-        let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
-        let page = try HTMLPageParser().parse(response.bodyText)
-        guard page.layoutRoles.isLayoutPage, let name = page.accountName else {
-            throw CWAError.unsupportedServer("/me did not show an account")
+        if usesJSONAPI { return try await apiAccountName() }
+        do {
+            let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
+            let page = try HTMLPageParser().parse(response.bodyText)
+            guard page.layoutRoles.isLayoutPage, let name = page.accountName else {
+                throw CWAError.unsupportedServer("/me did not show an account")
+            }
+            return name
+        } catch let error where error as? CWAError != .unauthorized(.sessionExpired) {
+            // A browser sign-in's check can be the first call to a server: CWA 5 has no such page.
+            guard session.capabilityBox.version == nil, try await serverVersion().usesJSONAPI else { throw error }
+            return try await apiAccountName()
         }
+    }
+
+    private func apiAccountName() async throws -> String {
+        guard let name = try await apiAccount().string("name") else { throw CWAError.unsupportedServer("no account name") }
         return name
     }
 
     /// The signed-in account's locale (`<html lang>` on `/me`, e.g. "de", "pt_BR"): the language
     /// CWA uses for language names in listings and expects in language writes.
     public func accountLocale() async throws -> String {
+        if usesJSONAPI {
+            guard let locale = try await apiAccount().string("locale") else { throw CWAError.unsupportedServer("no account language") }
+            return locale
+        }
         let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
         let page = try HTMLPageParser().parse(response.bodyText)
         guard page.layoutRoles.isLayoutPage, let locale = page.pageLanguage else {
@@ -354,6 +389,7 @@ extension CWAClient {
     /// (`/get_languages_json?q=`, case-insensitive; names starting with it come first). These are
     /// the only names a languages write accepts (API_NOTES §15).
     public func languageNames(matching query: String) async throws -> [String] {
+        if usesJSONAPI { return try await apiLanguages(matching: query).map(\.name) }
         let response = try await session.send(HTTPRequest(
             path: "/get_languages_json", query: [URLQueryItem(name: "q", value: query)], expects: .json))
         guard let rows = try? JSONSerialization.jsonObject(with: response.body) as? [[String: Any]] else {
@@ -364,6 +400,7 @@ extension CWAClient {
 
     /// Shelves from the layout's sidebar (session auth). `/me` is the lightest layout page.
     public func htmlShelves() async throws -> [RemoteShelf] {
+        if usesJSONAPI { return try await apiShelves() }
         let response = try await session.send(HTTPRequest(path: "/me", expects: .html))
         return try ShelfPageParser.sidebarShelves(response.bodyText)
     }
@@ -372,6 +409,7 @@ extension CWAClient {
     /// One book's formats, sizes, rating and tags from its HTML page (session auth), for a profile
     /// without HTTP Basic. `nil` when the server does not know the book.
     public func pageDetails(bookID: Int) async throws -> RemoteBookDetails? {
+        if usesJSONAPI { return try await apiDetails(bookID) }
         do {
             let response = try await session.send(HTTPRequest(path: "/book/\(bookID)", expects: .html))
             return try BookPageParser.details(response.bodyText, bookID: bookID)
@@ -381,6 +419,7 @@ extension CWAClient {
     }
 
     public func htmlShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
+        if usesJSONAPI { return try await apiShelfBooks(shelf) }
         let path = shelf.kind == .regular ? "/shelf/\(shelf.id)" : "/magicshelf/\(shelf.id)"
         let response = try await session.send(HTTPRequest(path: path, expects: .html))
         // CWA answers a shelf this session may not open with a redirect to the index, not an

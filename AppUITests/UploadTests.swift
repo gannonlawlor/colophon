@@ -84,6 +84,7 @@ struct TestServerAdmin {
 
     /// One login per test run (the server allows 3 a minute per account).
     private func login() async throws {
+        if try await usesAPI() { return try await apiLogin() }
         if try await page("/me").contains("name=\"kindle_mail\"") { return }
         guard let token = Self.csrf(in: try await page("/login")) else { throw URLError(.badServerResponse) }
         var request = URLRequest(url: url.appending(path: "/login"))
@@ -97,8 +98,36 @@ struct TestServerAdmin {
         guard try await page("/me").contains("name=\"kindle_mail\"") else { throw URLError(.userAuthenticationRequired) }
     }
 
+    /// CWA 5 has only its JSON API (docs/API_NOTES.md §18).
+    private func usesAPI() async throws -> Bool { try await page("/health").contains("CWA/v5.") }
+
+    private func api(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) async throws -> (Int, [String: Any]) {
+        var request = URLRequest(url: url.appending(path: "/api/v1" + path).appending(queryItems: query))
+        request.httpMethod = method
+        if method != "GET" {
+            request.setValue(try await api("GET", "/auth/csrf").1["csrf_token"] as? String, forHTTPHeaderField: "X-CSRFToken")
+        }
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, response) = try await session.data(for: request)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:])
+    }
+
+    private func apiLogin() async throws {
+        if try await api("GET", "/auth/me").0 == 200 { return }
+        guard try await api("POST", "/auth/login", body: ["username": username, "password": password]).0 == 200 else {
+            throw URLError(.userAuthenticationRequired)
+        }
+    }
+
     func bookIDs(titled title: String) async throws -> [Int] {
         try await login()
+        if try await usesAPI() {
+            let items = try await api("GET", "/table", query: [.init(name: "q", value: title)]).1["items"] as? [[String: Any]] ?? []
+            return items.filter { $0["title"] as? String == title }.compactMap { $0["id"] as? Int }
+        }
         var components = URLComponents(url: url.appending(path: "/ajax/listbooks"), resolvingAgainstBaseURL: false)!
         components.queryItems = [.init(name: "offset", value: "0"), .init(name: "limit", value: "50"), .init(name: "search", value: title)]
         let (data, _) = try await session.data(from: components.url!)
@@ -110,6 +139,11 @@ struct TestServerAdmin {
     func deleteBooks(titled title: String) async throws -> Int {
         guard title.hasPrefix("Colophon UI Test Upload") else { return 0 }
         let ids = try await bookIDs(titled: title)
+        if try await usesAPI() {
+            var deleted = 0
+            for id in ids where (200...299).contains(try await api("DELETE", "/books/\(id)").0) { deleted += 1 }
+            return deleted
+        }
         guard let token = Self.csrf(in: try await page("/me")) else { throw URLError(.badServerResponse) }
         var deleted = 0
         for id in ids {

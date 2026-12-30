@@ -27,6 +27,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spike"))
+import api5  # noqa: E402
 from cwa import CACHE, CONTAINER, CWA, load_env  # noqa: E402
 
 STATE = os.path.join(CACHE, "account-locale-previous.json")
@@ -65,6 +66,11 @@ def apply(name: str, locale: str) -> None:
     if current == locale:
         return
     admin = admin_client()
+    if admin.api5:
+        api5.patch_user(admin, user_id, {"locale": locale})
+        if account(name)[1] != locale:
+            raise RuntimeError(f"{name}'s locale did not change to {locale!r}")
+        return
     response = admin.post("/ajax/editlistusers/locale", data={"pk": str(user_id), "value": locale},
                           headers={"X-Requested-With": "XMLHttpRequest"})
     if response.status != 200:

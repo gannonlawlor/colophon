@@ -58,6 +58,7 @@ extension CWAClient {
         guard KoboToken.tokenPageIsReadOnly(on: version) else {
             throw KoboSyncError.tokenPageChangesLibrary(version)
         }
+        if usesJSONAPI { return try await apiKoboAuthToken() }
         let me = try await session.send(HTTPRequest(path: "/me", expects: .html))
         guard let path = KoboToken.tokenPagePath(inProfilePage: me.bodyText) else {
             throw KoboSyncError.syncDisabled
@@ -72,6 +73,7 @@ extension CWAClient {
     /// One book's reading state. `nil` when the server does not know the book (it then hands
     /// the request to the Kobo store, so the answer is not a CWA state).
     public func koboReadingState(token: String, bookUUID: String) async throws -> KoboReadingState? {
+        guard let bookUUID = try await koboUUID(bookUUID) else { return nil }
         let response: HTTPResponse
         do {
             response = try await sendKobo(HTTPRequest(path: Self.koboStatePath(token: token, uuid: bookUUID),
@@ -87,6 +89,9 @@ extension CWAClient {
     /// user's Kobo receives it as a changed reading state at its next sync. `Finished` also marks
     /// the book read in CWA.
     public func updateKoboReadingState(token: String, update: KoboStateUpdate) async throws {
+        guard let uuid = try await koboUUID(update.bookUUID) else { throw KoboSyncError.bookNotFound }
+        var update = update
+        update.bookUUID = uuid
         let request = HTTPRequest(
             method: .put, path: Self.koboStatePath(token: token, uuid: update.bookUUID),
             body: .json(try update.jsonBody()), auth: .anonymous, expects: .json,
@@ -96,6 +101,11 @@ extension CWAClient {
         guard KoboStateParser.updateSucceeded(response.body) else {
             throw CWAError.rejected("The server did not store the reading position.")
         }
+    }
+
+    /// The uuid the Kobo routes know a book by: CWA 5's lists give the app a stand-in.
+    private func koboUUID(_ uuid: String) async throws -> String? {
+        RemoteBook.isPlaceholderUUID(uuid) ? try await apiUUID(ofPlaceholder: uuid) : uuid
     }
 
     static func koboStatePath(token: String, uuid: String) -> String {

@@ -179,13 +179,17 @@ struct ServerFeaturesView: View {
         Form {
             Section {
                 row("Editing single fields", capabilities.singleFieldEdits)
-                row("Read and archive toggles", capabilities.toggleRoutes)
-                row("Book details (/ajax/book)", capabilities.bookDetailsRoute)
+                // CWA 5 has other ways to do these two, so their old routes say nothing there.
+                if capabilities.version?.usesJSONAPI != true {
+                    row("Read and archive toggles", capabilities.toggleRoutes)
+                    row("Book details (/ajax/book)", capabilities.bookDetailsRoute)
+                }
                 row("OPDS catalogue", capabilities.opdsFeeds)
                 row("Magic Shelves", capabilities.magicShelves)
                 row("Kobo sync", capabilities.koboSync)
                 row("Metadata providers", capabilities.metadataProviders)
                 row("Uploads (your account)", capabilities.uploads)
+                if capabilities.formatUploads == false { row("Adding formats to a book", false) }
                 if app.serverInfo?.permissions.isAdmin == true {
                     row("CWA administration", capabilities.cwaAdminRoutes)
                 }

@@ -114,6 +114,7 @@ class CWA:
     user_agent: str = USER_AGENT
     verbose: bool = False
     _csrf: str | None = field(default=None, init=False)
+    _api5: bool | None = field(default=None, init=False)
     logins_this_run: int = field(default=0, init=False)
 
     def __post_init__(self):
@@ -161,7 +162,7 @@ class CWA:
         elif data is not None:
             body = urllib.parse.urlencode(data, doseq=True).encode()
             hdrs["Content-Type"] = "application/x-www-form-urlencoded"
-        if method.upper() == "POST" and csrf == "auto":
+        if method.upper() in ("POST", "PUT", "PATCH", "DELETE") and csrf == "auto":
             hdrs["X-CSRFToken"] = self.csrf_token()
         elif csrf not in (None, "auto"):
             hdrs["X-CSRFToken"] = csrf
@@ -196,9 +197,20 @@ class CWA:
         return self.request("POST", path, **kw)
 
     # ------------------------------------------------------------------ auth
+    @property
+    def api5(self) -> bool:
+        """CWA 5.x and later: no web pages to read, only the JSON API (test-server/api5.py)."""
+        if self._api5 is None:
+            m = re.search(r'"CWA/v(\d+)\.', self.get("/health", csrf=None).text)
+            self._api5 = bool(m) and int(m.group(1)) >= 5
+        return self._api5
+
     def csrf_token(self, refresh: bool = False) -> str:
         """CSRF token from a logged-in HTML page (every layout page embeds one)."""
         if self._csrf and not refresh:
+            return self._csrf
+        if self.api5:
+            self._csrf = self.get("/api/v1/auth/csrf", csrf=None).json()["csrf_token"]
             return self._csrf
         r = self.get("/me", csrf=None)
         if r.status != 200:
@@ -210,6 +222,9 @@ class CWA:
         return self._csrf
 
     def session_ok(self) -> bool:
+        if self.api5:
+            r = self.get("/api/v1/auth/me", csrf=None)
+            return r.status == 200 and not r.json().get("anonymous")
         r = self.get("/ajax/listbooks", params={"limit": 1}, csrf=None)
         return r.status == 200 and r.content_type.startswith("application/json")
 
@@ -220,6 +235,15 @@ class CWA:
         if self.logins_this_run:
             raise RuntimeError("Session lost again after a login in this run; not retrying")
         LoginGuard().check_and_record(self.username)
+        if self.api5:
+            self._csrf = None
+            r = self.post("/api/v1/auth/login", json_body={"username": self.username, "password": self.password,
+                                                           "remember": remember})
+            self.logins_this_run += 1
+            self._csrf = None
+            if r.status != 200:
+                raise RuntimeError(f"Login failed for {self.username}: HTTP {r.status}; {r.text[:200]}")
+            return True
         page = self.get("/login", csrf=None)
         token = CSRF_INPUT_RE.search(page.text).group(1)
         form = {"next": "/", "csrf_token": token, "username": self.username, "password": self.password}

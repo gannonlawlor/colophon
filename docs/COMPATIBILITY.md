@@ -8,6 +8,20 @@ To check a new release, run `make test-matrix VERSIONS=<tag>`.
 Matrix run: 2026-12-10, on images `crocodilestick/calibre-web-automated:<tag>`; 4.0.6 rerun on
 2026-12-11 (four fresh servers; the last passed every step).
 
+## CWA 5 (2026-12-30)
+
+CWA 5.0.0 (`v5.0.0`) passed every step of the contract suite: **tested**. It has a new JSON API in place
+of the pages, which the client uses there (`docs/API_NOTES.md` §18). What a user notices compared with 4.0.8:
+
+- Add Format is not offered: the server has no way to add a file to an existing book.
+- The app shows the library the account has as its own on the server. There is no switch between libraries.
+- For an account without the edit role, the first sync after each start of the app reads each book on its own, so it is slower in a large library.
+- With header-only sign-in, feeds are not available (as on NextGen).
+
+A server upgraded from 4.0.8 with the seeded library and accounts (`matrix.sh upgrade v4.0.8 v5.0.0`) passed every step too.
+
+Not checked: several libraries, LDAP and OAuth sign-in, gateways.
+
 ## Other servers of the family (2026-12-30)
 
 The same seed library and contract suite on the two other servers Colophon supports. What each
@@ -27,7 +41,7 @@ does differently, and what the client does about it, is in `docs/API_NOTES.md` �
 
 Calibre-Web was run in both of its themes (standard and caliBlur). Not checked on either server: LDAP and OAuth sign-in, a server
 behind a gateway, Google Drive libraries, and the UI tests (they run against CWA 4.0.8). Refused:
-CWA 5 and 3, and Calibre-Web before 0.6.28 (not recognised).
+CWA 3, and Calibre-Web before 0.6.28 (not recognised).
 
 ## Releases around 4.0.8
 
@@ -207,19 +221,19 @@ where the server's behaviour matters, a contract test (`CWAShapesContractTests`,
 
 ## Support policy (1.2)
 
-- **Tested: 4.0.6, 4.0.7 and 4.0.8** (`ServerVersion.testedVersions`). Each passed every step of
+- **Tested: 4.0.6, 4.0.7, 4.0.8 and 5.0.0** (`ServerVersion.testedVersions`). Each passed every step of
   the contract run on a freshly seeded server (4.0.6 on 2026-12-11, with the differences e and o
   above, which the app handles or which do not involve it). Editing is available at once.
-- **Other 4.x: read-only until the owner opts in** (`.untested`), as before. The evidence
+- **Other 4.x and 5.x: read-only until the owner opts in** (`.untested`), as before. The evidence
   supports this. On 4.0.0
   reading and syncing work, while several writes are rejected. Because
   every write is read back, those rejections show up as failed changes instead of silent damage.
   Opting in runs the write self-check first, as before.
 - **3.x and earlier: refused** (`.unsupported`). Sign-in, session behaviour, shelves, upload and
   admin all differ, and `/health` reports the server as degraded.
-- **Next major (5.x): refused** until it is run through the matrix.
+- **Next major (6.x): refused** until it is run through the matrix.
 
-The wording comes from one place, `ServerSupport` ("tested with 4.0.6, 4.0.7 and 4.0.8"), and is used
+The wording comes from one place, `ServerSupport` ("tested with CWA 4.0.6, 4.0.7, 4.0.8 and 5.0.0, …"), and is used
 by the connection screen, Settings → Editing and the plain-HTTP summary.
 
 ## Gateways (1.9)

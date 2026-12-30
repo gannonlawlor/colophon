@@ -122,7 +122,7 @@ struct CWAWriteContractTests {
                 _ = try await client.editField(.languages, bookID: id, value: "Klingonese")
             }
             if case .rejected(let message) = invalid {
-                #expect(message.hasPrefix("Invalid languages in request"))
+                #expect(message.hasPrefix("Invalid languages in request") || ContractEnvironment.usesJSONAPI && message.contains("Klingonese"), "\(message)")
             } else {
                 Issue.record("expected a rejection, got \(String(describing: invalid))")
             }
@@ -232,7 +232,7 @@ struct CWAWriteContractTests {
         let id = try await bookID("The Great Gatsby", client: client)
         let before = try await snapshot(id, client)
         let form = try #require(before.form)
-        #expect(form.value(of: "rating") == "3", "the template shows 3.5 stars as 3")
+        #expect(form.value(of: "rating") == (ContractEnvironment.usesJSONAPI ? "3.5" : "3"), "the template shows 3.5 stars as 3")
         let plan = try FullFormProtector.plan(form: form, current: before.metadata, change: FullFormChange()).get()
         #expect(plan.submission.value(of: "rating") == "3.5")
 
@@ -261,7 +261,16 @@ struct CWAWriteContractTests {
         #expect(before.metadata.tags.contains("Holmes, Sherlock"))
         let result = FullFormProtector.plan(form: try #require(before.form), current: before.metadata,
                                             change: FullFormChange(pubdate: .some(PublicationDate(year: 1902, month: 4, day: 2))))
-        #expect(throws: FullFormRefusal.self) { try result.get() }
+        if ContractEnvironment.usesJSONAPI {
+            // CWA 5 changes only what differs, so the tag is safe.
+            _ = try result.get()
+            _ = try await post(FullFormChange(pubdate: .some(PublicationDate(year: 1902, month: 4, day: 2))), bookID: id, client: client)
+            #expect(try await snapshot(id, client).metadata.tags == before.metadata.tags)
+            _ = try await post(FullFormChange(pubdate: .some(before.metadata.pubdate)), bookID: id, client: client)
+            #expect(try await snapshot(id, client).metadata == before.metadata)
+        } else {
+            #expect(throws: FullFormRefusal.self) { try result.get() }
+        }
         await finish()
     }
 
@@ -530,7 +539,8 @@ struct CWAWriteContractTests {
         await #expect(throws: CWAError.forbidden) {
             _ = try await probe.editField(.title, bookID: gatsbyID, value: "Probe Title")
         }
-        let plan = try FullFormProtector.plan(form: try #require(before.form), current: before.metadata, change: FullFormChange()).get()
+        let change = FullFormChange(pubdate: .some(PublicationDate(year: 1902, month: 4, day: 2)))
+        let plan = try FullFormProtector.plan(form: try #require(before.form), current: before.metadata, change: change).get()
         await #expect(throws: CWAError.forbidden) {
             _ = try await probe.submitEditForm(plan.submission)
         }

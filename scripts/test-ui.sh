@@ -1,6 +1,7 @@
 #!/bin/sh
 # UI smoke test against the local test server (docs/TEST_SERVER.md): signs in as the editor
 # account from .env.test, waits for the first sync and checks the book count.
+# CWA_VERSION=<image tag> runs it against that version's matrix server (test-server/matrix.sh up/seed first).
 # Logs in once per run; wait a minute between runs (the app allows two logins per minute).
 set -eu
 . "$(dirname "$0")/common.sh"
@@ -9,12 +10,15 @@ if [ ! -f "$ROOT/.env.test" ]; then
   exit 0
 fi
 set -a; . "$ROOT/.env.test"; set +a
+[ -z "${CWA_VERSION:-}" ] || eval "$("$ROOT/test-server/matrix.sh" env "$CWA_VERSION")"
+CACHE_DIR="${COLOPHON_CACHE_DIR:-$ROOT/.cache}"
 if ! curl -fsS -m 5 "$CWA_URL/health" >/dev/null; then
   echo "Test server $CWA_URL is not reachable (devctl start colophon-cwa-test)." >&2
   exit 1
 fi
 # xcodebuild passes TEST_RUNNER_<NAME> to the test runner as <NAME>.
 export TEST_RUNNER_COLOPHON_UITEST_URL="$CWA_URL"
+export TEST_RUNNER_COLOPHON_UITEST_VERSION="$(printf %s "${CWA_VERSION:-}" | sed 's/^v//')"
 export TEST_RUNNER_COLOPHON_UITEST_USER="$CWA_EDITOR_USER"
 export TEST_RUNNER_COLOPHON_UITEST_PASSWORD="$CWA_EDITOR_PASSWORD"
 # UploadTests deletes the book it uploads as the admin (the editor has no delete role).
@@ -27,8 +31,8 @@ export TEST_RUNNER_COLOPHON_UITEST_KOBO_TOKEN="$(cd "$ROOT" && mise exec -- pyth
 # EditingTourTests replaces the cover of The war of the worlds (book 32); keep the original and
 # put it back afterwards, whatever the outcome.
 COVER_BOOK=32
-COVER_FILE="$ROOT/.cache/uitest-cover-$COVER_BOOK.jpg"
-mkdir -p "$ROOT/.cache"
+COVER_FILE="$CACHE_DIR/uitest-cover-$COVER_BOOK.jpg"
+mkdir -p "$CACHE_DIR"
 if [ ! -f "$COVER_FILE" ]; then
   (cd "$ROOT" && mise exec -- python test-server/cover.py save "$COVER_BOOK" "$COVER_FILE")
 fi

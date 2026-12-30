@@ -28,14 +28,20 @@ struct UploadContractTests {
         }
         let id = try #require(bookID, "the upload appears in the library")
         do {
-            // Another format for it.
-            #expect(try await editor.upload(Data("Plain text edition.".utf8), filename: "contract.txt", to: .addFormat(bookID: id))
-                    == .formatAdded(bookID: id))
+            // Another format for it. CWA 5 has no route for that: refused before anything is sent.
+            let added = try await editor.upload(Data("Plain text edition.".utf8), filename: "contract.txt", to: .addFormat(bookID: id))
+            #expect(added == (editor.usesJSONAPI ? .refused(CWAClient.noFormatUploads) : .formatAdded(bookID: id)))
             // A file type the server does not take: refused, the reason flashed on the next page.
             let refused = try await editor.upload(Data("MZ".utf8), filename: "contract.exe", to: .newBook)
-            #expect(refused == .refused(UploadAnswer.genericRefusal))
-            let problems = try await editor.flashedProblems()
-            #expect(problems.contains { $0.contains("exe") }, "\(problems)")
+            if editor.usesJSONAPI {
+                guard case .refused(let reason) = refused, reason.contains("exe") else {
+                    throw CWAError.rejected("expected the reason in the answer, got \(refused)")
+                }
+            } else {
+                #expect(refused == .refused(UploadAnswer.genericRefusal))
+                let problems = try await editor.flashedProblems()
+                #expect(problems.contains { $0.contains("exe") }, "\(problems)")
+            }
             // The streamed body the background session sends is what the server accepts too.
             let boundary = MultipartFileWriter.newBoundary()
             let request = try await editor.uploadRequest(boundary: boundary)
@@ -117,7 +123,14 @@ enum UploadContractEnvironment {
     @MainActor static var storages: [Account: HTTPCookieStorage] = [:]
 
     @MainActor
-    static func client(_ account: Account) throws -> CWAClient {
+    static func client(_ account: Account) async throws -> CWAClient {
+        let client = try makeClient(account)
+        _ = try await client.serverVersion() // as the app does when it connects
+        return client
+    }
+
+    @MainActor
+    private static func makeClient(_ account: Account) throws -> CWAClient {
         guard let url, let credentials = credentials(account) else { throw CWAError.unauthorized(.noCredentials) }
         let storage = storages[account] ?? {
             let storage = URLSessionConfiguration.ephemeral.httpCookieStorage ?? HTTPCookieStorage()
@@ -154,6 +167,10 @@ enum UploadContractEnvironment {
     /// `POST /ajax/delete/<id>` as the admin (API_NOTES §5: reports success even for unknown ids,
     /// so the caller checks the listing afterwards).
     static func delete(_ id: Int, admin: CWAClient) async throws {
+        if admin.usesJSONAPI {
+            _ = try await admin.session.send(HTTPRequest(method: .delete, path: "/api/v1/books/\(id)", expects: .json))
+            return
+        }
         if isCalibreWeb {
             _ = try await admin.session.send(HTTPRequest(method: .post, path: "/ajax/deletebook", body: .json(Data(#"{"bookid":[\#(id)]}"#.utf8)),
                                                          expects: .json, headers: ["X-Requested-With": "XMLHttpRequest"]))

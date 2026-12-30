@@ -92,7 +92,9 @@ struct CWAContractTests {
         }
         let nonArchived = books.filter { !$0.isArchived }
         #expect(Set(opds.compactMap(\.bookID)) == Set(nonArchived.map(\.id)))
-        let opdsPride = try #require(opds.first { $0.uuid == pride.uuid })
+        let opdsPride = try #require(opds.first { $0.bookID == pride.id })
+        #expect((opdsPride.uuid == pride.uuid) == !ContractEnvironment.usesJSONAPI, "CWA 5 lists books under a stand-in")
+        #expect(RemoteBook.isPlaceholderUUID(pride.uuid) == ContractEnvironment.usesJSONAPI)
         #expect(opdsPride.formats.contains { $0.format == "EPUB" && ($0.size ?? 0) > 0 })
 
         let form = try await client.editForm(bookID: pride.id)
@@ -106,7 +108,8 @@ struct CWAContractTests {
         let detective = try #require(shelves.first { $0.kind == .regular && $0.name == "Detective Fiction" })
         #expect(detective.isPublic)
         #expect(shelves.contains { $0.kind == .regular && $0.name == "Editor Picks" })
-        #expect(shelves.contains { $0.kind == .magic && $0.name == "Recently Added" } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
+        // CWA 5 names its built-in magic shelves in the account's language.
+        #expect(shelves.contains { $0.kind == .magic && ($0.name == "Recently Added" || ContractEnvironment.usesJSONAPI) } == (ContractEnvironment.expectedVersion.product != .calibreWeb))
         let books = try await client.shelfBooks(detective)
         #expect(books.count == 6)
         #expect(books.allSatisfy { $0.bookID != nil })

@@ -159,10 +159,13 @@ public enum UploadStarter {
     public static func start(_ item: UploadItem, client: CWAClient, uploader: BackgroundUploader) async {
         let inbox = uploader.inbox
         do {
+            // The request first: it signs in again if needed, and finds out about a server updated
+            // to CWA 5, which decides the body's layout.
             let boundary = MultipartFileWriter.newBoundary()
-            try MultipartFileWriter.write(file: inbox.stagedFile(item), fileName: item.fileName, target: item.target,
-                                          boundary: boundary, to: inbox.bodyURL(for: item.id))
             let request = try await client.uploadRequest(boundary: boundary)
+            if client.usesJSONAPI, item.target != .newBook { throw CWAError.rejected(CWAClient.noFormatUploads) }
+            try MultipartFileWriter.write(file: inbox.stagedFile(item), fileName: item.fileName, target: item.target, jsonAPI: client.usesJSONAPI,
+                                          boundary: boundary, to: inbox.bodyURL(for: item.id))
             uploader.start(item, request: request)
         } catch {
             inbox.update(item.id) { $0.state = .failed(message(for: error)) }

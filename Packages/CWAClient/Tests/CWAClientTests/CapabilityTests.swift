@@ -182,7 +182,7 @@ struct CapabilityTests {
         let tested = ServerVersion("CWA/v4.0.8")!
         let newer = ServerVersion("CWA/v4.1.0")!
         let newest = ServerVersion("CWA/v4.2.0")!
-        let major = ServerVersion("CWA/v5.0.0")!
+        let major = ServerVersion("CWA/v6.0.0")!
         #expect(WriteAccessPolicy.decide(version: tested, grant: nil) == .allowed)
         #expect(WriteAccessPolicy.decide(version: nil, grant: nil) == .versionUnknown)
         #expect(WriteAccessPolicy.decide(version: newer, grant: nil) == .needsGrant(version: newer, previousGrant: nil))
@@ -190,7 +190,7 @@ struct CapabilityTests {
         #expect(WriteAccessPolicy.decide(version: newer, grant: grant) == .allowed)
         #expect(WriteAccessPolicy.decide(version: newest, grant: grant) == .needsGrant(version: newest, previousGrant: "4.1.0"),
                 "a changed version asks again")
-        #expect(WriteAccessPolicy.decide(version: major, grant: WriteAccessGrant(version: "5.0.0")) == .unsupported(major),
+        #expect(WriteAccessPolicy.decide(version: major, grant: WriteAccessGrant(version: "6.0.0")) == .unsupported(major),
                 "another major is never writable, grant or not")
         #expect(WriteAccessPolicy.blockReason(version: newer, grant: nil)?.contains("4.1.0") == true)
         #expect(WriteAccessPolicy.blockReason(version: tested, grant: nil) == nil)

@@ -109,7 +109,7 @@ extension EnrichmentInput {
         // listing's tags: a book without tags has none there either, and a feed that left them
         // out must not erase them.
         self.init(bookID: bookID, source: .opds, pubdate: entry.pubdate, formats: entry.formats.map(FormatInput.init),
-                  exactTags: entry.tags.isEmpty ? nil : entry.tags)
+                  exactTags: entry.tags.isEmpty ? nil : entry.tags, uuid: entry.uuid.isEmpty ? nil : entry.uuid)
     }
 }
 

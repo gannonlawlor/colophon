@@ -7,6 +7,9 @@ public struct HTTPRequest: Sendable, Equatable {
         case get = "GET"
         case post = "POST"
         case put = "PUT"
+        /// CWA 5's JSON API only.
+        case patch = "PATCH"
+        case delete = "DELETE"
         /// Capability probes only: Flask answers it itself (no view, no login check, no CSRF).
         case options = "OPTIONS"
     }
@@ -71,7 +74,7 @@ public struct HTTPRequest: Sendable, Equatable {
         self.auth = auth
         self.expects = expects
         self.headers = headers
-        self.attachesCSRF = attachesCSRF ?? (method == .post && auth == .session)
+        self.attachesCSRF = attachesCSRF ?? ([.post, .patch, .delete].contains(method) && auth == .session)
         self.timeout = timeout
         self.replaysAfterRelogin = replaysAfterRelogin ?? (method == .get)
     }

@@ -96,6 +96,9 @@ public struct BookEditForm: Sendable, Equatable {
     public var fields: [FormField]
     public var identifiers: [BookIdentifier]
     public var customColumns: [CustomColumnDefinition]
+    /// Whether saving the form sets every field again, with the damage `FullFormProtector` guards
+    /// against. CWA 5 changes only what differs from this form.
+    public var rewritesEveryField = true
 
     public init(bookID: Int, fields: [FormField], identifiers: [BookIdentifier], customColumns: [CustomColumnDefinition]) {
         self.bookID = bookID

@@ -58,8 +58,8 @@ struct CWASignInMethodContractTests {
         #expect(try await client.accountName() == settings.credentials.username)
         let page = try await client.listBooks(offset: 0, limit: 1)
         #expect(page.totalNotFiltered >= 30)
-        if ContractEnvironment.expectedVersion.product == .nextGen {
-            await #expect(throws: CWAError.self, "NextGen's feeds ignore the header by default") { _ = try await client.opdsBooks(offset: 0) }
+        if ContractEnvironment.expectedVersion.product == .nextGen || ContractEnvironment.usesJSONAPI {
+            await #expect(throws: CWAError.self, "NextGen's and CWA 5's feeds ignore the header by default") { _ = try await client.opdsBooks(offset: 0) }
             #expect(!client.supportsFeeds, "the client reads the HTML pages from now on")
             #expect(try await !client.htmlShelves().isEmpty)
         } else {
@@ -68,6 +68,8 @@ struct CWASignInMethodContractTests {
         }
         let info = try await client.serverInfo(sampleBookID: page.books.first?.id)
         #expect(info.version.agrees(with: ContractEnvironment.expectedVersion))
+        let found = try await client.probeCapabilities(version: info.version, permissions: info.permissions, sampleBookUUID: nil)
+        #expect(found.singleFieldEdits == true && found.metadataProviders == true, "\(found)")
 
         // Another value for the header is another account, or none.
         let stranger = try ServerConfiguration(serverURL: settings.url, customHeaders: [CustomHeader(name: name, value: "no-such-account")])

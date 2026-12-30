@@ -207,24 +207,24 @@ struct ServerSupportTests {
 
     @Test func connectingToAnotherMajorVersionNamesTheSupportedOne() async throws {
         let transport = RecordingTransport()
-        transport.inner.version = "CWA/v5.0.0"
+        transport.inner.version = "CWA/v6.0.0"
         guard case .failed(let message) = try await connect(transport) else {
             Issue.record("expected a refusal")
             return
         }
-        #expect(message.contains("Calibre-Web-Automated 5.0.0") && message.contains("CWA 4.x only"))
+        #expect(message.contains("Calibre-Web-Automated 6.0.0") && message.contains("CWA 4.x and 5.x only"))
     }
 
     @Test func theSummaryStatesThePolicy() {
         let summary = ServerSupport.summary
-        #expect(summary.contains("Calibre-Web-Automated (CWA) 4.x, Calibre-Web-NextGen 4.x or Calibre-Web 0.6.28 and later"))
+        #expect(summary.contains("Calibre-Web-Automated (CWA) 4.x or 5.x, Calibre-Web-NextGen 4.x or Calibre-Web 0.6.28 and later"))
         #expect(summary.contains("tested with \(ServerSupport.testedVersions);"), "every tested version is named")
         #expect(summary.contains("read-only until you turn editing on in Settings → Server & Editing"))
     }
 
     @Test func versionLinesFollowTheCompatibility() throws {
         let untested = try #require(ServerVersion("CWA/v4.1.0"))
-        let other = try #require(ServerVersion("CWA/v5.0.0"))
+        let other = try #require(ServerVersion("CWA/v6.0.0"))
         #expect(ServerSupport.versionLine(.tested).kind == .ok)
         let warning = ServerSupport.versionLine(untested)
         #expect(warning.kind == .warning)
@@ -235,7 +235,7 @@ struct ServerSupportTests {
         #expect(hidden.detail?.contains("administrators only") == true)
         let failure = ServerSupport.versionLine(other)
         #expect(failure.kind == .failure)
-        #expect(failure.detail?.contains("CWA 4.x only") == true)
+        #expect(failure.detail?.contains("CWA 4.x and 5.x only") == true)
     }
 
     @Test func aServerWithoutHealthIsNamedInPlainWords() {

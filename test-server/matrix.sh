@@ -8,6 +8,9 @@
 #   test-server/matrix.sh remove <tag>    stop it and delete its container, its three volumes and its cache
 #   test-server/matrix.sh check <tag>     up + seed + the contract suite (keep going) + remove; the one-command release check
 #                                         (KEEP=1 keeps the server; MATRIX_REMOVE_IMAGES=1 also deletes the image)
+#   test-server/matrix.sh upgrade <from> <to>
+#                                         seed a server of version <from>, then run <to> on its data (a server that was
+#                                         updated); afterwards it is the matrix server of <to>
 #   test-server/matrix.sh list            the matrix containers and volumes on this machine
 #
 # Each version gets its own container (`colophon-cwa-matrix-<tag>`), its own named volumes
@@ -30,7 +33,7 @@ IMAGE_REPO="${CWA_IMAGE%%:*}"
 VERSIONS_FILE="$here/matrix-versions.txt"
 LABEL=com.jackabee.colophon
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [[ $# -ge 1 ]] || usage
 cmd="$1"; shift
@@ -65,7 +68,7 @@ names() {
   VOLUMES=("$CONTAINER-config" "$CONTAINER-library" "$CONTAINER-ingest")
   PORT="${MATRIX_PORT:-$(port_for "$tag")}"
   URL="http://127.0.0.1:$PORT"
-  IMAGE="$(image_for "$tag")"
+  IMAGE="$(image_for "${MATRIX_FROM:-$tag}")" # MATRIX_FROM: only while `upgrade` runs
   # Where seed.py finds calibredb: in the server's container, or (stock) in a one-off container of
   # this image on the same library volume ("<image> <volume>").
   case "$tag" in cw-*) TOOLS="'$CWA_IMAGE ${VOLUMES[1]}'" ;; *) TOOLS="" ;; esac
@@ -173,6 +176,23 @@ seed() {
   echo "$CONTAINER seeded and restarted"
 }
 
+# What happens to a server whose owner updates it: the same volumes under a newer image.
+upgrade() {
+  local from="$1" to="$2"
+  names "$to"; require_ours
+  if docker inspect "$CONTAINER" >/dev/null 2>&1; then
+    echo "$CONTAINER exists: remove it first (matrix.sh remove $to), or set MATRIX_INSTANCE." >&2; exit 1
+  fi
+  MATRIX_FROM="$from" up "$to"
+  MATRIX_FROM="$from" seed "$to"
+  if [[ -n "${UPGRADE_PAUSE_CMD:-}" ]]; then bash -c "$UPGRADE_PAUSE_CMD"; fi # what to do with the old version first
+  names "$to"
+  docker stop -t 45 "$CONTAINER" >/dev/null
+  docker rm "$CONTAINER" >/dev/null
+  up "$to"
+  echo "$CONTAINER upgraded from $from to $to"
+}
+
 down() {
   names "$1"; require_ours
   docker inspect "$CONTAINER" >/dev/null 2>&1 || { echo "$CONTAINER does not exist."; return 0; }
@@ -228,12 +248,14 @@ list() {
 }
 
 case "$cmd" in
+  upgrade) [[ $# -eq 2 ]] || usage ;;
   up|seed|env|down|remove|check) [[ $# -eq 1 ]] || usage ;;
 esac
 case "$cmd" in
   up) up "$1" ;;
   seed) seed "$1" ;;
   env) print_env "$1" ;;
+  upgrade) upgrade "$1" "$2" ;;
   down) down "$1" ;;
   remove) remove "$1" ;;
   check) check "$1" ;;

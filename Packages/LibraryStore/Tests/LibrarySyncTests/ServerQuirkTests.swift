@@ -183,3 +183,39 @@ struct ServerQuirkTests {
         #expect(!server.book(10).tags.contains("Holmes, Sherlock"), "4.0.8 splits it")
     }
 }
+
+/// CWA 5 lists books without their uuids: they come under a stand-in until the OPDS feed tells.
+@Suite("stand-in uuids (CWA 5)")
+struct PlaceholderUUIDTests {
+    static func book(_ uuid: String, added: TimeInterval = 1_000) -> BookInput {
+        BookInput(id: 7, uuid: uuid, title: "Emma", titleSort: "Emma", authors: ["Jane Austen"], authorSort: "Austen, Jane", series: nil,
+                  seriesIndex: nil, tags: [], publishers: [], languages: [], comments: nil, hasCover: false, isbn: nil,
+                  dateAdded: Date(timeIntervalSince1970: added), path: "", isArchived: false, isRead: false, fileCount: 1, customColumns: [])
+    }
+
+    func uuid(_ store: LibraryStore) throws -> String? { try store.books(ids: [7]).first?.uuid }
+
+    @Test func bothPackagesUseTheSamePrefix() {
+        #expect(BookInput.placeholderUUIDPrefix == RemoteBook.placeholderUUIDPrefix)
+    }
+
+    @Test func theFeedsUUIDReplacesTheStandInAndStays() throws {
+        let store = try LibraryStore.inMemory()
+        let standIn = BookInput.placeholderUUIDPrefix + "7-1"
+        try store.upsertBooks([Self.book(standIn)])
+        #expect(try uuid(store) == standIn)
+        try store.applyEnrichment([EnrichmentInput(bookID: 7, source: .opds, pubdate: nil, formats: [], uuid: "real")])
+        #expect(try uuid(store) == "real")
+        try store.upsertBooks([Self.book(standIn)])
+        #expect(try uuid(store) == "real", "the next listing does not undo it")
+        try store.applyEnrichment([EnrichmentInput(bookID: 7, source: .opds, pubdate: nil, formats: [], uuid: "other")])
+        #expect(try uuid(store) == "real", "only a stand-in is replaced")
+    }
+
+    @Test func anotherBookUnderTheSameNumberGetsItsOwnStandIn() throws {
+        let store = try LibraryStore.inMemory()
+        try store.upsertBooks([Self.book("real")])
+        try store.upsertBooks([Self.book(BookInput.placeholderUUIDPrefix + "7-2", added: 2_000)])
+        #expect(try uuid(store) == BookInput.placeholderUUIDPrefix + "7-2")
+    }
+}

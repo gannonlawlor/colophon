@@ -56,6 +56,8 @@ public struct EditFormSubmission: Sendable, Equatable {
     /// stays valid across a token refresh; no `detail_view`, so the answer carries the flashes).
     public var fields: [FormField]
     public var cover: CoverImage?
+    /// The form the fields came from, when the server is sent only what differs from it (CWA 5).
+    public var original: BookEditForm?
 
     public init(bookID: Int, fields: [FormField], cover: CoverImage? = nil) {
         self.bookID = bookID
@@ -162,6 +164,7 @@ extension CWAClient {
     /// is saved *and* answered with 500: callers must re-read the book rather than trust this).
     /// Never retried here: callers verify by re-reading.
     public func editField(_ field: BookField, bookID: Int, value: String, recomputeSort: Bool = true) async throws -> FieldEditResult {
+        if usesJSONAPI { return try await apiEditField(field, bookID: bookID, value: value, recomputeSort: recomputeSort) }
         let response = try await sendEdit { product in
             Self.editFieldRequest(field, bookID: bookID, value: value, recomputeSort: recomputeSort, product: product)
         }
@@ -170,6 +173,7 @@ extension CWAClient {
 
     /// Changes one custom column (no server-side validation: validate before calling).
     public func editCustomColumn(key: String, bookID: Int, value: String) async throws -> FieldEditResult {
+        if usesJSONAPI { return try await apiEditCustomColumn(key: key, bookID: bookID, value: value) }
         let response = try await sendEdit { product in
             Self.editCustomColumnRequest(key: key, bookID: bookID, value: value, product: product)
         }
@@ -182,6 +186,7 @@ extension CWAClient {
     /// when the current state differs from it; then a toggling and a value-setting server end
     /// in the same state.
     public func editBookState(_ field: BookStateField, bookID: Int, value: Bool) async throws {
+        if usesJSONAPI { return try await apiSetState(field, bookID: bookID, value: value) }
         _ = try await sendEdit { product in Self.editBookStateRequest(field, bookID: bookID, value: value, product: product) }
     }
 
@@ -207,11 +212,13 @@ extension CWAClient {
 
     /// Flips the read state. Prefer a set-to-value helper that reads the current state first.
     public func toggleRead(bookID: Int) async throws {
+        if usesJSONAPI { return try await apiToggleState(.readStatus, bookID: bookID) }
         _ = try await session.send(Self.toggleReadRequest(bookID: bookID))
     }
 
     /// Flips the archived state. Prefer a set-to-value helper that reads the current state first.
     public func toggleArchived(bookID: Int) async throws {
+        if usesJSONAPI { return try await apiToggleState(.isArchived, bookID: bookID) }
         _ = try await session.send(Self.toggleArchivedRequest(bookID: bookID))
     }
 
@@ -222,6 +229,7 @@ extension CWAClient {
     /// read from the page it redirected to. Error flashes are returned, not thrown: the caller
     /// verifies the book's state either way.
     public func submitEditForm(_ submission: EditFormSubmission) async throws -> EditFormResponse {
+        if usesJSONAPI { return try await apiSubmitEditForm(submission) }
         let response = try await session.send(Self.editFormRequest(submission))
         if response.isRedirect, let location = response.header("location") {
             return EditFormResponse(flashes: try await flashes(atRedirect: location))
@@ -237,6 +245,7 @@ extension CWAClient {
     /// title, or the old and new titles after a rename) and falls back to paging through the
     /// whole listing. `nil` when the server does not list the book.
     public func book(id: Int, titleHints: [String]) async throws -> RemoteBook? {
+        if usesJSONAPI { return try await apiListedBook(id) }
         var tried = Set<String>()
         for hint in titleHints {
             let term = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
@@ -260,6 +269,7 @@ extension CWAClient {
     /// `includeForm` is set, the edit form (identifiers, exact publication date; edit role).
     /// Throws `rejected` when the server does not list the book.
     public func snapshot(bookID: Int, titleHints: [String], includeForm: Bool) async throws -> BookSnapshot {
+        if usesJSONAPI { return try await apiSnapshot(bookID, includeForm: includeForm) }
         guard let listing = try await book(id: bookID, titleHints: titleHints) else {
             throw CWAError.rejected("The book is no longer on the server.")
         }

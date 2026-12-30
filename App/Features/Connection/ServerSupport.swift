@@ -4,7 +4,7 @@ import Foundation
 /// What Colophon supports, in the words every screen uses (release plan item 1.2). The policy is
 /// `ServerVersion.compatibility` and `WriteAccessPolicy`; this only says it.
 ///
-/// - Calibre-Web-Automated 4.x, Calibre-Web-NextGen 4.x and Calibre-Web 0.6.28 or later connect.
+/// - Calibre-Web-Automated 4.x and 5.x, Calibre-Web-NextGen 4.x and Calibre-Web 0.6.28 or later connect.
 /// - The tested versions (`ServerVersion.testedVersions`) can be edited at once.
 /// - Other versions of these connect read-only until editing is turned on in Settings → Server &
 ///   Editing. So does a Calibre-Web that hides its version from the account (it shows it to
@@ -21,7 +21,7 @@ enum ServerSupport {
         return names.dropLast().joined(separator: ", ") + ", and " + last
     }
 
-    private static let products = "Calibre-Web-Automated (CWA) 4.x, Calibre-Web-NextGen 4.x or Calibre-Web 0.6.28 and later"
+    private static let products = "Calibre-Web-Automated (CWA) 4.x or 5.x, Calibre-Web-NextGen 4.x or Calibre-Web 0.6.28 and later"
 
     /// The whole policy, shown before anything fails (the connection screen, the introduction).
     static var summary: String {

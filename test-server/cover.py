@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "spike"))
 sys.path.insert(0, os.path.dirname(__file__))
+import api5  # noqa: E402
 from cwa import CWA, flash_messages, form_payload, load_env, parse_form  # noqa: E402
 from snapshot import basic  # noqa: E402
 
@@ -46,6 +47,13 @@ def restore(book_id: int, path: str) -> None:
     current = c.get(f"/cover/{book_id}/og", csrf=None)
     if current.status == 200 and current.body == data:
         print(f"cover of book {book_id} already original")
+        return
+    if c.api5:  # a route of its own: nothing else can change
+        api5.must(c.post(f"/api/v1/books/{book_id}/cover", files={"cover": ("cover.jpg", data, "image/jpeg")}))
+        after = c.get(f"/cover/{book_id}/og", csrf=None)
+        if after.body != data:
+            raise SystemExit(f"cover of book {book_id} differs after restore ({len(after.body)} bytes)")
+        print(f"restored cover of book {book_id}")
         return
     book = details(c, book_id)
     tags = [t if isinstance(t, str) else t.get("name", "") for t in book.get("tags", [])]

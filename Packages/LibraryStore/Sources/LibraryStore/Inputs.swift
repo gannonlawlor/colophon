@@ -3,6 +3,10 @@ import Foundation
 /// A book as the listing (`/ajax/listbooks`) describes it, ready to upsert.
 /// `LibraryStore` does not depend on `CWAClient`; `LibrarySync` maps client models to these.
 public struct BookInput: Sendable, Equatable {
+    /// How a stand-in uuid starts. CWA 5's lists have no uuids, so the client makes one up there
+    /// (`RemoteBook.placeholderUUID`); the store keeps the real one once a feed told it.
+    public static let placeholderUUIDPrefix = "colophon-book-"
+
     public var id: Int
     public var uuid: String
     public var title: String
@@ -112,13 +116,15 @@ public struct EnrichmentInput: Sendable, Equatable {
     /// Only from `.details`.
     public var lastModified: Date?
     public var formats: [FormatInput]
+    /// The book's real uuid (OPDS feed), stored for a book listed under a stand-in.
+    public var uuid: String?
     /// Exact tag list (`.details`, and `.opds` whose categories carry each tag whole); replaces
     /// the listing's comma-split tags.
     public var exactTags: [String]?
 
     public init(
         bookID: Int, source: Source, pubdate: Date?, rating: Int? = nil, lastModified: Date? = nil,
-        formats: [FormatInput], exactTags: [String]? = nil
+        formats: [FormatInput], exactTags: [String]? = nil, uuid: String? = nil
     ) {
         self.bookID = bookID
         self.source = source
@@ -127,6 +133,7 @@ public struct EnrichmentInput: Sendable, Equatable {
         self.lastModified = lastModified
         self.formats = formats
         self.exactTags = exactTags
+        self.uuid = uuid
     }
 }
 

@@ -171,7 +171,7 @@ private struct BookDetailContent: View {
                         }
                     }
                 }
-                if canUpload {
+                if canUpload, app.capabilities.formatUploads != false {
                     Section {
                         Button {
                             addingFormat = true

@@ -154,24 +154,27 @@ extension CWAClient {
     /// `POST /cwa-library-refresh`: imports books waiting in the ingest folder. The editor may
     /// call it too. Returns the server's message.
     public func refreshLibrary() async throws -> String {
+        if usesJSONAPI { return try await apiRefreshLibrary() }
         let response = try await session.send(HTTPRequest(method: .post, path: "/cwa-library-refresh", expects: .json, headers: Self.xhrHeaders))
         return try AdminParser().message(response.body)
     }
 
     /// `GET /cwa-library-refresh/messages`: what the last refreshes reported.
     public func libraryRefreshMessages() async throws -> [String] {
-        let response = try await session.send(HTTPRequest(path: "/cwa-library-refresh/messages", expects: .json))
+        let response = try await session.send(HTTPRequest(path: usesJSONAPI ? "/api/v1/cwa/library-refresh/status" : "/cwa-library-refresh/messages", expects: .json))
         return try AdminParser().messages(response.body)
     }
 
     // MARK: - Background jobs
 
     public func convertLibraryStatus() async throws -> BackgroundJobStatus {
+        if usesJSONAPI { return try await apiJobStatus("/cwa/convert-library/status") }
         let response = try await session.send(HTTPRequest(path: "/convert-library-status", expects: .any))
         return try AdminParser().jobStatus(response.body)
     }
 
     public func epubFixerStatus() async throws -> BackgroundJobStatus {
+        if usesJSONAPI { return try await apiJobStatus("/cwa/epub-fixer/status") }
         let response = try await session.send(HTTPRequest(path: "/epub-fixer-status", expects: .any))
         return try AdminParser().jobStatus(response.body)
     }
@@ -179,18 +182,21 @@ extension CWAClient {
     // MARK: - Duplicates
 
     public func duplicateStatus() async throws -> DuplicateStatus {
+        if usesJSONAPI { return try await apiDuplicateStatus() }
         let response = try await session.send(HTTPRequest(path: "/duplicates/status", expects: .json))
         return try AdminParser().duplicateStatus(response.body)
     }
 
     /// Every group on the duplicates page (dismissed groups are not listed).
     public func duplicateGroups() async throws -> [DuplicateGroup] {
+        if usesJSONAPI { return try await apiDuplicateGroups() }
         let response = try await session.send(HTTPRequest(path: "/duplicates", expects: .html))
         return try AdminParser().duplicateGroups(response.bodyText)
     }
 
     /// `POST /duplicates/trigger-scan` (CSRF-exempt): queues a full scan.
     public func triggerDuplicateScan() async throws -> DuplicateScanResult {
+        if usesJSONAPI { return try await apiTriggerDuplicateScan() }
         do {
             let response = try await session.send(HTTPRequest(method: .post, path: "/duplicates/trigger-scan", expects: .json, headers: Self.xhrHeaders))
             return try AdminParser().scanResult(response.body)
@@ -215,12 +221,14 @@ extension CWAClient {
         guard hash.range(of: "^[0-9a-fA-F]{8,64}$", options: .regularExpression) != nil else {
             throw CWAError.rejected("Not a duplicate group id.")
         }
+        if usesJSONAPI { return try await apiSetDuplicateGroup(hash, dismissed: action == "dismiss") }
         let response = try await session.send(HTTPRequest(method: .post, path: "/duplicates/\(action)/\(hash)", expects: .json, headers: Self.xhrHeaders))
         return try AdminParser().groupActionCount(response.body)
     }
 
     /// The server's dry run of a resolution strategy (admin). Nothing is deleted.
     public func previewDuplicateResolution(_ strategy: DuplicateStrategy) async throws -> DuplicateResolutionPreview {
+        if usesJSONAPI { return try await apiPreviewDuplicateResolution(strategy) }
         let body = try JSONSerialization.data(withJSONObject: ["strategy": strategy.rawValue])
         let response = try await session.send(HTTPRequest(method: .post, path: "/duplicates/preview-resolution",
                                                           body: .json(body), expects: .json, headers: Self.xhrHeaders,

@@ -87,6 +87,7 @@ extension CWAClient {
     /// shelf (another user's public shelf without the edit-shelves role) and `rejected` for an
     /// unknown shelf or book.
     public func addBook(_ bookID: Int, toShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        if usesJSONAPI { return try await apiAddBook(bookID, toShelf: shelfID) }
         do {
             _ = try await session.send(Self.addToShelfRequest(shelfID: shelfID, bookID: bookID))
             return .changed
@@ -97,6 +98,7 @@ extension CWAClient {
 
     /// Removes a book from a regular shelf.
     public func removeBook(_ bookID: Int, fromShelf shelfID: Int) async throws -> ShelfMembershipResult {
+        if usesJSONAPI { return try await apiRemoveBook(bookID, fromShelf: shelfID) }
         do {
             _ = try await session.send(Self.removeFromShelfRequest(shelfID: shelfID, bookID: bookID))
             return .changed
@@ -109,6 +111,7 @@ extension CWAClient {
 
     /// The options the create form offers this account.
     public func shelfFormOptions() async throws -> ShelfFormOptions {
+        if usesJSONAPI { return try await apiShelfFormOptions() }
         let response = try await session.send(HTTPRequest(path: "/shelf/create", expects: .html))
         let form = try ShelfFormParser().parse(response.bodyText)
         return ShelfFormOptions(canEditPublicShelves: form.offersPublic, offersKoboSync: form.koboSync != nil)
@@ -117,6 +120,7 @@ extension CWAClient {
     /// A shelf's current settings. Throws `forbidden` when the server refuses to show the form
     /// (it redirects to the start page for a shelf the account may not edit).
     public func shelfSettings(shelfID: Int) async throws -> ShelfSettings {
+        if usesJSONAPI { return try await apiShelfSettings(shelfID: shelfID) }
         let response = try await session.send(HTTPRequest(path: "/shelf/edit/\(shelfID)", expects: .html))
         if response.isRedirect { throw CWAError.forbidden }
         return try ShelfFormParser().parse(response.bodyText)
@@ -125,6 +129,7 @@ extension CWAClient {
     /// Creates a shelf and returns its server id. Throws `rejected` with the server's message for
     /// a duplicate name, and `forbidden` for a public shelf without the edit-shelves role.
     public func createShelf(_ settings: ShelfSettings) async throws -> Int {
+        if usesJSONAPI { return try await apiCreateShelf(settings) }
         let response = try await session.send(Self.shelfFormRequest(path: "/shelf/create", settings: settings))
         return try await shelfID(afterSaving: response)
     }
@@ -132,6 +137,7 @@ extension CWAClient {
     /// Renames a shelf or changes its flags. Start from `shelfSettings(shelfID:)` so fields the
     /// caller does not change keep their values.
     public func updateShelf(_ shelfID: Int, settings: ShelfSettings) async throws {
+        if usesJSONAPI { return try await apiUpdateShelf(shelfID, settings: settings) }
         let response = try await session.send(Self.shelfFormRequest(path: "/shelf/edit/\(shelfID)", settings: settings))
         _ = try await self.shelfID(afterSaving: response)
     }
@@ -140,6 +146,7 @@ extension CWAClient {
     /// category, not its words) means refused, and callers should still confirm by re-reading the
     /// shelf list.
     public func deleteShelf(_ shelfID: Int) async throws {
+        if usesJSONAPI { return try await apiDeleteShelf(shelfID) }
         let response = try await session.send(Self.deleteShelfRequest(shelfID: shelfID))
         guard response.isRedirect, let location = response.header("location") else {
             throw CWAError.unsupportedServer("shelf delete answered \(response.statusCode) without a redirect")

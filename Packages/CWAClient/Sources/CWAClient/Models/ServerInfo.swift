@@ -39,11 +39,19 @@ public enum ServerProduct: String, Sendable, Equatable, CaseIterable {
         }
     }
 
-    /// The major version whose routes this client speaks.
-    var supportedMajor: Int { self == .calibreWeb ? 0 : 4 }
+    /// The major versions whose routes this client speaks (CWA 5 through its JSON API).
+    var supportedMajors: [Int] {
+        switch self {
+        case .cwa: [4, 5]
+        case .nextGen: [4]
+        case .calibreWeb: [0]
+        }
+    }
 
-    /// "4.x".
-    public var supportedSeries: String { self == .calibreWeb ? "0.6.x" : "\(supportedMajor).x" }
+    /// "4.x and 5.x".
+    public var supportedSeries: String {
+        self == .calibreWeb ? "0.6.x" : supportedMajors.map { "\($0).x" }.joined(separator: " and ")
+    }
 }
 
 /// A parsed server version (`"CWA/v4.0.8"`, `"Calibre-Web-NextGen/v4.1.121"`).
@@ -60,6 +68,7 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         ServerVersion(raw: "CWA/v4.0.6", major: 4, minor: 0, patch: 6),
         ServerVersion(raw: "CWA/v4.0.7", major: 4, minor: 0, patch: 7),
         ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8),
+        ServerVersion(raw: "CWA/v5.0.0", major: 5, minor: 0, patch: 0),
         ServerVersion(raw: "Calibre-Web-NextGen/v4.1.121", product: .nextGen, major: 4, minor: 1, patch: 121),
         ServerVersion(raw: "Calibre-Web/0.6.28", product: .calibreWeb, major: 0, minor: 6, patch: 28),
     ]
@@ -81,8 +90,8 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         testedVersions.filter { $0.product == product }.sorted()
     }
 
-    /// The newest tested CWA version, where one version is named (the test server runs it).
-    public static let tested = testedVersions(of: .cwa).last!
+    /// The version the everyday test server runs, where one version is named.
+    public static let tested = ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8)
 
     /// The tested versions of a product in words: "4.0.6, 4.0.7 and 4.0.8".
     public static func testedVersionsText(of product: ServerProduct) -> String {
@@ -129,6 +138,9 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         )
     }
 
+    /// CWA 5 and later has no web pages for a client to read, only `/api/v1`.
+    public var usesJSONAPI: Bool { product == .cwa && major >= 5 }
+
     /// By number within a product; products keep a fixed order (a comparison across products says
     /// nothing about age, so check `product` before comparing).
     public static func < (lhs: ServerVersion, rhs: ServerVersion) -> Bool {
@@ -152,7 +164,7 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     /// How well this client is expected to work with the version.
     public var compatibility: Compatibility {
         if isTested { return .tested }
-        return major == product.supportedMajor ? .untested : .unsupported
+        return product.supportedMajors.contains(major) ? .untested : .unsupported
     }
 
     public enum Compatibility: String, Sendable {

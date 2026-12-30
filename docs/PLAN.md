@@ -324,11 +324,11 @@ Decided by the owner on 2026-12-30: Calibre-Web-NextGen first, then stock Calibr
 |---|---|---|---|
 | 1 | Calibre-Web-NextGen 4.x | built 2026-12-30, tested with 4.1.121 | CWA 4's routes, plus its `/api/v1/books` for the date added. Differences: `docs/API_NOTES.md` §16. |
 | 2 | Calibre-Web 0.6.28 and later | built 2026-12-30, tested with 0.6.28 | The same routes in an older form: recognised by its pages, JSON edits, no magic shelves or CWA administration. Differences: §17. |
-| 3 | CWA 5.x | **next, not started** | A new major version with a rewritten interface; Colophon refuses it today. Plan: read and write through its `/api/v1` instead of pages. Until then an owner's server should stay on 4.0.8. |
+| 3 | CWA 5.x | built 2026-12-30, tested with 5.0.0 | Everything through its `/api/v1` (`CWAClient/API/`). Differences: §18. Open: switching between a server's libraries. |
 | later | calibre Content Server | only if users ask | Medium effort; its own back end behind `LibraryRemote`. |
 | later | Grimmory | maybe | Large effort. |
 | no | BookOrbit, Komga, Kavita, Audiobookshelf, generic OPDS | not planned | Reasons in `docs/BACKEND_EVALUATION.md`. |
 
 Anything from "later" needs a second implementation of `LibraryRemote` and the editing pipeline, not another `ServerProduct`. The evaluation read documentation and source only; none of those servers was run.
 
-A version counts as tested (editing on from the start) only after the whole contract suite passed on it: `make test-matrix VERSIONS=ng-v4.1.121`, `VERSIONS=cw-0.6.28`.
+A version counts as tested (editing on from the start) only after the whole contract suite passed on it: `make test-matrix VERSIONS=v5.0.0`, `VERSIONS=ng-v4.1.121`, `VERSIONS=cw-0.6.28`.

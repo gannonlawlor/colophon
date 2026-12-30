@@ -34,6 +34,7 @@ extension CWAClient {
     ///   - sampleBookUUID: a book the account can see, for the `/ajax/book` probe.
     public func probeCapabilities(version: ServerVersion, permissions: AccountPermissions,
                                   sampleBookUUID: String?, now: Date = Date()) async throws -> ServerCapabilities {
+        if version.usesJSONAPI { return try await apiCapabilities(version: version, permissions: permissions, now: now) }
         var complete = true
         func record(_ outcome: ProbeOutcome) -> Bool? {
             switch outcome {
