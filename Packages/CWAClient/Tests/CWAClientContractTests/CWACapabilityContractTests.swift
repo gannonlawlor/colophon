@@ -73,10 +73,9 @@ struct CWACapabilityContractTests {
         #expect(CWAClient.outcome(ofOptions: missing) == .absent, "Allow \(missing.header("allow") ?? "none")")
 
         for path in ["/opds/colophonmissing", "/duplicates/colophonmissing", "/metadata/colophonmissing"] {
-            let raw = try await session.send(HTTPRequest(path: path, expects: .any))
+            // A redirect to the trailing-slash path, or a 404 (NextGen's `/opds`).
             let expecting: HTTPRequest.Expectation = path.hasPrefix("/opds") ? .xml : .json
-            #expect(CWAClient.outcome(ofRead: raw, path: path, expecting: expecting) == .absent,
-                    "\(path): \(raw.statusCode) \(raw.header("location") ?? "")")
+            #expect(try await client.probeRead(HTTPRequest(path: path, expects: expecting)) == .absent, "\(path)")
         }
         // The suite's own sign-in, when this test is the first to use a fresh server (a matrix run), is not a probe.
         #expect(!context.log.all.contains { $0.hasPrefix("POST") && !$0.hasSuffix("/login") })

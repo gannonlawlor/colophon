@@ -97,9 +97,9 @@ public struct KoboStateUpdate: Sendable, Equatable {
     }
 
     /// The JSON CWA expects: all of `CurrentBookmark`, `Statistics` and `StatusInfo` must be
-    /// present, and the bookmark must carry both percentages (a missing key is a 400). The
-    /// server ignores client timestamps and stamps its own.
-    public func jsonBody() throws -> Data {
+    /// present, and the bookmark must carry both percentages (a missing key is a 400). CWA
+    /// ignores `LastModified` and stamps its own time; NextGen drops the status without it.
+    public func jsonBody(lastModified: Date = Date()) throws -> Data {
         var bookmark: [String: Any] = [
             "ProgressPercent": Self.clamp(progressPercent),
             "ContentSourceProgressPercent": Self.clamp(contentSourceProgressPercent),
@@ -109,6 +109,7 @@ public struct KoboStateUpdate: Sendable, Equatable {
         }
         let state: [String: Any] = [
             "EntitlementId": bookUUID,
+            "LastModified": lastModified.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
             "CurrentBookmark": bookmark,
             "Statistics": [String: Any](),
             "StatusInfo": ["Status": status.rawValue],
@@ -182,7 +183,11 @@ public enum KoboToken {
     /// page is rendered (upstream `cps/kobo_auth.py`; removed in 4.0.7). Seen on 4.0.6 in the
     /// version matrix: a second file on books, and a server busy for minutes.
     public static func tokenPageIsReadOnly(on version: ServerVersion) -> Bool {
-        version >= ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7)
+        switch version.product {
+        case .cwa: version >= ServerVersion(raw: "4.0.7", major: 4, minor: 0, patch: 7)
+        // Read in 4.1.121's source; earlier NextGen releases were not looked at.
+        case .nextGen: version >= ServerVersion(raw: "4.1.121", product: .nextGen, major: 4, minor: 1, patch: 121)
+        }
     }
 
     /// A token on its own, or the token inside a pasted `api_endpoint` line or URL. `nil` when

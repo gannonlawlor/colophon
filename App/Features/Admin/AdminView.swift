@@ -82,7 +82,7 @@ struct AdminView: View {
         Section {
             if let info = app.serverInfo {
                 LabeledContent("Version") {
-                    Text("CWA \(info.version.description)") + Text(info.version.compatibility == .tested ? "" : " (untested)")
+                    Text(info.version.displayName) + Text(info.version.compatibility == .tested ? "" : " (untested)")
                 }
                 .accessibilityIdentifier("admin.version")
                 LabeledContent("Your roles", value: info.permissions.roleNames.joined(separator: ", "))

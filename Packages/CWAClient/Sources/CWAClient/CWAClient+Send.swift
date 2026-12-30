@@ -192,6 +192,13 @@ public struct EReaderSendParser: Sendable {
             let convert = Int((try? option.attr("data-convert")) ?? "") ?? 0
             options.append(EReaderSendOption(format: value, convert: convert, label: Self.text(option)))
         }
+        // CWA 4 and NextGen, for an account that may not send to other addresses: no dialog, one
+        // button that sends the first format at once.
+        let direct = try? document.select("#sendToEReaderBtn[data-direct-send]").first()
+        if options.isEmpty, let direct, let format = try? direct.attr("data-book-format"), !format.isEmpty {
+            options.append(EReaderSendOption(format: format, convert: Int((try? direct.attr("data-convert")) ?? "") ?? 0,
+                                             label: (try? direct.attr("title")) ?? ""))
+        }
         // Calibre-Web: buttons or menu items with `data-href="/send/<id>/<format>/<convert>"`.
         if options.isEmpty {
             for link in (try? document.select("[data-href*=/send/]").array()) ?? [] {
@@ -202,9 +209,13 @@ public struct EReaderSendParser: Sendable {
                 options.append(EReaderSendOption(format: parts[sendIndex + 2], convert: convert, label: Self.text(link)))
             }
         }
-        let addresses = ((try? document.select("#emailSelectForm input[name=selected_emails]").array()) ?? [])
+        var addresses = ((try? document.select("#emailSelectForm input[name=selected_emails]").array()) ?? [])
             .compactMap { try? $0.attr("value") }
             .filter { !$0.isEmpty }
+        if addresses.isEmpty, let direct {
+            addresses = ((try? direct.attr("data-selected-emails")) ?? "").split(separator: ",")
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
         var seen = Set<EReaderSendOption>()
         return EReaderSendPage(options: options.filter { seen.insert($0).inserted }, addresses: addresses)
     }

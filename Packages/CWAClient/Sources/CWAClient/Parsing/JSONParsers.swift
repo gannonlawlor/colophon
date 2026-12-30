@@ -83,11 +83,15 @@ public struct ListBooksParser: Sendable {
         guard books.count <= total else {
             throw CWAError.unsupportedServer("listbooks listed \(books.count) rows of \(total)")
         }
-        return BookListPage(
+        var page = BookListPage(
             total: total,
             totalNotFiltered: object.int("totalNotFiltered") ?? total,
             books: books
         )
+        // A field only NextGen's rows have. The row itself tells, so the first sync (before the
+        // server's product is stored) reads the dates correctly too.
+        page.dateAddedIsLastModified = rows.contains { $0.raw["internal_identifiers"] != nil }
+        return page
     }
 
     func parseRow(_ row: JSONObject) throws -> RemoteBook {

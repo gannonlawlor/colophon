@@ -118,6 +118,9 @@ public struct CWAClient: Sendable {
 
     /// One page of `/ajax/listbooks` in the server's default order (date added, newest first).
     /// The `sort` parameter is never sent: it is buggy on CWA 4.0.8 and the app sorts locally.
+    ///
+    /// NextGen's listing lacks the date added; it is read separately for an unsearched page. A
+    /// searched page keeps the modification times there (`book(id:titleHints:)` corrects its one book).
     public func listBooks(offset: Int, limit: Int = CWAClient.listPageSize, search: String? = nil) async throws -> BookListPage {
         var query = [
             URLQueryItem(name: "offset", value: String(max(0, offset))),
@@ -125,14 +128,16 @@ public struct CWAClient: Sendable {
         ]
         if let search, !search.isEmpty { query.append(URLQueryItem(name: "search", value: search)) }
         let response = try await session.send(HTTPRequest(path: "/ajax/listbooks", query: query, expects: .json))
-        return try ListBooksParser().parse(response.body)
+        let page = try ListBooksParser().parse(response.body)
+        guard page.dateAddedIsLastModified, search?.isEmpty != false else { return page }
+        return try await withDatesAdded(page, offset: max(0, offset), limit: max(1, limit))
     }
 
     /// `/ajax/book/<uuid>` (HTTP Basic): formats with sizes, publication date, rating and
     /// last-modified for one book. `nil` when the server does not know the uuid.
     public func bookDetails(uuid: String) async throws -> RemoteBookDetails? {
         let encoded = uuid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? uuid
-        let response = try await session.send(HTTPRequest(path: "/ajax/book/\(encoded)", auth: .basic, expects: .json))
+        let response = try await sendBasic(HTTPRequest(path: "/ajax/book/\(encoded)", auth: .basic, expects: .json))
         guard let details = try BookDetailsParser().parse(response.body) else { return nil }
         // The server matches the uuid as a prefix; make sure this is the requested book.
         return details.uuid == uuid ? details : nil
@@ -237,7 +242,7 @@ public struct CWAClient: Sendable {
             // A server without Magic Shelves (CWA before 4.0) answers the index with the catch-all
             // route's redirect to the trailing-slash path: the absence the capability probe also
             // reads (API_NOTES §14.1). This sync can run before the first probe, so it reads it too.
-            response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .any))
+            response = try await sendBasic(HTTPRequest(path: path, auth: .basic, expects: .any))
             if response.isRedirect {
                 guard Self.outcome(ofRead: response, path: path, expecting: .xml) == .absent else {
                     throw CWAError.unsupportedServer("unexpected redirect to \(response.header("location") ?? "?")")
@@ -245,7 +250,7 @@ public struct CWAClient: Sendable {
                 return []
             }
         } else {
-            response = try await session.send(HTTPRequest(path: path, auth: .basic, expects: .xml))
+            response = try await sendBasic(HTTPRequest(path: path, auth: .basic, expects: .xml))
         }
         if kind == .magic, ResponseClassifier.looksLikeLoginPage(response) {
             throw CWAError.unauthorized(.invalidCredentials)
@@ -262,7 +267,7 @@ public struct CWAClient: Sendable {
 
     private func opdsBookPage(path: String, offset: Int) async throws -> OPDSBookPage {
         let query = offset > 0 ? [URLQueryItem(name: "offset", value: String(offset))] : []
-        let response = try await session.send(HTTPRequest(path: path, query: query, auth: .basic, expects: .xml))
+        let response = try await sendBasic(HTTPRequest(path: path, query: query, auth: .basic, expects: .xml))
         let feed = try OPDSParser().parse(response.body)
         return OPDSBookPage(
             books: feed.entries.compactMap(OPDSBookEntry.init(entry:)),
@@ -284,6 +289,24 @@ extension CWAClient {
     /// Whether `/ajax/book/<uuid>` (HTTP Basic) can be used for book details; otherwise the
     /// details pass reads `/book/<id>` pages.
     public var supportsDetailsRoute: Bool { session.basicRoutesUsable && capabilities.bookDetailsRoute != false }
+
+    /// Sends an HTTP Basic route. NextGen accepts a gateway's sign-in header on these routes only
+    /// when its administrator says so ("Accept the header for OPDS and KOReader too"); a header
+    /// sign-in refused here is still signed in everywhere else, so the client stops using the
+    /// Basic routes and callers read the HTML pages instead.
+    func sendBasic(_ request: HTTPRequest) async throws -> HTTPResponse {
+        do {
+            return try await session.send(request)
+        } catch let error as CWAError {
+            if case .unauthorized = error, session.basicPolicy == .headers {
+                var known = capabilities
+                known.opdsFeeds = false
+                known.bookDetailsRoute = false
+                capabilities = known
+            }
+            throw error
+        }
+    }
 
     /// The account name on `/me` (session auth): the check for a header-only or browser sign-in.
     /// Throws `unauthorized` when the request is not signed in.

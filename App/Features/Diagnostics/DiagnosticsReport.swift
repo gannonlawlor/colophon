@@ -76,6 +76,8 @@ struct DiagnosticsReport: Encodable, Sendable {
     }
 
     struct ServerSummary: Encodable, Sendable {
+        /// cwa / nextGen.
+        var product: String?
         var version: String?
         /// tested / untested / unsupported.
         var compatibility: String?
@@ -301,6 +303,7 @@ enum DiagnosticsReportBuilder {
         }
 
         let server = DiagnosticsReport.ServerSummary(
+            product: snapshot.serverVersion?.product.rawValue,
             version: snapshot.serverVersion?.description,
             compatibility: snapshot.serverVersion?.compatibility.rawValue,
             permissions: snapshot.permissions?.roleNames,
@@ -417,9 +420,9 @@ enum DiagnosticsReportBuilder {
         case .needsGrant: "needsGrant"
         case .unsupported: "unsupported"
         }
-        // The grant stores `ServerVersion.description`; only a value that parses back is written.
+        // The grant stores `ServerVersion.storageKey`; only a value that parses back is written.
         return .init(decision: decision, granted: grant != nil,
-                     grantedForVersion: grant.flatMap { ServerVersion($0.version)?.description },
+                     grantedForVersion: grant.flatMap { ServerVersion($0.version)?.storageKey },
                      grantedAt: grant?.grantedAt)
     }
 

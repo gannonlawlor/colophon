@@ -1,8 +1,49 @@
 import Foundation
 
-/// A parsed CWA version (`"CWA/v4.0.8"`).
+/// Which server of the Calibre-Web family answers. Each has its own version numbers, so versions of
+/// different products are never compared by number, and each has its own tested versions.
+public enum ServerProduct: String, Sendable, Equatable, CaseIterable {
+    /// Calibre-Web-Automated (`crocodilestick/Calibre-Web-Automated`): `/health` says `CWA/v4.0.8`.
+    case cwa
+    /// Calibre-Web-NextGen (`new-usemame/Calibre-Web-NextGen`), a CWA fork that kept CWA 4.x's
+    /// routes: `/health` says `Calibre-Web-NextGen/v4.1.121`.
+    case nextGen
+
+    /// The product token in `/health`'s version string.
+    var token: String {
+        switch self {
+        case .cwa: "CWA"
+        case .nextGen: "Calibre-Web-NextGen"
+        }
+    }
+
+    /// The full name, for sentences.
+    public var name: String {
+        switch self {
+        case .cwa: "Calibre-Web-Automated"
+        case .nextGen: "Calibre-Web-NextGen"
+        }
+    }
+
+    /// The name next to a version number ("CWA 4.0.8", "NextGen 4.1.121").
+    public var shortName: String {
+        switch self {
+        case .cwa: "CWA"
+        case .nextGen: "NextGen"
+        }
+    }
+
+    /// The major version whose routes this client speaks.
+    var supportedMajor: Int { 4 }
+
+    /// "4.x".
+    public var supportedSeries: String { "\(supportedMajor).x" }
+}
+
+/// A parsed server version (`"CWA/v4.0.8"`, `"Calibre-Web-NextGen/v4.1.121"`).
 public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConvertible {
     public var raw: String
+    public var product: ServerProduct
     public var major: Int
     public var minor: Int
     public var patch: Int
@@ -13,14 +54,20 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         ServerVersion(raw: "CWA/v4.0.6", major: 4, minor: 0, patch: 6),
         ServerVersion(raw: "CWA/v4.0.7", major: 4, minor: 0, patch: 7),
         ServerVersion(raw: "CWA/v4.0.8", major: 4, minor: 0, patch: 8),
+        ServerVersion(raw: "Calibre-Web-NextGen/v4.1.121", product: .nextGen, major: 4, minor: 1, patch: 121),
     ]
 
-    /// The newest tested version, where one version is named (the test server runs it).
-    public static let tested = testedVersions.max()!
+    /// The tested versions of one product, oldest first.
+    public static func testedVersions(of product: ServerProduct) -> [ServerVersion] {
+        testedVersions.filter { $0.product == product }.sorted()
+    }
 
-    /// The tested versions in words: "4.0.6, 4.0.7 and 4.0.8".
-    public static var testedVersionsText: String {
-        let names = testedVersions.sorted().map(\.description)
+    /// The newest tested CWA version, where one version is named (the test server runs it).
+    public static let tested = testedVersions(of: .cwa).last!
+
+    /// The tested versions of a product in words: "4.0.6, 4.0.7 and 4.0.8".
+    public static func testedVersionsText(of product: ServerProduct) -> String {
+        let names = testedVersions(of: product).map(\.description)
         guard names.count > 1 else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " and " + names.last!
     }
@@ -28,20 +75,24 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     /// Exactly a version the contract suite passes on.
     public var isTested: Bool { Self.testedVersions.contains(self) }
 
-    public init(raw: String, major: Int, minor: Int, patch: Int) {
+    public init(raw: String, product: ServerProduct = .cwa, major: Int, minor: Int, patch: Int) {
         self.raw = raw
+        self.product = product
         self.major = major
         self.minor = minor
         self.patch = patch
     }
 
-    /// Parses `CWA/v4.0.8`, `v4.0.8`, `4.0`. Returns `nil` for non-CWA strings.
+    /// Parses `CWA/v4.0.8`, `Calibre-Web-NextGen/v4.1.121`, `v4.0.8`, `4.0` (no product: CWA).
+    /// Returns `nil` for other products' strings.
     public init?(_ raw: String) {
         var text = raw.trimmingCharacters(in: .whitespaces)
-        if text.lowercased().hasPrefix("cwa/") {
-            text = String(text.dropFirst(4))
-        } else if text.contains("/") {
-            return nil
+        var product = ServerProduct.cwa
+        if let slash = text.firstIndex(of: "/") {
+            let token = text[..<slash].lowercased()
+            guard let match = ServerProduct.allCases.first(where: { $0.token.lowercased() == token }) else { return nil }
+            product = match
+            text = String(text[text.index(after: slash)...])
         }
         if text.lowercased().hasPrefix("v") { text = String(text.dropFirst()) }
         let numbers = text.split(separator: ".").map { part in
@@ -49,22 +100,33 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
         }
         guard let major = numbers.first, major >= 0 else { return nil }
         self.init(
-            raw: raw, major: major,
+            raw: raw, product: product, major: major,
             minor: numbers.count > 1 ? max(numbers[1], 0) : 0,
             patch: numbers.count > 2 ? max(numbers[2], 0) : 0
         )
     }
 
+    /// By number within a product; products keep a fixed order (a comparison across products says
+    /// nothing about age, so check `product` before comparing).
     public static func < (lhs: ServerVersion, rhs: ServerVersion) -> Bool {
-        (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
+        guard lhs.product == rhs.product else { return lhs.product.rawValue < rhs.product.rawValue }
+        return (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
     }
 
+    /// The number alone ("4.0.8").
     public var description: String { "\(major).\(minor).\(patch)" }
+
+    /// The product and the number, as the app shows it ("CWA 4.0.8", "NextGen 4.1.121").
+    public var displayName: String { "\(product.shortName) \(description)" }
+
+    /// The form stored with a profile; parses back to an equal version. CWA's is the bare number
+    /// (as stored before other products were known).
+    public var storageKey: String { product == .cwa ? description : "\(product.token)/\(description)" }
 
     /// How well this client is expected to work with the version.
     public var compatibility: Compatibility {
         if isTested { return .tested }
-        return major == Self.tested.major ? .untested : .unsupported
+        return major == product.supportedMajor ? .untested : .unsupported
     }
 
     public enum Compatibility: String, Sendable {
@@ -77,7 +139,7 @@ public struct ServerVersion: Sendable, Equatable, Comparable, CustomStringConver
     }
 
     public static func == (lhs: ServerVersion, rhs: ServerVersion) -> Bool {
-        (lhs.major, lhs.minor, lhs.patch) == (rhs.major, rhs.minor, rhs.patch)
+        (lhs.product, lhs.major, lhs.minor, lhs.patch) == (rhs.product, rhs.major, rhs.minor, rhs.patch)
     }
 }
 

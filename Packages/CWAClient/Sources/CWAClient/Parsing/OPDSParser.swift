@@ -101,16 +101,22 @@ private final class OPDSParserDelegate: NSObject, XMLParserDelegate {
     private var text = ""
     private var inAuthor = false
 
-    private static func localName(_ qualified: String) -> String {
-        qualified.split(separator: ":").last.map(String.init) ?? qualified
+    /// The Atom element's name, or `nil` for an extension element. Atom is the feeds' default
+    /// namespace, so its elements have no prefix. An extension can reuse a name: NextGen's
+    /// `<calibre:id>6</calibre:id>` follows the entry's own `<id>` and must not replace it. Only the
+    /// Dublin Core language (`dcterms:language`) is read from an extension.
+    private static func fieldName(_ qualified: String) -> String? {
+        guard let colon = qualified.firstIndex(of: ":") else { return qualified }
+        let local = String(qualified[qualified.index(after: colon)...])
+        return local == "language" ? local : nil
     }
 
     func parser(
         _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
         qualifiedName qName: String?, attributes: [String: String] = [:]
     ) {
-        let name = Self.localName(elementName)
         text = ""
+        guard let name = Self.fieldName(elementName) else { return }
         switch name {
         case "feed":
             sawFeed = true
@@ -143,10 +149,9 @@ private final class OPDSParserDelegate: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
-        let name = Self.localName(elementName)
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { text = "" }
-        guard current != nil else { return }
+        guard current != nil, let name = Self.fieldName(elementName) else { return }
         switch name {
         case "entry":
             if let entry = current { entries.append(entry) }

@@ -23,7 +23,8 @@ struct CWASendContractTests {
         let books = try await client.listBooks(offset: 0, limit: 1)
         let book = try #require(books.books.first)
         let page = try await client.ereaderSendPage(bookID: book.id)
-        #expect(!page.options.isEmpty, "the page lists the formats even without SMTP")
+        let hidesSending = ContractEnvironment.expectedVersion.product == .nextGen
+        #expect(page.options.isEmpty == hidesSending, "CWA lists the formats even without SMTP; NextGen then offers no sending")
         #expect(page.options.allSatisfy { $0.format == $0.format.lowercased() && !$0.label.isEmpty })
         await ContractContext.shared.saveCookies()
     }
@@ -33,7 +34,8 @@ struct CWASendContractTests {
         let books = try await client.listBooks(offset: 0, limit: 1)
         let book = try #require(books.books.first)
         let page = try await client.ereaderSendPage(bookID: book.id)
-        let option = try #require(page.options.first)
+        let option = ContractEnvironment.expectedVersion.product == .nextGen
+            ? EReaderSendOption(format: "epub", convert: 0, label: "") : try #require(page.options.first)
         let tasksBefore = try await client.serverTasks().filter(\.isEmail).count
         let answer = try await client.sendToEReader(bookID: book.id, format: option.format, convert: option.convert)
         guard case .refused(let message) = answer else {

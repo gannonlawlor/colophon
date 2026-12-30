@@ -35,7 +35,7 @@ public enum CustomColumnRules {
 
     /// The items of a multi-value listing value.
     public static func items(_ value: String) -> [String] {
-        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     /// The listing form of multi-value items.

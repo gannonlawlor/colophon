@@ -92,6 +92,9 @@ public struct BookListPage: Sendable, Equatable {
     /// Number of books in the library.
     public var totalNotFiltered: Int
     public var books: [RemoteBook]
+    /// Calibre-Web-NextGen's listing carries the last modification in the field CWA fills with
+    /// the date added, so `dateAdded` of these books is not yet right (`CWAClient+DateAdded`).
+    var dateAddedIsLastModified = false
 
     public init(total: Int, totalNotFiltered: Int, books: [RemoteBook]) {
         self.total = total

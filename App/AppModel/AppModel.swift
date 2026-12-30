@@ -750,7 +750,7 @@ final class AppModel {
             account.capabilities = found
             client.capabilities = found
             self.keepAccount(account)
-            self.logger.notice("Server capabilities probed for CWA \(info.version.description, privacy: .public) (complete: \(found.isComplete))")
+            self.logger.notice("Server capabilities probed for \(info.version.displayName, privacy: .public) (complete: \(found.isComplete))")
         }
     }
 
@@ -767,7 +767,7 @@ final class AppModel {
         }
         if let reason = reachability.writeBlockReason { return .failed(reason) }
         guard info.version.appCompatibility == .untested else {
-            return .failed("Editing can only be turned on for a CWA \(ServerVersion.tested.major).x server.")
+            return .failed("Editing can only be turned on for a server version Colophon can connect to.")
         }
         guard info.permissions.canEdit, capabilities.singleFieldEdits != false else {
             return .failed("The check needs an account with the edit permission on a server with CWA’s edit routes. This account or server has neither, so editing can’t be turned on.")
@@ -776,9 +776,9 @@ final class AppModel {
         // The book's modification time changed: store the server's state of it.
         _ = try? await BookEditor(remote: session.client, store: store).load(bookID: plan.bookID, titleHints: [plan.title])
         if outcome.passed, var account = self.session?.account {
-            account.writeAccess = WriteAccessGrant(version: info.version.description, checkedBookID: plan.bookID)
+            account.writeAccess = WriteAccessGrant(version: info.version.storageKey, checkedBookID: plan.bookID)
             keepAccount(account)
-            logger.notice("Editing turned on for CWA \(info.version.description, privacy: .public)")
+            logger.notice("Editing turned on for \(info.version.displayName, privacy: .public)")
         }
         return outcome
     }

@@ -222,7 +222,7 @@ private struct ValidatedSummary: View {
     let result: ConnectionViewModel.Validated
 
     var body: some View {
-        LabeledContent("Server", value: "CWA \(result.info.version.description)")
+        LabeledContent("Server", value: result.info.version.displayName)
             .accessibilityIdentifier("connection.version")
         if result.info.version.compatibility == .untested {
             Label(ServerSupport.untested(result.info.version), systemImage: "exclamationmark.triangle")

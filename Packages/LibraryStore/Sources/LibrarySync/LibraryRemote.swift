@@ -58,11 +58,21 @@ extension CWAClient: LibraryRemote {
     }
 
     public func fetchShelves() async throws -> [RemoteShelf] {
-        supportsFeeds ? try await shelves() : try await htmlShelves()
+        guard supportsFeeds else { return try await htmlShelves() }
+        do {
+            return try await shelves()
+        } catch where !supportsFeeds { // just refused (a header sign-in on NextGen)
+            return try await htmlShelves()
+        }
     }
 
     public func fetchShelfBooks(_ shelf: RemoteShelf) async throws -> [OPDSBookEntry] {
-        supportsFeeds ? try await shelfBooks(shelf) : try await htmlShelfBooks(shelf)
+        guard supportsFeeds else { return try await htmlShelfBooks(shelf) }
+        do {
+            return try await shelfBooks(shelf)
+        } catch where !supportsFeeds {
+            return try await htmlShelfBooks(shelf)
+        }
     }
 }
 

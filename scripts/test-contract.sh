@@ -45,7 +45,11 @@ CACHE_DIR="${COLOPHON_CACHE_DIR:-$ROOT/.cache}"
 mkdir -p "$CACHE_DIR"
 export CWA_CONTRACT_URL="${CWA_URL}"
 # The version the server runs, for the tests that check what /health reports.
-export CWA_CONTRACT_VERSION="$CWA_VERSION"
+# A NextGen tag (`ng-v4.1.121`) is written the way NextGen's /health says it.
+case "$CWA_VERSION" in
+  ng-*) export CWA_CONTRACT_VERSION="Calibre-Web-NextGen/${CWA_VERSION#ng-}" ;;
+  *) export CWA_CONTRACT_VERSION="$CWA_VERSION" ;;
+esac
 export CWA_CONTRACT_USER="${CWA_EDITOR_USER}"
 export CWA_CONTRACT_PASSWORD="${CWA_EDITOR_PASSWORD}"
 export CWA_CONTRACT_PROBE_USER="${CWA_PROBE_USER:-}"

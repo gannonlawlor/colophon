@@ -24,6 +24,13 @@ public struct RequestBuilder: Sendable {
         if let accept = Self.accept(for: request.expects) {
             urlRequest.setValue(accept, forHTTPHeaderField: "Accept")
         }
+        if request.expects == .html {
+            // Fetch Metadata: the page is read by a program, not opened in a browser tab. NextGen
+            // sends browser navigations (`Accept: text/html` without this) from /login to its new
+            // web app at /app/, which has no form to sign in with. CWA ignores the header; `Accept`
+            // stays, because sign-in gateways decide by it.
+            urlRequest.setValue("empty", forHTTPHeaderField: "Sec-Fetch-Dest")
+        }
 
         switch request.body {
         case .none:

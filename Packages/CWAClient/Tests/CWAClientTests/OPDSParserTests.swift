@@ -58,6 +58,45 @@ struct OPDSParserTests {
         #expect(shelves.contains { $0.name == "Doyle (magic)" && $0.id == 6 })
     }
 
+    /// NextGen's entries carry `<calibre:id>` after the Atom `<id>` (recorded shape, 4.1.121). Read as
+    /// the entry's id, it made every book in every feed unreadable.
+    @Test func nextGenExtensionElementsDoNotReplaceAtomOnes() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom" xmlns:dcterms="http://purl.org/dc/terms/"
+              xmlns:calibre="http://calibre.kovidgoyal.net/2009/metadata" xmlns:cwng="urn:cwng:opds:1">
+          <entry>
+            <title>A Study in Scarlet</title>
+            <id>urn:uuid:54477ba1-3c78-4d38-b906-26ba7ca3150e</id>
+            <calibre:id>6</calibre:id>
+            <cwng:read_status>unread</cwng:read_status>
+            <author><name>Arthur Conan Doyle</name></author>
+            <published>1995-04-02T00:00:00+00:00</published>
+            <dcterms:language>eng</dcterms:language>
+            <calibre:series>Sherlock Holmes</calibre:series>
+            <dcterms:title>Not the title</dcterms:title>
+            <link rel="http://opds-spec.org/acquisition" href="/opds/download/6/epub/"
+                  length="384242" mtime="2026-12-30T15:56:30+00:00" type="application/epub+zip"/>
+          </entry>
+        </feed>
+        """
+        let entry = try #require(try OPDSParser().parse(Data(xml.utf8)).entries.first)
+        let book = try #require(OPDSBookEntry(entry: entry))
+        #expect(book.uuid == "54477ba1-3c78-4d38-b906-26ba7ca3150e")
+        #expect(book.bookID == 6)
+        #expect(book.title == "A Study in Scarlet")
+        #expect(book.languageCodes == ["eng"])
+        #expect(book.formats.map(\.format) == ["EPUB"])
+    }
+
+    @Test func nextGenSmartShelfSuffixIsStripped() throws {
+        let entry = OPDSEntry(id: "/opds/magicshelf/8", title: "⏰ Recently Added (Smart shelves)", authors: [], published: nil,
+                              updated: nil, languages: [], categories: [], summary: nil, links: [])
+        let shelf = try #require(RemoteShelf(entry: entry, kind: .magic))
+        #expect(shelf.name == "Recently Added")
+        #expect(shelf.icon == "⏰")
+    }
+
     @Test func shelfContents() throws {
         let feed = try OPDSParser().parse(try Fixtures.data("shelves/opds_shelf_1.xml"))
         let books = feed.entries.compactMap(OPDSBookEntry.init(entry:))

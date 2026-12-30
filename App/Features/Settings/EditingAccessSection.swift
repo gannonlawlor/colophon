@@ -11,7 +11,7 @@ struct ServerAndEditingSettingsView: View {
         Form {
             if let info = app.serverInfo {
                 Section("Server") {
-                    LabeledContent("Version", value: "CWA \(info.version.description)")
+                    LabeledContent("Version", value: info.version.displayName)
                     NavigationLink {
                         AccountFeaturesView()
                     } label: {
@@ -30,7 +30,7 @@ struct ServerAndEditingSettingsView: View {
         guard let info = serverInfo else { return "" }
         switch WriteAccessPolicy.decide(version: info.version, grant: writeAccess, compatibility: info.version.appCompatibility) {
         case .allowed where info.version.appCompatibility == .tested:
-            return "CWA \(info.version.description)"
+            return info.version.displayName
         case .allowed:
             return "Editing On"
         default:
@@ -55,7 +55,7 @@ struct EditingAccessSection: View {
                     case .allowed where info.version.appCompatibility == .tested:
                         Label("Tested with Colophon", systemImage: "checkmark.seal")
                     case .allowed:
-                        Label("Editing is on for CWA \(info.version.description)", systemImage: "pencil.circle")
+                        Label("Editing is on for \(info.version.displayName)", systemImage: "pencil.circle")
                             .accessibilityIdentifier("settings.editingOn")
                         // Presentations hang on the buttons: attached to the Section inside the
                         // Settings list, SwiftUI never presented them.
@@ -89,7 +89,7 @@ struct EditingAccessSection: View {
                 Text("Editing")
             } footer: {
                 if app.isUntestedServer {
-                    Text("Colophon was tested with CWA \(ServerSupport.testedVersion). On another version, changes stay off until you turn editing on. Colophon first makes one small change to a book and undoes it, to check that changes arrive and can be verified. Editing is turned on for this version only: after a server update, Colophon asks again.")
+                    Text("Colophon was tested with \(ServerSupport.testedVersions). On another version, changes stay off until you turn editing on. Colophon first makes one small change to a book and undoes it, to check that changes arrive and can be verified. \(ServerSupport.grantScope(app.serverInfo?.version))")
                         .accessibilityIdentifier("settings.editingExplanation")
                 }
             }
@@ -191,7 +191,7 @@ struct ServerFeaturesView: View {
                 }
             } footer: {
                 if let version = capabilities.version {
-                    Text("Checked on CWA \(version.description), \(capabilities.probedAt.formatted(date: .abbreviated, time: .shortened)). Colophon checks again when the server’s version changes. Only reading requests are used.")
+                    Text("Checked on \(version.displayName), \(capabilities.probedAt.formatted(date: .abbreviated, time: .shortened)). Colophon checks again when the server’s version changes. Only reading requests are used.")
                 } else {
                     Text("Not checked yet. Colophon checks after the first sync, using only reading requests.")
                 }

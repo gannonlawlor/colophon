@@ -37,6 +37,16 @@ cmd="$1"; shift
 
 slug() { echo "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n' '-'; }
 
+# The image behind a tag. `ng-<tag>` is Calibre-Web-NextGen, `cw-<tag>` is stock Calibre-Web
+# (linuxserver.io's image; the project publishes none); a plain tag is Calibre-Web-Automated.
+image_for() {
+  case "$1" in
+    ng-*) echo "$NEXTGEN_IMAGE_REPO:${1#ng-}" ;;
+    cw-*) echo "$STOCK_IMAGE_REPO:${1#cw-}" ;;
+    *) echo "$IMAGE_REPO:$1" ;;
+  esac
+}
+
 port_for() {
   local tag="$1" port
   port="$(awk -v t="$tag" '$1 == t { print $2 }' "$VERSIONS_FILE" 2>/dev/null || true)"
@@ -55,6 +65,10 @@ names() {
   VOLUMES=("$CONTAINER-config" "$CONTAINER-library" "$CONTAINER-ingest")
   PORT="${MATRIX_PORT:-$(port_for "$tag")}"
   URL="http://127.0.0.1:$PORT"
+  IMAGE="$(image_for "$tag")"
+  # Where seed.py finds calibredb: in the server's container, or (stock) in a one-off container of
+  # this image on the same library volume ("<image> <volume>").
+  case "$tag" in cw-*) TOOLS="'$CWA_IMAGE ${VOLUMES[1]}'" ;; *) TOOLS="" ;; esac
   CACHE_DIR="$root/.cache/matrix/$s"
   if [[ "$CONTAINER" == "$CWA_CONTAINER" || "$PORT" == "$CWA_HOST_PORT" ]]; then
     echo "Refusing: $tag would reuse the everyday test server's container or port." >&2; exit 1
@@ -91,10 +105,26 @@ wait_ready() {
   done
 }
 
+# Stock Calibre-Web starts without a library and asks for one in its web wizard. Give it an empty
+# calibre library (made with the CWA image's calibredb: the stock image has no calibre) and turn
+# uploads on, as an administrator would. Runs once, on a fresh server.
+configure_stock() {
+  if docker exec "$CONTAINER" test -f /calibre-library/metadata.db; then return 0; fi
+  docker run --rm --label "$LABEL=cwa-matrix" -v "${VOLUMES[1]}:/calibre-library" --entrypoint sh "$CWA_IMAGE" \
+    -c '/app/calibre/calibredb list --with-library=/calibre-library >/dev/null && chown -R 1000:1000 /calibre-library'
+  docker exec -u abc "$CONTAINER" python3 -c "
+import sqlite3
+c = sqlite3.connect('/config/app.db')
+c.execute(\"update settings set config_calibre_dir='/calibre-library', config_uploading=1\")
+c.commit()"
+  docker restart -t 45 "$CONTAINER" >/dev/null
+  wait_ready
+}
+
 up() {
   names "$1"; require_ours
   if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
-    docker image inspect "$IMAGE_REPO:$1" >/dev/null 2>&1 || docker pull -q "$IMAGE_REPO:$1" >/dev/null
+    docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull -q "$IMAGE" >/dev/null
     local instance_label=()
     [[ -n "${MATRIX_INSTANCE:-}" ]] && instance_label=(--label "$LABEL.instance=$MATRIX_INSTANCE")
     for v in "${VOLUMES[@]}"; do docker volume create --label "$LABEL=cwa-matrix" ${instance_label[@]+"${instance_label[@]}"} "$v" >/dev/null; done
@@ -104,14 +134,15 @@ up() {
       -e PUID=1000 -e PGID=1000 -e TZ=Etc/UTC -e NETWORK_SHARE_MODE=false \
       -p "127.0.0.1:${PORT}:8083" \
       -v "${VOLUMES[0]}:/config" -v "${VOLUMES[1]}:/calibre-library" -v "${VOLUMES[2]}:/cwa-book-ingest" \
-      "$IMAGE_REPO:$1" >/dev/null
-    echo "Created $CONTAINER ($IMAGE_REPO:$1) on $URL"
+      "$IMAGE" >/dev/null
+    echo "Created $CONTAINER ($IMAGE) on $URL"
   fi
   docker start "$CONTAINER" >/dev/null
   wait_ready
   # A real deployment bind-mounts an ingest folder owned by PUID; a fresh named volume is owned by
   # root, and CWA 3.x does not hand it to its `abc` user (4.x does). The seed's ingest copies need it.
   docker exec "$CONTAINER" chown abc:abc /cwa-book-ingest
+  case "$1" in cw-*) configure_stock ;; esac
   mkdir -p "$CACHE_DIR"
   echo "$CONTAINER ready on $URL"
 }
@@ -124,6 +155,7 @@ export CWA_URL=$URL
 export COLOPHON_CWA_CONTAINER=$CONTAINER
 export COLOPHON_CACHE_DIR=$CACHE_DIR
 export CWA_CONTRACT_CACHE_DIR=$CACHE_DIR
+export COLOPHON_CALIBRE_TOOLS=$TOOLS
 EOF
 }
 
@@ -182,8 +214,8 @@ check() {
   if [[ "${KEEP:-0}" != 1 ]]; then
     remove "$tag"
     # MATRIX_REMOVE_IMAGES=1 also deletes the image (2.3–2.8 GB each in colima), never the everyday server's.
-    if [[ "${MATRIX_REMOVE_IMAGES:-0}" == 1 && "$IMAGE_REPO:$tag" != "$CWA_IMAGE" ]]; then
-      docker image rm "$IMAGE_REPO:$tag" >/dev/null && echo "Removed image $IMAGE_REPO:$tag"
+    if [[ "${MATRIX_REMOVE_IMAGES:-0}" == 1 && "$IMAGE" != "$CWA_IMAGE" ]]; then
+      docker image rm "$IMAGE" >/dev/null && echo "Removed image $IMAGE"
     fi
   fi
   echo "Log: $log"

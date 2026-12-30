@@ -30,7 +30,7 @@ extension KoboSyncError: LocalizedError {
         case .bookNotFound: "The server does not know this book."
         case .blockedByGateway(let host): Self.gatewayMessage(host)
         case .tokenPageChangesLibrary(let version):
-            "On CWA \(version) the server converts every book in the library for Kobo when its token page is opened, so Colophon does not open it. Paste the token from the web interface (Profile → Kobo Sync Token) in Settings → Kobo Sync."
+            "On \(version.displayName) the server converts every book in the library for Kobo when its token page is opened, so Colophon does not open it. Paste the token from the web interface (Profile → Kobo Sync Token) in Settings → Kobo Sync."
         }
     }
 }

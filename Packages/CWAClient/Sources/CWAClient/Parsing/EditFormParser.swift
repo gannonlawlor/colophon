@@ -183,12 +183,23 @@ public struct EditFormParser: Sendable {
         return result
     }
 
+    /// NextGen writes "Genre (comma separated)", translated, as the label of a column with several
+    /// values. The button that opens its value picker, when there is one, has the bare name.
+    private static func nextGenTextLabel(_ label: String, control: Element, form: Element) throws -> String {
+        let columnID = try control.attr("name").dropFirst("custom_column_".count)
+        if let name = try form.select("[data-column-id=\(columnID)][data-column-name]").first()?.attr("data-column-name"), !name.isEmpty {
+            return name
+        }
+        guard control.tagName() == "textarea", let hint = label.range(of: " (", options: .backwards) else { return label }
+        return String(label[..<hint.lowerBound])
+    }
+
     static func customColumns(in form: Element) throws -> [CustomColumnDefinition] {
         var result: [CustomColumnDefinition] = []
         for control in try form.select("[name^=custom_column_]") {
             let key = try control.attr("name")
             let id = try control.attr("id")
-            let label = (try? form.select("label[for=\(id.isEmpty ? key : id)]").first()?.text()) ?? key
+            var label = (try? form.select("label[for=\(id.isEmpty ? key : id)]").first()?.text()) ?? key
             let kind: CustomColumnDefinition.Kind
             if control.tagName() == "select" {
                 let values = try control.select("option").map { option in
@@ -196,6 +207,10 @@ public struct EditFormParser: Sendable {
                 }.filter { !$0.isEmpty }
                 kind = Set(values) == ["None", "True", "False"] || Set(values) == ["True", "False"]
                     ? .bool : .enumeration(options: values)
+            } else if control.hasAttr("data-custom-column-text") {
+                // NextGen: text columns are marked, and one with several values is a textarea too.
+                kind = .text
+                label = try Self.nextGenTextLabel(label, control: control, form: form)
             } else if control.tagName() == "textarea" {
                 kind = .comments
             } else if try control.attr("type") == "number" {

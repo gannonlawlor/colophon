@@ -84,9 +84,11 @@ public final class ServerCapabilityBox: @unchecked Sendable {
 }
 
 /// The user's permission to write to a server version Colophon has not been tested with, given
-/// after the write self-check passed. Stored per profile; it covers exactly one version.
+/// after the write self-check passed. Stored per profile. It covers exactly one version of CWA, and
+/// one minor series (4.1.x) of NextGen, which ships several patch releases a day: asking after each
+/// would teach people to skip the check. Every write is read back either way.
 public struct WriteAccessGrant: Codable, Sendable, Equatable {
-    /// The version (`ServerVersion.description`, e.g. "4.1.0") editing was turned on for.
+    /// The version (`ServerVersion.storageKey`, e.g. "4.1.0") editing was turned on for.
     public var version: String
     public var grantedAt: Date
     /// The book the self-check used, for the record.
@@ -99,7 +101,11 @@ public struct WriteAccessGrant: Codable, Sendable, Equatable {
     }
 
     public func covers(_ version: ServerVersion) -> Bool {
-        self.version == version.description
+        guard let granted = ServerVersion(self.version), granted.product == version.product else { return false }
+        switch version.product {
+        case .cwa: return granted == version
+        case .nextGen: return (granted.major, granted.minor) == (version.major, version.minor)
+        }
     }
 }
 
@@ -147,11 +153,11 @@ public enum WriteAccessPolicy {
         case .versionUnknown:
             return "Colophon hasn’t read the server’s version yet. Changes stay off until it has."
         case .needsGrant(let version, let previous?):
-            return "The server was updated to CWA \(version.description) (editing was on for \(previous)). Colophon hasn’t been tested with this version, so changes are off until you turn editing on again in Settings."
+            return "The server was updated to \(version.displayName) (editing was on for \(ServerVersion(previous).map { $0.product == version.product ? $0.description : $0.displayName } ?? previous)). Colophon hasn’t been tested with this version, so changes are off until you turn editing on again in Settings."
         case .needsGrant(let version, nil):
-            return "Colophon hasn’t been tested with CWA \(version.description), so changes are off. You can turn editing on in Settings after a quick check."
+            return "Colophon hasn’t been tested with \(version.displayName), so changes are off. You can turn editing on in Settings after a quick check."
         case .unsupported(let version):
-            return "Colophon doesn’t support CWA \(version.description). You can still browse, but changes are off."
+            return "Colophon doesn’t support \(version.displayName). You can still browse, but changes are off."
         }
     }
 }

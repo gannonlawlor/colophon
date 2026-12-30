@@ -24,6 +24,10 @@ public struct ShelfSettings: Sendable, Equatable {
     public var koboSync: Bool?
     /// Whether the form offered the public checkbox at all.
     public var offersPublic: Bool
+    /// Every other field of the form with its current value, sent back unchanged. NextGen has a
+    /// marker without which it ignores a cleared public checkbox, and an "Expose this shelf in my
+    /// OPDS feed" checkbox that a form without it would clear.
+    public var otherFields: [FormField] = []
 
     public init(name: String, isPublic: Bool, koboSync: Bool?, offersPublic: Bool = true) {
         self.name = name
@@ -68,6 +72,7 @@ extension CWAClient {
         var fields = [FormField("title", settings.name)]
         if settings.isPublic { fields.append(FormField("is_public", "on")) }
         if settings.koboSync == true { fields.append(FormField("kobo_sync", "on")) }
+        fields += settings.otherFields
         return HTTPRequest(method: .post, path: path, body: .form(fields), expects: .html)
     }
 
@@ -184,11 +189,16 @@ public struct ShelfFormParser: Sendable {
         }
         let publicBox = try? document.select("form input[name=is_public]").first()
         let koboBox = try? document.select("form input[name=kobo_sync]").first()
-        return ShelfSettings(
+        var settings = ShelfSettings(
             name: (try? title.attr("value")) ?? "",
             isPublic: publicBox?.hasAttr("checked") ?? false,
             koboSync: koboBox.map { $0.hasAttr("checked") },
             offersPublic: publicBox != nil
         )
+        if let form = title.parents().first(where: { $0.tagName() == "form" }) {
+            let known: Set = ["csrf_token", "title", "is_public", "kobo_sync"]
+            settings.otherFields = ((try? EditFormParser.submittableFields(of: form)) ?? []).filter { !known.contains($0.name) }
+        }
+        return settings
     }
 }

@@ -2,6 +2,8 @@
 # `make test-matrix` checks every tag listed here, one at a time; test-server/matrix.sh reads the ports.
 # 4.0.8 is not listed: it is the everyday server (colophon-cwa-test, port 18083), checked by `make test-contract`.
 # A tag not listed here gets port 18099.
+# `ng-<tag>` is a Calibre-Web-NextGen release (NEXTGEN_IMAGE_REPO in cwa.env), `cw-<tag>` a stock
+# Calibre-Web release (STOCK_IMAGE_REPO).
 # tag    port
 v4.0.7   18091
 v4.0.6   18092
@@ -9,3 +11,5 @@ v4.0.3   18093
 v4.0.0   18094
 V3.1.4   18095
 V3.0.4   18096
+ng-v4.1.121 18097
+cw-0.6.28  18098

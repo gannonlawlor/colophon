@@ -209,7 +209,9 @@ extension CWAClient {
             let term = String(hint.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
             guard !term.isEmpty, tried.insert(term.lowercased()).inserted else { continue }
             let page = try await listBooks(offset: 0, limit: 1_000, search: term)
-            if let found = page.books.first(where: { $0.id == id }) { return found }
+            if let found = page.books.first(where: { $0.id == id }) {
+                return page.dateAddedIsLastModified ? try await withDateAdded(found) : found
+            }
         }
         var offset = 0
         while true {

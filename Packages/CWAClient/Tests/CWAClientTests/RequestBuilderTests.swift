@@ -63,6 +63,16 @@ struct RequestBuilderTests {
         #expect(request.httpShouldHandleCookies)
     }
 
+    /// NextGen redirects browser navigations from /login to its web app; pages are asked for as a
+    /// program does, with `Accept` unchanged (gateways decide by it).
+    @Test func pageRequestsSayTheyAreNotNavigations() {
+        let page = builder.urlRequest(for: HTTPRequest(path: "/login", auth: .none, expects: .html))
+        #expect(page.value(forHTTPHeaderField: "Sec-Fetch-Dest") == "empty")
+        #expect(page.value(forHTTPHeaderField: "Accept")?.hasPrefix("text/html") == true)
+        let json = builder.urlRequest(for: HTTPRequest(path: "/ajax/listbooks", expects: .json))
+        #expect(json.value(forHTTPHeaderField: "Sec-Fetch-Dest") == nil)
+    }
+
     @Test func formPostCarriesCSRFHeader() {
         let request = builder.urlRequest(
             for: HTTPRequest(method: .post, path: "/ajax/editbooks/title", body: .form([FormField("pk", "2"), FormField("value", "A & B")])),

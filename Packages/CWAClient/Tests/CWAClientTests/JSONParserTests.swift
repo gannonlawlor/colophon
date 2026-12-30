@@ -190,9 +190,9 @@ struct HealthTests {
 
     @Test func compatibility() throws {
         // The version matrix (docs/COMPATIBILITY.md): the contract suite passes on 4.0.6, 4.0.7 and 4.0.8.
-        #expect(ServerVersion.testedVersions.map(\.description) == ["4.0.6", "4.0.7", "4.0.8"])
+        #expect(ServerVersion.testedVersions(of: .cwa).map(\.description) == ["4.0.6", "4.0.7", "4.0.8"])
         #expect(ServerVersion.tested.description == "4.0.8", "the newest tested version")
-        #expect(ServerVersion.testedVersionsText == "4.0.6, 4.0.7 and 4.0.8")
+        #expect(ServerVersion.testedVersionsText(of: .cwa) == "4.0.6, 4.0.7 and 4.0.8")
         #expect(try #require(ServerVersion("CWA/v4.0.7")).compatibility == .tested)
         #expect(try #require(ServerVersion("CWA/v4.0.6")).compatibility == .tested)
         #expect(try #require(ServerVersion("CWA/v4.0.5")).compatibility == .untested)
@@ -202,6 +202,20 @@ struct HealthTests {
         #expect(try #require(ServerVersion("v5.0")).compatibility == .unsupported)
         #expect(ServerVersion("nginx/1.25") == nil)
         #expect(try #require(ServerVersion("CWA/v4.0.10")) > .tested)
+    }
+
+    /// NextGen names itself in /health; its numbers are its own and never read as CWA's.
+    @Test func nextGenVersionsAreKeptApartFromCWAs() throws {
+        let nextGen = try #require(ServerVersion("Calibre-Web-NextGen/v4.1.121"))
+        #expect(nextGen.product == .nextGen)
+        #expect(nextGen.displayName == "NextGen 4.1.121")
+        #expect(ServerVersion(nextGen.storageKey) == nextGen, "stored grants parse back")
+        #expect(ServerVersion("CWA/v4.1.121") != nextGen)
+        #expect(try #require(ServerVersion("Calibre-Web-NextGen/v4.0.8")).compatibility == .untested, "CWA 4.0.8 is tested, not NextGen's")
+        #expect(try #require(ServerVersion("Calibre-Web-NextGen/v5.0.0")).compatibility == .unsupported)
+        #expect(ServerVersion("CWA/v4.0.8")?.storageKey == "4.0.8", "as stored before NextGen was known")
+        #expect(!KoboToken.tokenPageIsReadOnly(on: try #require(ServerVersion("Calibre-Web-NextGen/v4.0.8"))))
+        #expect(KoboToken.tokenPageIsReadOnly(on: nextGen))
     }
 
     @Test func nonCWAHealthIsUnsupported() {

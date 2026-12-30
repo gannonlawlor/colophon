@@ -103,6 +103,8 @@ extension CWAClient {
             let outcome = Self.outcome(ofRead: response, path: request.path, expecting: request.expects)
             return (outcome, outcome == .present ? response : nil)
         } catch let error as CWAError {
+            // A header sign-in refused on the Basic routes only (NextGen's default): not usable.
+            if case .unauthorized = error, request.auth == .basic, session.basicPolicy == .headers { return (.absent, nil) }
             return (Self.outcome(of: error), nil)
         }
     }

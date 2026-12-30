@@ -215,7 +215,12 @@ public actor SyncEngine {
         // sizes come from the details pass alone, which then reads the books' HTML pages.
         let opdsPending = try store.syncValue(SyncStateKey.opdsResumeOffset) != nil
         if remote.supportsFeeds, fullRefresh || opdsPending {
-            report.opdsBooks = try await opdsPass(progress: progress)
+            do {
+                report.opdsBooks = try await opdsPass(progress: progress)
+            } catch where !remote.supportsFeeds {
+                // The server just refused this sign-in on the feeds: the details pass covers them.
+                try store.setSyncValue(nil, for: SyncStateKey.opdsResumeOffset)
+            }
         }
         guard includeDetails else { return report }
         let refs = fullRefresh ? try refreshCandidates() : try store.booksNeedingDetails(refreshBefore: nil)

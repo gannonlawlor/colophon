@@ -196,6 +196,20 @@ struct CapabilityTests {
         #expect(WriteAccessPolicy.blockReason(version: tested, grant: nil) == nil)
     }
 
+    /// NextGen ships several patch releases a day: a grant covers its minor series, and never CWA.
+    @Test func aNextGenGrantCoversItsMinorSeries() {
+        let granted = ServerVersion("Calibre-Web-NextGen/v4.1.200")!
+        let grant = WriteAccessGrant(version: granted.storageKey)
+        let later = ServerVersion("Calibre-Web-NextGen/v4.1.201")!
+        let nextSeries = ServerVersion("Calibre-Web-NextGen/v4.2.0")!
+        let cwa = ServerVersion("CWA/v4.1.200")!
+        #expect(WriteAccessPolicy.decide(version: later, grant: nil) == .needsGrant(version: later, previousGrant: nil))
+        #expect(WriteAccessPolicy.decide(version: later, grant: grant) == .allowed)
+        #expect(WriteAccessPolicy.decide(version: nextSeries, grant: grant) != .allowed)
+        #expect(WriteAccessPolicy.decide(version: cwa, grant: grant) != .allowed)
+        #expect(!WriteAccessGrant(version: "4.1.200").covers(granted), "a CWA grant does not cover NextGen")
+    }
+
     /// Every version in `ServerVersion.testedVersions` is writable without a grant; versions the
     /// matrix found differences on (4.0.0) are not.
     @Test func everyTestedVersionIsWritableAndTheOthersAskFirst() {

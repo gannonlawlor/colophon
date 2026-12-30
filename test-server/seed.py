@@ -178,6 +178,20 @@ def docker(*args: str, check: bool = True, capture: bool = True) -> str:
     return r.stdout
 
 
+# Stock Calibre-Web has no calibre tools and no ingest folder (test-server/matrix.sh sets this).
+STOCK_TOOLS = os.environ.get("COLOPHON_CALIBRE_TOOLS", "").split()
+
+
+def calibre(tool: str, *args: str) -> str:
+    """Runs calibredb or calibre-debug on the library: in the server's container, or for stock
+    Calibre-Web in a one-off container of the CWA image on the same volume."""
+    if not STOCK_TOOLS:
+        return docker("exec", "-u", "abc", CONTAINER, tool, *args)
+    image, volume = STOCK_TOOLS
+    return docker("run", "--rm", "--label", "com.jackabee.colophon=cwa-matrix", "--user", "1000:1000",
+                  "-e", "HOME=/tmp", "-v", f"{volume}:/calibre-library", "--entrypoint", f"/app/calibre/{tool}", image, *args)
+
+
 def app_sql(query: str) -> list:
     """Read-only query against the container's CWA app.db (verification only)."""
     code = ("import sqlite3,json,sys;c=sqlite3.connect('file:/config/app.db?mode=ro',uri=True);"
@@ -256,7 +270,7 @@ def ensure_custom_columns(c: CWA) -> bool:
         if label in existing:
             continue
         log(f"add custom column #{label} ({dtype})")
-        docker("exec", "-u", "abc", CONTAINER, "calibredb", "add_custom_column",
+        calibre("calibredb", "add_custom_column",
                "--library-path=/calibre-library", *extra, label, name, dtype)
         added = True
     return added
@@ -384,8 +398,13 @@ def wait_for_format(book_id: int, fmt: str, present: bool = True, timeout: float
 
 
 def edit(c: CWA, field: str, book_id: int, value: str, extra: dict | None = None) -> None:
-    r = c.post(f"/ajax/editbooks/{field}", data={"pk": str(book_id), "value": value, **(extra or {})},
-               headers={"X-Requested-With": "XMLHttpRequest"})
+    if STOCK_TOOLS:  # Calibre-Web takes JSON and a list of books here
+        flags = {k: v == "true" for k, v in (extra or {}).items()}
+        r = c.post(f"/ajax/editbooks/{field}", json_body={"pk": [book_id], "value": value, **flags},
+                   headers={"X-Requested-With": "XMLHttpRequest"})
+    else:
+        r = c.post(f"/ajax/editbooks/{field}", data={"pk": str(book_id), "value": value, **(extra or {})},
+                   headers={"X-Requested-With": "XMLHttpRequest"})
     if r.status != 200:
         raise RuntimeError(f"edit {field} on {book_id} failed: {r.status} {r.text[:200]}")
     if r.content_type.startswith("application/json") and r.json().get("success") is False:
@@ -422,6 +441,8 @@ def shelf_ids(c: CWA) -> dict[str, int]:
 
     Sidebar links look like: <a href="/shelf/1" title="Detective Fiction (0)">... (Public) ...</a>
     """
+    if STOCK_TOOLS:  # its sidebar shortens long names
+        return {name: sid for name, sid in app_sql("select name, id from shelf")}
     html = c.get("/", csrf=None).text
     out = {}
     for sid, title in re.findall(r'<a href="/shelf/(\d+)" title="([^"]*)"', html):
@@ -470,7 +491,8 @@ def ensure_shelves(c: CWA, owner: str, rows: list[dict], key_to_id: dict) -> Non
             r = c.post(f"/shelf/edit/{sid}", data=form)
             if r.status != 302 or bool(app_sql(f"select kobo_sync from shelf where id={sid}")[0][0]) != kobo:
                 raise RuntimeError(f"shelf edit failed {r.status} {flash_messages(r.text)}")
-        have = shelf_members(c, sid)
+        # The shelf page hides archived books, so members are read from app.db as well.
+        have = set(shelf_members(c, sid)) | {r[0] for r in app_sql(f"select book_id from book_shelf_link where shelf={sid}")}
         for k in keys:
             if key_to_id[k] not in have:
                 r = c.post(f"/shelf/add/{sid}/{key_to_id[k]}", headers={"X-Requested-With": "XMLHttpRequest"})
@@ -554,7 +576,7 @@ def main() -> None:
             continue
         path = book_path(gid, variant)
         log(f"{route}: {os.path.basename(path)}")
-        if route == "upload":
+        if route == "upload" or STOCK_TOOLS:
             upload_new(admin, path)
         else:
             ingest_copy(path)
@@ -673,7 +695,7 @@ def main() -> None:
                 f"d=db('/calibre-library').new_api\nbid={hid}\n"
                 "tags=list(d.field_for('tags',bid)); tags.append('Holmes, Sherlock (Fictitious character)')\n"
                 "d.set_field('tags',{bid:tags})\n")
-        docker("exec", "-u", "abc", CONTAINER, "calibre-debug", "-c", code)
+        calibre("calibre-debug", "-c", code)
     if "Holmes, Sherlock" not in have:
         log("insert comma-containing tag 'Holmes, Sherlock' directly into metadata.db (artificial)")
         sql = ("import sqlite3,sys;c=sqlite3.connect('/calibre-library/metadata.db');"
@@ -697,15 +719,17 @@ def main() -> None:
             edit(admin, "authors", bid, authors, {"checkA": "true"})
         edit(admin, "tags", bid, tags)
 
-    # 7. read / archived (admin)
+    # 7. read (admin); archived books only after the shelves (NextGen refuses to add an archived
+    #    book to a shelf: 404 "not found in the visible global library")
     for k in READ_ADMIN:
         edit(admin, "read_status", key_to_id[k], "True")
-    for k in ARCHIVED_ADMIN:
-        edit(admin, "is_archived", key_to_id[k], "True")
 
     # 8. shelves
     ensure_shelves(admin, "admin", rows, key_to_id)
-    ensure_magic_shelf(admin)
+    for k in ARCHIVED_ADMIN:
+        edit(admin, "is_archived", key_to_id[k], "True")
+    if not STOCK_TOOLS:
+        ensure_magic_shelf(admin)
 
     editor = CWA.from_env("editor")
     editor.ensure_login()

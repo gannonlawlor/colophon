@@ -105,6 +105,8 @@ def snapshot() -> dict:
     for row in sorted(rows, key=lambda r: r["id"]):
         details = json.loads(basic(env, "CWA_EDITOR_USER", "CWA_EDITOR_PASSWORD", f"/ajax/book/{row['uuid']}") or b"{}")
         entry = {key: row.get(key) for key in TRACKED}
+        if "internal_identifiers" in row:  # NextGen's atom_timestamp is the last modification
+            entry["atom_timestamp"] = details.get("timestamp")
         entry["exact_tags"] = details.get("tags")
         entry["rating"] = details.get("rating")
         entry["pubdate"] = details.get("pubdate")

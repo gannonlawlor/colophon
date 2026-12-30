@@ -415,7 +415,9 @@ struct CWAWriteContractTests {
         let bookID = try await bookID("Metamorphosis", client: client)
         let uuid = try #require(try await client.book(id: bookID, titleHints: ["Metamorphosis"])).uuid
         let options = try await client.shelfFormOptions()
-        #expect(options.canEditPublicShelves, "the editor account has the edit-shelves role")
+        // NextGen has a role of its own for sharing one's shelves, which the seeded editor lacks.
+        #expect(options.canEditPublicShelves == (ContractEnvironment.expectedVersion.product == .cwa),
+                "the editor account has the edit-shelves role")
         #expect(options.offersKoboSync, "Kobo sync is on and the editor syncs selected shelves (Phase 7 seed)")
 
         let name = "Contract Shelf \(UUID().uuidString.prefix(6))"

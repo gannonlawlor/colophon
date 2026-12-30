@@ -123,7 +123,10 @@ public struct RemoteShelf: Sendable, Equatable, Hashable {
         }
         var icon: String?
         if kind == .magic {
-            if name.hasSuffix(" (Magic)") { name = String(name.dropLast(" (Magic)".count)) }
+            // CWA says "(Magic)", NextGen "(Smart shelves)".
+            for suffix in [" (Magic)", " (Smart shelves)"] where name.hasSuffix(suffix) {
+                name = String(name.dropLast(suffix.count))
+            }
             // "📖 Currently Reading": a leading non-alphanumeric token is the shelf's icon.
             if let space = name.firstIndex(of: " "),
                let first = name.unicodeScalars.first,

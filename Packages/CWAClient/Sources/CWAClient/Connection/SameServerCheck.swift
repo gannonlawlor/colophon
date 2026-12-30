@@ -45,10 +45,10 @@ public enum SameServerCheck {
             }
             matches += 1
         }
-        let versionMatches = expectedVersion.map { $0.hasSameNumbers(as: candidateVersion) } ?? true
+        let versionMatches = expectedVersion.map { $0 == candidateVersion } ?? true
         if known.isEmpty {
             // Nothing synced yet: the version is all there is to compare.
-            return versionMatches ? .same : .undecided("This address runs CWA \(candidateVersion), the other \(expectedVersion.map { "\($0)" } ?? "?").")
+            return versionMatches ? .same : .undecided("This address runs \(candidateVersion.displayName), the other \(expectedVersion?.displayName ?? "?").")
         }
         if matches == 0 {
             switch knownUUIDsFound {
@@ -88,12 +88,5 @@ extension CWAClient {
         }
         return SameServerCheck.decide(expectedVersion: expectedVersion, candidateVersion: version,
                                       known: known, listed: listed, knownUUIDsFound: found)
-    }
-}
-
-extension ServerVersion {
-    /// Same major, minor and patch, whatever the spelling (`CWA/v4.0.8` and `v4.0.8`).
-    public func hasSameNumbers(as other: ServerVersion) -> Bool {
-        (major, minor, patch) == (other.major, other.minor, other.patch)
     }
 }

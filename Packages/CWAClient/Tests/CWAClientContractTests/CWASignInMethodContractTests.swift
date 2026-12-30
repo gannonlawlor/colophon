@@ -57,8 +57,14 @@ struct CWASignInMethodContractTests {
         #expect(try await client.accountName() == settings.credentials.username)
         let page = try await client.listBooks(offset: 0, limit: 1)
         #expect(page.totalNotFiltered >= 30)
-        let feed = try await client.opdsBooks(offset: 0)
-        #expect(feed.entryCount > 0, "the OPDS feed accepts the header without an Authorization header")
+        if ContractEnvironment.expectedVersion.product == .nextGen {
+            await #expect(throws: CWAError.self, "NextGen's feeds ignore the header by default") { _ = try await client.opdsBooks(offset: 0) }
+            #expect(!client.supportsFeeds, "the client reads the HTML pages from now on")
+            #expect(try await !client.htmlShelves().isEmpty)
+        } else {
+            let feed = try await client.opdsBooks(offset: 0)
+            #expect(feed.entryCount > 0, "the OPDS feed accepts the header without an Authorization header")
+        }
         let info = try await client.serverInfo(sampleBookID: page.books.first?.id)
         #expect(info.version == ContractEnvironment.expectedVersion)
 

@@ -120,7 +120,11 @@ struct CWACustomColumnContractTests {
             #expect(stored == "Ecstatic", "the server keeps a value outside the enumeration")
             #expect(CustomColumnRules.validate(acquired.definition.kind, multiple: false, "2023-02-29") != nil)
             let date = try await write(acquired, "2023-02-29", bookID: original.bookID, client: client)
-            #expect(date.hasPrefix("0101-01-01"), "an impossible date becomes calibre's placeholder, stored \(date)")
+            if ContractEnvironment.expectedVersion.product == .nextGen {
+                #expect(date.isEmpty, "NextGen shows no date for an impossible one, stored \(date)")
+            } else {
+                #expect(date.hasPrefix("0101-01-01"), "an impossible date becomes calibre's placeholder, stored \(date)")
+            }
         } catch {
             failure = error
         }
@@ -137,7 +141,8 @@ struct CWACustomColumnContractTests {
         let form = try #require(original.form)
         #expect(form.value(of: "custom_column_8") == "4.5", "stars, while the listing has 9")
         #expect(original.metadata.customColumns["custom_column_8"] == "9")
-        #expect(form.value(of: "custom_column_3") == "Horror, Epistolary")
+        let genre = form.value(of: "custom_column_3").map { CustomColumnRules.items($0.replacingOccurrences(of: "\n", with: " ")) }
+        #expect(genre == ["Horror", "Epistolary"], "comma-separated; NextGen puts each on its own line")
         #expect(original.metadata.customColumns["custom_column_3"] == "Horror,Epistolary")
         #expect(form.value(of: "custom_column_4") == "True")
         await ContractContext.shared.saveCookies()
