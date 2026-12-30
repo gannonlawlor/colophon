@@ -330,10 +330,11 @@ extension XCUIApplication {
         XCTAssertEqual(synced, .completed, "sync finished", file: file, line: line)
     }
 
-    /// Opens a sub-screen from the Settings tab root.
+    /// Scrolls the Settings list until a row is clear of the bars, and returns it. The list is lazy:
+    /// a row further down does not exist until it is scrolled near.
     @MainActor
-    func openSettingsSection(_ identifier: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
-        openSettingsRoot(file: file, line: line)
+    @discardableResult
+    func scrollToSettingsRow(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let row = element(identifier)
         let tabBarTop = tabBars.firstMatch.exists ? tabBars.firstMatch.frame.minY : windows.firstMatch.frame.maxY
         let banner = element("offline.banner")
@@ -348,7 +349,15 @@ extension XCUIApplication {
         }
         for _ in 0..<6 where !isClear() { swipeUp() }
         for _ in 0..<6 where !isClear() { swipeDown() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(title) row in Settings", file: file, line: line)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(identifier) in Settings", file: file, line: line)
+        return row
+    }
+
+    /// Opens a sub-screen from the Settings tab root.
+    @MainActor
+    func openSettingsSection(_ identifier: String, title: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsRoot(file: file, line: line)
+        let row = scrollToSettingsRow(identifier, file: file, line: line)
         for _ in 0..<2 where !navigationBars[title].exists {
             row.tap()
             if navigationBars[title].waitForExistence(timeout: 5) { return }

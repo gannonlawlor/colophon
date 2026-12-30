@@ -74,7 +74,7 @@ final class NeedsAttentionTests: XCTestCase {
 
         XCTContext.runActivity(named: "Needs Attention batch Auto-Tag and 1-by-1 flow") { _ in
             app.tabBars.buttons["Settings"].tap()
-            app.element("settings.needsAttention").tap()
+            app.scrollToSettingsRow("settings.needsAttention").tap()
             XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 10))
 
             let batchButton = app.element("attention.autoTagAll")
@@ -134,7 +134,7 @@ final class NeedsAttentionTests: XCTestCase {
 
         XCTContext.runActivity(named: "Switch on No Publisher from Settings") { _ in
             app.tabBars.buttons["Settings"].tap()
-            app.element("settings.needsAttention").tap()
+            app.scrollToSettingsRow("settings.needsAttention").tap()
             XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 10))
             let toggle = revealRuleSwitch("noPublisher")
             if toggle.value as? String != "1" { flip(toggle) }
@@ -214,7 +214,7 @@ final class NeedsAttentionTests: XCTestCase {
                 backs += 1
             }
             if !app.element("attention.list").exists {
-                app.element("settings.needsAttention").tap()
+                app.scrollToSettingsRow("settings.needsAttention").tap()
             }
             XCTAssertTrue(app.element("attention.list").waitForExistence(timeout: 5))
             let toggle = revealRuleSwitch("noPublisher")

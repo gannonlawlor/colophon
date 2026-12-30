@@ -37,8 +37,7 @@ final class ScanWishlistTests: XCTestCase {
 
         XCTAssertFalse(app.tabBars.buttons["Wishlist"].exists, "the Wishlist is not a tab")
         app.tabBars.buttons["Settings"].tap()
-        let wishlist = app.element("settings.wishlist")
-        XCTAssertTrue(wishlist.waitForExistence(timeout: 10), "Wishlist under Settings")
+        let wishlist = app.scrollToSettingsRow("settings.wishlist")
         wishlist.tap()
         XCTAssertTrue(app.element("wishlist.scan").waitForExistence(timeout: 10), "wishlist")
         removeLeftover(app)

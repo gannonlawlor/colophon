@@ -188,8 +188,10 @@ final class SignInMethodTests: XCTestCase {
         XCTAssertTrue(connectBefore.exists, "the Connect button")
         XCTAssertFalse(connectBefore.isEnabled, "a header is needed first")
         let add = app.buttons["Add Header"]
-        for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeDown() }
-        for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeUp() }
+        // Clear of the navigation bar: a button partly under it is "hittable", but the tap misses.
+        func addIsClear() -> Bool { add.exists && add.frame.minY > app.navigationBars.firstMatch.frame.maxY + 8 && add.isHittable }
+        for _ in 0..<4 where !addIsClear() { app.swipeDown(velocity: .slow) }
+        for _ in 0..<4 where !addIsClear() { app.swipeUp(velocity: .slow) }
         add.tap()
         type(header, into: app.textFields["Header name"], "header name")
         type(account.username, into: app.textFields["Value"], "header value")

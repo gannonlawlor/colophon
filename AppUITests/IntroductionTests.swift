@@ -41,7 +41,7 @@ final class IntroductionTests: XCTestCase {
         for permission in ["Download", "Edit", "Upload", "Admin"] {
             XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "\(permission):")).firstMatch.exists, permission)
         }
-        XCTAssertTrue(app.element("intro.support").label.contains("Calibre-Web-Automated 4.x"), "support range")
+        XCTAssertTrue(app.element("intro.support").label.contains("Calibre-Web-Automated (CWA) 4.x"), "support range")
         screenshot(app, "introduction-bottom")
 
         app.buttons["intro.continue"].tap()
@@ -59,7 +59,7 @@ final class IntroductionTests: XCTestCase {
         app.buttons["connection.addressHelp"].tap()
         XCTAssertTrue(app.navigationBars["Which Address?"].waitForExistence(timeout: 10), "address help")
         XCTAssertTrue(app.staticTexts["On the same Wi-Fi"].exists || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "On the same Wi-Fi")).firstMatch.exists)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "plain Calibre-Web")).firstMatch.exists,
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Calibre-Web 0.6.28")).firstMatch.exists,
                       "support range in the address help")
         screenshot(app, "address-help")
         app.buttons["addressHelp.done"].tap()
