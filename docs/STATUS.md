@@ -1179,15 +1179,15 @@ Stopped by the disk incident below; what was coherent is merged.
 - The list layout froze for a time proportional to the library: 0.3–0.4 s at 5,000 books, 1.4–1.7 s at 20,000, 3.7–4.2 s at 50,000 (debug and `-O`). SwiftUI's `List` built every row each time it was invalidated, because row structure varied: the three-branch `BookRowActionsModifier` and the per-row choice between selecting and browsing. It was invalidated by the collection screen re-rendering on every `ServerReachability.availability` change (the toolbar's Add Books button reads it through `writeBlockReason`) and by rows switching modifier branches as their page loaded.
 - Fix: one row structure (a single chain of modifiers whose contents change), a list-level select/browse choice in `BookListRows`, the same per-section choice in Recently Added; `bookRowActions` for list rows and `bookCellActions` for grid cells. Worst gap now 76–86 ms at 5,000, 20,000 and 50,000 books (grid 73–100 ms). The frame gap test holds the list to the grid's bar (no expected failure).
 - The shelf Remove swipe button is red through `.tint(.red)` instead of `role: .destructive`: with the flattened row that role made the collection view abort on iPad ("invalid number of items in section"; the list deleted the row itself while the shelf's ids still held the book). New `ShelfRowSwipeTests` (iPhone; it does not reproduce the abort, `IPadTourTests` does).
-- **Verified on `main` after the merge** (which also contains `1ab43bf`, the Settings sub-screens and Kobo position-sync options from another session): `make test` and `make test-optimized` (app 333, CWAClient 277, LibrarySync 132, LibraryStore 84, UploadKit 5); `make test-ui` on iPhone 18 Pro: 47 tests, 40 passed, 7 skipped (six `GatewayTests`, the iPad tour), 0 failed; `IPadTourTests` on iPad Pro 13-inch (M5); library snapshot 0 differences. Not run: `make test-contract` (no package code changed since its last pass).
+- **Verified on `main` after the merge** (which also contains `011c4a4`, the Settings sub-screens and Kobo position-sync options from another session): `make test` and `make test-optimized` (app 333, CWAClient 277, LibrarySync 132, LibraryStore 84, UploadKit 5); `make test-ui` on iPhone 18 Pro: 47 tests, 40 passed, 7 skipped (six `GatewayTests`, the iPad tour), 0 failed; `IPadTourTests` on iPad Pro 13-inch (M5); library snapshot 0 differences. Not run: `make test-contract` (no package code changed since its last pass).
 - Not verified: on a device; the scroll position when bulk selection starts far down a long list; VoiceOver and Dynamic Type by hand.
 - Open, harmless now: the Add Books button could read `writeBlockReason` in its own small view; `OfflineLaunchTests` hard-codes three books without a cover, so it fails on a freshly seeded server.
 
 ### TestFlight 0.1 (8) (2026-12-11)
 
-- Archived from commit `da61439` (Release, `CURRENT_PROJECT_VERSION=8`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 9 or higher.
+- Archived from commit `21eedcc` (Release, `CURRENT_PROJECT_VERSION=8`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 9 or higher.
 - Checked in the archive before upload: no OpenDyslexic font files; no `FrameGapMonitor` symbols (debug only).
-- New since 0.1 (7): 4.0.6 tested, large-library sync (shelves, Spotlight and widget before the details pass; time estimate; spread refresh), library-shape fixes, the list layout scrolling fix, and the Settings sub-screens with Kobo position-sync options (`1ab43bf`, another session). None of it has been tried on a device yet.
+- New since 0.1 (7): 4.0.6 tested, large-library sync (shelves, Spotlight and widget before the details pass; time estimate; spread refresh), library-shape fixes, the list layout scrolling fix, and the Settings sub-screens with Kobo position-sync options (`011c4a4`, another session). None of it has been tried on a device yet.
 
 ## Home, Library, Search and Settings tabs; one menu; reader controls (2026-12-11)
 
@@ -1229,7 +1229,7 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 - The Home read (`LibraryStore.homeOverview`, one transaction for every section): 3.7 ms at 5,000 books, 12 ms at 20,000 (`HomeOverviewTests.staysFastInALargeLibrary`, row in `docs/PERFORMANCE.md`).
 - `make test-ui`, 47 tests, run twice in full:
   - First run: 36 passed, 7 skipped, 4 failed. One was the app (Home's screen identifier replaced the banner's, so `OfflineLaunchTests` could not find the banner; fixed in `HomeView`); three were the tests (Search still showing a pushed book, the share sheet's Close mistaken for the search field's, a tab tap lost to a late Save Password prompt). All four passed afterwards.
-  - Second run, on the final app code (commit `4ba137c`): 38 passed, 7 skipped, 2 failed. `SettingsNavigationTests` asked whether a Settings row was hittable while the list had it clipped under the banner, which XCUITest reports as a failure (helper fixed to look at the frame first); `SignInSmokeTests` met the app's own sign-in limit after the two sign-in tests before it ("Too many sign-in attempts"). Both passed when rerun together afterwards.
+  - Second run, on the final app code (commit `ae22a6c`): 38 passed, 7 skipped, 2 failed. `SettingsNavigationTests` asked whether a Settings row was hittable while the list had it clipped under the banner, which XCUITest reports as a failure (helper fixed to look at the frame first); `SignInSmokeTests` met the app's own sign-in limit after the two sign-in tests before it ("Too many sign-in attempts"). Both passed when rerun together afterwards.
   - The 7 skipped: six `GatewayTests` (they need `scripts/test-gateways.sh`; not run for this change) and `IPadTourTests`, which then passed on its own on the iPad Pro 13-inch (M5) simulator.
   - No single run of the whole suite was green; every test has passed on the final app code.
 - By eye in the simulator: Home (synthetic library and the test server, with Continue Reading), the Library title and "…" menu, selection, Search before and after a query with Sort, Filters and Select, the Settings title with the banner showing, the titles collapsing on scroll with the banner pinned, and the reader's controls on an EPUB (cover page and a text page; the text clears the controls; a tap in the middle hides them).
@@ -1243,7 +1243,7 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 **TestFlight 0.1 (9)**
 
-- Archived from commit `4ba137c` (Release, `CURRENT_PROJECT_VERSION=9`) and uploaded at the owner's request while the second UI run was still going; App Store Connect answered "Upload succeeded" (processing). The next build must be 10 or higher.
+- Archived from commit `ae22a6c` (Release, `CURRENT_PROJECT_VERSION=9`) and uploaded at the owner's request while the second UI run was still going; App Store Connect answered "Upload succeeded" (processing). The next build must be 10 or higher.
 - Checked in the archive before upload: build 9 on the app and both extensions; no OpenDyslexic font files; privacy manifests present for the app, ShareUpload and Widgets; no `FrameGapMonitor` symbols.
 - The app code in it is the code the second UI run tested; the two fixes after it are in the tests only.
 - New since 0.1 (8): everything in this section. None of it has been tried on a device yet.
@@ -1274,9 +1274,9 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (10) (2026-12-12)
 
-- Archived from commit `a052d6c` (Release, `CURRENT_PROJECT_VERSION=10`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 11 or higher.
+- Archived from commit `ef4d809` (Release, `CURRENT_PROJECT_VERSION=10`) and uploaded; App Store Connect answered "Upload succeeded" (processing). The next build must be 11 or higher.
 - Checked in the archive before upload: build 10 on the app and both extensions (`ShareUpload`, `Widgets`); 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings; new `detail.more` / `home.favorites` identifiers present.
-- New since 0.1 (9): Home & Library grid shared cover size (`dedec02`), Favorites synced via private "Favorites" shelf with Home section (`91c7823`), and the native SwiftUI Book Detail action row + `•••` toolbar menu cleanup (`a052d6c`). None of these changes have been tried on a physical device yet.
+- New since 0.1 (9): Home & Library grid shared cover size (`bc1e770`), Favorites synced via private "Favorites" shelf with Home section (`27c61f6`), and the native SwiftUI Book Detail action row + `•••` toolbar menu cleanup (`ef4d809`). None of these changes have been tried on a physical device yet.
 
 ### App Store release kit, screenshots & GitHub README (2026-12-12)
 
@@ -1315,10 +1315,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (11) (2026-12-13)
 
-- Archived from commit `4c869c8` (Release, `CURRENT_PROJECT_VERSION=11`) and uploaded; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 12 or higher.
+- Archived from commit `e8328c4` (Release, `CURRENT_PROJECT_VERSION=11`) and uploaded; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 12 or higher.
 - Checked in the archive before upload: build `11` on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed; `ColophonUITests` compiled (`build-for-testing`).
-- New since `0.1 (10)`: inline-large titles on iPhone root tabs (`db62b5f`), sync status line moved out of Home/Library into Settings (`ca3a1e6`), no auto-keyboard on Search tab switch (`81dc729`), and single-line cover card titles with tight `2 pt` title/author spacing (`4c869c8`). None of these changes have been run on a physical device yet.
+- New since `0.1 (10)`: inline-large titles on iPhone root tabs (`daca347`), sync status line moved out of Home/Library into Settings (`6c71e65`), no auto-keyboard on Search tab switch (`0f6408c`), and single-line cover card titles with tight `2 pt` title/author spacing (`e8328c4`). None of these changes have been run on a physical device yet.
 
 ### Eager `LibraryViewModel` initialization on `CollectionScreen` (2026-12-14)
 
@@ -1342,10 +1342,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (12) (2026-12-15)
 
-- Archived from commit `5d3dd94` (Release, `CURRENT_PROJECT_VERSION=12`) and uploaded with `make testflight BUILD=12`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 13 or higher.
+- Archived from commit `96cd07b` (Release, `CURRENT_PROJECT_VERSION=12`) and uploaded with `make testflight BUILD=12`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 13 or higher.
 - Checked in the archive: build `12` (`0.1 (12)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed; offline UI tests `TabBarTests.testInteractiveTabSwipe` and `SettingsNavigationTests.testSettingsSubScreensAndKoboSyncMode` passed.
-- New since `0.1 (11)`: eager `LibraryViewModel` initialization on `CollectionScreen` (`1501fda`), Search browse sections / recent searches / live auto-suggest (`168b3fd`), scroll-hiding root tab headers across Home/Library/Search/Settings, and 1:1 interactive Liquid Glass tab-bar pill animation during horizontal tab swipes (`5d3dd94`). None of these changes have been run on a physical device yet.
+- New since `0.1 (11)`: eager `LibraryViewModel` initialization on `CollectionScreen` (`6b6c93c`), Search browse sections / recent searches / live auto-suggest (`bb0e462`), scroll-hiding root tab headers across Home/Library/Search/Settings, and 1:1 interactive Liquid Glass tab-bar pill animation during horizontal tab swipes (`96cd07b`). None of these changes have been run on a physical device yet.
 
 ### Fix first-swipe title pop on unvisited tabs (2026-12-15)
 
@@ -1355,10 +1355,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (13) (2026-12-15)
 
-- Archived from commit `67ee295` (Release, `CURRENT_PROJECT_VERSION=13`) and uploaded with `make testflight BUILD=13`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 14 or higher.
+- Archived from commit `83ecaf8` (Release, `CURRENT_PROJECT_VERSION=13`) and uploaded with `make testflight BUILD=13`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 14 or higher.
 - Checked in the archive: build `13` (`0.1 (13)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test`, `make test-optimized` (`-O`), and `ColophonUITests/TabBarTests/testInteractiveTabSwipe` passed.
-- New since `0.1 (12)`: `beginAppearanceTransition(true, animated: false)` when staging an unvisited tab during interactive swipes (`67ee295`), fixing the first-load title pop behind the status bar on Library, Search, and Settings. Not yet run on a physical device.
+- New since `0.1 (12)`: `beginAppearanceTransition(true, animated: false)` when staging an unvisited tab during interactive swipes (`83ecaf8`), fixing the first-load title pop behind the status bar on Library, Search, and Settings. Not yet run on a physical device.
 
 ### Keep navigation bar mounted during scroll-hiding to fix interactive swipe-back (2026-12-15)
 
@@ -1386,10 +1386,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (14) (2026-12-16)
 
-- Archived from commit `750dc93` (Release, `CURRENT_PROJECT_VERSION=14`) and uploaded with `make testflight BUILD=14`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 15 or higher.
+- Archived from commit `edf2cc5` (Release, `CURRENT_PROJECT_VERSION=14`) and uploaded with `make testflight BUILD=14`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 15 or higher.
 - Checked in the archive: build `14` (`0.1 (14)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed.
-- New since `0.1 (13)`: fixed interactive swipe-back bar/title/chevron jump on scrolled tabs (`12acc61`, `7064f55`), fixed `Search → Series/Author/Tag → Book Detail` pushing a duplicate collection screen (`75da798`), and unified the remaining Settings (`PlacePusher`), iPad `pendingBook`, Wishlist, and `AttentionFixView` navigation stacks onto `BrowseRoute` and `NavigationPath` (`750dc93`). Not yet run on a physical device.
+- New since `0.1 (13)`: fixed interactive swipe-back bar/title/chevron jump on scrolled tabs (`ac39b43`, `7834899`), fixed `Search → Series/Author/Tag → Book Detail` pushing a duplicate collection screen (`2a29fa5`), and unified the remaining Settings (`PlacePusher`), iPad `pendingBook`, Wishlist, and `AttentionFixView` navigation stacks onto `BrowseRoute` and `NavigationPath` (`edf2cc5`). Not yet run on a physical device.
 
 ### Fix Settings freeze / 0x8BADF00D watchdog crash from `pushBrowseRoute` environment invalidation (2026-12-16)
 
@@ -1407,17 +1407,17 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (16) (2026-12-16)
 
-- Archived from commit `7721bbb` (Release, `CURRENT_PROJECT_VERSION=16`) and uploaded with `make testflight BUILD=16`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 17 or higher (or higher if App Store Connect auto-increments).
+- Archived from commit `f014b0b` (Release, `CURRENT_PROJECT_VERSION=16`) and uploaded with `make testflight BUILD=16`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 17 or higher (or higher if App Store Connect auto-increments).
 - Checked in the archive: build `16` (`0.1 (16)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed.
-- New since `0.1 (14)` / `0.1 (15)`: fixed the Settings freeze / `0x8BADF00D` watchdog crash by replacing raw closure `EnvironmentValues` (`pushBrowseRoute`, `startSelection`, `scrollEditorTo`) with identity-`Equatable` handles and making `CoverLoader` `Equatable`, isolating `SettingsScreen` inside `TabStack(tab: .settings)` with value-based `SettingsRoute`s, decoupling `RootTabHeaderScrollTracker` from `isHidden`, moving `OfflineCovers` disk-cache scanning off `@MainActor`, and guarding unchanged `.onAppear` writes (`c7fb5f8`, `7721bbb`). Not yet run on a physical device.
+- New since `0.1 (14)` / `0.1 (15)`: fixed the Settings freeze / `0x8BADF00D` watchdog crash by replacing raw closure `EnvironmentValues` (`pushBrowseRoute`, `startSelection`, `scrollEditorTo`) with identity-`Equatable` handles and making `CoverLoader` `Equatable`, isolating `SettingsScreen` inside `TabStack(tab: .settings)` with value-based `SettingsRoute`s, decoupling `RootTabHeaderScrollTracker` from `isHidden`, moving `OfflineCovers` disk-cache scanning off `@MainActor`, and guarding unchanged `.onAppear` writes (`8ab6197`, `f014b0b`). Not yet run on a physical device.
 
 ### TestFlight 0.1 (17) (2026-12-18)
 
-- Archived from commit `bd3d4fd` (Release, `CURRENT_PROJECT_VERSION=17`) and uploaded with `make testflight BUILD=17`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 17`). The next build must be 18 or higher (or higher if App Store Connect auto-increments).
+- Archived from commit `cafce06` (Release, `CURRENT_PROJECT_VERSION=17`) and uploaded with `make testflight BUILD=17`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 17`). The next build must be 18 or higher (or higher if App Store Connect auto-increments).
 - Checked in the archive: build `17` (`0.1 (17)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test` and `make test-optimized` (`-O`) both passed.
-- New since `0.1 (16)`: no code changes (same app code as `7721bbb`, which includes the Settings freeze / `0x8BADF00D` fix from `c7fb5f8` and `7721bbb`). Not yet run on a physical device.
+- New since `0.1 (16)`: no code changes (same app code as `f014b0b`, which includes the Settings freeze / `0x8BADF00D` fix from `8ab6197` and `f014b0b`). Not yet run on a physical device.
 
 ### Fix Settings and Library List 100% CPU / `0x8BADF00D` bar-visibility loop (2026-12-18)
 
@@ -1431,10 +1431,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (18) (2026-12-18)
 
-- Archived from commit `347764d` (Release, `CURRENT_PROJECT_VERSION=18`) and uploaded with `make testflight BUILD=18`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 18`). The next build must be 19 or higher (or higher if App Store Connect auto-increments).
+- Archived from commit `f0f830a` (Release, `CURRENT_PROJECT_VERSION=18`) and uploaded with `make testflight BUILD=18`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 18`). The next build must be 19 or higher (or higher if App Store Connect auto-increments).
 - Checked in the archive: build `18` (`0.1 (18)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three bundles; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test`, `make test-optimized` (`-O`), `ColophonUITests/TabBarTests/testInteractiveTabSwipe`, and live Release simulator reproducer (online against local `colophon-cwa-test`) all passed.
-- New since `0.1 (17)`: pinned `.toolbar(enabled ? .visible : .automatic, for: .navigationBar)` in `rootTabHeaderStyle` (`347764d`), fixing the 100% CPU / ~2.9 GB / `0x8BADF00D` bar-visibility oscillation loop on Settings (`Form`) and Library (`List`) when scrolling past the header hide threshold or sliding to Settings. Not yet run on a physical device.
+- New since `0.1 (17)`: pinned `.toolbar(enabled ? .visible : .automatic, for: .navigationBar)` in `rootTabHeaderStyle` (`f0f830a`), fixing the 100% CPU / ~2.9 GB / `0x8BADF00D` bar-visibility oscillation loop on Settings (`Form`) and Library (`List`) when scrolling past the header hide threshold or sliding to Settings. Not yet run on a physical device.
 
 ### CBZ and CBR comic/manga reader (2026-12-18)
 
@@ -1451,10 +1451,10 @@ Asked for by the owner with screenshots of Apple Books and an audiobook app: too
 
 ### TestFlight 0.1 (19) (2026-12-18)
 
-- Archived from commit `879047a` (Release, `CURRENT_PROJECT_VERSION=19`) and uploaded with `make testflight BUILD=19`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 19`). The next build must be 20 or higher (or higher if App Store Connect auto-increments).
+- Archived from commit `df3ff92` (Release, `CURRENT_PROJECT_VERSION=19`) and uploaded with `make testflight BUILD=19`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`, `uploadedBuildNumber = 19`). The next build must be 20 or higher (or higher if App Store Connect auto-increments).
 - Checked in the archive: build `19` (`0.1 (19)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; 0 OpenDyslexic font files; privacy manifests present for all three app/extension bundles plus `UnrarKit_UnrarKit.bundle`; 0 `FrameGapMonitor` strings.
 - Tested before archiving: `make test`, `make test-optimized` (`-O`), and `ColophonUITests/ComicReaderUITests` (both CBZ and RAR4 CBR) all passed.
-- New since `0.1 (18)`: offline CBZ and CBR comic/manga reading (`879047a`), using Readium 3.11.1's `ImageParser`/`ComicInfoParser`/`EPUBNavigatorViewController` plus `UnrarKit` (`2.11.0-beta2`) single-pass RAR-to-stored-CBZ repacking on download, `"Page X of Y"` progress + last-page completion, per-book LTR/Manga RTL reading direction, and Comic Settings sheet. Not yet run on a physical device.
+- New since `0.1 (18)`: offline CBZ and CBR comic/manga reading (`df3ff92`), using Readium 3.11.1's `ImageParser`/`ComicInfoParser`/`EPUBNavigatorViewController` plus `UnrarKit` (`2.11.0-beta2`) single-pass RAR-to-stored-CBZ repacking on download, `"Page X of Y"` progress + last-page completion, per-book LTR/Manga RTL reading direction, and Comic Settings sheet. Not yet run on a physical device.
 
 ### Guided View: panel-by-panel comics (2026-12-22)
 
@@ -1470,14 +1470,14 @@ Built overnight at the owner's request, with judgement calls left to the agent. 
 
 ### TestFlight 0.1 (20) (2026-12-23)
 
-- Archived from commit `805fe7d` (Release, `CURRENT_PROJECT_VERSION=20`) and uploaded with the same steps as `make testflight BUILD=20`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 21 or higher.
+- Archived from commit `f2e421f` (Release, `CURRENT_PROJECT_VERSION=20`) and uploaded with the same steps as `make testflight BUILD=20`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 21 or higher.
 - Checked in the archive before uploading: build `20` (`0.1 (20)`) on `Colophon.app`, `ShareUpload.appex`, and `Widgets.appex`; valid signature; 0 OpenDyslexic font files; privacy manifests present for all three app/extension bundles plus `UnrarKit_UnrarKit.bundle`; 0 `FrameGapMonitor` strings; no `panelbench` tool.
 - Tested on this code: the full unit suite, normal and `-O`, and all three `ColophonUITests/ComicReaderUITests` (CBZ, Guided View, RAR4 CBR) on the iPhone 18 Pro simulator.
 - New since `0.1 (19)`: Guided View, panel-by-panel comic reading. Not yet run on a physical device or on a real Watchmen page.
 
 ### TestFlight 0.1 (21) (2026-12-30)
 
-- Archived from commit `3e559d4` (Release, `CURRENT_PROJECT_VERSION=21`) and uploaded with the same steps as `make testflight BUILD=21`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 22 or higher. Build 20's archive is kept as `.build/Colophon-20.xcarchive`.
+- Archived from commit `3b99ebf` (Release, `CURRENT_PROJECT_VERSION=21`) and uploaded with the same steps as `make testflight BUILD=21`; App Store Connect answered `Upload succeeded.` (`** EXPORT SUCCEEDED **`). The next build must be 22 or higher. Build 20's archive is kept as `.build/Colophon-20.xcarchive`.
 - Checked in the archive before uploading: build `0.1 (21)` on the app and both extensions; valid signature; 0 OpenDyslexic font files; the four privacy manifests present; 0 `FrameGapMonitor` strings; no `panelbench` tool.
 - New since `0.1 (20)`: Calibre-Web-NextGen 4.x, Calibre-Web 0.6.28+ and CWA 5.0.0. Tests: see [CWA 5](#cwa-5-2026-12-30). Not yet run on a physical device.
 
@@ -1526,9 +1526,9 @@ Asked for by the owner: NextGen first, then stock Calibre-Web. Plan and order: `
 - **NextGen 4.1.121** behaves as CWA 4 apart from the date added (read from `/api/v1/books`) and header sign-in (pages only). `docs/API_NOTES.md` §16.
 - **Calibre-Web 0.6.28** is recognised by its pages. JSON edits, dates, shelf names, details, uploads and send answers have their own handling. §17.
 - **What a Calibre-Web user notices.** Only an administrator's account sees the server's version, so other accounts start read-only until Settings → Server & Editing → Turn On Editing. No magic shelves, no admin screens. The Kobo token has to be pasted.
-- **Upkeep.** The log-privacy allowlist named an expression the NextGen commit had renamed, so `make test` failed at its first step on 77c993d; fixed with the Calibre-Web commit.
+- **Upkeep.** The log-privacy allowlist named an expression the NextGen commit had renamed, so `make test` failed at its first step on 2cb2109; fixed with the Calibre-Web commit.
 - **Other book servers** (BookOrbit, Grimmory, calibre Content Server, Komga, Kavita, Audiobookshelf, OPDS) were evaluated from documentation and source: `docs/BACKEND_EVALUATION.md`.
-- **Results.** The whole contract suite passed on Calibre-Web 0.6.28 (standard theme, and again in caliBlur), NextGen 4.1.121 and CWA 4.0.8. The first 4.0.8 run failed three write tests in its German step (title sort recomputed, identifiers kept: the known "prepared" state, without its log line); after `devctl restart colophon-cwa-test` the whole suite passed. Unit tests pass on the simulator, unoptimised and with `-O` (app 378, CWAClient 303, LibraryStore 97, LibrarySync 134, UploadKit 5, PanelKit 15; one CWAClient test was added afterwards, 304 pass on the Mac). UI tests (CWA 4.0.8 only, never on the other two servers): of 50, 33 passed, 10 failed and 7 were skipped (iPad, gateways). The ten were compared with the code before this work (`3a59097`) on freshly seeded servers:
+- **Results.** The whole contract suite passed on Calibre-Web 0.6.28 (standard theme, and again in caliBlur), NextGen 4.1.121 and CWA 4.0.8. The first 4.0.8 run failed three write tests in its German step (title sort recomputed, identifiers kept: the known "prepared" state, without its log line); after `devctl restart colophon-cwa-test` the whole suite passed. Unit tests pass on the simulator, unoptimised and with `-O` (app 378, CWAClient 303, LibraryStore 97, LibrarySync 134, UploadKit 5, PanelKit 15; one CWAClient test was added afterwards, 304 pass on the Mac). UI tests (CWA 4.0.8 only, never on the other two servers): of 50, 33 passed, 10 failed and 7 were skipped (iPad, gateways). The ten were compared with the code before this work (`5892630`) on freshly seeded servers:
   - Fixed tests, now passing: the introduction (new wording), header-only sign-in (the longer support text moved the form under the test's tap), Needs Attention and Wishlist (failed before too: they did not scroll Settings to the row; `scrollToSettingsRow`).
   - Pass on a fresh server and a clean simulator: bulk tags, editing access, the editing tour (once timed out on the old code) and Fetch Metadata. Books 15, 18, 31 and 32 on `colophon-cwa-test` have had different titles from the seed since after 2026-12-11, and tests look for "The war of the worlds": **reset or re-title the everyday server before relying on the full UI run there.**
   - Still failing, on the old code as well: `SendToTests` (closing the share sheet, not every time) and `LargeLibraryScrollTests.testFrameGapsWhileFlinging` (does not find the "…" menu). Not investigated further.
