@@ -12,11 +12,9 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -216,9 +214,9 @@ def download(url: str, dest: str) -> None:
     if os.path.exists(dest) and os.path.getsize(dest) > 2048:
         return
     log(f"download {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=120) as r, open(dest + ".part", "wb") as fh:
-        shutil.copyfileobj(r, fh)
+    # curl, not urllib: on macOS mise's Python trusts /etc/ssl/cert.pem only, which lacks the root
+    # of Gutenberg's certificate. curl uses the system's trust settings.
+    subprocess.run(["curl", "-fsSL", "-m", "120", "-A", UA, "-o", dest + ".part", url], check=True)
     with open(dest + ".part", "rb") as fh:
         head = fh.read(4)
     if dest.endswith(".epub") and head != b"PK\x03\x04":
