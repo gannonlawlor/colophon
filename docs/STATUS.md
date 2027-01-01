@@ -1551,7 +1551,7 @@ Asked for by the owner. Merged to `main` 2026-12-30, in TestFlight 0.1 (21). `do
 - **Removed from the files** (still in the history): the description of the owner's server configuration, local paths, and publishers' book descriptions in the metadata fixtures (`Fixtures/README.md`).
 - **Only `main` should be pushed**: older local branches have a machine's host name as the author address.
 - **Checked from a clean clone**: generate, build, test, and a test server made with the steps in `docs/TEST_SERVER.md` and `.env.test.example`. That found two faults, both fixed: the seed script could not download from Project Gutenberg with mise's Python on macOS (it uses curl now), and the app's package versions were not locked in the repository (`Package.resolved`, installed by `scripts/generate.sh`).
-- **Open**: a licence. Without one all rights are reserved.
+- **Licence**: MIT (`LICENSE`), chosen by the owner.
 
 ## Open questions for the owner
 

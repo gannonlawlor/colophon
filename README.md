@@ -246,6 +246,6 @@ Launch a `Debug` build with the following argument to browse 5,000 deterministic
 
 ## Licence
 
-There is no licence yet: the source can be read here, but all rights are reserved. Third-party packages keep their own licences, listed in the app under Settings → About → Acknowledgements; the recorded server pages in [`Fixtures/`](Fixtures/README.md) belong to their projects.
+Colophon is released under the [MIT licence](LICENSE). Third-party packages keep their own licences, listed in the app under Settings → About → Acknowledgements; the recorded server pages in [`Fixtures/`](Fixtures/README.md) belong to their projects and are not covered by it.
 
 Calibre-Web-Automated, Calibre-Web-NextGen and Calibre-Web are independent open-source projects. Colophon is not affiliated with them or with calibre.

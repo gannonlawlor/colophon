@@ -14,7 +14,7 @@ The owner delegated these on 2026-12-10 ("do whatever you think is best"). Each 
 | Supported CWA versions | Tested (writes on): 4.0.6, 4.0.7 and 4.0.8. Other 4.x: read-only until editing is turned on. 3.x: refused. Set by the version matrix of 2026-12-10 and the 4.0.6 rerun of 2026-12-11 (`docs/COMPATIBILITY.md`) | 4.0.6 passed every step on a fresh server once its two test-side differences were explained (Kobo refusal limit, an unguarded admin status route); 4.0.0 lacks routes the edit pipeline uses; 3.1.4 differs in `/health`, sessions, shelves and upload. |
 | Plain Calibre-Web | Follow-up release, not the first public one | It adds a large item to the launch path. The capability model (0.2) is built so it can be added. |
 | Plain HTTP to named hosts | Allow, keeping the per-address "Use Plain HTTP" acceptance | Self-hosted users have names like `books.lan`; iOS blocks them today. Needs a review justification. |
-| Source | No LICENSE file for now, so all rights are reserved even where the code can be read | Adding a licence later is easy; withdrawing one is not. |
+| Source | Open, MIT licence (2027-01-01) | The owner's decision; it was closed until then. |
 | Crash reporting | MetricKit, exported through the diagnostics file; no third-party SDK | No new dependency, nothing leaves the device unless the user shares it. |
 
 ## P0: before anyone else's server is touched
