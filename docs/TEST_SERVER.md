@@ -7,24 +7,31 @@ A disposable Calibre-Web-Automated **v4.0.8** server (`crocodilestick/calibre-we
 | | |
 |---|---|
 | URL | `http://127.0.0.1:18083` (loopback only) |
-| Managed by | `devctl` (mac-mini-dev), service `colophon-cwa-test`, namespace `colophon`, opt-in |
+| Started with | `docker start colophon-cwa-test`. The owner's Mac uses a service manager, `devctl`, for the same container; where these documents say `devctl start\|stop\|restart`, use `docker` |
 | Container | `colophon-cwa-test`, label `com.jackabee.colophon=cwa-test`, no `--rm`, no restart policy |
 | Data | Docker named volumes `colophon-cwa-config` (`/config`, app.db and settings), `colophon-cwa-library` (`/calibre-library`, metadata.db and book files), `colophon-cwa-ingest` (`/cwa-book-ingest`) |
-| Docker | colima (`colima start`; do not change its configuration) |
-| Credentials | untracked `.env.test` at the repo root |
+| Docker | any Docker engine |
+| Credentials | untracked `.env.test` at the repo root (template: `.env.test.example`) |
 | Settings | `test-server/cwa.env` (image, container, port, volume names) |
+
+## First setup
+
+```sh
+cp .env.test.example .env.test       # the test accounts
+test-server/create-container.sh      # once: the container and its three volumes
+docker start colophon-cwa-test       # the first start initialises the library (about a minute)
+test-server/seed.sh                  # accounts, books, metadata, shelves (a few minutes; downloads from Project Gutenberg)
+```
 
 ## Everyday use
 
 ```sh
-colima status || colima start
-devctl start colophon-cwa-test     # or: devctl start colophon
-devctl status                      # colophon-cwa-test should read Running / Ready
-devctl logs colophon-cwa-test      # container log
-devctl stop colophon-cwa-test      # docker stop with a 45 s grace period; data kept
+docker start colophon-cwa-test
+docker logs -f colophon-cwa-test
+docker stop -t 45 colophon-cwa-test  # data is kept
 ```
 
-`devctl` runs `mac-mini-dev/bin/colophon-cwa.sh`, which only starts and stops the existing container. Readiness is "container running and `GET /login` returns 200", with up to ten minutes allowed for a cold start (the first boot of a fresh volume takes about a minute while CWA initialises the library). Start, stop and restart never delete volumes, reset data or seed.
+Ready means `GET /login` returns 200. Start, stop and restart never delete volumes, reset data or seed.
 
 ## Accounts
 
@@ -69,7 +76,7 @@ Book ids are written to `.cache/seed-book-ids.json`. A book titled **"Colophon S
 
 ```sh
 test-server/reset.sh --yes          # stop, remove container and the three volumes, recreate empty container
-devctl start colophon-cwa-test      # first boot initialises the library (about a minute)
+docker start colophon-cwa-test      # first boot initialises the library (about a minute)
 test-server/seed.sh                 # users, columns, books, metadata, shelves
 ```
 

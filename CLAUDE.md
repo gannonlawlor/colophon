@@ -13,7 +13,7 @@ The full build plan is `docs/PLAN.md`. Progress and findings are tracked in `doc
 
 ## Hard rules
 - **Never contact or change the owner's real servers** (anything on `*.ts.net`, the `homelab` SSH host, or the LAN). All development and testing uses the disposable local test servers described in `docs/TEST_SERVER.md`, bound to 127.0.0.1.
-- Do not copy code from `/Users/gannonlawlor/Development/calibre-web-companion` or any other GPL project. Reading upstream CWA source to learn route behaviour is fine.
+- Do not copy code from `calibre-web-companion` or any other GPL project. Reading upstream CWA source to learn route behaviour is fine.
 - Commit locally after each coherent step with a clear message ending in `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`. Never push, never add a remote.
 - No secrets in tracked files. Test-server credentials live in untracked `.env.test`.
 - The login route on CWA is rate-limited (3/minute, 40/day per username). Scripts and tests must reuse sessions.

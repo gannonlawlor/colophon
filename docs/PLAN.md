@@ -43,7 +43,7 @@ HTML scraping is the fragile part. Keep it in one module, cover it with fixture 
 
 ### 2.4 Repository layout
 
-Repo at `/Users/gannonlawlor/Development/<app-name>`, tool versions pinned with mise.
+Tool versions pinned with mise.
 
 ```
 App/                    SwiftUI app target

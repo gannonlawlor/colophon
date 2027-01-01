@@ -13,7 +13,7 @@
 
 ### The short version
 
-Colophon is a client for a **Calibre-Web-Automated server that you run yourself** (or that someone you trust runs for you). It has no server of its own. The developer does not receive your account, your library, your reading or anything else you do in the app: there is no account with us, no analytics, no advertising, no tracking and no crash reporting service. What the app sends goes to the server address you type in. It contacts another service only when you ask it to (a cover preview you tap, a link you open) or when you turn on the one setting that allows it; these are listed below.
+Colophon is a client for a **Calibre-Web-Automated, Calibre-Web-NextGen or Calibre-Web server that you run yourself** (or that someone you trust runs for you). It has no server of its own. The developer does not receive your account, your library, your reading or anything else you do in the app: there is no account with us, no analytics, no advertising, no tracking and no crash reporting service. What the app sends goes to the server address you type in. It contacts another service only when you ask it to (a cover preview you tap, a link you open) or when you turn on the one setting that allows it; these are listed below.
 
 ### What the app keeps on your device
 

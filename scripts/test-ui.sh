@@ -13,7 +13,7 @@ set -a; . "$ROOT/.env.test"; set +a
 [ -z "${CWA_VERSION:-}" ] || eval "$("$ROOT/test-server/matrix.sh" env "$CWA_VERSION")"
 CACHE_DIR="${COLOPHON_CACHE_DIR:-$ROOT/.cache}"
 if ! curl -fsS -m 5 "$CWA_URL/health" >/dev/null; then
-  echo "Test server $CWA_URL is not reachable (devctl start colophon-cwa-test)." >&2
+  echo "Test server $CWA_URL is not reachable (docker start colophon-cwa-test)." >&2
   exit 1
 fi
 # xcodebuild passes TEST_RUNNER_<NAME> to the test runner as <NAME>.

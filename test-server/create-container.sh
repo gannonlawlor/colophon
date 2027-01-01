@@ -1,6 +1,6 @@
 #!/bin/bash
 # Deliberately create the disposable local CWA test container (once).
-# Day-to-day start/stop goes through `devctl start|stop colophon-cwa-test`.
+# Start and stop it with `docker start|stop colophon-cwa-test` (or a service manager).
 # Never binds anything but 127.0.0.1. Named volumes keep data across restarts.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -12,7 +12,7 @@ fi
 for v in "$CWA_VOLUME_CONFIG" "$CWA_VOLUME_LIBRARY" "$CWA_VOLUME_INGEST"; do
   docker volume create "$v" >/dev/null
 done
-# No --rm and no restart policy: devctl owns start/stop.
+# No --rm and no restart policy: it runs only when started.
 docker create \
   --name "$CWA_CONTAINER" \
   --label com.jackabee.colophon=cwa-test \
@@ -23,4 +23,4 @@ docker create \
   -v "$CWA_VOLUME_LIBRARY:/calibre-library" \
   -v "$CWA_VOLUME_INGEST:/cwa-book-ingest" \
   "$CWA_IMAGE"
-echo "Created $CWA_CONTAINER. Start it with: devctl start colophon-cwa-test"
+echo "Created $CWA_CONTAINER. Start it with: docker start $CWA_CONTAINER"

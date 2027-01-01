@@ -1,16 +1,26 @@
 # Support page (draft for the owner)
 
-> **Draft**, 2026-12-12 (release plan item 1.11). Publish at the support URL given in App Store Connect. Placeholders: **[OWNER: …]**. Sentences marked ⟨versions⟩ follow the current code (`ServerSupport`: tested with CWA 4.0.6, 4.0.7 and 4.0.8). Menu names follow the code on 2026-12-12.
+> **Draft**, 2026-12-12 (release plan item 1.11). Publish at the support URL given in App Store Connect. Placeholders: **[OWNER: …]**. Sentences marked ⟨versions⟩ follow the current code (`ServerSupport`: tested with CWA 4.0.6, 4.0.7, 4.0.8 and 5.0.0, Calibre-Web-NextGen 4.1.121 and Calibre-Web 0.6.28; updated 2027-01-01). Menu names follow the code on 2026-12-12.
 
 ---
 
 ## Colophon support
 
-Colophon is an iPhone and iPad app for **your own Calibre-Web-Automated server**. It does not provide books or a server. For help: **[OWNER: contact e-mail or form]**. Please include a diagnostics file if you can (see the last question).
+Colophon is an iPhone and iPad app for **your own Calibre-Web-Automated, Calibre-Web-NextGen or Calibre-Web server**. It does not provide books or a server. For help: **[OWNER: contact e-mail or form]**. Please include a diagnostics file if you can (see the last question).
 
 ### What do I need?
 
-A [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) (CWA) server that your iPhone or iPad can reach, and an account on it. ⟨versions⟩ Colophon works with CWA **4.x** and is tested with **4.0.6, 4.0.7 and 4.0.8**. Other 4.x versions connect read-only until you turn editing on (below). Other major versions and plain Calibre-Web (without "Automated") are not supported yet; Colophon tells you when it finds one.
+One of these servers, which your iPhone or iPad can reach, and an account on it: ⟨versions⟩
+
+| Server | Works with | Tested with |
+|---|---|---|
+| [Calibre-Web-Automated](https://github.com/crocodilestick/Calibre-Web-Automated) (CWA) | 4.x and 5.x | 4.0.6, 4.0.7, 4.0.8 and 5.0.0 |
+| [Calibre-Web-NextGen](https://github.com/new-usemame/Calibre-Web-NextGen) | 4.x | 4.1.121 |
+| [Calibre-Web](https://github.com/janeczku/calibre-web) | 0.6.28 and later | 0.6.28 |
+
+Other versions in the second column connect read-only until you turn editing on (below). Older versions are not supported; Colophon tells you when it finds one. This page says CWA for all three unless they differ.
+
+Some features depend on the server. On CWA 5, a format can't be added to an existing book, and Colophon shows the library assigned to your account. Calibre-Web has no magic shelves and none of CWA's administration tools, and its Kobo token has to be pasted.
 
 ### What address do I type?
 
@@ -75,7 +85,7 @@ Two side effects matter for Colophon. Turning OAuth login on makes CWA mark its 
 There are three possible reasons; Colophon says which on the button you tap:
 
 1. **Your account lacks the permission.** Editing, uploading, deleting and admin tasks follow your CWA account's roles. Ask the server's administrator, or see **Settings → Server & Editing → Permissions**.
-2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a CWA 4.x version other than 4.0.6, 4.0.7 and 4.0.8, Colophon starts read-only, because some edits rely on exactly how that version behaves. Go to **Settings → Server & Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
+2. **The server version hasn't been tested with Colophon.** ⟨versions⟩ On a version other than those listed under [What do I need?](#what-do-i-need), Colophon starts read-only, because some edits rely on exactly how the server behaves. So it does on a Calibre-Web server when your account isn't an administrator's, because Calibre-Web shows its version to administrators only. Go to **Settings → Server & Editing → Turn On Editing…**. This runs a quick check (below) and, if it passes, turns editing on for that version. After a server update, Colophon asks again.
 3. **You're offline or the server can't be reached.** Browsing works; changes wait until the server is back.
 
 ### What does the editing check change?

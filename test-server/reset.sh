@@ -8,9 +8,9 @@ source "$here/cwa.env"
 if [[ "$(docker inspect --format '{{index .Config.Labels "com.jackabee.colophon"}}' "$CWA_CONTAINER" 2>/dev/null)" != cwa-test && -n "$(docker ps -aq -f name=^${CWA_CONTAINER}$)" ]]; then
   echo "Refusing: $CWA_CONTAINER is not labelled as the colophon test container." >&2; exit 1
 fi
-~/.local/bin/devctl stop colophon-cwa-test >/dev/null 2>&1 || true
+if [[ -x ~/.local/bin/devctl ]]; then ~/.local/bin/devctl stop "$CWA_CONTAINER" >/dev/null 2>&1 || true; fi
 docker rm -f "$CWA_CONTAINER" >/dev/null 2>&1 || true
 docker volume rm "$CWA_VOLUME_CONFIG" "$CWA_VOLUME_LIBRARY" "$CWA_VOLUME_INGEST" >/dev/null 2>&1 || true
 rm -f "$here/../.cache/cookies"*.txt "$here/../.cache/"*.cookies 2>/dev/null || true
 "$here/create-container.sh"
-echo "Now: devctl start colophon-cwa-test && test-server/seed.sh"
+echo "Now: docker start $CWA_CONTAINER && test-server/seed.sh"

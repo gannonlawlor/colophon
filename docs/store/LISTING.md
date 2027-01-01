@@ -2,7 +2,7 @@
 
 > **Ready for owner review**, 2026-12-12 (release plan item 1.15). Decisions left to the owner are marked **[OWNER: …]** and summarized in the checklist below. Lengths were verified with Python; Apple's limits are from *Creating your product page* (<https://developer.apple.com/app-store/product-page/>) and *Platform version information* (<https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information>): name 30 characters, subtitle 30, promotional text 170 (changeable at any time without a new version), description 4,000, keywords 100, What's New 4,000. Verify limits in App Store Connect when entering the text.
 >
-> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (**out of date since 2026-12-30: CWA 5.x, Calibre-Web-NextGen 4.x and Calibre-Web 0.6.28+ are supported too, see `docs/COMPATIBILITY.md`; name them only once the owner decides to advertise them**) (`ServerSupport`: CWA 4.x, tested with 4.0.6, 4.0.7 and 4.0.8; other 4.x read-only until editing is turned on; 3.x refused) and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
+> Sentences that state the supported server versions are marked ⟨versions⟩: they follow the current code (`ServerSupport`: CWA 4.x and 5.x, tested with 4.0.6, 4.0.7, 4.0.8 and 5.0.0; Calibre-Web-NextGen 4.x, tested with 4.1.121; Calibre-Web 0.6.28 and later, tested with 0.6.28; other versions of these read-only until editing is turned on; older ones refused). Named since 2027-01-01 by the owner's decision. They need build 0.1 (21) or later and must be updated whenever `docs/COMPATIBILITY.md` changes the tested set.
 
 ## Owner pre-submission checklist
 
@@ -32,15 +32,15 @@ Pick one:
 
 ## Promotional text (170)
 
-> Browse, edit and read the library on your own Calibre-Web-Automated server, even offline. Fix metadata, organise shelves, upload books and sync reading positions. (162)
+> Your own ebook server, native on iPhone and iPad. Works with Calibre-Web-Automated 4 and 5, Calibre-Web-NextGen and Calibre-Web. Browse, edit and read, even offline. (165)
 
 ## Description
 
-(3,390 characters; limit 4,000.)
+(3,645 characters without the ⟨versions⟩ marks; limit 4,000. Leave the marks out when entering it.)
 
-> Colophon is a fast, native library manager and offline reader for Calibre-Web-Automated, the ebook server you host yourself. It keeps a copy of your library's catalogue on your iPhone or iPad, so browsing and searching are instant and keep working when you're away from home.
+> Colophon is a fast, native library manager and offline reader for the ebook server you host yourself: Calibre-Web-Automated, Calibre-Web-NextGen or Calibre-Web. It keeps a copy of your library's catalogue on your iPhone or iPad, so browsing and searching are instant and keep working when you're away from home.
 >
-> Colophon requires your own Calibre-Web-Automated server (version 4) and an account on it. It does not include, sell or find books: it shows, curates and reads the library you already have. ⟨versions⟩
+> Colophon requires your own server and an account on it: Calibre-Web-Automated 4 or 5, Calibre-Web-NextGen 4, or Calibre-Web 0.6.28 or later. It does not include, sell or find books: it shows, curates and reads the library you already have. ⟨versions⟩
 >
 > BROWSE, FAVORITE AND SEARCH
 > • Start on Home with Continue Reading, Favorites, Recently Added, Recent Series, Shelves and popular tags
@@ -77,16 +77,17 @@ Pick one:
 > • Several addresses for one server, such as one at home and one for when you're away; Colophon uses the one that answers
 > • HTTPS with your own certificate (trusted after you check its fingerprint), or plain HTTP on networks you trust, after a clear warning
 > • On a server version Colophon hasn't been tested with, it starts read-only and lets you turn editing on after a quick, reversible check ⟨versions⟩
+> • Some features depend on your server: for example, smart shelves and server administration need Calibre-Web-Automated or NextGen ⟨versions⟩
 >
 > PRIVATE BY DESIGN
 > Colophon has no account, no analytics and no tracking. It talks to your server and nothing else of ours. Your library stays between your device and your server.
 >
-> Calibre-Web-Automated is an independent open-source project; Colophon is not affiliated with it.
+> Calibre-Web-Automated, Calibre-Web-NextGen and Calibre-Web are independent open-source projects; Colophon is not affiliated with them.
 
 Checks before entering it:
 
-- **[OWNER: confirm the last sentence and how to name the projects]**; keep "Calibre-Web-Automated" spelled as the project spells it.
-- Every bullet was checked against `docs/STATUS.md` and the code on 2026-12-12. Features not claimed on purpose: plain Calibre-Web, other servers, OPDS catalogues, in-book search/highlights (reader R3 is not built), multiple profiles, iCloud sync.
+- **[OWNER: confirm the last sentence and how to name the projects]**; keep "Calibre-Web-Automated", "Calibre-Web-NextGen" and "Calibre-Web" spelled as the projects spell them.
+- Every bullet was checked against `docs/STATUS.md` and the code on 2026-12-12. The server names and the line on server-dependent features were checked against `docs/COMPATIBILITY.md` on 2027-01-01. Features not claimed on purpose: servers outside the Calibre-Web family, OPDS catalogues, in-book search/highlights (reader R3 is not built), multiple profiles, iCloud sync.
 - "Works offline": browsing, search and reading are offline; edits need the server (the app says so when offline).
 
 ## Keywords (100)
@@ -97,7 +98,7 @@ Apple's guidelines restrict other companies' trademarks in keywords; "calibre", 
 
 ## What's New in 1.0
 
-> The first release. Browse, search, edit and read the library on your own Calibre-Web-Automated server, from your iPhone or iPad.
+> The first release. Browse, search, edit and read the library on your own Calibre-Web-Automated, Calibre-Web-NextGen or Calibre-Web server, from your iPhone or iPad. ⟨versions⟩
 
 ## URLs
 
@@ -153,7 +154,7 @@ CryptoSwift is linked into the app and **contains** standard ciphers (AES, ChaCh
 
 Paste into App Store Connect → App Review Information → Notes (fill the placeholders; the demo server is release plan item 1.14):
 
-> Colophon is a client for Calibre-Web-Automated (CWA), an open-source ebook server that people host themselves. The app has no server or account of its own and does nothing without a CWA server, so please use our demo server:
+> Colophon is a client for Calibre-Web-Automated (CWA) and its relatives Calibre-Web-NextGen and Calibre-Web, open-source ebook servers that people host themselves. The app has no server or account of its own and does nothing without such a server, so please use our demo server, which runs CWA:
 >
 > Server address: [OWNER: https://demo address]
 > User name: [OWNER]   Password: [OWNER]
@@ -168,7 +169,7 @@ Paste into App Store Connect → App Review Information → Notes (fill the plac
 > 5. Settings → Wishlist (in the Library section) → Scan ISBN: point the camera at any book barcode to see whether it is in the library (needs a device with a camera).
 > 6. The share extension: in Files, share an .epub file to "Add to Colophon" to upload it. [OWNER: say whether the demo account may upload, and that the demo server is reset regularly]
 >
-> App Transport Security: Colophon is a client for Calibre-Web-Automated, a server people host themselves, usually at home. Users type their own server's address, and such servers are often reachable only over plain HTTP at a name we cannot know in advance (for example http://books.lan, http://books.home.arpa or a private VPN name). App Transport Security exceptions must name domains in the Info.plist, and NSAllowsLocalNetworking does not cover these names, so NSAllowsArbitraryLoads is the only setting that lets these users connect. The app does not use plain HTTP silently: for every address other than the device itself, the user must turn on "Use Plain HTTP" after a warning that the password and library travel unencrypted (a stronger warning for addresses that look like they are on the internet), and the app recommends HTTPS. Nothing is sent to a plain-HTTP address before that. HTTPS servers are verified as usual. The app contacts no server of ours; it only connects to the address the user enters. The review demo server uses HTTPS with a public certificate.
+> App Transport Security: Colophon is a client for Calibre-Web-Automated, Calibre-Web-NextGen and Calibre-Web, servers people host themselves, usually at home. Users type their own server's address, and such servers are often reachable only over plain HTTP at a name we cannot know in advance (for example http://books.lan, http://books.home.arpa or a private VPN name). App Transport Security exceptions must name domains in the Info.plist, and NSAllowsLocalNetworking does not cover these names, so NSAllowsArbitraryLoads is the only setting that lets these users connect. The app does not use plain HTTP silently: for every address other than the device itself, the user must turn on "Use Plain HTTP" after a warning that the password and library travel unencrypted (a stronger warning for addresses that look like they are on the internet), and the app recommends HTTPS. Nothing is sent to a plain-HTTP address before that. HTTPS servers are verified as usual. The app contacts no server of ours; it only connects to the address the user enters. The review demo server uses HTTPS with a public certificate.
 >
 > Camera: used only to scan ISBN barcodes and to photograph a book cover. Local network: used only to reach the user's own server at home.
 >
